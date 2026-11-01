@@ -1,0 +1,37 @@
+# Liftrank
+
+Liftrank turns strength training into a ranked game. It reads workout data and gives every exercise, muscle group and the overall level a rank with points inside each division, so each session has a visible effect.
+
+Each person hosts their own instance, protected by a single-account login page.
+
+## Status
+
+Early development. The repository holds the project tooling and the ranking method. The site does not exist yet.
+
+## Planned first version
+
+- **Reference data**: exercises, thresholds, rank scale, equipment, dated load rules and body weight.
+- **Hevy import**: CSV import with deduplication. An unknown exercise is flagged for manual mapping.
+- **Session entry**: sets logged directly on the site, optimized for phones.
+- **Ranking**: the calculation described in [docs/methods.md](docs/methods.md).
+- **Views**: ranks over time, latest records, exercise details and a rank calculator.
+
+## Development
+
+Requires Node.js 24 or later and pnpm.
+
+```sh
+pnpm install
+pnpm check
+```
+
+`pnpm install` also installs the Git hooks, which format and lint staged files and validate commit messages.
+
+## Documentation
+
+- [Ranking method](docs/methods.md)
+- [Project decisions](docs/decisions.md)
+
+## Data and third-party standards
+
+Workout data stays out of this repository. Strength Level has no public API and requires permission to copy its standards, so no threshold table is distributed here.
