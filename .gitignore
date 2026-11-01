@@ -1,0 +1,18 @@
+# Personal data and local-only tooling
+private/
+lefthook-local.yml
+.env
+.env.*
+
+# Databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo

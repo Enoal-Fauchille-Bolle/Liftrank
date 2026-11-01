@@ -1,0 +1,3 @@
+allowBuilds:
+  # The optional platform package ships the binary, and the prepare script installs the hooks.
+  lefthook: false
