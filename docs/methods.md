@@ -29,7 +29,7 @@ Epley formula: `1RM = load × (1 + (reps + RIR) / 30)`.
 ### Maximum repetitions
 
 1. Estimated maximum of a set: `reps + RIR`, with a missing RIR counted as 0. A set taken to failure (RPE 10) counts as performed. This method is a project choice and has no published source.
-2. Added load, such as a kettlebell during a Russian twist, is converted into equivalent repetitions at body weight.
+2. Added load, such as a kettlebell during a Russian twist, is converted into equivalent repetitions at body weight. Each instance supplies this conversion; without it, a set with added load stays unranked.
 3. Equivalent repetitions are compared to the thresholds in repetitions. Without added load, they equal the estimated maximum.
 
 ### Time
@@ -56,7 +56,7 @@ Dated load rules describe how a load was entered, following the Strength Level F
 6. **Rank**: derived from the rank scale described below, with points from 0 to 99 inside the division.
 7. **Muscle group**: mean of its ranked exercises.
 8. **Overall**: mean of the muscle groups trained so far.
-9. **Unranked exercises**: no matching standard, uncertain mapping, unknown total load or non-comparable entry. They stay tracked with their reason.
+9. **Unranked exercises**: no matching standard, uncertain mapping, unknown total load, non-comparable entry or added load without a conversion. They stay tracked with their reason.
 
 ## Rank scale
 

@@ -17,3 +17,5 @@
 **2026-11-01 — Tooling.** One package managed with pnpm, with Vitest, ESLint, Prettier, Lefthook and commitlint. Dependency build scripts stay blocked, and the Lefthook hooks are installed by the `prepare` script. Hooks run at commit time only. There is no continuous integration for now.
 
 **2026-11-01 — TypeScript 6.0.** typescript-eslint 8.72 requires a TypeScript version below 6.1, so TypeScript 7 waits until it is supported.
+
+**2026-11-02 — Added load on bodyweight exercises.** The ranking module receives the conversion of added load into equivalent repetitions as a parameter, because the conversion in use was reconstructed from a third-party calculator. Without it, a set without added load counts as repetitions plus RIR, and a set with added load stays unranked. Level percentiles and the scale ceiling are passed in as data too.

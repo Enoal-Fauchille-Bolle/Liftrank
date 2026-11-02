@@ -6,7 +6,7 @@ Each person hosts their own instance, protected by a single-account login page.
 
 ## Status
 
-Early development. The repository holds the project tooling and the ranking method. The site does not exist yet.
+Early development. The repository holds the project tooling, the ranking method and its TypeScript module. The site does not exist yet.
 
 ## Planned first version
 
@@ -30,6 +30,7 @@ pnpm check
 ## Documentation
 
 - [Ranking method](docs/methods.md)
+- [Data formats](docs/data-formats.md)
 - [Project decisions](docs/decisions.md)
 
 ## Data and third-party standards
