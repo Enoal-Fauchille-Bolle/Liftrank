@@ -1,0 +1,155 @@
+import { describe, expect, test } from "vitest";
+import {
+  comparableLoad,
+  estimateOneRepMax,
+  performance,
+} from "./performance.ts";
+import type { Exercise, LoadRule, WorkoutSet } from "./types.ts";
+
+const set = (overrides: Partial<WorkoutSet> = {}): WorkoutSet => ({
+  date: "2026-03-10",
+  exercise: "Curl",
+  load: 30,
+  reps: 10,
+  rir: null,
+  duration: null,
+  warmup: false,
+  ...overrides,
+});
+
+const exercise = (measure: Exercise["measure"]): Exercise => ({
+  name: "Curl",
+  muscle: "Arms",
+  standard: "curl",
+  measure,
+  mapping: "exact",
+});
+
+const rules: LoadRule[] = [
+  {
+    exercise: "Curl",
+    from: "2026-01-01",
+    until: "2026-01-31",
+    entry: { kind: "add_empty_weight", equipment: "Bar" },
+  },
+  {
+    exercise: "Curl",
+    from: "2026-02-01",
+    until: "2026-02-28",
+    entry: { kind: "add_empty_weight", equipment: "Old bar" },
+  },
+  {
+    exercise: "Curl",
+    from: "2026-04-01",
+    until: null,
+    entry: { kind: "not_comparable", comment: "new machine" },
+  },
+  {
+    exercise: "Curl",
+    from: "2026-01-01",
+    until: null,
+    entry: { kind: "as_entered" },
+  },
+];
+const weights = new Map([["Bar", 12]]);
+
+describe("estimateOneRepMax", () => {
+  test("Epley with RIR added to the repetitions", () => {
+    expect(estimateOneRepMax(60, 10, null)).toBe(80);
+    expect(estimateOneRepMax(60, 8, 2)).toBe(80);
+  });
+});
+
+describe("comparableLoad", () => {
+  test("adds the empty weight while the rule is in force, last day included", () => {
+    expect(comparableLoad(set({ date: "2026-01-31" }), rules, weights)).toEqual(
+      { value: 42 },
+    );
+  });
+
+  test("an unknown empty weight leaves the set unusable", () => {
+    expect(comparableLoad(set({ date: "2026-02-10" }), rules, weights)).toEqual(
+      {
+        reason: { code: "unknown_empty_weight", equipment: "Old bar" },
+      },
+    );
+  });
+
+  test("the first matching rule wins", () => {
+    expect(comparableLoad(set({ date: "2026-03-10" }), rules, weights)).toEqual(
+      { value: 30 },
+    );
+    expect(comparableLoad(set({ date: "2026-04-02" }), rules, weights)).toEqual(
+      {
+        reason: { code: "load_not_comparable", comment: "new machine" },
+      },
+    );
+  });
+
+  test("a missing load is unusable unless an empty weight is added", () => {
+    expect(comparableLoad(set({ load: null }), [], weights)).toEqual({
+      reason: { code: "load_missing" },
+    });
+    expect(
+      comparableLoad(set({ load: null, date: "2026-01-05" }), rules, weights),
+    ).toEqual({
+      value: 12,
+    });
+  });
+});
+
+describe("performance", () => {
+  const base = {
+    loadRules: [],
+    emptyWeights: new Map<string, number>(),
+    bodyweight: 70,
+  };
+
+  test("1rm uses the comparable load", () => {
+    expect(performance(set(), exercise("1rm"), base)).toEqual({ value: 40 });
+  });
+
+  test("time needs a duration, reps need repetitions", () => {
+    expect(performance(set({ duration: 45 }), exercise("time"), base)).toEqual({
+      value: 45,
+    });
+    expect(performance(set({ duration: 0 }), exercise("time"), base)).toEqual({
+      reason: { code: "duration_missing" },
+    });
+    expect(performance(set({ reps: 0 }), exercise("1rm"), base)).toEqual({
+      reason: { code: "reps_missing" },
+    });
+  });
+
+  test("reps without added load is repetitions plus RIR", () => {
+    expect(
+      performance(
+        set({ load: null, reps: 12, rir: 3 }),
+        exercise("reps"),
+        base,
+      ),
+    ).toEqual({
+      value: 15,
+    });
+  });
+
+  test("reps with added load needs a conversion", () => {
+    const loaded = set({ load: 4, reps: 12, rir: 3 });
+    expect(performance(loaded, exercise("reps"), base)).toEqual({
+      reason: { code: "added_load_unsupported" },
+    });
+    const calls: unknown[] = [];
+    const convertAddedLoad = (input: {
+      bodyweight: number;
+      addedLoad: number;
+      estimatedMax: number;
+    }) => {
+      calls.push(input);
+      return 99;
+    };
+    expect(
+      performance(loaded, exercise("reps"), { ...base, convertAddedLoad }),
+    ).toEqual({ value: 99 });
+    expect(calls).toEqual([{ bodyweight: 70, addedLoad: 4, estimatedMax: 15 }]);
+  });
+});
