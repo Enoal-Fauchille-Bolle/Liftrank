@@ -6,6 +6,7 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import {
   LOAD_ENTRY_KINDS,
@@ -18,6 +19,7 @@ const quoted = (values: readonly string[]) =>
   sql.raw(values.map((v) => `'${v}'`).join(", "));
 
 const ISO_DATE = "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
+const ISO_DATE_TIME = `'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]'`;
 
 export const exercises = sqliteTable(
   "exercises",
@@ -193,5 +195,50 @@ export const profile = sqliteTable(
   (t) => [
     check("profile_single_row", sql`${t.id} = 1`),
     check("profile_bodyweight_positive", sql`${t.bodyweight} > 0`),
+  ],
+);
+
+// One row per set, whatever application it came from. The exercise stays as the source
+// writes it and is mapped to the catalog when read, so a new mapping needs no re-import.
+export const sets = sqliteTable(
+  "sets",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    source: text("source").notNull(),
+    // Local time of the session start, `YYYY-MM-DDTHH:MM`.
+    startedAt: text("started_at").notNull(),
+    exercise: text("exercise").notNull(),
+    setNumber: integer("set_number").notNull(),
+    // Order in the source file, which breaks ties when ranking.
+    position: integer("position").notNull(),
+    warmup: integer("warmup", { mode: "boolean" }).notNull(),
+    loadKg: real("load_kg"),
+    reps: integer("reps"),
+    // Repetitions in reserve.
+    rir: real("rir"),
+    durationSeconds: real("duration_seconds"),
+  },
+  (t) => [
+    // The same set seen again, in a later export, is the same row.
+    uniqueIndex("sets_identity").on(
+      t.source,
+      t.startedAt,
+      t.exercise,
+      t.setNumber,
+    ),
+    check("sets_source_named", sql`${t.source} <> ''`),
+    check(
+      "sets_started_at_valid",
+      sql`${t.startedAt} GLOB ${sql.raw(ISO_DATE_TIME)}`,
+    ),
+    check("sets_exercise_named", sql`${t.exercise} <> ''`),
+    check("sets_set_number_valid", sql`${t.setNumber} >= 0`),
+    check("sets_position_valid", sql`${t.position} >= 0`),
+    check("sets_reps_valid", sql`${t.reps} IS NULL OR ${t.reps} >= 0`),
+    check("sets_rir_valid", sql`${t.rir} IS NULL OR ${t.rir} >= 0`),
+    check(
+      "sets_duration_valid",
+      sql`${t.durationSeconds} IS NULL OR ${t.durationSeconds} >= 0`,
+    ),
   ],
 );
