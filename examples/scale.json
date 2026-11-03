@@ -1,0 +1,9 @@
+{
+  "basis": "percentile",
+  "ceiling": null,
+  "ranks": [
+    { "name": "Bronze", "share": 50 },
+    { "name": "Silver", "share": 35 },
+    { "name": "Gold", "share": 15 }
+  ]
+}

@@ -1,0 +1,254 @@
+import {
+  cpSync,
+  mkdtempSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { EXAMPLES_DIR as VALID_DIR } from "../test-support/paths.ts";
+import { readReferenceFiles } from "./files.ts";
+import { ReferenceDataError } from "./types.ts";
+
+const created: string[] = [];
+afterEach(() => {
+  for (const dir of created.splice(0)) rmSync(dir, { recursive: true });
+});
+
+/** Copies the valid fixture, then replaces (string) or deletes (null) files. */
+function variant(edits: Record<string, string | null>) {
+  const dir = mkdtempSync(join(tmpdir(), "liftrank-ref-"));
+  created.push(dir);
+  cpSync(VALID_DIR, dir, { recursive: true });
+  for (const [file, content] of Object.entries(edits)) {
+    if (content === null) unlinkSync(join(dir, file));
+    else writeFileSync(join(dir, file), content);
+  }
+  return dir;
+}
+
+function problemsOf(dir: string) {
+  try {
+    readReferenceFiles(dir);
+  } catch (error) {
+    if (error instanceof ReferenceDataError) return error.problems;
+    throw error;
+  }
+  throw new Error("expected the reference files to be rejected");
+}
+
+describe("readReferenceFiles", () => {
+  it("reads the valid example", () => {
+    const data = readReferenceFiles(VALID_DIR);
+
+    expect([...data.exercises.keys()]).toEqual([
+      "Bench press",
+      "Barbell curl",
+      "Push-up",
+      "Plank",
+      "Running",
+    ]);
+    // An empty measure means cardio, and an empty standard means none applies.
+    expect(data.exercises.get("Running")).toEqual({
+      name: "Running",
+      muscle: "Cardio",
+      standard: "",
+      measure: null,
+      mapping: "none",
+    });
+    expect(data.loadRules).toEqual([
+      {
+        exercise: "Barbell curl",
+        from: "2026-01-01",
+        until: "2026-03-31",
+        entry: { kind: "add_empty_weight", equipment: "EZ bar" },
+      },
+      {
+        exercise: "Barbell curl",
+        from: "2026-04-01",
+        until: null,
+        entry: { kind: "as_entered" },
+      },
+      {
+        exercise: "Bench press",
+        from: "2025-12-01",
+        until: "2025-12-31",
+        entry: { kind: "not_comparable", comment: "Machine not recorded" },
+      },
+    ]);
+    // A weight of 0 is a real value, not a missing one.
+    expect(data.emptyWeights.get("Training bar")).toBe(0);
+    expect(data.standards.get("bench-press")).toEqual([
+      { bodyweight: 60, thresholds: [30, 45, 65, 90, 115] },
+      { bodyweight: 80, thresholds: [40, 60, 85, 115, 145] },
+    ]);
+    expect(data.percentileAnchors).toEqual([0, 8, 25, 55, 85, 97]);
+    expect(data.scale.basis).toBe("percentile");
+    expect(data.bodyweight).toBe(70);
+  });
+
+  it("accepts a level scale", () => {
+    const data = readReferenceFiles(
+      variant({
+        "scale.json": JSON.stringify({
+          basis: "level",
+          levels: [{ divisions: ["I-1", "I-2"] }, { divisions: ["II-1"] }],
+          top: "Top",
+        }),
+      }),
+    );
+    expect(data.scale).toEqual({
+      basis: "level",
+      levels: [{ divisions: ["I-1", "I-2"] }, { divisions: ["II-1"] }],
+      top: "Top",
+    });
+  });
+
+  it("accepts an instance without standards", () => {
+    const data = readReferenceFiles(
+      variant({ "thresholds.csv": null, "percentile-anchors.json": null }),
+    );
+    expect(data.standards.size).toBe(0);
+    expect(data.percentileAnchors).toEqual([]);
+  });
+
+  it("strips a byte order mark and tolerates Windows line endings", () => {
+    const data = readReferenceFiles(
+      variant({
+        "empty-weights.csv": "﻿equipment,weight_kg\r\nEZ bar,8\r\n",
+      }),
+    );
+    expect(data.emptyWeights.get("EZ bar")).toBe(8);
+  });
+
+  it("rejects an empty cell where a number is expected, instead of reading 0", () => {
+    expect(
+      problemsOf(
+        variant({ "empty-weights.csv": "equipment,weight_kg\nEZ bar,\n" }),
+      ),
+    ).toEqual(["empty-weights.csv line 2: weight_kg: expected a number"]);
+  });
+
+  it("names the file and the line of each problem", () => {
+    const problems = problemsOf(
+      variant({
+        "exercises.csv":
+          "name,muscle,standard,measure,mapping\nBench press,Chest,bench-press,1rm,exact\nSquat,Legs,squat,max,exact\n",
+        "load-rules.csv":
+          "exercise,from,until,entry,equipment,comment\nBench press,2026-02-30,,as_entered,,\n",
+      }),
+    );
+    expect(problems).toHaveLength(2);
+    expect(problems[0]).toMatch(/^exercises\.csv line 3: measure:/);
+    expect(problems[1]).toMatch(/^load-rules\.csv line 2: from: /);
+  });
+
+  it("rejects missing, unknown and repeated columns", () => {
+    expect(
+      problemsOf(
+        variant({
+          "exercises.csv": "name,muscle,standard,measure,mapping,extra\n",
+        }),
+      ),
+    ).toEqual(["exercises.csv: unknown column(s) extra"]);
+    expect(
+      problemsOf(
+        variant({ "exercises.csv": "name,muscle,standard,measure\n" }),
+      ),
+    ).toEqual(["exercises.csv: missing column(s) mapping"]);
+  });
+
+  it("rejects load rule fields that do not match the entry kind", () => {
+    const header = "exercise,from,until,entry,equipment,comment\n";
+    const problems = problemsOf(
+      variant({
+        "load-rules.csv":
+          header +
+          "Barbell curl,2026-01-01,,add_empty_weight,,\n" +
+          "Barbell curl,2026-01-01,,as_entered,EZ bar,\n" +
+          "Barbell curl,2026-01-01,,as_entered,,note\n" +
+          "Barbell curl,2026-02-01,2026-01-01,as_entered,,\n",
+      }),
+    );
+    expect(problems).toEqual([
+      "load-rules.csv line 2: equipment: required for add_empty_weight",
+      "load-rules.csv line 3: equipment: only allowed for add_empty_weight",
+      "load-rules.csv line 4: comment: only allowed for not_comparable",
+      "load-rules.csv line 5: until: must not be before `from`",
+    ]);
+  });
+
+  it("rejects duplicates and rules for unknown exercises", () => {
+    const problems = problemsOf(
+      variant({
+        "exercises.csv":
+          "name,muscle,standard,measure,mapping\nPlank,Abs,plank,time,exact\nPlank,Abs,plank,time,exact\n",
+        "empty-weights.csv": "equipment,weight_kg\nEZ bar,8\nEZ bar,9\n",
+        "load-rules.csv":
+          "exercise,from,until,entry,equipment,comment\nSquat,2026-01-01,,as_entered,,\n",
+      }),
+    );
+    expect(problems).toEqual([
+      'exercises.csv: exercise "Plank" appears twice',
+      'empty-weights.csv: equipment "EZ bar" appears twice',
+      'load-rules.csv: exercise "Squat" is not in exercises.csv',
+    ]);
+  });
+
+  it("checks the standards against each other and against the anchors", () => {
+    expect(
+      problemsOf(variant({ "percentile-anchors.json": "[0, 8, 25, 55]" })),
+    ).toEqual([
+      "percentile-anchors.json: has 4 values, expected 6 (one more than the 5 levels of thresholds.csv)",
+    ]);
+    expect(problemsOf(variant({ "percentile-anchors.json": null }))).toEqual([
+      "percentile-anchors.json: required together with thresholds.csv",
+    ]);
+    expect(problemsOf(variant({ "thresholds.csv": null }))).toEqual([
+      "thresholds.csv: required together with percentile-anchors.json",
+    ]);
+    expect(
+      problemsOf(
+        variant({
+          "thresholds.csv":
+            "standard,bodyweight,level_1,level_2\nplank,60,20,40\nplank,60,21,41\nsquat,80,50,70\n",
+          "percentile-anchors.json": "[0, 10, 50]",
+        }),
+      ),
+    ).toEqual([
+      'thresholds.csv line 3: standard "plank" already has body weight 60',
+      'thresholds.csv: standard "plank" needs at least two body weights',
+      'thresholds.csv: standard "squat" needs at least two body weights',
+    ]);
+  });
+
+  it("rejects standards with a level column missing from the sequence", () => {
+    expect(
+      problemsOf(
+        variant({
+          "thresholds.csv":
+            "standard,bodyweight,level_1,level_3\nplank,60,20,40\nplank,80,20,40\n",
+        }),
+      ),
+    ).toEqual([
+      "thresholds.csv: missing column(s) level_2",
+      "thresholds.csv: unknown column(s) level_3",
+    ]);
+  });
+
+  it("reports a missing file and invalid JSON", () => {
+    expect(problemsOf(variant({ "exercises.csv": null }))).toEqual([
+      "exercises.csv: file not found",
+    ]);
+    expect(problemsOf(variant({ "profile.json": "{" }))).toEqual([
+      "profile.json: not valid JSON",
+    ]);
+    expect(
+      problemsOf(variant({ "profile.json": '{ "bodyweight": 0 }' })),
+    ).toEqual([
+      "profile.json: bodyweight: Too small: expected number to be >0",
+    ]);
+  });
+});

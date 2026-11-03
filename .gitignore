@@ -16,3 +16,6 @@ node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+
+# Instance data: a copy of examples/ holding real values, never committed
+data/
