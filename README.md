@@ -12,9 +12,13 @@ Early development. The repository holds the project tooling, the ranking method 
 
 - **Reference data**: exercises, thresholds, rank scale, equipment, dated load rules and body weight.
 - **Hevy import**: CSV import with deduplication. An unknown exercise is flagged for manual mapping.
-- **Session entry**: sets logged directly on the site, optimized for phones.
 - **Ranking**: the calculation described in [docs/methods.md](docs/methods.md).
 - **Views**: ranks over time, latest records, exercise details and a rank calculator.
+
+## After the first version
+
+- **Session entry**: sets logged directly on the site, optimized for phones.
+- **Other sources**: importers for other training apps, then a file that describes the columns of any CSV format.
 
 ## Development
 

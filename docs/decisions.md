@@ -25,3 +25,5 @@
 **2026-11-03 — Reference files.** Flat tables are CSV and nested values are JSON, as described in [data-formats.md](data-formats.md). Zod validates every cell, csv-parse reads the CSV, and an empty cell is never read as 0. A reload replaces the reference data in one transaction. Sets are stored by the Hevy import, which defines their columns.
 
 **2026-11-03 — Standards come from each instance.** Strength Level does not offer a licence for personal projects, so the repository ships no thresholds and no level percentiles. The loader accepts them as files supplied by whoever hosts the instance, and an instance without them ranks nothing. A freely reusable source of standards remains to be found.
+
+**2026-11-03 — Import sources.** Each source application gets its own importer, and Hevy is the only one in the first version. The database and the ranking module stay independent of any source format. Other importers follow one at a time, then a file describing the columns of a CSV format so that no code is needed. When a re-import finds a set already stored with different values, the newest one replaces it and the import reports how many sets changed.
