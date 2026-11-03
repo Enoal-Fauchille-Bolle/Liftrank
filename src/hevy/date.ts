@@ -29,3 +29,22 @@ export function parseHevyDate(text: string): IsoDate {
   }
   return isoDate(Number(match[3]), month, Number(match[1]));
 }
+
+const FRENCH_DATETIME =
+  /^(\d+) ([\p{L}\p{N}_]+)\.? (\d{4}), (\d{1,2}):(\d{2})$/u;
+
+const twoDigits = (n: number) => String(n).padStart(2, "0");
+
+/** Date and time of a French Hevy export timestamp, written `YYYY-MM-DDTHH:MM`. */
+export function parseHevyDateTime(text: string): string {
+  const match = FRENCH_DATETIME.exec(text.trim());
+  const month =
+    match?.[2] === undefined ? undefined : FRENCH_MONTHS.get(match[2]);
+  const hour = Number(match?.[4]);
+  const minute = Number(match?.[5]);
+  if (match === null || month === undefined || hour > 23 || minute > 59) {
+    throw new RangeError(`Unrecognized Hevy date and time: ${text}`);
+  }
+  const date = isoDate(Number(match[3]), month, Number(match[1]));
+  return `${date}T${twoDigits(hour)}:${twoDigits(minute)}`;
+}

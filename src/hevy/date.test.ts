@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseHevyDate } from "./date.ts";
+import { parseHevyDate, parseHevyDateTime } from "./date.ts";
 
 describe("parseHevyDate", () => {
   test.each([
@@ -29,4 +29,31 @@ describe("parseHevyDate", () => {
       expect(() => parseHevyDate(text)).toThrow(RangeError);
     },
   );
+});
+
+describe("parseHevyDateTime", () => {
+  test.each([
+    ["1 nov. 2026, 11:26", "2026-11-01T11:26"],
+    ["3 janv. 2026, 08:00", "2026-01-03T08:00"],
+    ["14 févr. 2026, 7:05", "2026-02-14T07:05"],
+    ["25 déc. 2026, 23:59", "2026-12-25T23:59"],
+    ["1 mars 2026, 00:00", "2026-03-01T00:00"],
+  ])("%s", (text, expected) => {
+    expect(parseHevyDateTime(text)).toBe(expected);
+  });
+
+  test("ignores surrounding spaces", () => {
+    expect(parseHevyDateTime("  7 oct. 2026, 10:00 ")).toBe("2026-10-07T10:00");
+  });
+
+  test.each([
+    "7 oct. 2026",
+    "7 octo. 2026, 10:00",
+    "31 févr. 2026, 10:00",
+    "7 oct. 2026, 24:00",
+    "7 oct. 2026, 10:60",
+    "2026-10-07T10:00",
+  ])("rejects %s", (text) => {
+    expect(() => parseHevyDateTime(text)).toThrow(RangeError);
+  });
 });
