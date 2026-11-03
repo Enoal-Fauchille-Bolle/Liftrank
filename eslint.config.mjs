@@ -7,7 +7,7 @@ export default defineConfig([
   globalIgnores(["coverage/", "dist/", "private/"]),
   js.configs.recommended,
   {
-    files: ["**/*.ts"],
+    files: ["**/*.ts", "**/*.tsx"],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: {
