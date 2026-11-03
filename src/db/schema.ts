@@ -43,6 +43,19 @@ export const exercises = sqliteTable(
   ],
 );
 
+// What each source application calls an exercise. A name without a row stays unmapped.
+export const exerciseNames = sqliteTable(
+  "exercise_names",
+  {
+    source: text("source").notNull(),
+    name: text("name").notNull(),
+    exercise: text("exercise")
+      .notNull()
+      .references(() => exercises.name),
+  },
+  (t) => [primaryKey({ columns: [t.source, t.name] })],
+);
+
 // Rules are applied in `id` order: the first one covering a date wins.
 export const loadRules = sqliteTable(
   "load_rules",

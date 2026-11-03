@@ -24,6 +24,7 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
     // Children first, because of the foreign keys.
     tx.delete(t.standardThresholds).run();
     tx.delete(t.standards).run();
+    tx.delete(t.exerciseNames).run();
     tx.delete(t.loadRules).run();
     tx.delete(t.exercises).run();
     tx.delete(t.emptyWeights).run();
@@ -35,6 +36,9 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
 
     for (const rows of chunks([...data.exercises.values()])) {
       tx.insert(t.exercises).values(rows).run();
+    }
+    for (const rows of chunks([...data.exerciseNames])) {
+      tx.insert(t.exerciseNames).values(rows).run();
     }
     for (const rows of chunks(
       data.loadRules.map((r) => ({
@@ -121,6 +125,8 @@ export function loadReferenceData(db: Db): ReferenceData {
       .all()
       .map((e) => [e.name, e]),
   );
+
+  const exerciseNames = db.select().from(t.exerciseNames).orderBy(rowid).all();
 
   const loadRules = db
     .select()
@@ -213,6 +219,7 @@ export function loadReferenceData(db: Db): ReferenceData {
 
   return {
     exercises,
+    exerciseNames,
     loadRules,
     emptyWeights,
     standards,

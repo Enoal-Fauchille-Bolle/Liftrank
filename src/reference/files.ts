@@ -8,6 +8,8 @@ import {
   emptyWeightColumns,
   emptyWeightRow,
   exerciseColumns,
+  exerciseNameColumns,
+  exerciseNameRow,
   exerciseRow,
   loadRuleColumns,
   loadRuleRow,
@@ -19,6 +21,7 @@ import { ReferenceDataError, type ReferenceData } from "./types.ts";
 
 export const FILES = {
   exercises: "exercises.csv",
+  exerciseNames: "exercise-names.csv",
   loadRules: "load-rules.csv",
   emptyWeights: "empty-weights.csv",
   standards: "thresholds.csv",
@@ -217,6 +220,16 @@ export function readReferenceFiles(dir: string): ReferenceData {
     emptyWeightRow,
     problems,
   );
+  // Optional: without it every name a source uses is reported as unmapped.
+  const exerciseNames = fileExists(dir, FILES.exerciseNames)
+    ? readRows(
+        dir,
+        FILES.exerciseNames,
+        exerciseNameColumns,
+        exerciseNameRow,
+        problems,
+      )
+    : [];
   const scale = readJson(dir, FILES.scale, rankScaleFile, problems);
   const profile = readJson(dir, FILES.profile, profileFile, problems);
 
@@ -254,11 +267,27 @@ export function readReferenceFiles(dir: string): ReferenceData {
     }
   }
 
+  const sourceNames = exerciseNames.map((n) => `${n.source}\u0000${n.name}`);
+  for (const key of findDuplicates(sourceNames)) {
+    const [source, name] = key.split("\u0000");
+    problems.push(
+      `${FILES.exerciseNames}: name "${name ?? ""}" of source "${source ?? ""}" appears twice`,
+    );
+  }
+  for (const { exercise } of exerciseNames) {
+    if (exercisesRead && !known.has(exercise)) {
+      problems.push(
+        `${FILES.exerciseNames}: exercise "${exercise}" is not in ${FILES.exercises}`,
+      );
+    }
+  }
+
   if (problems.length > 0 || !scale || !profile) {
     throw new ReferenceDataError(problems);
   }
   return {
     exercises: new Map(exercises.map((e) => [e.name, e])),
+    exerciseNames,
     loadRules,
     emptyWeights: new Map(weights.map((w) => [w.equipment, w.weight_kg])),
     standards: standardsFile?.standards ?? new Map(),

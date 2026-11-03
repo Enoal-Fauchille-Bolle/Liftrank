@@ -8,6 +8,13 @@
       "when": 1793711988778,
       "tag": "0000_initial-schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1793742656674,
+      "tag": "0001_exercise-names",
+      "breakpoints": true
     }
   ]
 }

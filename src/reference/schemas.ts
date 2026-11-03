@@ -68,6 +68,14 @@ export const loadRuleRow = z
     return { exercise: row.exercise, from: row.from, until: row.until, entry };
   });
 
+export const exerciseNameColumns = ["source", "name", "exercise"] as const;
+
+export const exerciseNameRow = z.strictObject({
+  source: nonEmpty,
+  name: nonEmpty,
+  exercise: nonEmpty,
+});
+
 export const emptyWeightColumns = ["equipment", "weight_kg"] as const;
 
 export const emptyWeightRow = z.strictObject({

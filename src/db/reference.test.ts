@@ -85,6 +85,7 @@ describe("reference data in the database", () => {
     const smaller: ReferenceData = {
       ...data,
       exercises: new Map([...data.exercises].filter(([n]) => n === "Plank")),
+      exerciseNames: data.exerciseNames.filter((n) => n.exercise === "Plank"),
       loadRules: [],
       standards: new Map([...data.standards].filter(([k]) => k === "plank")),
     };
@@ -129,6 +130,19 @@ function refusal(run: () => void): string {
 }
 
 describe("database constraints", () => {
+  it("refuses a name for an exercise that does not exist", () => {
+    const db = memoryDb();
+    const data = readReferenceFiles(VALID_DIR);
+    expect(
+      refusal(() => {
+        saveReferenceData(db, {
+          ...data,
+          exerciseNames: [{ source: "hevy", name: "Squat", exercise: "Squat" }],
+        });
+      }),
+    ).toMatch(/FOREIGN KEY/);
+  });
+
   it("refuses a measure outside the list", () => {
     const db = memoryDb();
     expect(

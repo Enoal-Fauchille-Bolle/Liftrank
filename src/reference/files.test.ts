@@ -58,6 +58,11 @@ describe("readReferenceFiles", () => {
       measure: null,
       mapping: "none",
     });
+    expect(data.exerciseNames).toContainEqual({
+      source: "hevy",
+      name: "Bench Press (Barbell)",
+      exercise: "Bench press",
+    });
     expect(data.loadRules).toEqual([
       {
         exercise: "Barbell curl",
@@ -112,6 +117,40 @@ describe("readReferenceFiles", () => {
     );
     expect(data.standards.size).toBe(0);
     expect(data.percentileAnchors).toEqual([]);
+  });
+
+  it("accepts an instance without exercise names", () => {
+    const data = readReferenceFiles(variant({ "exercise-names.csv": null }));
+    expect(data.exerciseNames).toEqual([]);
+  });
+
+  it("allows one name for two sources and rejects it twice for one", () => {
+    const header = "source,name,exercise\n";
+    const data = readReferenceFiles(
+      variant({
+        "exercise-names.csv": `${header}hevy,Squat,Plank\nother,Squat,Plank\n`,
+      }),
+    );
+    expect(data.exerciseNames).toHaveLength(2);
+    expect(
+      problemsOf(
+        variant({
+          "exercise-names.csv": `${header}hevy,Squat,Plank\nhevy,Squat,Plank\n`,
+        }),
+      ),
+    ).toEqual([
+      'exercise-names.csv: name "Squat" of source "hevy" appears twice',
+    ]);
+  });
+
+  it("rejects a name for an exercise missing from the catalog", () => {
+    expect(
+      problemsOf(
+        variant({
+          "exercise-names.csv": "source,name,exercise\nhevy,Squat,Squat\n",
+        }),
+      ),
+    ).toEqual(['exercise-names.csv: exercise "Squat" is not in exercises.csv']);
   });
 
   it("strips a byte order mark and tolerates Windows line endings", () => {
@@ -194,6 +233,9 @@ describe("readReferenceFiles", () => {
       'exercises.csv: exercise "Plank" appears twice',
       'empty-weights.csv: equipment "EZ bar" appears twice',
       'load-rules.csv: exercise "Squat" is not in exercises.csv',
+      'exercise-names.csv: exercise "Bench press" is not in exercises.csv',
+      'exercise-names.csv: exercise "Push-up" is not in exercises.csv',
+      'exercise-names.csv: exercise "Barbell curl" is not in exercises.csv',
     ]);
   });
 
