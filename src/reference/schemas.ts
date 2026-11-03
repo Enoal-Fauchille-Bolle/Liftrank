@@ -1,17 +1,9 @@
 import { z } from "zod";
 import type { Exercise, LoadRule, RankScale } from "../ranking/index.ts";
+import { emptyAsNull, nonEmpty, notNegative } from "../csv/cells.ts";
 import { LOAD_ENTRY_KINDS, MAPPINGS, MEASURES } from "./enums.ts";
 
-// Cells arrive as trimmed strings. `z.coerce.number()` is avoided on purpose: it turns
-// an empty cell into 0, and "empty" and "0" mean different things in the data.
-const isNumber = (s: string) => s !== "" && Number.isFinite(Number(s));
-export const nonEmpty = z.string().min(1, "must not be empty");
-const num = z.string().refine(isNumber, "expected a number").transform(Number);
-export const positive = num.refine((n) => n > 0, "must be greater than 0");
-export const notNegative = num.refine((n) => n >= 0, "must not be negative");
 const isoDate = z.iso.date("expected a date written YYYY-MM-DD");
-const emptyAsNull = <T extends z.ZodType>(schema: T) =>
-  z.union([z.literal("").transform(() => null), schema]);
 
 export const exerciseColumns = [
   "name",

@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parse } from "csv-parse/sync";
 import { z } from "zod";
+import { nonEmpty, notNegative, positive } from "../csv/cells.ts";
+import { readCsv, where } from "../csv/read.ts";
 import type { Exercise, StandardRow } from "../ranking/index.ts";
 import {
   emptyWeightColumns,
@@ -10,10 +11,7 @@ import {
   exerciseRow,
   loadRuleColumns,
   loadRuleRow,
-  nonEmpty,
-  notNegative,
   percentileAnchorsFile,
-  positive,
   profileFile,
   rankScaleFile,
 } from "./schemas.ts";
@@ -31,17 +29,6 @@ export const FILES = {
 
 const LEVEL_COLUMN = /^level_(\d+)$/;
 
-interface CsvTable {
-  readonly header: readonly string[];
-  readonly rows: readonly {
-    readonly line: number;
-    readonly cells: Record<string, string>;
-  }[];
-}
-
-const where = (issue: z.core.$ZodIssue) =>
-  issue.path.length > 0 ? `${issue.path.map(String).join(".")}: ` : "";
-
 function readText(dir: string, file: string, problems: string[]) {
   try {
     return readFileSync(join(dir, file), "utf8");
@@ -49,37 +36,6 @@ function readText(dir: string, file: string, problems: string[]) {
     const missing =
       error instanceof Error && "code" in error && error.code === "ENOENT";
     problems.push(`${file}: ${missing ? "file not found" : "cannot be read"}`);
-    return undefined;
-  }
-}
-
-function readCsv(file: string, text: string, problems: string[]) {
-  let header: string[] = [];
-  try {
-    const parsed = parse<Record<string, string>>(text, {
-      columns: (first: string[]) => {
-        header = first;
-        return first;
-      },
-      bom: true,
-      trim: true,
-      skip_empty_lines: true,
-      info: true,
-    }) as unknown as {
-      info: { lines: number };
-      record: Record<string, string>;
-    }[];
-    return {
-      header,
-      rows: parsed.map(({ info, record }) => ({
-        line: info.lines,
-        cells: record,
-      })),
-    } satisfies CsvTable;
-  } catch (error) {
-    problems.push(
-      `${file}: ${error instanceof Error ? error.message : "cannot be parsed"}`,
-    );
     return undefined;
   }
 }
