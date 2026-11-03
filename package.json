@@ -9,6 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "rank": "node src/cli/main.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
