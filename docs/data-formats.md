@@ -2,6 +2,25 @@
 
 The ranking module in `src/ranking/` reads no file. It receives the data below as values (`RankingData` in `src/ranking/types.ts`) and returns ranks. Dates are ISO calendar dates (`YYYY-MM-DD`), loads are in kilograms and durations in seconds.
 
+## Reference files
+
+An instance describes its reference data in one directory. The loader in `src/reference/` reads it, checks it and stores it in the database in a single transaction. A new load replaces the previous reference data. The `examples/` directory holds an invented set to copy. The copy, usually named `data/`, is ignored by git, so real values such as body weight stay out of commits.
+
+| File                      | Format | Content                                                                  |
+| ------------------------- | ------ | ------------------------------------------------------------------------ |
+| `exercises.csv`           | CSV    | Columns `name`, `muscle`, `standard`, `measure`, `mapping`.              |
+| `load-rules.csv`          | CSV    | Columns `exercise`, `from`, `until`, `entry`, `equipment`, `comment`.    |
+| `empty-weights.csv`       | CSV    | Columns `equipment`, `weight_kg`.                                        |
+| `thresholds.csv`          | CSV    | Columns `standard`, `bodyweight`, then `level_1` to `level_n`. Optional. |
+| `percentile-anchors.json` | JSON   | List of `n + 1` percentiles, from 0 to 100. Optional.                    |
+| `scale.json`              | JSON   | Rank scale, see [Rank scale](#rank-scale).                               |
+| `profile.json`            | JSON   | `{ "bodyweight": 70 }`, in kilograms.                                    |
+
+- **Cells**: an empty cell means a missing value, and `0` is a value. `until` empty means open-ended, `measure` empty means cardio, `standard` empty means no standard applies.
+- **Columns**: the header must list exactly the columns above, in any order. An unknown, missing or repeated column is an error.
+- **Standards**: `level_1` is the lowest level. The number of levels `n` comes from the header and is the same for the whole file. Each standard needs at least two body weights. The two optional files come together, because the anchors depend on the number of levels. Without them, no exercise is ranked.
+- **Errors**: every problem is reported with its file and line, and nothing is stored while one remains.
+
 ## Exercises
 
 One entry per exercise, keyed by its name.
