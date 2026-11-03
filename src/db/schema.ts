@@ -1,0 +1,184 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+} from "drizzle-orm/sqlite-core";
+import {
+  LOAD_ENTRY_KINDS,
+  MAPPINGS,
+  MEASURES,
+  SCALE_BASES,
+} from "../reference/enums.ts";
+
+const quoted = (values: readonly string[]) =>
+  sql.raw(values.map((v) => `'${v}'`).join(", "));
+
+const ISO_DATE = "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
+
+export const exercises = sqliteTable(
+  "exercises",
+  {
+    name: text("name").primaryKey(),
+    muscle: text("muscle").notNull(),
+    // Key into `standards`; empty when none applies. Not a foreign key: an instance
+    // may ship exercises without any standards file.
+    standard: text("standard").notNull(),
+    // NULL for cardio, which is tracked but never ranked.
+    measure: text("measure", { enum: MEASURES }),
+    mapping: text("mapping", { enum: MAPPINGS }).notNull(),
+  },
+  (t) => [
+    check(
+      "exercises_measure_valid",
+      sql`${t.measure} IS NULL OR ${t.measure} IN (${quoted(MEASURES)})`,
+    ),
+    check(
+      "exercises_mapping_valid",
+      sql`${t.mapping} IN (${quoted(MAPPINGS)})`,
+    ),
+  ],
+);
+
+// Rules are applied in `id` order: the first one covering a date wins.
+export const loadRules = sqliteTable(
+  "load_rules",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    exercise: text("exercise")
+      .notNull()
+      .references(() => exercises.name),
+    fromDate: text("from_date").notNull(),
+    // NULL while the rule is still in force.
+    untilDate: text("until_date"),
+    kind: text("kind", { enum: LOAD_ENTRY_KINDS }).notNull(),
+    equipment: text("equipment"),
+    comment: text("comment"),
+  },
+  (t) => [
+    check(
+      "load_rules_kind_valid",
+      sql`${t.kind} IN (${quoted(LOAD_ENTRY_KINDS)})`,
+    ),
+    check(
+      "load_rules_from_is_date",
+      sql`${t.fromDate} GLOB ${sql.raw(ISO_DATE)}`,
+    ),
+    check(
+      "load_rules_until_is_date",
+      sql`${t.untilDate} IS NULL OR (${t.untilDate} GLOB ${sql.raw(ISO_DATE)} AND ${t.untilDate} >= ${t.fromDate})`,
+    ),
+    check(
+      "load_rules_equipment_matches_kind",
+      sql`(${t.kind} = 'add_empty_weight') = (${t.equipment} IS NOT NULL)`,
+    ),
+    check(
+      "load_rules_comment_matches_kind",
+      sql`${t.kind} = 'not_comparable' OR ${t.comment} IS NULL`,
+    ),
+  ],
+);
+
+// An equipment without a row has an unknown empty weight.
+export const emptyWeights = sqliteTable(
+  "empty_weights",
+  {
+    equipment: text("equipment").primaryKey(),
+    weightKg: real("weight_kg").notNull(),
+  },
+  (t) => [check("empty_weights_not_negative", sql`${t.weightKg} >= 0`)],
+);
+
+export const standards = sqliteTable("standards", {
+  key: text("key").primaryKey(),
+});
+
+// One row per threshold; `level` counts from 1, lowest level first.
+export const standardThresholds = sqliteTable(
+  "standard_thresholds",
+  {
+    standard: text("standard")
+      .notNull()
+      .references(() => standards.key, { onDelete: "cascade" }),
+    bodyweight: real("bodyweight").notNull(),
+    level: integer("level").notNull(),
+    value: real("value").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.standard, t.bodyweight, t.level] }),
+    check("standard_thresholds_bodyweight_positive", sql`${t.bodyweight} > 0`),
+    check("standard_thresholds_level_positive", sql`${t.level} >= 1`),
+  ],
+);
+
+// Percentile at zero (`position` 0) and at each threshold (`position` 1 and up).
+export const percentileAnchors = sqliteTable(
+  "percentile_anchors",
+  {
+    position: integer("position").primaryKey(),
+    percentile: real("percentile").notNull(),
+  },
+  (t) => [check("percentile_anchors_position", sql`${t.position} >= 0`)],
+);
+
+// Single row: the rank scale in force.
+export const rankScale = sqliteTable(
+  "rank_scale",
+  {
+    id: integer("id").primaryKey(),
+    basis: text("basis", { enum: SCALE_BASES }).notNull(),
+    // Percentile scales only.
+    ceiling: real("ceiling"),
+    // Level scales only: the rank reached at the last threshold.
+    top: text("top"),
+  },
+  (t) => [
+    check("rank_scale_single_row", sql`${t.id} = 1`),
+    check(
+      "rank_scale_basis_valid",
+      sql`${t.basis} IN (${quoted(SCALE_BASES)})`,
+    ),
+    check(
+      "rank_scale_fields_match_basis",
+      sql`(${t.basis} = 'percentile' AND ${t.top} IS NULL) OR (${t.basis} = 'level' AND ${t.top} IS NOT NULL AND ${t.ceiling} IS NULL)`,
+    ),
+  ],
+);
+
+// Percentile scales: ranks from lowest to highest, each with its share of the population.
+export const scaleRanks = sqliteTable(
+  "scale_ranks",
+  {
+    position: integer("position").primaryKey(),
+    name: text("name").notNull(),
+    share: real("share").notNull(),
+  },
+  (t) => [check("scale_ranks_share_positive", sql`${t.share} > 0`)],
+);
+
+// Level scales: the divisions of each level, from below the first threshold upwards.
+export const scaleDivisions = sqliteTable(
+  "scale_divisions",
+  {
+    level: integer("level").notNull(),
+    position: integer("position").notNull(),
+    name: text("name").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.level, t.position] })],
+);
+
+// Single row: body weight applied to the whole history.
+export const profile = sqliteTable(
+  "profile",
+  {
+    id: integer("id").primaryKey(),
+    bodyweight: real("bodyweight").notNull(),
+  },
+  (t) => [
+    check("profile_single_row", sql`${t.id} = 1`),
+    check("profile_bodyweight_positive", sql`${t.bodyweight} > 0`),
+  ],
+);
