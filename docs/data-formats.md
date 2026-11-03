@@ -9,6 +9,7 @@ An instance describes its reference data in one directory. The loader in `src/re
 | File                      | Format | Content                                                                  |
 | ------------------------- | ------ | ------------------------------------------------------------------------ |
 | `exercises.csv`           | CSV    | Columns `name`, `muscle`, `standard`, `measure`, `mapping`.              |
+| `exercise-names.csv`      | CSV    | Columns `source`, `name`, `exercise`. Optional.                          |
 | `load-rules.csv`          | CSV    | Columns `exercise`, `from`, `until`, `entry`, `equipment`, `comment`.    |
 | `empty-weights.csv`       | CSV    | Columns `equipment`, `weight_kg`.                                        |
 | `thresholds.csv`          | CSV    | Columns `standard`, `bodyweight`, then `level_1` to `level_n`. Optional. |
@@ -19,6 +20,7 @@ An instance describes its reference data in one directory. The loader in `src/re
 - **Cells**: an empty cell means a missing value, and `0` is a value. `until` empty means open-ended, `measure` empty means cardio, `standard` empty means no standard applies.
 - **Columns**: the header must list exactly the columns above, in any order. An unknown, missing or repeated column is an error.
 - **Standards**: `level_1` is the lowest level. The number of levels `n` comes from the header and is the same for the whole file. Each standard needs at least two body weights. The two optional files come together, because the anchors depend on the number of levels. Without them, no exercise is ranked.
+- **Exercise names**: one row per name a source application uses, with the catalog exercise it stands for. The same name may appear for two sources, but not twice for one. Without the file, every name is reported as unmapped.
 - **Errors**: every problem is reported with its file and line, and nothing is stored while one remains.
 
 ## Exercises
@@ -50,6 +52,39 @@ Sets are listed in recording order, because a tie keeps the first set.
 | `warmup`   | Warm-up sets are ignored for ranking. |
 
 A repetition count or a duration of 0 counts as missing. A load of 0 counts as entered.
+
+## Stored sets
+
+Every importer hands over sets in one shape, whatever the source application, and the database stores them as they come.
+
+| Field                             | Meaning                                                          |
+| --------------------------------- | ---------------------------------------------------------------- |
+| `source`                          | Source application, such as `hevy`.                              |
+| `startedAt`                       | Start of the session in local time, written `YYYY-MM-DDTHH:MM`.  |
+| `exercise`                        | Exercise name exactly as the source writes it.                   |
+| `setNumber`                       | Number of the set within its exercise, as the source numbers it. |
+| `position`                        | Order in the source file, which breaks ties when ranking.        |
+| `warmup`                          | Warm-up sets are ignored for ranking.                            |
+| `load`, `reps`, `rir`, `duration` | As in the table above, `null` when not entered.                  |
+
+- **Identity**: a set is identified by its source, session start, exercise and set number. An export that overlaps an earlier one adds only the sets it brings. When a stored set comes back with other values, the newest import replaces it.
+- **Report**: an import returns how many sets were added, updated and unchanged, and the names that no row of `exercise-names.csv` maps and the catalog does not contain.
+- **Mapping**: names are mapped to the catalog when the sets are read, so editing `exercise-names.csv` applies to sets already imported. A name without a mapping passes through unchanged, and the ranking lists it among the unknown exercises.
+
+## Hevy export
+
+The importer reads the French CSV export, where dates look like `1 nov. 2026, 11:26`. It requires the columns below and ignores the others, such as the title, the notes, the distance and the superset.
+
+| Column                                  | Stored as                                                                     |
+| --------------------------------------- | ----------------------------------------------------------------------------- |
+| `start_time`                            | Session start.                                                                |
+| `exercise_title`                        | Exercise name.                                                                |
+| `set_index`                             | Set number, counted from 0.                                                   |
+| `set_type`                              | `warmup` marks a warm-up. `normal`, `failure` and `dropset` are working sets. |
+| `weight_kg`, `reps`, `duration_seconds` | Load, repetitions and duration. An empty cell is missing, and `0` is a value. |
+| `rpe`                                   | Repetitions in reserve, equal to `10 − RPE`, as in [methods.md](methods.md).  |
+
+Hevy does not document the values of `set_type` in its CSV export. The four above come from the vocabulary of its API, and any other value is reported as an error instead of guessed. Every problem is reported with its file and line, and nothing is stored while one remains.
 
 ## Load rules
 
