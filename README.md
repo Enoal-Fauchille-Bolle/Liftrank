@@ -31,6 +31,18 @@ pnpm check
 
 `pnpm install` also installs the Git hooks, which format and lint staged files and validate commit messages.
 
+## Command line
+
+Until the site exists, `pnpm rank` loads data into a SQLite file and prints the current ranking. The example files in `examples/` are enough to try it.
+
+```sh
+pnpm rank reference examples                  # load the reference files
+pnpm rank import examples/hevy-workouts.csv   # import a Hevy export
+pnpm rank show                                # print the current ranking
+```
+
+`--db <file>` chooses the SQLite file, `liftrank.db` by default.
+
 ## Documentation
 
 - [Ranking method](docs/methods.md)
