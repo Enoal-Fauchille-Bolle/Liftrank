@@ -20,6 +20,7 @@ const quoted = (values: readonly string[]) =>
 
 const ISO_DATE = "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
 const ISO_DATE_TIME = `'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]'`;
+const ISO_DATE_TIME_UTC = `'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'`;
 
 export const exercises = sqliteTable(
   "exercises",
@@ -239,6 +240,51 @@ export const sets = sqliteTable(
     check(
       "sets_duration_valid",
       sql`${t.durationSeconds} IS NULL OR ${t.durationSeconds} >= 0`,
+    ),
+  ],
+);
+
+// Single row: the only account of the instance.
+export const user = sqliteTable(
+  "user",
+  {
+    id: integer("id").primaryKey(),
+    username: text("username").notNull(),
+    // Self-describing `scrypt` string: parameters and salt are stored with the hash.
+    passwordHash: text("password_hash").notNull(),
+    // Local time, `YYYY-MM-DDTHH:MM`.
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    check("user_single_row", sql`${t.id} = 1`),
+    check("user_username_named", sql`${t.username} <> ''`),
+    check("user_password_hash_set", sql`${t.passwordHash} <> ''`),
+    check(
+      "user_created_at_valid",
+      sql`${t.createdAt} GLOB ${sql.raw(ISO_DATE_TIME)}`,
+    ),
+  ],
+);
+
+// Server-side login sessions. There is one user, so no user reference. The id is the
+// SHA-256 of the cookie value, so a leaked database holds no usable session.
+export const session = sqliteTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    // UTC, `YYYY-MM-DDTHH:MM:SSZ`.
+    createdAt: text("created_at").notNull(),
+    expiresAt: text("expires_at").notNull(),
+  },
+  (t) => [
+    check("session_id_set", sql`${t.id} <> ''`),
+    check(
+      "session_created_at_valid",
+      sql`${t.createdAt} GLOB ${sql.raw(ISO_DATE_TIME_UTC)}`,
+    ),
+    check(
+      "session_expires_at_valid",
+      sql`${t.expiresAt} GLOB ${sql.raw(ISO_DATE_TIME_UTC)}`,
     ),
   ],
 );
