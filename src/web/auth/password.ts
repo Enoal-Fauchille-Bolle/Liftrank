@@ -13,6 +13,10 @@ export interface ScryptParams {
 // Minimum suggested by OWASP for scrypt (N=2^17, r=8, p=1), about 128 MiB per attempt.
 export const DEFAULT_PARAMS: ScryptParams = { N: 2 ** 17, r: 8, p: 1 };
 
+/** NIST SP 800-63B-4: 15 characters when the password is the only login factor. */
+export const PASSWORD_MIN_LENGTH = 15;
+export const PASSWORD_MAX_LENGTH = 128;
+
 const SALT_BYTES = 16;
 const KEY_BYTES = 64;
 const FORMAT = "scrypt";

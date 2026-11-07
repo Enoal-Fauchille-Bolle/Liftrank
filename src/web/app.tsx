@@ -1,0 +1,242 @@
+import { getConnInfo } from "@hono/node-server/conninfo";
+import { Hono, type Context } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { csrf } from "hono/csrf";
+import { HTTPException } from "hono/http-exception";
+import type { Db } from "../db/client.ts";
+import { user } from "../db/schema.ts";
+import {
+  hashPassword,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  verifyPassword,
+  type ScryptParams,
+} from "./auth/password.ts";
+import {
+  createSession,
+  deleteExpiredSessions,
+  deleteSession,
+  isSessionValid,
+  SESSION_LIFETIME_DAYS,
+} from "./auth/sessions.ts";
+import type { SetupCode } from "./auth/setup-code.ts";
+import type { LoginThrottle } from "./auth/throttle.ts";
+import { HomePage } from "./pages/home.tsx";
+import { LoginPage } from "./pages/login.tsx";
+import { MessagePage } from "./pages/message.tsx";
+import { SetupPage } from "./pages/setup.tsx";
+import { strings } from "./strings.ts";
+import { STYLE } from "./style.ts";
+
+export const SESSION_COOKIE = "liftrank_session";
+
+export interface AppDeps {
+  readonly db: Db;
+  readonly setupCode: SetupCode;
+  readonly throttle: LoginThrottle;
+  /** Receives one line per security event, for the logs and Fail2Ban. */
+  readonly log?: (line: string) => void;
+  readonly now?: () => Date;
+  /** Tests use cheap settings; the default is the real cost. */
+  readonly passwordParams?: ScryptParams;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+/** Local time, `YYYY-MM-DDTHH:MM`. */
+const localMinute = (d: Date) =>
+  `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+const field = (body: Record<string, unknown>, name: string): string => {
+  const value = body[name];
+  return typeof value === "string" ? value : "";
+};
+
+/** Secure cookie only when the visitor used HTTPS, as the proxy or the address says. */
+function usesHttps(c: Context): boolean {
+  const forwarded = c.req
+    .header("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwarded !== undefined && forwarded !== "") return forwarded === "https";
+  return new URL(c.req.url).protocol === "https:";
+}
+
+export function createApp(deps: AppDeps): Hono {
+  const { db, setupCode, throttle } = deps;
+  const now = deps.now ?? (() => new Date());
+  const write =
+    deps.log ??
+    ((line: string) => {
+      console.log(line);
+    });
+
+  const account = () => db.select().from(user).get();
+
+  // One line per event: both addresses are logged as seen, because only the person who
+  // runs the server knows whether the proxy in front can be trusted.
+  const log = (c: Context, event: string) => {
+    const remote = getConnInfo(c).remote.address ?? "-";
+    const forwarded = JSON.stringify(c.req.header("x-forwarded-for") ?? "-");
+    write(
+      `${now().toISOString()} ${event} remote=${remote} forwarded=${forwarded}`,
+    );
+  };
+
+  const startSession = (c: Context) => {
+    deleteExpiredSessions(db, now());
+    setCookie(c, SESSION_COOKIE, createSession(db, now()), {
+      httpOnly: true,
+      sameSite: "Lax",
+      secure: usesHttps(c),
+      path: "/",
+      maxAge: SESSION_LIFETIME_DAYS * 24 * 60 * 60,
+    });
+  };
+
+  const isLoggedIn = (c: Context) => {
+    const token = getCookie(c, SESSION_COOKIE);
+    return token !== undefined && isSessionValid(db, token, now());
+  };
+
+  const app = new Hono();
+
+  // Refuses form posts that do not come from this site.
+  app.use(csrf());
+
+  app.get("/static/style.css", (c) =>
+    c.body(STYLE, 200, { "Content-Type": "text/css; charset=UTF-8" }),
+  );
+
+  app.get("/", (c) => {
+    const current = account();
+    if (current === undefined) return c.redirect("/setup");
+    if (!isLoggedIn(c)) return c.redirect("/login");
+    return c.html(<HomePage username={current.username} />);
+  });
+
+  app.get("/setup", (c) => {
+    if (account() !== undefined) return c.notFound();
+    return c.html(<SetupPage />);
+  });
+
+  app.post("/setup", async (c) => {
+    if (account() !== undefined) return c.notFound();
+    const body = await c.req.parseBody();
+    const code = field(body, "code");
+    const username = field(body, "username").trim();
+    const password = field(body, "password");
+    const confirm = field(body, "confirm");
+    const refuse = (error: string, status: 400 | 403) =>
+      c.html(<SetupPage error={error} username={username} />, status);
+
+    if (!setupCode.matches(code)) {
+      log(c, "setup_code_invalid");
+      return refuse(strings.setup.codeInvalid, 403);
+    }
+    if (username === "") return refuse(strings.setup.usernameRequired, 400);
+    // Characters, not UTF-16 units: an emoji counts once.
+    const length = Array.from(password).length;
+    if (length < PASSWORD_MIN_LENGTH) {
+      return refuse(strings.setup.passwordTooShort(PASSWORD_MIN_LENGTH), 400);
+    }
+    if (length > PASSWORD_MAX_LENGTH) {
+      return refuse(strings.setup.passwordTooLong(PASSWORD_MAX_LENGTH), 400);
+    }
+    if (password !== confirm) return refuse(strings.setup.mismatch, 400);
+
+    const passwordHash = await hashPassword(password, deps.passwordParams);
+    // The table holds one row: a second setup racing this one ends up here.
+    const created = db
+      .insert(user)
+      .values({
+        id: 1,
+        username,
+        passwordHash,
+        createdAt: localMinute(now()),
+      })
+      .onConflictDoNothing()
+      .run();
+    if (created.changes === 0) return c.notFound();
+
+    log(c, "setup_completed");
+    startSession(c);
+    return c.redirect("/", 303);
+  });
+
+  app.get("/login", (c) => {
+    if (account() === undefined) return c.redirect("/setup");
+    if (isLoggedIn(c)) return c.redirect("/");
+    return c.html(<LoginPage />);
+  });
+
+  app.post("/login", async (c) => {
+    const current = account();
+    if (current === undefined) return c.redirect("/setup", 303);
+
+    const wait = throttle.retryAfterSeconds();
+    if (wait > 0) {
+      log(c, "login_throttled");
+      return c.html(<LoginPage error={strings.login.throttled(wait)} />, 429, {
+        "Retry-After": String(wait),
+      });
+    }
+
+    const body = await c.req.parseBody();
+    const username = field(body, "username").trim();
+    // The password is always checked, so the answer takes the same time whether or not
+    // the username was right.
+    const passwordOk = await verifyPassword(
+      field(body, "password"),
+      current.passwordHash,
+    );
+    const usernameOk =
+      username.toLowerCase() === current.username.toLowerCase();
+
+    if (!(passwordOk && usernameOk)) {
+      throttle.recordFailure();
+      log(c, "login_failed");
+      return c.html(
+        <LoginPage error={strings.login.invalid} username={username} />,
+        401,
+      );
+    }
+
+    throttle.recordSuccess();
+    log(c, "login_succeeded");
+    startSession(c);
+    return c.redirect("/", 303);
+  });
+
+  app.post("/logout", (c) => {
+    const token = getCookie(c, SESSION_COOKIE);
+    if (token !== undefined) deleteSession(db, token);
+    deleteCookie(c, SESSION_COOKIE, { path: "/" });
+    return c.redirect("/login", 303);
+  });
+
+  app.notFound((c) =>
+    c.html(
+      <MessagePage
+        title={strings.notFound.title}
+        message={strings.notFound.message}
+      />,
+      404,
+    ),
+  );
+
+  app.onError((error, c) => {
+    // Errors raised on purpose, such as the 403 from the cross-site check.
+    if (error instanceof HTTPException) return error.getResponse();
+    write(`${now().toISOString()} server_error ${error.message}`);
+    return c.html(
+      <MessagePage
+        title={strings.error.title}
+        message={strings.error.message}
+      />,
+      500,
+    );
+  });
+
+  return app;
+}
