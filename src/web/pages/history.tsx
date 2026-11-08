@@ -10,6 +10,8 @@ export type HistoryView =
 
 // The chart is drawn in a small box that the page scales, so text stays near 11 px on a phone.
 const WIDTH = 360;
+// The overall chart also comes in a wide box, shown instead on large screens (see style.ts).
+const WIDE_WIDTH = 1000;
 const LEFT = 72;
 const RIGHT = 10;
 const TOP = 8;
@@ -42,16 +44,21 @@ function Chart({
   history,
   height,
   range,
+  width = WIDTH,
+  variant,
 }: {
   name: string;
   curve: Curve;
   history: History;
   height: number;
   range: Range;
+  width?: number;
+  /** Which screens show this copy, when the chart comes in two. */
+  variant?: "narrow" | "wide";
 }) {
   const s = strings.history;
   const { low, high } = range;
-  const plotWidth = WIDTH - LEFT - RIGHT;
+  const plotWidth = width - LEFT - RIGHT;
   const plotHeight = height - TOP - BOTTOM;
   const bandHeight = plotHeight / (high - low);
   const step = Math.ceil(LABEL_SPACE / bandHeight);
@@ -87,8 +94,8 @@ function Chart({
 
   return (
     <svg
-      class="chart"
-      viewBox={`0 0 ${String(WIDTH)} ${String(height)}`}
+      class={variant === undefined ? "chart" : `chart only-${variant}`}
+      viewBox={`0 0 ${String(width)} ${String(height)}`}
       role="img"
       aria-label={label}
     >
@@ -116,7 +123,7 @@ function Chart({
           )}
         </>
       ))}
-      <line class="grid" x1={LEFT} x2={WIDTH - RIGHT} y1={y(low)} y2={y(low)} />
+      <line class="grid" x1={LEFT} x2={width - RIGHT} y1={y(low)} y2={y(low)} />
       {ticks.map((tick) => (
         <text
           class="axis"
@@ -159,20 +166,30 @@ export function HistoryPage({ view }: { view: HistoryView }) {
         ) : (
           <>
             <h2>{home.overall}</h2>
-            <Chart
-              name={home.overall}
-              curve={view.history.overall}
-              history={view.history}
-              height={200}
-              range={rangeOf(
-                [view.history.overall],
-                view.history.ladder.length,
-              )}
-            />
+            <OverallChart history={view.history} />
             <MuscleCharts history={view.history} />
           </>
         ))}
     </Layout>
+  );
+}
+
+/**
+ * The overall chart twice: the narrow copy for phones and tablets, the wide one for
+ * large screens. Stretching the narrow box instead would blow its text up to ~37 px.
+ */
+function OverallChart({ history }: { history: History }) {
+  const props = {
+    name: strings.home.overall,
+    curve: history.overall,
+    history,
+    range: rangeOf([history.overall], history.ladder.length),
+  };
+  return (
+    <>
+      <Chart {...props} height={200} variant="narrow" />
+      <Chart {...props} height={260} width={WIDE_WIDTH} variant="wide" />
+    </>
   );
 }
 

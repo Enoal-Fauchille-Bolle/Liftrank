@@ -172,6 +172,12 @@ h3 { margin: 16px 0 4px; font-size: 1rem; }
 /* Columns no narrower than the chart box (360 units), so axis text never shrinks below 11 px. */
 .charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22.5rem, 100%), 1fr)); gap: 8px 32px; }
 svg.chart { display: block; width: 100%; max-width: 34rem; height: auto; }
+/* From 1100 px the page is at least 1000 px wide, so the wide copy keeps 11 px text or more. */
+svg.only-wide { display: none; max-width: none; }
+@media (min-width: 1100px) {
+  svg.only-narrow { display: none; }
+  svg.only-wide { display: block; }
+}
 .chart .band { fill: var(--bg); }
 .chart .grid { stroke: var(--border); stroke-width: 1; }
 .chart .axis { fill: var(--muted); font: 11px system-ui, sans-serif; }

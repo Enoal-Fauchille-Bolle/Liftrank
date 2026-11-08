@@ -554,7 +554,14 @@ describe("the ranks over time page", () => {
     expect(response.status).toBe(200);
     const page = await response.text();
     expect(page).toContain("Évolution des rangs");
-    expect(page.match(/<svg class="chart"/g)).toHaveLength(4);
+    // The overall chart comes twice (narrow and wide screens), then one per muscle.
+    expect(page.match(/<svg class="chart"/g)).toHaveLength(3);
+    expect(page).toContain(
+      '<svg class="chart only-narrow" viewBox="0 0 360 200"',
+    );
+    expect(page).toContain(
+      '<svg class="chart only-wide" viewBox="0 0 1000 260"',
+    );
     for (const muscle of ["Abs", "Biceps", "Chest"]) {
       expect(page).toContain(`<h3>${muscle}</h3>`);
     }
