@@ -1,5 +1,7 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { Hono, type Context } from "hono";
+import type { JSX } from "hono/jsx/jsx-runtime";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
@@ -43,6 +45,7 @@ import {
 } from "./pages/setup.tsx";
 import { strings } from "./strings.ts";
 import { STYLE } from "./style.ts";
+import { PageContext, parseTheme, THEME_COOKIE } from "./theme.ts";
 
 export const SESSION_COOKIE = "liftrank_session";
 
@@ -66,6 +69,24 @@ const field = (body: Record<string, unknown>, name: string): string => {
   const value = body[name];
   return typeof value === "string" ? value : "";
 };
+
+/** Renders a page with the theme from its cookie and its own path. */
+function page(
+  c: Context,
+  node: JSX.Element,
+  status?: ContentfulStatusCode,
+  headers?: Record<string, string>,
+) {
+  const info = {
+    theme: parseTheme(getCookie(c, THEME_COOKIE)),
+    path: new URL(c.req.url).pathname,
+  };
+  return c.html(
+    <PageContext.Provider value={info}>{node}</PageContext.Provider>,
+    status,
+    headers,
+  );
+}
 
 /** Secure cookie only when the visitor used HTTPS, as the proxy or the address says. */
 function usesHttps(c: Context): boolean {
@@ -188,23 +209,26 @@ export function createApp(deps: AppDeps): Hono {
     const current = account();
     if (current === undefined) return c.redirect("/setup");
     if (!isLoggedIn(c)) return c.redirect("/login");
-    return c.html(<HomePage username={current.username} ranking={ranking()} />);
+    return page(
+      c,
+      <HomePage username={current.username} ranking={ranking()} />,
+    );
   });
 
   app.get("/history", (c) => {
     if (account() === undefined) return c.redirect("/setup");
     if (!isLoggedIn(c)) return c.redirect("/login");
-    return c.html(<HistoryPage view={history()} />);
+    return page(c, <HistoryPage view={history()} />);
   });
 
   app.get("/setup", (c) => {
     if (account() !== undefined) return c.notFound();
-    return c.html(<SetupCodePage />);
+    return page(c, <SetupCodePage />);
   });
 
   const refuseCode = (c: Context) => {
     log(c, "setup_code_invalid");
-    return c.html(<SetupCodePage error={strings.setup.codeInvalid} />, 403);
+    return page(c, <SetupCodePage error={strings.setup.codeInvalid} />, 403);
   };
 
   // Step 1: the code alone. A valid code opens the account form, which carries it
@@ -213,7 +237,8 @@ export function createApp(deps: AppDeps): Hono {
     if (account() !== undefined) return c.notFound();
     const code = field(await c.req.parseBody(), "code");
     if (!setupCode.matches(code)) return refuseCode(c);
-    return c.html(
+    return page(
+      c,
       <SetupAccountPage code={code} minLength={PASSWORD_MIN_LENGTH} />,
     );
   });
@@ -227,7 +252,8 @@ export function createApp(deps: AppDeps): Hono {
     const password = field(body, "password");
     const confirm = field(body, "confirm");
     const refuse = (error: string, errorField: AccountField) =>
-      c.html(
+      page(
+        c,
         <SetupAccountPage
           code={code}
           minLength={PASSWORD_MIN_LENGTH}
@@ -279,7 +305,7 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/login", (c) => {
     if (account() === undefined) return c.redirect("/setup");
     if (isLoggedIn(c)) return c.redirect("/");
-    return c.html(<LoginPage />);
+    return page(c, <LoginPage />);
   });
 
   app.post("/login", async (c) => {
@@ -289,7 +315,7 @@ export function createApp(deps: AppDeps): Hono {
     const wait = throttle.retryAfterSeconds();
     if (wait > 0) {
       log(c, "login_throttled");
-      return c.html(<LoginPage error={strings.login.throttled(wait)} />, 429, {
+      return page(c, <LoginPage error={strings.login.throttled(wait)} />, 429, {
         "Retry-After": String(wait),
       });
     }
@@ -308,7 +334,8 @@ export function createApp(deps: AppDeps): Hono {
     if (!(passwordOk && usernameOk)) {
       throttle.recordFailure();
       log(c, "login_failed");
-      return c.html(
+      return page(
+        c,
         <LoginPage error={strings.login.invalid} invalid username={username} />,
         401,
       );
@@ -320,6 +347,26 @@ export function createApp(deps: AppDeps): Hono {
     return c.redirect("/", 303);
   });
 
+  // The theme is a preference of the browser, so it needs no login.
+  app.post("/theme", async (c) => {
+    const body = await c.req.parseBody();
+    const theme = parseTheme(field(body, "theme"));
+    if (theme === "system") {
+      deleteCookie(c, THEME_COOKIE, { path: "/" });
+    } else {
+      setCookie(c, THEME_COOKIE, theme, {
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: usesHttps(c),
+        path: "/",
+        maxAge: 365 * 24 * 60 * 60,
+      });
+    }
+    // Back to the page of the form, never to another site ("//host" or "/\host").
+    const back = field(body, "back");
+    return c.redirect(/^\/(?![/\\])/.test(back) ? back : "/", 303);
+  });
+
   app.post("/logout", (c) => {
     const token = getCookie(c, SESSION_COOKIE);
     if (token !== undefined) deleteSession(db, token);
@@ -328,7 +375,8 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.notFound((c) =>
-    c.html(
+    page(
+      c,
       <MessagePage
         code={404}
         title={strings.notFound.title}
@@ -342,7 +390,8 @@ export function createApp(deps: AppDeps): Hono {
     // Errors raised on purpose, such as the 403 from the cross-site check.
     if (error instanceof HTTPException) return error.getResponse();
     write(`${now().toISOString()} server_error ${error.message}`);
-    return c.html(
+    return page(
+      c,
       <MessagePage
         code={500}
         title={strings.error.title}

@@ -1,6 +1,26 @@
 import { FONT_FACES } from "./fonts.ts";
 
 // Served at /static/style.css. Kept as a string so the compiled server needs no copied file.
+
+/** Dark colour tokens, used by the device setting and by the theme picked in the top bar. */
+const DARK = `
+  --bg: #0f1113;
+  --surface: #181b1f;
+  --surface-2: #20242a;
+  --line: #2c3137;
+  --text: #ecebe6;
+  --muted: #9ba2aa;
+  --input-border: #6b7480;
+  --accent: #ff6b2c;
+  --accent-text: #170a03;
+  --error: #ff8a80;
+  --rim: rgba(0, 0, 0, 0.45);
+  --locked: #23272c;
+  --locked-line: #5c636b;
+  --knurl: rgba(255, 255, 255, 0.07);
+  --track: #2c3137;
+`;
+
 export const STYLE = `
 ${FONT_FACES}
 :root {
@@ -23,25 +43,12 @@ ${FONT_FACES}
   --track: #dcd8cf;
   --condensed: "Barlow Condensed", Barlow, system-ui, sans-serif;
 }
+/* Dark when the device is dark, unless light was picked, and whenever dark was picked. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1113;
-    --surface: #181b1f;
-    --surface-2: #20242a;
-    --line: #2c3137;
-    --text: #ecebe6;
-    --muted: #9ba2aa;
-    --input-border: #6b7480;
-    --accent: #ff6b2c;
-    --accent-text: #170a03;
-    --error: #ff8a80;
-    --rim: rgba(0, 0, 0, 0.45);
-    --locked: #23272c;
-    --locked-line: #5c636b;
-    --knurl: rgba(255, 255, 255, 0.07);
-    --track: #2c3137;
-  }
+  :root:not([data-theme="light"]) { ${DARK} }
 }
+:root[data-theme="dark"] { color-scheme: dark; ${DARK} }
+:root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.5 Barlow, system-ui, sans-serif; }
 main { max-width: 80rem; margin: 0 auto; padding: 24px 16px 48px; }
@@ -77,7 +84,13 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .bar nav a { position: relative; padding: 16px 12px; color: var(--muted); text-decoration: none; font-weight: 700; font-size: 1.125rem; letter-spacing: 0.06em; }
 .bar nav a[aria-current="page"] { color: var(--text); }
 .bar nav a[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; background: var(--accent); border-radius: 3px 3px 0 0; }
-.bar form { margin: 0 0 0 auto; }
+.bar-tools { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+.bar-tools form { margin: 0; }
+/* Theme switch: three icon buttons in a pill, the pressed one raised. */
+.theme [role="group"] { display: flex; gap: 2px; padding: 3px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; }
+.theme button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 99px; box-shadow: none; }
+.theme button[aria-pressed="true"] { color: var(--text); background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+.theme svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 button.link { width: auto; padding: 10px 0; color: var(--muted); background: none; border: 0; box-shadow: none; font: inherit; font-size: 0.9375rem; letter-spacing: 0; text-transform: none; text-decoration: underline; cursor: pointer; }
 
 /* Plates */

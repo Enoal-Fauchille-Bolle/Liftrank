@@ -1,6 +1,7 @@
 import { raw } from "hono/html";
-import type { PropsWithChildren } from "hono/jsx";
+import { useContext, type PropsWithChildren } from "hono/jsx";
 import { strings } from "../strings.ts";
+import { PageContext, THEMES, type Theme } from "../theme.ts";
 import { Emblem, PlateDefs } from "./emblem.tsx";
 
 /** The signed-in pages reachable from the top bar. */
@@ -44,15 +45,62 @@ function TopBar({ current }: { current: NavPage }) {
             </a>
           ))}
         </nav>
-        <form method="post" action="/logout">
-          <button type="submit" class="link">
-            {strings.nav.logout}
-          </button>
-        </form>
+        <div class="bar-tools">
+          <ThemeSwitch />
+          <form method="post" action="/logout">
+            <button type="submit" class="link">
+              {strings.nav.logout}
+            </button>
+          </form>
+        </div>
       </div>
     </header>
   );
 }
+
+/** Small line icons, drawn in the text colour. */
+const THEME_ICONS: Record<Theme, string> = {
+  // A screen.
+  system: "M3 5h18v11H3zM8 20h8M12 16v4",
+  // A sun.
+  light:
+    "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  // A crescent moon.
+  dark: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
+};
+
+/** Three buttons: follow the device, light or dark. The current one is pressed. */
+function ThemeSwitch() {
+  const { theme, path } = useContext(PageContext);
+  return (
+    <form method="post" action="/theme" class="theme">
+      <input type="hidden" name="back" value={path} />
+      <div role="group" aria-label={strings.theme.label}>
+        {THEMES.map((t) => (
+          <button
+            type="submit"
+            name="theme"
+            value={t}
+            aria-pressed={t === theme ? "true" : "false"}
+            title={strings.theme[t]}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d={THEME_ICONS[t]} />
+            </svg>
+            <span class="visually-hidden">{strings.theme[t]}</span>
+          </button>
+        ))}
+      </div>
+    </form>
+  );
+}
+
+/** Content of the `color-scheme` meta tag: both themes unless one was picked. */
+const SCHEMES: Record<Theme, string> = {
+  system: "light dark",
+  light: "light",
+  dark: "dark",
+};
 
 /** The bar of signed-out pages: the app name alone, centred. */
 function SoloBar() {
@@ -76,14 +124,15 @@ export function Layout({
   children,
 }: PropsWithChildren<{ title: string; nav?: NavPage; center?: boolean }>) {
   const narrow = center ? "narrow center" : "narrow";
+  const { theme } = useContext(PageContext);
   return (
     <>
       {raw("<!DOCTYPE html>")}
-      <html lang="fr">
+      <html lang="fr" data-theme={theme === "system" ? undefined : theme}>
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <meta name="color-scheme" content="light dark" />
+          <meta name="color-scheme" content={SCHEMES[theme]} />
           <title>{title}</title>
           <link rel="stylesheet" href="/static/style.css" />
         </head>

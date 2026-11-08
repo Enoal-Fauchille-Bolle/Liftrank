@@ -27,6 +27,12 @@ export const strings = {
     history: "Évolution",
     logout: "Se déconnecter",
   },
+  theme: {
+    label: "Thème",
+    system: "Thème de l'appareil",
+    light: "Thème clair",
+    dark: "Thème sombre",
+  },
   login: {
     title: "Connexion",
     username: "Nom d'utilisateur",

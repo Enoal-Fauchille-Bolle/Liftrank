@@ -932,6 +932,87 @@ describe("logging out", () => {
   });
 });
 
+describe("the theme switch", () => {
+  it("follows the device until a theme is picked", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/history", cookie)).text();
+    expect(page).toContain('<html lang="fr">');
+    expect(page).toContain('<meta name="color-scheme" content="light dark"/>');
+    expect(page).toContain(
+      '<input type="hidden" name="back" value="/history"/>',
+    );
+    expect(page).toContain('value="system" aria-pressed="true"');
+    expect(page).toContain('value="dark" aria-pressed="false"');
+    expect(page).toContain('<div role="group" aria-label="Thème">');
+  });
+
+  it("keeps the picked theme in a cookie and goes back to the page", async () => {
+    const h = setup();
+    const session = await loggedIn(h);
+    const response = await h.form(
+      "/theme",
+      { theme: "dark", back: "/history" },
+      { cookie: session },
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/history");
+    const set = response.headers.get("set-cookie") ?? "";
+    expect(set).toContain("liftrank_theme=dark;");
+    expect(set).toContain("Max-Age=31536000");
+    expect(set).toContain("HttpOnly");
+    expect(set).toContain("SameSite=Lax");
+
+    const page = await (
+      await h.get("/", `${session}; ${cookieOf(response)}`)
+    ).text();
+    expect(page).toContain('<html lang="fr" data-theme="dark">');
+    expect(page).toContain('<meta name="color-scheme" content="dark"/>');
+    expect(page).toContain('value="dark" aria-pressed="true"');
+    expect(page).toContain('value="system" aria-pressed="false"');
+    // Signed-out pages follow it too.
+    expect(
+      await (await h.get("/login", "liftrank_theme=light")).text(),
+    ).toContain('<html lang="fr" data-theme="light">');
+  });
+
+  it("clears the cookie to follow the device again", async () => {
+    const h = setup();
+    const response = await h.form(
+      "/theme",
+      { theme: "system", back: "/" },
+      { cookie: "liftrank_theme=dark" },
+    );
+    expect(response.headers.get("set-cookie")).toContain("liftrank_theme=;");
+  });
+
+  it("reads an unknown theme as the device one and never leaves the site", async () => {
+    const h = setup();
+    for (const back of [
+      "//evil.example",
+      "/\\evil.example",
+      "https://evil.example",
+      "",
+    ]) {
+      const response = await h.form("/theme", { theme: "dark", back });
+      expect(response.headers.get("location")).toBe("/");
+    }
+    const odd = await h.form("/theme", { theme: "neon", back: "/" });
+    expect(odd.headers.get("set-cookie")).toContain("liftrank_theme=;");
+    expect(
+      await (await h.get("/setup", "liftrank_theme=neon")).text(),
+    ).toContain('<html lang="fr">');
+  });
+
+  it("styles the picked theme over the device setting", async () => {
+    const h = setup();
+    const css = await (await h.get("/static/style.css")).text();
+    expect(css).toContain(':root:not([data-theme="light"]) {');
+    expect(css).toContain(':root[data-theme="dark"] { color-scheme: dark;');
+    expect(css).toContain(':root[data-theme="light"] { color-scheme: light; }');
+  });
+});
+
 describe("protection and errors", () => {
   it("refuses a form posted from another site", async () => {
     const h = setup();
