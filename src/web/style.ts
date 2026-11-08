@@ -39,6 +39,7 @@ main {
   border: 1px solid var(--border);
   border-radius: 12px;
 }
+main.wide { max-width: 48rem; margin-top: 4vh; }
 h1 { margin: 0 0 16px; font-size: 1.5rem; }
 p { margin: 0 0 16px; }
 .muted { color: var(--muted); }
@@ -71,5 +72,32 @@ button.secondary {
   background: transparent;
   border: 1px solid var(--border);
 }
+h2 { margin: 24px 0 8px; font-size: 1.125rem; }
+.overall {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.value { font-weight: 600; text-align: right; }
+details { border-top: 1px solid var(--border); }
+summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.lines { margin: 0 0 12px; padding: 0; list-style: none; }
+.lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0 6px 12px;
+}
+details > p { margin: 0 0 8px 12px; }
+form { margin-top: 24px; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 `;

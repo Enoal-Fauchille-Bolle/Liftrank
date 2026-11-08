@@ -3,8 +3,9 @@ import type { PropsWithChildren } from "hono/jsx";
 
 export function Layout({
   title,
+  wide = false,
   children,
-}: PropsWithChildren<{ title: string }>) {
+}: PropsWithChildren<{ title: string; wide?: boolean }>) {
   return (
     <>
       {raw("<!DOCTYPE html>")}
@@ -17,7 +18,7 @@ export function Layout({
           <link rel="stylesheet" href="/static/style.css" />
         </head>
         <body>
-          <main>{children}</main>
+          <main class={wide ? "wide" : undefined}>{children}</main>
         </body>
       </html>
     </>

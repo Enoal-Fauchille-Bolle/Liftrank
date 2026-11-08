@@ -4,7 +4,9 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import type { Db } from "../db/client.ts";
-import { user } from "../db/schema.ts";
+import { loadRankingData } from "../db/ranking-data.ts";
+import { profile, rankScale, user } from "../db/schema.ts";
+import { latestSetDate, rankAt } from "../ranking/index.ts";
 import {
   hashPassword,
   PASSWORD_MAX_LENGTH,
@@ -21,7 +23,7 @@ import {
 } from "./auth/sessions.ts";
 import type { SetupCode } from "./auth/setup-code.ts";
 import type { LoginThrottle } from "./auth/throttle.ts";
-import { HomePage } from "./pages/home.tsx";
+import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import { LoginPage } from "./pages/login.tsx";
 import { MessagePage } from "./pages/message.tsx";
 import { SetupAccountPage, SetupCodePage } from "./pages/setup.tsx";
@@ -73,6 +75,20 @@ export function createApp(deps: AppDeps): Hono {
 
   const account = () => db.select().from(user).get();
 
+  // Ranks are computed on each visit, never stored (docs/decisions.md, 2026-11-03).
+  const ranking = (): HomeRanking => {
+    // `loadRankingData` throws without these two rows; check instead of catching.
+    if (
+      db.select().from(rankScale).get() === undefined ||
+      db.select().from(profile).get() === undefined
+    ) {
+      return { state: "no-reference" };
+    }
+    const data = loadRankingData(db);
+    if (data.sets.length === 0) return { state: "no-sets" };
+    return { state: "ready", snapshot: rankAt(data, latestSetDate(data)) };
+  };
+
   // One line per event: both addresses are logged as seen, because only the person who
   // runs the server knows whether the proxy in front can be trusted.
   const log = (c: Context, event: string) => {
@@ -112,7 +128,7 @@ export function createApp(deps: AppDeps): Hono {
     const current = account();
     if (current === undefined) return c.redirect("/setup");
     if (!isLoggedIn(c)) return c.redirect("/login");
-    return c.html(<HomePage username={current.username} />);
+    return c.html(<HomePage username={current.username} ranking={ranking()} />);
   });
 
   app.get("/setup", (c) => {

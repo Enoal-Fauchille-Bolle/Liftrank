@@ -1,8 +1,18 @@
 // Every text shown to the user. The interface is in French only.
 
+import type { MappingStatus, UnrankedReason } from "../ranking/index.ts";
+
 const minutes = (seconds: number) => {
   const count = Math.max(1, Math.ceil(seconds / 60));
   return count === 1 ? "1 minute" : `${String(count)} minutes`;
+};
+
+const mappingNames: Record<MappingStatus, string> = {
+  exact: "exacte",
+  close: "proche",
+  to_verify: "à vérifier",
+  to_confirm: "à confirmer",
+  none: "aucune",
 };
 
 export const strings = {
@@ -39,8 +49,46 @@ export const strings = {
   home: {
     title: "Accueil",
     welcome: (username: string) => `Bienvenue, ${username}.`,
-    empty: "Aucune donnée affichée pour l'instant.",
     logout: "Se déconnecter",
+    noReference:
+      "Les données de référence ne sont pas chargées. Chargez-les avec « pnpm rank reference <dossier> ».",
+    noSets:
+      "Aucune séance importée. Importez un export Hevy avec « pnpm rank import <fichier> ».",
+    noRanked: "Aucun exercice n'est classé pour l'instant.",
+    asOf: (date: string, since: string) =>
+      `Classement au ${date} (séries depuis le ${since})`,
+    overall: "Global",
+    muscles: "Muscles",
+    exerciseCount: (count: number) =>
+      count === 1 ? "1 exercice" : `${String(count)} exercices`,
+    rank: (name: string, points: number) => `${name} ${String(points)}`,
+    units: { "1rm": "kg", reps: "rép.", time: "s" },
+    unranked: (count: number) => `Non classés (${String(count)})`,
+    unknown: (count: number) => `Exercices inconnus (${String(count)})`,
+    unknownHint:
+      "Ces noms apparaissent dans les séances mais pas dans le catalogue. Ajoutez-les à exercise-names.csv ou au catalogue.",
+    reason: (reason: UnrankedReason): string => {
+      switch (reason.code) {
+        case "duration_missing":
+          return "durée manquante";
+        case "reps_missing":
+          return "répétitions manquantes";
+        case "load_missing":
+          return "charge manquante";
+        case "load_not_comparable":
+          return reason.comment === null
+            ? "charge non comparable"
+            : `charge non comparable (${reason.comment})`;
+        case "unknown_empty_weight":
+          return `poids à vide inconnu pour ${reason.equipment}`;
+        case "added_load_unsupported":
+          return "charge additionnelle non convertible sur cette instance";
+        case "mapping_uncertain":
+          return `correspondance avec le standard : ${mappingNames[reason.mapping]}`;
+        case "no_standard":
+          return "aucun standard de force";
+      }
+    },
   },
   notFound: {
     title: "Page introuvable",

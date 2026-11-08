@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
+import { saveReferenceData } from "../db/reference.ts";
 import { session, user } from "../db/schema.ts";
+import { importSets } from "../db/sets.ts";
+import { readHevyExportFile } from "../hevy/export.ts";
+import { readReferenceFiles } from "../reference/files.ts";
+import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { createApp, SESSION_COOKIE } from "./app.tsx";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
@@ -365,6 +370,96 @@ describe("logging in", () => {
     for (let i = 0; i < 4; i++) await h.form("/login", wrong);
     expect((await h.form("/login", wrong)).status).toBe(401);
     expect((await h.form("/login", wrong)).status).toBe(429);
+  });
+});
+
+describe("the ranking on the home page", () => {
+  const seed = (h: Harness, uncertainPushUp = false) => {
+    const loaded = readReferenceFiles(EXAMPLES_DIR);
+    const reference = uncertainPushUp
+      ? {
+          ...loaded,
+          exercises: new Map(
+            [...loaded.exercises].map(([name, exercise]) => [
+              name,
+              name === "Push-up"
+                ? { ...exercise, standard: "", mapping: "to_confirm" as const }
+                : exercise,
+            ]),
+          ),
+        }
+      : loaded;
+    saveReferenceData(h.db, reference);
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+  };
+
+  it("shows the overall rank, the muscles and their exercises, in French", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/", cookie)).text();
+    expect(page).toContain(
+      "Classement au 04/03/2026 (séries depuis le 05/02/2026)",
+    );
+    expect(page).toContain("Silver 29");
+    for (const muscle of ["Abs", "Biceps", "Chest"]) {
+      expect(page).toContain(`<span>${muscle}</span>`);
+    }
+    // Exercises sit inside the closed block of their muscle.
+    expect(page).toContain("<details>");
+    expect(page).not.toContain("<details open");
+    expect(page).toMatch(
+      /Bench press<\/span><span class="value">Silver 29 · 80 kg/,
+    );
+    expect(page).toMatch(
+      /Push-up<\/span><span class="value">Bronze 69 · 18 rép\./,
+    );
+    expect(page).toMatch(/Plank<\/span><span class="value">Bronze 95 · 75 s/);
+    expect(page).toContain("55,7 kg");
+  });
+
+  it("lists the unknown exercise names to map", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/", cookie)).text();
+    expect(page).toContain("Exercices inconnus (1)");
+    expect(page).toContain("Lat Pulldown (Cable)");
+    expect(page).not.toContain("Non classés");
+  });
+
+  it("lists the exercises it could not rank, with the reason", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, true);
+    const page = await (await h.get("/", cookie)).text();
+    expect(page).toContain("Non classés (1)");
+    expect(page).toContain("correspondance avec le standard : à confirmer");
+  });
+
+  it("says what is missing when the reference data is not loaded", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const response = await h.get("/", cookie);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("ne sont pas chargées");
+  });
+
+  it("says what is missing when no set was imported", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const page = await (await h.get("/", cookie)).text();
+    expect(page).toContain("Aucune séance importée");
+  });
+
+  it("stays behind the login", async () => {
+    const h = setup();
+    await createAccount(h);
+    seed(h);
+    const response = await h.get("/");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/login");
   });
 });
 
