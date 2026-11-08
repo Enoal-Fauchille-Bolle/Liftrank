@@ -1,33 +1,37 @@
 import { strings } from "../strings.ts";
 import { ERROR_ID, fieldAria } from "./fields.ts";
-import { Layout } from "./layout.tsx";
+import { FormCard, Layout } from "./layout.tsx";
 
 /** Step 1: the setup code alone. An error always concerns the code. */
 export function SetupCodePage({ error }: { error?: string }) {
   const s = strings.setup;
   return (
     <Layout title={`${s.title} · ${strings.appName}`}>
-      <h1>{s.title}</h1>
-      <p class="muted">{s.codeIntro}</p>
-      {error !== undefined && (
-        <p class="error" role="alert" id={ERROR_ID}>
-          {error}
-        </p>
-      )}
-      <form method="post" action="/setup">
-        <label for="code">{s.code}</label>
-        <input
-          id="code"
-          name="code"
-          type="text"
-          autocomplete="off"
-          autocapitalize="characters"
-          spellcheck={false}
-          required
-          {...fieldAria(error !== undefined)}
-        />
-        <button type="submit">{s.codeSubmit}</button>
-      </form>
+      <FormCard>
+        <p class="eyebrow step">{s.step(1, 2)}</p>
+        <h1>{s.title}</h1>
+        <p class="muted">{s.codeIntro}</p>
+        {error !== undefined && (
+          <p class="error" role="alert" id={ERROR_ID}>
+            {error}
+          </p>
+        )}
+        <form method="post" action="/setup">
+          <label for="code">{s.code}</label>
+          <input
+            id="code"
+            class="code"
+            name="code"
+            type="text"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck={false}
+            required
+            {...fieldAria(error !== undefined)}
+          />
+          <button type="submit">{s.codeSubmit}</button>
+        </form>
+      </FormCard>
     </Layout>
   );
 }
@@ -58,50 +62,53 @@ export function SetupAccountPage({
   const s = strings.setup;
   return (
     <Layout title={`${s.title} · ${strings.appName}`}>
-      <h1>{s.title}</h1>
-      <p class="muted">{s.accountIntro}</p>
-      {error !== undefined && (
-        <p class="error" role="alert" id={ERROR_ID}>
-          {error}
-        </p>
-      )}
-      <form method="post" action="/setup/account">
-        <input type="hidden" name="code" value={code} />
-        <label for="username">{s.username}</label>
-        <input
-          id="username"
-          name="username"
-          type="text"
-          autocomplete="username"
-          value={username}
-          required
-          {...fieldAria(errorField === "username")}
-        />
-        <label for="password">{s.password}</label>
-        <p class="hint" id={PASSWORD_HINT_ID}>
-          {s.passwordHint(minLength)}
-        </p>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autocomplete="new-password"
-          minlength={minLength}
-          required
-          {...fieldAria(errorField === "password", PASSWORD_HINT_ID)}
-        />
-        <label for="confirm">{s.confirm}</label>
-        <input
-          id="confirm"
-          name="confirm"
-          type="password"
-          autocomplete="new-password"
-          minlength={minLength}
-          required
-          {...fieldAria(errorField === "confirm")}
-        />
-        <button type="submit">{s.submit}</button>
-      </form>
+      <FormCard>
+        <p class="eyebrow step">{s.step(2, 2)}</p>
+        <h1>{s.title}</h1>
+        <p class="muted">{s.accountIntro}</p>
+        {error !== undefined && (
+          <p class="error" role="alert" id={ERROR_ID}>
+            {error}
+          </p>
+        )}
+        <form method="post" action="/setup/account">
+          <input type="hidden" name="code" value={code} />
+          <label for="username">{s.username}</label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            autocomplete="username"
+            value={username}
+            required
+            {...fieldAria(errorField === "username")}
+          />
+          <label for="password">{s.password}</label>
+          <p class="hint" id={PASSWORD_HINT_ID}>
+            {s.passwordHint(minLength)}
+          </p>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            minlength={minLength}
+            required
+            {...fieldAria(errorField === "password", PASSWORD_HINT_ID)}
+          />
+          <label for="confirm">{s.confirm}</label>
+          <input
+            id="confirm"
+            name="confirm"
+            type="password"
+            autocomplete="new-password"
+            minlength={minLength}
+            required
+            {...fieldAria(errorField === "confirm")}
+          />
+          <button type="submit">{s.submit}</button>
+        </form>
+      </FormCard>
     </Layout>
   );
 }

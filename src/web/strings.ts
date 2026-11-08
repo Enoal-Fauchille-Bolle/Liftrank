@@ -38,6 +38,8 @@ export const strings = {
   },
   setup: {
     title: "Première visite",
+    step: (step: number, total: number) =>
+      `Étape ${String(step)} / ${String(total)}`,
     codeIntro:
       "Entrez le code d'installation affiché dans le journal du serveur pour créer l'unique compte de cette instance.",
     accountIntro:

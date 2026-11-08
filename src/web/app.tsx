@@ -317,6 +317,7 @@ export function createApp(deps: AppDeps): Hono {
   app.notFound((c) =>
     c.html(
       <MessagePage
+        code={404}
         title={strings.notFound.title}
         message={strings.notFound.message}
       />,
@@ -330,6 +331,7 @@ export function createApp(deps: AppDeps): Hono {
     write(`${now().toISOString()} server_error ${error.message}`);
     return c.html(
       <MessagePage
+        code={500}
         title={strings.error.title}
         message={strings.error.message}
       />,

@@ -168,13 +168,25 @@ code { font: 0.875em ui-monospace, monospace; }
 code.command { display: inline-block; padding: 6px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; overflow-wrap: anywhere; }
 
 /* Forms */
-label { display: block; margin-bottom: 4px; font-weight: 600; }
-input { display: block; width: 100%; margin-bottom: 16px; padding: 11px 12px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 8px; }
-input[aria-invalid="true"] { border-color: var(--error); }
-.hint { margin: 0 0 4px; color: var(--muted); font-size: 0.875rem; }
-.error { color: var(--error); font-weight: 600; }
+.form-card { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.form-body { padding: 24px; }
+.form-body .step { margin-bottom: 6px; color: var(--accent); }
 form { margin-top: 20px; }
-button { display: block; width: 100%; padding: 12px 16px; font: 800 1.25rem var(--condensed); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
+label { display: block; margin-bottom: 4px; font-weight: 600; }
+.hint { margin: 0 0 4px; color: var(--muted); font-size: 0.875rem; }
+input { display: block; width: 100%; margin-bottom: 16px; padding: 11px 12px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 8px; }
+input.code { font: 600 1.25rem ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; }
+/* A thicker border, so the field in error does not rely on its colour alone. */
+input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error); }
+.error { margin: 16px 0 0; padding: 10px 12px; color: var(--error); font-weight: 600; background: color-mix(in srgb, var(--error) 10%, transparent); border-left: 4px solid var(--error); border-radius: 4px; }
+button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.25rem var(--condensed); letter-spacing: 0.08em; text-transform: uppercase; text-align: center; text-decoration: none; color: var(--accent-text); background: var(--accent); border: 0; border-radius: 8px; box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 60%, #000); cursor: pointer; }
+
+/* Not found and errors */
+main.center { text-align: center; }
+.lost { display: inline-grid; justify-items: center; gap: 8px; margin-bottom: 20px; }
+.lost .plate { opacity: 0.7; }
+.big-code { margin: 0; color: var(--muted); font: 800 3rem/1 var(--condensed); letter-spacing: 0.08em; }
+main.center .button { display: inline-block; width: auto; margin-top: 8px; }
 
 /* Ranks over time */
 .panel { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }

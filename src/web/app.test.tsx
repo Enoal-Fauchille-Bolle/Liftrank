@@ -15,6 +15,7 @@ import { LoginThrottle } from "./auth/throttle.ts";
 import { buildHistory, frenchDate, rankLadder } from "./history.ts";
 import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
+import { MessagePage } from "./pages/message.tsx";
 import { strings } from "./strings.ts";
 
 const open: OpenDatabase[] = [];
@@ -111,6 +112,19 @@ describe("before the account exists", () => {
       expect(response.status).toBe(302);
       expect(response.headers.get("location")).toBe("/setup");
     }
+  });
+
+  it("numbers the two setup steps and puts each form in a card", async () => {
+    const h = setup();
+    const first = await (await h.get("/setup")).text();
+    expect(first).toContain(
+      '<section class="form-card"><div class="knurl" aria-hidden="true"></div><div class="form-body"><p class="eyebrow step">Étape 1 / 2</p><h1>Première visite</h1>',
+    );
+    // Signed-out pages show the app name alone, without the page links.
+    expect(first).toContain('<header class="bar solo">');
+    expect(first).not.toContain("<nav");
+    const second = await (await h.form("/setup", { code: CODE })).text();
+    expect(second).toContain('<p class="eyebrow step">Étape 2 / 2</p>');
   });
 
   it("first asks for the code alone, in French", async () => {
@@ -889,6 +903,26 @@ describe("protection and errors", () => {
     const h = setup();
     const response = await h.get("/nothing-here");
     expect(response.status).toBe(404);
-    expect(await response.text()).toContain(strings.notFound.message);
+    const page = await response.text();
+    expect(page).toContain(strings.notFound.message);
+    expect(page).toContain('<main class="narrow center">');
+    expect(page).toMatch(
+      /<div class="lost"><svg class="plate locked".*?<p class="big-code">404<\/p><\/div><h1>Page introuvable<\/h1>/,
+    );
+    expect(page).toContain(
+      '<a class="button" href="/">Retour au classement</a>',
+    );
+  });
+
+  it("shows a server error the same way, with its code", async () => {
+    const page = String(
+      await MessagePage({
+        code: 500,
+        title: strings.error.title,
+        message: strings.error.message,
+      }),
+    );
+    expect(page).toContain('<p class="big-code">500</p></div><h1>Erreur</h1>');
+    expect(page).toContain('<p class="muted">Une erreur est survenue.</p>');
   });
 });
