@@ -48,8 +48,17 @@ function TopBar({ current }: { current: NavPage }) {
         <div class="bar-tools">
           <ThemeSwitch />
           <form method="post" action="/logout">
-            <button type="submit" class="link">
-              {strings.nav.logout}
+            <button type="submit" class="logout">
+              {/* A door with an arrow leaving it. */}
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                aria-hidden="true"
+              >
+                <path d="M14 4H6v16h8M10 12h10M16 8l4 4-4 4" />
+              </svg>
+              <span class="logout-label">{strings.nav.logout}</span>
             </button>
           </form>
         </div>

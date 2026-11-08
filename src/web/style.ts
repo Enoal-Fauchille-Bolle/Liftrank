@@ -91,7 +91,10 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .theme button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 99px; box-shadow: none; }
 .theme button[aria-pressed="true"] { color: var(--text); background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 .theme svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-button.link { width: auto; padding: 10px 0; color: var(--muted); background: none; border: 0; box-shadow: none; font: inherit; font-size: 0.9375rem; letter-spacing: 0; text-transform: none; text-decoration: underline; cursor: pointer; }
+/* Same height as the theme pill, so the two read as one set of tools. */
+.bar-tools .logout { display: flex; align-items: center; gap: 8px; width: auto; height: 40px; padding: 0 14px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; box-shadow: none; font: 700 1rem var(--condensed); letter-spacing: 0.06em; }
+.bar-tools .logout:hover { border-color: var(--accent); color: var(--accent); }
+.logout svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Plates */
 .plate { display: block; flex: none; }
@@ -270,6 +273,10 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   main.narrow { padding-top: 24px; }
   .bar nav { order: 3; width: 100%; margin-left: -12px; }
   .bar nav a { padding: 10px 12px; }
+  /* The icon alone on phones; the name stays for screen readers. */
+  .bar-tools { gap: 8px; }
+  .bar-tools .logout { width: 40px; padding: 0; justify-content: center; }
+  .logout-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   h2 { font-size: 1.5rem; }
   .hero-body { grid-template-columns: auto 1fr; gap: 16px 20px; padding: 20px; }
   .hero-plate svg { width: 96px; height: 96px; }

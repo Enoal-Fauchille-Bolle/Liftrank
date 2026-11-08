@@ -885,6 +885,10 @@ describe("the ranks over time page", () => {
       '<a href="/history" aria-current="page">Évolution</a>',
     );
     expect(history).toContain('action="/logout"');
+    // A real button, named for screen readers even when phones show the icon alone.
+    expect(history).toMatch(
+      /<button type="submit" class="logout">.*<span class="logout-label">Se déconnecter<\/span><\/button>/s,
+    );
   });
 
   it("says what is missing when there is nothing to draw", async () => {
