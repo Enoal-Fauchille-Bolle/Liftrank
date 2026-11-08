@@ -1,24 +1,58 @@
-import { dateOf, frenchDate, type Curve, type History } from "../history.ts";
+import type { RankEmblem } from "../../reference/types.ts";
+import {
+  dateOf,
+  frenchDate,
+  type Curve,
+  type CurvePoint,
+  type History,
+} from "../history.ts";
 import { strings } from "../strings.ts";
+import { Emblem, GaugePlate, rankColor } from "./emblem.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 
 /** What the history page can show: the charts, or why there are none. */
 export type HistoryView =
-  | { readonly state: "ready"; readonly history: History }
+  | {
+      readonly state: "ready";
+      readonly history: History;
+      readonly emblems: ReadonlyMap<string, RankEmblem>;
+    }
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
 
-// The chart is drawn in a small box that the page scales, so text stays near 11 px on a phone.
-const WIDTH = 360;
-// The overall chart also comes in a wide box, shown instead on large screens (see style.ts).
-const WIDE_WIDTH = 1000;
-const LEFT = 72;
-const RIGHT = 10;
-const TOP = 8;
-const BOTTOM = 22;
+type Emblems = ReadonlyMap<string, RankEmblem>;
+
+/** One copy of a chart, and the class that tells which window widths show it. */
+interface Copy {
+  readonly className: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * A chart is drawn in a fixed box that the page scales, text included. Each copy suits a
+ * range of widths, so its labels stay between about 11 and 17 px (see style.ts).
+ */
+const OVERALL_COPIES: readonly Copy[] = [
+  { className: "only-narrow", width: 360, height: 210 },
+  { className: "only-medium", width: 540, height: 240 },
+  { className: "only-large", width: 740, height: 260 },
+  { className: "only-wide", width: 1000, height: 280 },
+];
+/** Muscle cards take the whole width from 600 to 799 px, and columns otherwise. */
+const MUSCLE_COPIES: readonly Copy[] = [
+  { className: "fit-column", width: 360, height: 200 },
+  { className: "fit-row", width: 540, height: 260 },
+];
+const LEFT = 78;
+const RIGHT = 14;
+const TOP = 10;
+const BOTTOM = 24;
 /** Smallest band height that still fits a label. */
 const LABEL_SPACE = 14;
+/** Room the end label needs on the left of its point, else it goes on the right. */
+const END_LABEL_SPACE = 110;
 
 const round = (n: number) => Math.round(n * 10) / 10;
 
@@ -39,25 +73,30 @@ function rangeOf(curves: readonly Curve[], rungs: number): Range {
   return { low, high };
 }
 
+const isTop = (history: History, rank: string) =>
+  history.ladder.at(-1) === rank;
+
+/** "Silver 1 · 79", or the rank alone at the top of the scale. */
+const endText = (history: History, p: CurvePoint) =>
+  isTop(history, p.rank) ? p.rank : `${p.rank} · ${String(p.points)}`;
+
 function Chart({
   name,
   curve,
   history,
-  height,
+  emblems,
   range,
-  width = WIDTH,
-  variant,
+  copy,
 }: {
   name: string;
   curve: Curve;
   history: History;
-  height: number;
+  emblems: Emblems;
   range: Range;
-  width?: number;
-  /** Which screens show this copy, when the chart comes in two. */
-  variant?: "narrow" | "wide";
+  copy: Copy;
 }) {
   const s = strings.history;
+  const { width, height } = copy;
   const { low, high } = range;
   const plotWidth = width - LEFT - RIGHT;
   const plotHeight = height - TOP - BOTTOM;
@@ -84,50 +123,64 @@ function Chart({
 
   const first = curve[0];
   const last = curve.at(-1);
-  const text = (p: NonNullable<typeof first>) =>
-    strings.home.rank(p.rank, p.points);
+  const text = (p: CurvePoint) => strings.home.rank(p.rank, p.points);
   const label =
     first === undefined || last === undefined
       ? name
       : curve.length === 1
         ? s.singleLabel(name, text(first))
         : s.chartLabel(name, curve.length, text(first), text(last));
+  const current = last === undefined ? -1 : history.ladder.indexOf(last.rank);
+  const path = curve
+    .map(
+      (p, i) =>
+        `${i === 0 ? "M" : "L"}${String(x(p.day))} ${String(y(p.height))}`,
+    )
+    .join(" ");
 
   return (
     <svg
-      class={variant === undefined ? "chart" : `chart only-${variant}`}
+      class={`chart ${copy.className}`}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
       role="img"
       aria-label={label}
     >
-      {bands.map((i) => (
-        <>
-          {i % 2 === 1 && (
+      {bands.map((i) => {
+        const rank = history.ladder[i] ?? "";
+        return (
+          <>
             <rect
-              class="band"
+              class={i === current ? "current" : "band"}
               x={LEFT}
               y={y(i + 1)}
               width={plotWidth}
               height={round(bandHeight)}
+              style={`--rank:${rankColor(emblems.get(rank))}`}
             />
-          )}
-          {(i - low) % step === 0 && (
-            <text
-              class="axis"
-              x={LEFT - 6}
-              y={y(i + 0.5)}
-              text-anchor="end"
-              dominant-baseline="middle"
-            >
-              {history.ladder[i]}
-            </text>
-          )}
-        </>
-      ))}
-      <line class="grid" x1={LEFT} x2={width - RIGHT} y1={y(low)} y2={y(low)} />
+            <line
+              class="rung"
+              x1={LEFT}
+              x2={width - RIGHT}
+              y1={y(i)}
+              y2={y(i)}
+            />
+            {(i - low) % step === 0 && (
+              <text
+                class={i === current ? "rank-label is-current" : "rank-label"}
+                x={LEFT - 8}
+                y={y(i + 0.5)}
+                text-anchor="end"
+                dominant-baseline="middle"
+              >
+                {rank}
+              </text>
+            )}
+          </>
+        );
+      })}
       {ticks.map((tick) => (
         <text
-          class="axis"
+          class="date"
           x={x(tick.day)}
           y={height - 6}
           text-anchor={tick.anchor}
@@ -135,22 +188,66 @@ function Chart({
           {frenchDate(dateOf(tick.day))}
         </text>
       ))}
-      {curve.length > 1 && (
-        <path
-          class="line"
-          d={curve
-            .map(
-              (p, i) =>
-                `${i === 0 ? "M" : "L"}${String(x(p.day))} ${String(y(p.height))}`,
-            )
-            .join(" ")}
-        />
+      {first !== undefined && last !== undefined && curve.length > 1 && (
+        <>
+          <path
+            class="area"
+            d={`${path} L${String(x(last.day))} ${String(y(low))} L${String(x(first.day))} ${String(y(low))} Z`}
+          />
+          <path class="line" d={path} />
+        </>
       )}
       {last !== undefined && (
-        <circle class="end" cx={x(last.day)} cy={y(last.height)} r="3.5" />
+        <EndPoint
+          x={x(last.day)}
+          y={y(last.height)}
+          text={endText(history, last)}
+          color={rankColor(emblems.get(last.rank))}
+        />
       )}
     </svg>
   );
+}
+
+/** The last point in its rank colour, with the rank and points beside it. */
+function EndPoint({
+  x,
+  y,
+  text,
+  color,
+}: {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+}) {
+  const left = x - LEFT >= END_LABEL_SPACE;
+  // Below the point when it sits too close to the top edge.
+  const labelY = y - 10 < TOP + 10 ? y + 20 : y - 10;
+  return (
+    <>
+      <circle class="end" cx={x} cy={y} r="5.5" style={`fill:${color}`} />
+      <text
+        class="end-label"
+        x={left ? x - 10 : x + 10}
+        y={labelY}
+        text-anchor={left ? "end" : "start"}
+      >
+        {text}
+      </text>
+    </>
+  );
+}
+
+function SingleSession({ point }: { point: CurvePoint }) {
+  return <p class="single">{strings.history.single(frenchDate(point.date))}</p>;
+}
+
+/** "79 / 100 Points", or "Rang maximal" at the top of the scale. */
+function score(history: History, p: CurvePoint) {
+  return isTop(history, p.rank)
+    ? strings.home.topRank
+    : `${String(p.points)}${strings.home.outOf}`;
 }
 
 export function HistoryPage({ view }: { view: HistoryView }) {
@@ -165,58 +262,125 @@ export function HistoryPage({ view }: { view: HistoryView }) {
           <p>{home.noRanked}</p>
         ) : (
           <>
-            <h2>{home.overall}</h2>
-            <OverallChart history={view.history} />
-            <MuscleCharts history={view.history} />
+            <OverallPanel history={view.history} emblems={view.emblems} />
+            <MuscleCharts history={view.history} emblems={view.emblems} />
           </>
         ))}
     </Layout>
   );
 }
 
-/**
- * The overall chart twice: the narrow copy for phones and tablets, the wide one for
- * large screens. Stretching the narrow box instead would blow its text up to ~37 px.
- */
-function OverallChart({ history }: { history: History }) {
-  const props = {
-    name: strings.home.overall,
-    curve: history.overall,
-    history,
-    range: rangeOf([history.overall], history.ladder.length),
-  };
+/** The overall rank, how it moved since the first session, and its chart. */
+function OverallPanel({
+  history,
+  emblems,
+}: {
+  history: History;
+  emblems: Emblems;
+}) {
+  const home = strings.home;
+  const curve = history.overall;
+  const first = curve[0];
+  const last = curve.at(-1);
+  if (first === undefined || last === undefined) return null;
+  const range = rangeOf([curve], history.ladder.length);
   return (
-    <>
-      <Chart {...props} height={200} variant="narrow" />
-      <Chart {...props} height={260} width={WIDE_WIDTH} variant="wide" />
-    </>
+    <section class="panel">
+      <div class="knurl" aria-hidden="true"></div>
+      <div class="panel-head">
+        <Emblem rank={last.rank} emblem={emblems.get(last.rank)} size={56} />
+        <div>
+          <p class="eyebrow">{home.overallEyebrow}</p>
+          <p class="panel-rank">
+            {last.rank} <span>{score(history, last)}</span>
+          </p>
+        </div>
+        {curve.length > 1 && (
+          <p class="since">
+            {strings.history.since(frenchDate(first.date))}{" "}
+            <strong>{`${first.rank} → ${last.rank}`}</strong>
+          </p>
+        )}
+      </div>
+      {curve.length === 1 ? (
+        <SingleSession point={last} />
+      ) : (
+        OVERALL_COPIES.map((copy) => (
+          <Chart
+            name={home.overall}
+            curve={curve}
+            history={history}
+            emblems={emblems}
+            range={range}
+            copy={copy}
+          />
+        ))
+      )}
+    </section>
   );
 }
 
-/** One chart per muscle, all on the same rungs so their slopes compare. */
-function MuscleCharts({ history }: { history: History }) {
+/** One card per muscle, all charts on the same rungs so their slopes compare. */
+function MuscleCharts({
+  history,
+  emblems,
+}: {
+  history: History;
+  emblems: Emblems;
+}) {
   if (history.muscles.length === 0) return null;
+  const home = strings.home;
   const range = rangeOf(
     history.muscles.map((m) => m.curve),
     history.ladder.length,
   );
   return (
-    <>
-      <h2>{strings.home.muscles}</h2>
-      <div class="charts">
-        {history.muscles.map((m) => (
-          <section>
-            <h3>{m.muscle}</h3>
-            <Chart
-              name={m.muscle}
-              curve={m.curve}
-              history={history}
-              height={130}
-              range={range}
-            />
-          </section>
-        ))}
+    <section>
+      <div class="section-head">
+        <h2>{home.muscles}</h2>
+        <span class="count">{history.muscles.length}</span>
       </div>
-    </>
+      <div class="chart-grid">
+        {history.muscles.map((m) => {
+          const last = m.curve.at(-1);
+          if (last === undefined) return null;
+          const top = isTop(history, last.rank);
+          return (
+            <details class="card chart-card">
+              <summary>
+                <GaugePlate
+                  rank={last.rank}
+                  emblem={emblems.get(last.rank)}
+                  points={last.points}
+                  top={top}
+                  size={48}
+                />
+                <div>
+                  <h3>{m.muscle}</h3>
+                  <p class="card-rank">
+                    {last.rank}{" "}
+                    <span>{top ? home.topRank : home.points(last.points)}</span>
+                  </p>
+                </div>
+              </summary>
+              {m.curve.length === 1 ? (
+                <SingleSession point={last} />
+              ) : (
+                MUSCLE_COPIES.map((copy) => (
+                  <Chart
+                    name={m.muscle}
+                    curve={m.curve}
+                    history={history}
+                    emblems={emblems}
+                    range={range}
+                    copy={copy}
+                  />
+                ))
+              )}
+            </details>
+          );
+        })}
+      </div>
+    </section>
   );
 }

@@ -176,19 +176,51 @@ input[aria-invalid="true"] { border-color: var(--error); }
 form { margin-top: 20px; }
 button { display: block; width: 100%; padding: 12px 16px; font: 800 1.25rem var(--condensed); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
 
-/* Charts */
-.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22.5rem, 100%), 1fr)); gap: 8px 32px; }
-svg.chart { display: block; width: 100%; max-width: 34rem; height: auto; }
-svg.only-wide { display: none; max-width: none; }
+/* Ranks over time */
+.panel { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 20px 24px 8px; }
+.panel-rank { margin: 0; font: 800 2rem/1 var(--condensed); text-transform: uppercase; }
+.panel-rank span, .card-rank span { color: var(--muted); font-weight: 600; font-size: 0.6em; letter-spacing: 0.04em; }
+.since { margin: 0 0 0 auto; color: var(--muted); font-size: 0.9375rem; text-align: right; }
+.since strong { display: block; color: var(--text); font: 700 1.25rem var(--condensed); text-transform: uppercase; }
+.panel .chart { padding: 0 12px 12px; }
+/* One column up to 799 px, two up to 1099 px, then as many 360 px columns as fit. */
+.chart-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+@media (min-width: 800px) { .chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .chart-grid { grid-template-columns: repeat(auto-fill, minmax(22.5rem, 1fr)); } }
+.chart-card summary { gap: 12px; padding: 14px 16px; }
+.chart-card h3 { font-size: 1.375rem; }
+.chart-card .card-rank { margin: 2px 0 0; font-size: 1.0625rem; }
+.chart-card .card-rank span { font-size: 0.875rem; }
+.chart-card .chart { padding: 8px 8px 4px; }
+.single { margin: 0; padding: 32px 24px; color: var(--muted); text-align: center; }
+/* One copy of the overall chart per range of widths, so its text keeps a steady size. */
+svg.chart { display: block; width: 100%; height: auto; }
+svg.only-medium, svg.only-large, svg.only-wide, svg.fit-row { display: none; }
+@media (min-width: 600px) and (max-width: 799.98px) {
+  svg.only-narrow, svg.fit-column { display: none; }
+  svg.only-medium, svg.fit-row { display: block; }
+}
+@media (min-width: 800px) and (max-width: 1099.98px) {
+  svg.only-narrow { display: none; }
+  svg.only-large { display: block; }
+}
 @media (min-width: 1100px) {
   svg.only-narrow { display: none; }
   svg.only-wide { display: block; }
 }
-.chart .band { fill: var(--surface-2); }
-.chart .grid { stroke: var(--line); stroke-width: 1; }
-.chart .axis { fill: var(--muted); font: 11px Barlow, system-ui, sans-serif; }
-.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
-.chart .end { fill: var(--accent); }
+/* Each band takes a light tint of its rank colour; the current band a stronger one. */
+.chart .band { fill: color-mix(in srgb, var(--rank) 9%, transparent); }
+.chart .current { fill: color-mix(in srgb, var(--rank) 26%, transparent); }
+.chart .rung { stroke: var(--line); stroke-width: 1; }
+.chart text { font-family: var(--condensed); }
+.chart .rank-label { fill: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; }
+.chart .rank-label.is-current { fill: var(--text); font-weight: 800; }
+.chart .date { fill: var(--muted); font-size: 11px; letter-spacing: 0.04em; }
+.chart .line { fill: none; stroke: var(--text); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { fill: var(--text); fill-opacity: 0.06; }
+.chart .end { stroke: var(--text); stroke-width: 2.5; }
+.chart .end-label { fill: var(--text); font-size: 13px; font-weight: 800; text-transform: uppercase; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 
 /* Phones */
 @media (max-width: 599.98px) {
@@ -210,5 +242,7 @@ svg.only-wide { display: none; max-width: none; }
   .ladder ol { grid-template-columns: repeat(5, 1fr); padding: 12px 8px; }
   .ladder li .plate { width: 40px; height: 40px; }
   .ladder li span { font-size: 0.875rem; }
+  .panel-head { padding: 16px 16px 4px; }
+  .since { flex-basis: 100%; margin: 0; text-align: left; }
 }
 `;

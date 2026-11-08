@@ -145,6 +145,9 @@ export const strings = {
       `${name} : ${from}, puis ${to} après ${String(count)} séance${count > 1 ? "s" : ""}.`,
     singleLabel: (name: string, rank: string) =>
       `${name} : ${rank}, une seule séance.`,
+    since: (date: string) => `Depuis le ${date}`,
+    single: (date: string) =>
+      `Une seule séance pour l'instant, au ${date}. La courbe apparaîtra après la prochaine.`,
   },
   notFound: {
     title: "Page introuvable",

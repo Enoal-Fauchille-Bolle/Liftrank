@@ -6,13 +6,14 @@ import { session, user } from "../db/schema.ts";
 import { importSets } from "../db/sets.ts";
 import { readHevyExportFile } from "../hevy/export.ts";
 import { readReferenceFiles } from "../reference/files.ts";
-import { latestSetDate, rankAt } from "../ranking/index.ts";
+import { latestSetDate, rankAt, rankHistory } from "../ranking/index.ts";
 import type { ReferenceData } from "../reference/types.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { createApp, SESSION_COOKIE } from "./app.tsx";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
-import { rankLadder } from "./history.ts";
+import { buildHistory, frenchDate, rankLadder } from "./history.ts";
+import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { strings } from "./strings.ts";
 
@@ -661,14 +662,24 @@ describe("the ranks over time page", () => {
     expect(response.status).toBe(200);
     const page = await response.text();
     expect(page).toContain("Évolution des rangs");
-    // The overall chart comes twice (narrow and wide screens), then one per muscle.
-    expect(page.match(/<svg class="chart"/g)).toHaveLength(3);
+    // The overall chart comes in four sizes. In the example, Abs and Biceps have one
+    // session each, so only Chest has a chart, in two sizes.
+    expect(page.match(/<svg class="chart /g)).toHaveLength(6);
+    for (const [name, box] of [
+      ["only-narrow", "360 210"],
+      ["only-medium", "540 240"],
+      ["only-large", "740 260"],
+      ["only-wide", "1000 280"],
+    ]) {
+      expect(page).toContain(
+        `<svg class="chart ${String(name)}" viewBox="0 0 ${String(box)}"`,
+      );
+    }
     expect(page).toContain(
-      '<svg class="chart only-narrow" viewBox="0 0 360 200"',
+      '<svg class="chart fit-column" viewBox="0 0 360 200"',
     );
-    expect(page).toContain(
-      '<svg class="chart only-wide" viewBox="0 0 1000 260"',
-    );
+    expect(page).toContain('<svg class="chart fit-row" viewBox="0 0 540 260"');
+    expect(page.match(/<p class="single">/g)).toHaveLength(2);
     for (const muscle of ["Abs", "Biceps", "Chest"]) {
       expect(page).toContain(`<h3>${muscle}</h3>`);
     }
@@ -684,18 +695,92 @@ describe("the ranks over time page", () => {
 
   it("puts every muscle chart on the same rungs", async () => {
     const h = setup();
-    const cookie = await loggedIn(h);
     seed(h);
-    const page = await (await h.get("/history", cookie)).text();
-    const rungs = [...page.matchAll(/<h3>.*?<\/h3>(<svg.*?<\/svg>)/g)].map(
-      (m) =>
-        [...(m[1] ?? "").matchAll(/>([^<>]+ \d)<\/text>/g)]
-          .map((t) => t[1])
-          .join(","),
+    const data = loadRankingData(h.db);
+    const built = buildHistory(rankHistory(data), data.scale);
+    if (built === null) throw new Error("no history");
+    // Each muscle gets two sessions, at different heights, so each draws a chart.
+    const history = {
+      ...built,
+      muscles: built.muscles.map((m, i) => ({
+        muscle: m.muscle,
+        curve: built.overall.map((p) => ({ ...p, height: p.height + i * 0.4 })),
+      })),
+    };
+    const page = String(
+      await HistoryPage({
+        view: { state: "ready", history, emblems: loadRankEmblems(h.db) },
+      }),
+    );
+    const rungs = [
+      ...page.matchAll(
+        /<h3>.*?<\/h3>.*?(<svg class="chart fit-column".*?<\/svg>)/g,
+      ),
+    ].map((m) =>
+      [...(m[1] ?? "").matchAll(/>([^<>]+ \d)<\/text>/g)]
+        .map((t) => t[1])
+        .join(","),
     );
     expect(rungs).toHaveLength(3);
     expect(rungs[0]).not.toBe("");
     expect(new Set(rungs).size).toBe(1);
+  });
+
+  it("sums up the overall progress and tints each band with its rank colour", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/history", cookie)).text();
+    expect(page).toMatch(
+      /<p class="since">Depuis le 02\/03\/2026 <strong>\S+ \d → Silver 1<\/strong><\/p>/,
+    );
+    expect(page).toContain(
+      '<p class="panel-rank">Silver 1 <span>79 / 100 Points</span></p>',
+    );
+    // The end point is labelled with its rank and points, in its rank colour.
+    expect(page).toContain(">Silver 1 · 79</text>");
+    expect(page).toMatch(/class="end" [^>]*style="fill:#a9b1ba"/);
+    // The band of the current rank stands out from the others.
+    expect(page).toMatch(/<rect class="current" [^>]*style="--rank:#a9b1ba"/);
+    expect(page).toMatch(/<rect class="band" [^>]*style="--rank:#a8693a"/);
+    // Muscle cards fold on phones, closed at first.
+    expect(page.match(/<details class="card chart-card">/g)).toHaveLength(3);
+    expect(page).not.toContain("<details open");
+  });
+
+  it("explains a muscle with one session, and marks the top rank", async () => {
+    const h = setup();
+    seed(h);
+    const data = loadRankingData(h.db);
+    const built = buildHistory(rankHistory(data), data.scale);
+    if (built === null) throw new Error("no history");
+    const top = built.ladder.at(-1) ?? "";
+    const [abs, ...others] = built.muscles;
+    const once = abs?.curve.at(-1);
+    if (abs === undefined || once === undefined) throw new Error("no muscle");
+    const history = {
+      ...built,
+      overall: built.overall.map((p, i, all) =>
+        i === all.length - 1 ? { ...p, rank: top, points: 0 } : p,
+      ),
+      muscles: [{ ...abs, curve: [once] }, ...others],
+    };
+    const page = String(
+      await HistoryPage({
+        view: { state: "ready", history, emblems: loadRankEmblems(h.db) },
+      }),
+    );
+    const card = /<h3>Abs<\/h3>.*?<\/details>/.exec(page)?.[0] ?? "";
+    expect(card).toContain(
+      html(
+        `Une seule séance pour l'instant, au ${frenchDate(once.date)}. La courbe apparaîtra après la prochaine.`,
+      ),
+    );
+    expect(card).not.toContain("<svg");
+    expect(page).toContain(
+      `<p class="panel-rank">${top} <span>Rang maximal</span></p>`,
+    );
+    expect(page).toContain(`>${top}</text>`);
   });
 
   it("is linked from the top bar, which marks the current page", async () => {

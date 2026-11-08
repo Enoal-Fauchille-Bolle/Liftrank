@@ -122,7 +122,7 @@ export function createApp(deps: AppDeps): Hono {
     const built = buildHistory(rankHistory(loaded.data), loaded.data.scale);
     return built === null
       ? { state: "no-sets" }
-      : { state: "ready", history: built };
+      : { state: "ready", history: built, emblems: loadRankEmblems(db) };
   };
 
   // One line per event: both addresses are logged as seen, because only the person who
