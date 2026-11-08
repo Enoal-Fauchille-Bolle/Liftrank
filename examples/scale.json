@@ -2,8 +2,25 @@
   "basis": "percentile",
   "ceiling": null,
   "ranks": [
-    { "name": "Bronze", "share": 50 },
-    { "name": "Silver", "share": 35 },
-    { "name": "Gold", "share": 15 }
-  ]
+    { "name": "Bronze 1", "share": 18 },
+    { "name": "Bronze 2", "share": 17 },
+    { "name": "Bronze 3", "share": 15 },
+    { "name": "Silver 1", "share": 13 },
+    { "name": "Silver 2", "share": 12 },
+    { "name": "Silver 3", "share": 10 },
+    { "name": "Gold 1", "share": 6 },
+    { "name": "Gold 2", "share": 5 },
+    { "name": "Gold 3", "share": 4 }
+  ],
+  "colors": {
+    "Bronze 1": "#a8693a",
+    "Bronze 2": "#a8693a",
+    "Bronze 3": "#a8693a",
+    "Silver 1": "#a9b1ba",
+    "Silver 2": "#a9b1ba",
+    "Silver 3": "#a9b1ba",
+    "Gold 1": "#d4a017",
+    "Gold 2": "#d4a017",
+    "Gold 3": "#d4a017"
+  }
 }
