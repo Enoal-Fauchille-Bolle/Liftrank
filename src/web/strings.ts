@@ -7,6 +7,10 @@ const minutes = (seconds: number) => {
   return count === 1 ? "1 minute" : `${String(count)} minutes`;
 };
 
+/** "1 Point", "79 Points": the capital P is part of the vocabulary. */
+const points = (count: number) =>
+  `${String(count)} ${count > 1 ? "Points" : "Point"}`;
+
 const mappingNames: Record<MappingStatus, string> = {
   exact: "exacte",
   close: "proche",
@@ -65,16 +69,33 @@ export const strings = {
       text: "Aucune séance importée pour l'instant. Pour importer un export Hevy, lancez sur le serveur :",
       command: "pnpm rank import <fichier>",
     },
+    overallEyebrow: "Rang global",
+    /** Follows the points of the rank, as in "79 / 100 Points". */
+    outOf: " / 100 Points",
+    topRank: "Rang maximal",
+    points,
+    pointsUnit: "Points",
+    progress: (count: number) => `${String(count)} Points sur 100`,
+    /** "21 Points avant Silver 2", with the points emphasised. */
+    toNext: (missing: number, next: string) => ({
+      points: points(missing),
+      rest: ` avant ${next}`,
+    }),
+    previous: "Précédent",
+    next: "Prochain",
+    you: "Toi",
+    ladder: "Échelle des rangs",
+    unlocked: (reached: number, total: number) =>
+      `${String(reached)} / ${String(total)} débloqués`,
     review: "À vérifier",
     noRanked: "Aucun exercice n'est classé pour l'instant.",
     asOf: (date: string, days: number) =>
-      `Classement au ${date}, sur les ${String(days)} jours jusqu'à la dernière séance`,
+      `Au ${date} · ${String(days)} derniers jours`,
     overall: "Global",
     muscles: "Muscles",
     exerciseCount: (count: number) =>
       count === 1 ? "1 exercice" : `${String(count)} exercices`,
-    rank: (name: string, points: number) =>
-      `${name} - ${String(points)} ${points > 1 ? "Points" : "Point"}`,
+    rank: (name: string, count: number) => `${name} - ${points(count)}`,
     units: { "1rm": "kg", reps: "rép." },
     /** 112 seconds read "1 min 52 s". */
     duration: (seconds: number) => {

@@ -157,7 +157,7 @@ export function HistoryPage({ view }: { view: HistoryView }) {
   const s = strings.history;
   const home = strings.home;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} wide nav="history">
+    <Layout title={`${s.title} · ${strings.appName}`} nav="history">
       <h1>{s.title}</h1>
       {view.state !== "ready" && <MissingData state={view.state} />}
       {view.state === "ready" &&

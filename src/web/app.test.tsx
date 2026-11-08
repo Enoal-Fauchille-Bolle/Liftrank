@@ -1,15 +1,19 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
-import { saveReferenceData } from "../db/reference.ts";
+import { loadRankingData } from "../db/ranking-data.ts";
+import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
 import { session, user } from "../db/schema.ts";
 import { importSets } from "../db/sets.ts";
 import { readHevyExportFile } from "../hevy/export.ts";
 import { readReferenceFiles } from "../reference/files.ts";
+import { latestSetDate, rankAt } from "../ranking/index.ts";
 import type { ReferenceData } from "../reference/types.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { createApp, SESSION_COOKIE } from "./app.tsx";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
+import { rankLadder } from "./history.ts";
+import { HomePage } from "./pages/home.tsx";
 import { strings } from "./strings.ts";
 
 const open: OpenDatabase[] = [];
@@ -426,35 +430,115 @@ describe("the ranking on the home page", () => {
     const cookie = await loggedIn(h);
     seed(h);
     const page = await (await h.get("/", cookie)).text();
-    expect(page).toContain(
-      html(
-        "Classement au 04/03/2026, sur les 28 jours jusqu'à la dernière séance",
+    expect(page).toContain("Au 04/03/2026 · 28 derniers jours");
+    expect(page).toContain('<p class="rank-name">Silver 1</p>');
+    expect(page).toContain("<strong>79</strong><span> / 100 Points</span>");
+    expect(page).toContain("<strong>21 Points</strong> avant Silver 2");
+    for (const muscle of ["Abs", "Biceps", "Chest"]) {
+      expect(page).toContain(`<h3>${muscle}</h3>`);
+    }
+    // Exercises sit inside the card of their muscle, closed until opened on a phone.
+    expect(page).toContain('<details class="card">');
+    expect(page).not.toContain("<details open");
+    // The best value sits under the exercise name, the rank and points on the right.
+    const points = (n: number) =>
+      `<b>${String(n)}<span class="visually-hidden"> Points</span></b>`;
+    expect(page).toMatch(
+      new RegExp(
+        `<span>Bench press</span><small>80 kg</small></span><span class="ex-rank"><svg.*?</svg><span>Silver 1</span>${points(80)}`,
       ),
     );
-    expect(page).toContain("Silver 1 - 79 Points");
-    for (const muscle of ["Abs", "Biceps", "Chest"]) {
-      expect(page).toContain(`<span>${muscle}</span>`);
-    }
-    // Exercises sit inside the closed block of their muscle.
-    expect(page).toContain("<details>");
-    expect(page).not.toContain("<details open");
-    // The best value sits under the exercise name, the rank on the right.
     expect(page).toMatch(
-      /Bench press<span class="detail">80 kg<\/span><\/span><span class="value"><svg.*?<\/svg>Silver 1 - 80 Points/,
+      new RegExp(
+        `<span>Push-up</span><small>18 rép\\.</small></span><span class="ex-rank"><svg.*?</svg><span>Bronze 2</span>${points(97)}`,
+      ),
     );
     expect(page).toMatch(
-      /Push-up<span class="detail">18 rép\.<\/span><\/span><span class="value"><svg.*?<\/svg>Bronze 2 - 97 Points/,
-    );
-    expect(page).toMatch(
-      /Plank<span class="detail">1 min 15 s<\/span><\/span><span class="value"><svg.*?<\/svg>Bronze 3 - 86 Points/,
+      new RegExp(
+        `<span>Plank</span><small>1 min 15 s</small></span><span class="ex-rank"><svg.*?</svg><span>Bronze 3</span>${points(86)}`,
+      ),
     );
     expect(page).toContain("55,7 kg");
   });
 
+  it("keeps the page title for screen readers only", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/", cookie)).text();
+    expect(page).toContain('<h1 class="visually-hidden">Classement</h1>');
+  });
+
+  it("shows the ranks around the current one, and the whole ladder", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/", cookie)).text();
+    expect(page).toMatch(
+      /<div class="neighbour past"><svg class="plate".*?<small>Précédent<\/small>Bronze 3/,
+    );
+    expect(page).toMatch(
+      /<div class="neighbour next"><svg class="plate locked".*?<small>Prochain<\/small>Silver 2/,
+    );
+    expect(page).toContain("4 / 9 débloqués");
+    const ladder =
+      /<section class="ladder">.*?<\/section>/.exec(page)?.[0] ?? "";
+    expect(ladder.match(/<li class="done">/g)).toHaveLength(3);
+    expect(ladder).toContain(
+      '<li class="current"><span class="you">Toi</span>',
+    );
+    // Ranks not reached yet are locked plates, whatever their colour.
+    expect(
+      ladder.match(/<li class="locked"><svg class="plate locked"/g),
+    ).toHaveLength(5);
+  });
+
+  it("fills the gauges and says so at the top rank, which has no points", async () => {
+    const h = setup();
+    seed(h);
+    const data = loadRankingData(h.db);
+    const ladder = rankLadder(data.scale);
+    const top = ladder.at(-1) ?? "";
+    const snapshot = rankAt(data, latestSetDate(data));
+    const rows = snapshot.rows.map((r) =>
+      r.kind === "overall" || (r.kind === "muscle" && r.muscle === "Abs")
+        ? { ...r, rank: top, points: 0 }
+        : r,
+    );
+    const page = String(
+      await HomePage({
+        username: "Enoal",
+        ranking: {
+          state: "ready",
+          snapshot: { ...snapshot, rows },
+          emblems: loadRankEmblems(h.db),
+          ladder,
+        },
+      }),
+    );
+    const hero = /<section class="hero">.*?<\/section>/.exec(page)?.[0] ?? "";
+    expect(hero).toContain(
+      '<p class="score"><strong>Rang maximal</strong></p>',
+    );
+    expect(hero).toContain('aria-label="Rang maximal"');
+    expect(hero.match(/--fill:100%/g)).toHaveLength(10);
+    expect(hero).not.toContain("Prochain");
+    expect(hero).not.toContain("avant");
+    expect(page).toContain("9 / 9 débloqués");
+    const abs =
+      /<details class="card"><summary>.*?<h3>Abs<\/h3>.*?<\/summary>/.exec(
+        page,
+      )?.[0] ?? "";
+    expect(abs).toContain('<p class="card-pts">Rang maximal</p>');
+    // A full ring: the dash covers the whole circle.
+    expect(abs).toMatch(/stroke-dasharray="(\S+) \1"/);
+  });
+
   // The `<li>` of one exercise, with its emblem.
   const lineOf = (page: string, exercise: string) =>
-    new RegExp(`<li><span class="name">${exercise}<.*?</li>`).exec(page)?.[0] ??
-    "";
+    new RegExp(`<li><span class="ex"><span>${exercise}<.*?</li>`).exec(
+      page,
+    )?.[0] ?? "";
   const dotsIn = (line: string) => (line.match(/class="dot"/g) ?? []).length;
 
   it("draws each rank as a disc in its colour with one dot per division", async () => {
@@ -472,7 +556,9 @@ describe("the ranking on the home page", () => {
     expect(dotsIn(push)).toBe(2);
     expect(push).toContain('fill="#ffffff"');
     // The overall rank has the large disc.
-    expect(page).toMatch(/class="overall".*?width="40"/);
+    expect(page).toContain(
+      '<div class="hero-plate"><svg class="plate big" width="168"',
+    );
   });
 
   it("uses the dots of the scale file instead of the number in the name", async () => {
@@ -511,8 +597,10 @@ describe("the ranking on the home page", () => {
     const cookie = await loggedIn(h);
     seed(h, true);
     const page = await (await h.get("/", cookie)).text();
-    const review = page.indexOf('<section class="review"><h2>À vérifier</h2>');
-    expect(review).toBeGreaterThan(page.indexOf('<div class="muscles">'));
+    const review = page.indexOf(
+      '<section class="review"><div class="section-head"><h2>À vérifier</h2>',
+    );
+    expect(review).toBeGreaterThan(page.indexOf('<div class="cards">'));
     expect(page.indexOf("Non classés (1)")).toBeGreaterThan(review);
     expect(page.indexOf("Exercices inconnus (1)")).toBeGreaterThan(review);
   });

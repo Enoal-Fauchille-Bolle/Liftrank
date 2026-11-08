@@ -30,7 +30,7 @@ import {
 import type { SetupCode } from "./auth/setup-code.ts";
 import type { LoginThrottle } from "./auth/throttle.ts";
 import { loadFonts } from "./fonts.ts";
-import { buildHistory } from "./history.ts";
+import { buildHistory, rankLadder } from "./history.ts";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import { LoginPage } from "./pages/login.tsx";
@@ -112,6 +112,7 @@ export function createApp(deps: AppDeps): Hono {
       state: "ready",
       snapshot: rankAt(loaded.data, latestSetDate(loaded.data)),
       emblems: loadRankEmblems(db),
+      ladder: rankLadder(loaded.data.scale),
     };
   };
 

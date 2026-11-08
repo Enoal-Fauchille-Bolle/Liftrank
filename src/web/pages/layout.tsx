@@ -1,6 +1,7 @@
 import { raw } from "hono/html";
 import type { PropsWithChildren } from "hono/jsx";
 import { strings } from "../strings.ts";
+import { Emblem, PlateDefs } from "./emblem.tsx";
 
 /** The signed-in pages reachable from the top bar. */
 export type NavPage = "ranking" | "history";
@@ -10,13 +11,29 @@ const navLinks: readonly { page: NavPage; href: string; label: string }[] = [
   { page: "history", href: "/history", label: strings.nav.history },
 ];
 
+/** The app's mark: a gold plate, fixed, so it does not follow the rank scale. */
+const BRAND_PLATE = { color: "#d4a017", dots: 3 };
+
+function Brand({ href }: { href?: string }) {
+  const plate = <Emblem rank="" emblem={BRAND_PLATE} size={22} />;
+  return href === undefined ? (
+    <span class="brand">
+      {plate}
+      {strings.appName}
+    </span>
+  ) : (
+    <a class="brand" href={href}>
+      {plate}
+      {strings.appName}
+    </a>
+  );
+}
+
 function TopBar({ current }: { current: NavPage }) {
   return (
     <header class="bar">
       <div class="bar-inner">
-        <a class="brand" href="/">
-          {strings.appName}
-        </a>
+        <Brand href="/" />
         <nav aria-label={strings.nav.label}>
           {navLinks.map((link) => (
             <a
@@ -37,16 +54,28 @@ function TopBar({ current }: { current: NavPage }) {
   );
 }
 
+/** The bar of signed-out pages: the app name alone, centred. */
+function SoloBar() {
+  return (
+    <header class="bar solo">
+      <div class="bar-inner">
+        <Brand />
+      </div>
+    </header>
+  );
+}
+
 /**
- * Signed-in pages pass `nav` and get the top bar; the others show the app name above
- * their title instead.
+ * Signed-in pages pass `nav` and get the top bar with the whole width. The others get
+ * the app name alone and a narrow column, centred when `center` is set.
  */
 export function Layout({
   title,
-  wide = false,
   nav,
+  center = false,
   children,
-}: PropsWithChildren<{ title: string; wide?: boolean; nav?: NavPage }>) {
+}: PropsWithChildren<{ title: string; nav?: NavPage; center?: boolean }>) {
+  const narrow = center ? "narrow center" : "narrow";
   return (
     <>
       {raw("<!DOCTYPE html>")}
@@ -59,13 +88,21 @@ export function Layout({
           <link rel="stylesheet" href="/static/style.css" />
         </head>
         <body>
-          {nav !== undefined && <TopBar current={nav} />}
-          <main class={wide ? "wide" : undefined}>
-            {nav === undefined && <p class="brand">{strings.appName}</p>}
-            {children}
-          </main>
+          <PlateDefs />
+          {nav === undefined ? <SoloBar /> : <TopBar current={nav} />}
+          <main class={nav === undefined ? narrow : undefined}>{children}</main>
         </body>
       </html>
     </>
+  );
+}
+
+/** A form card with the knurled strip along its top edge. */
+export function FormCard({ children }: PropsWithChildren) {
+  return (
+    <section class="form-card">
+      <div class="knurl" aria-hidden="true"></div>
+      <div class="form-body">{children}</div>
+    </section>
   );
 }
