@@ -164,7 +164,8 @@ details > p { margin: 0 0 8px 12px; }
 form { margin-top: 24px; }
 a { color: var(--accent); }
 h3 { margin: 16px 0 4px; font-size: 1rem; }
-.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 8px 24px; }
+/* Columns no narrower than the chart box (360 units), so axis text never shrinks below 11 px. */
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22.5rem, 100%), 1fr)); gap: 8px 32px; }
 svg.chart { display: block; width: 100%; max-width: 34rem; height: auto; }
 .chart .band { fill: var(--bg); }
 .chart .grid { stroke: var(--border); stroke-width: 1; }

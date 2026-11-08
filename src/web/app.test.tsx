@@ -545,6 +545,22 @@ describe("the ranks over time page", () => {
     expect(page).toContain("04/03/2026");
   });
 
+  it("puts every muscle chart on the same rungs", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/history", cookie)).text();
+    const rungs = [...page.matchAll(/<h3>.*?<\/h3>(<svg.*?<\/svg>)/g)].map(
+      (m) =>
+        [...(m[1] ?? "").matchAll(/>([^<>]+ \d)<\/text>/g)]
+          .map((t) => t[1])
+          .join(","),
+    );
+    expect(rungs).toHaveLength(3);
+    expect(rungs[0]).not.toBe("");
+    expect(new Set(rungs).size).toBe(1);
+  });
+
   it("is linked from the top bar, which marks the current page", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

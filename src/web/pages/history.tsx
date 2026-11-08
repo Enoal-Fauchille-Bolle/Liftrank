@@ -19,25 +19,38 @@ const LABEL_SPACE = 14;
 
 const round = (n: number) => Math.round(n * 10) / 10;
 
+/** The rungs a chart shows, as ladder indexes: `low` included, `high` excluded. */
+interface Range {
+  readonly low: number;
+  readonly high: number;
+}
+
+/** Only the ranks reached, plus one above and one below, so the lines fill the chart. */
+function rangeOf(curves: readonly Curve[], rungs: number): Range {
+  const heights = curves.flatMap((curve) => curve.map((p) => p.height));
+  const low = Math.max(0, Math.floor(Math.min(...heights)) - 1);
+  const high = Math.min(
+    rungs,
+    Math.max(low + 3, Math.floor(Math.max(...heights)) + 2),
+  );
+  return { low, high };
+}
+
 function Chart({
   name,
   curve,
   history,
   height,
+  range,
 }: {
   name: string;
   curve: Curve;
   history: History;
   height: number;
+  range: Range;
 }) {
   const s = strings.history;
-  const heights = curve.map((p) => p.height);
-  // Only the ranks reached, plus one above and one below, so the line fills the chart.
-  const low = Math.max(0, Math.floor(Math.min(...heights)) - 1);
-  const high = Math.min(
-    history.ladder.length,
-    Math.max(low + 3, Math.floor(Math.max(...heights)) + 2),
-  );
+  const { low, high } = range;
   const plotWidth = WIDTH - LEFT - RIGHT;
   const plotHeight = height - TOP - BOTTOM;
   const bandHeight = plotHeight / (high - low);
@@ -151,23 +164,42 @@ export function HistoryPage({ view }: { view: HistoryView }) {
               curve={view.history.overall}
               history={view.history}
               height={200}
+              range={rangeOf(
+                [view.history.overall],
+                view.history.ladder.length,
+              )}
             />
-            {view.history.muscles.length > 0 && <h2>{home.muscles}</h2>}
-            <div class="charts">
-              {view.history.muscles.map((m) => (
-                <section>
-                  <h3>{m.muscle}</h3>
-                  <Chart
-                    name={m.muscle}
-                    curve={m.curve}
-                    history={view.history}
-                    height={130}
-                  />
-                </section>
-              ))}
-            </div>
+            <MuscleCharts history={view.history} />
           </>
         ))}
     </Layout>
+  );
+}
+
+/** One chart per muscle, all on the same rungs so their slopes compare. */
+function MuscleCharts({ history }: { history: History }) {
+  if (history.muscles.length === 0) return null;
+  const range = rangeOf(
+    history.muscles.map((m) => m.curve),
+    history.ladder.length,
+  );
+  return (
+    <>
+      <h2>{strings.home.muscles}</h2>
+      <div class="charts">
+        {history.muscles.map((m) => (
+          <section>
+            <h3>{m.muscle}</h3>
+            <Chart
+              name={m.muscle}
+              curve={m.curve}
+              history={history}
+              height={130}
+              range={range}
+            />
+          </section>
+        ))}
+      </div>
+    </>
   );
 }
