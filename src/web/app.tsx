@@ -29,6 +29,7 @@ import {
 } from "./auth/sessions.ts";
 import type { SetupCode } from "./auth/setup-code.ts";
 import type { LoginThrottle } from "./auth/throttle.ts";
+import { loadFonts } from "./fonts.ts";
 import { buildHistory } from "./history.ts";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
@@ -149,6 +150,7 @@ export function createApp(deps: AppDeps): Hono {
     return token !== undefined && isSessionValid(db, token, now());
   };
 
+  const fonts = loadFonts();
   const app = new Hono();
 
   // Refuses form posts that do not come from this site.
@@ -157,6 +159,16 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/static/style.css", (c) =>
     c.body(STYLE, 200, { "Content-Type": "text/css; charset=UTF-8" }),
   );
+
+  // Only the listed files: the name never reaches the file system.
+  app.get("/static/fonts/:file", (c) => {
+    const font = fonts.get(c.req.param("file"));
+    if (font === undefined) return c.notFound();
+    return c.body(new Uint8Array(font), 200, {
+      "Content-Type": "font/woff2",
+      "Cache-Control": "public, max-age=604800",
+    });
+  });
 
   app.get("/", (c) => {
     const current = account();

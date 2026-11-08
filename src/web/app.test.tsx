@@ -691,6 +691,27 @@ describe("protection and errors", () => {
     expect(await response.text()).toContain("prefers-color-scheme: dark");
   });
 
+  it("serves the fonts from the instance, and only the listed files", async () => {
+    const h = setup();
+    const css = await (await h.get("/static/style.css")).text();
+    expect(css).toContain(
+      'font-family: "Barlow Condensed"; font-style: normal; font-weight: 800;',
+    );
+    expect(css).not.toContain("googleapis");
+    const font = await h.get("/static/fonts/barlow-latin-400-normal.woff2");
+    expect(font.status).toBe(200);
+    expect(font.headers.get("content-type")).toBe("font/woff2");
+    // Every WOFF2 file starts with the signature "wOF2".
+    const bytes = new Uint8Array(await font.arrayBuffer());
+    expect(new TextDecoder().decode(bytes.slice(0, 4))).toBe("wOF2");
+    for (const path of [
+      "/static/fonts/barlow-latin-300-normal.woff2",
+      "/static/fonts/..%2F..%2Fpackage.json",
+    ]) {
+      expect((await h.get(path)).status).toBe(404);
+    }
+  });
+
   it("answers an unknown path with a French 404 page", async () => {
     const h = setup();
     const response = await h.get("/nothing-here");

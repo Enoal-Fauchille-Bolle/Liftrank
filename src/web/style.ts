@@ -1,5 +1,8 @@
+import { FONT_FACES } from "./fonts.ts";
+
 // Served at /static/style.css. Kept as a string so the compiled server needs no copied file.
 export const STYLE = `
+${FONT_FACES}
 :root {
   color-scheme: light dark;
   --bg: #f6f7f9;
@@ -31,7 +34,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 1rem/1.5 system-ui, sans-serif;
+  font: 1rem/1.5 Barlow, system-ui, sans-serif;
 }
 main {
   width: calc(100% - 32px);
