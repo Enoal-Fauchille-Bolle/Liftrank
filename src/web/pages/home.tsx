@@ -9,6 +9,7 @@ import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
 import { Emblem } from "./emblem.tsx";
 import { Layout } from "./layout.tsx";
+import { MissingData } from "./missing.tsx";
 
 /** What the home page can show: a ranking, or why there is none. */
 export type HomeRanking =
@@ -114,6 +115,24 @@ function Ranking({
           </details>
         ))}
       </div>
+      <Review unranked={unranked} unknown={snapshot.unknownExercises} />
+    </>
+  );
+}
+
+/** Exercises left out of the ranking, kept apart and muted after the muscles. */
+function Review({
+  unranked,
+  unknown,
+}: {
+  unranked: readonly Extract<RankingRow, { kind: "unranked_exercise" }>[];
+  unknown: readonly string[];
+}) {
+  const s = strings.home;
+  if (unranked.length === 0 && unknown.length === 0) return null;
+  return (
+    <section class="review">
+      <h2>{s.review}</h2>
       {unranked.length > 0 && (
         <details>
           <summary>{s.unranked(unranked.length)}</summary>
@@ -129,18 +148,22 @@ function Ranking({
           </ul>
         </details>
       )}
-      {snapshot.unknownExercises.length > 0 && (
+      {unknown.length > 0 && (
         <details>
-          <summary>{s.unknown(snapshot.unknownExercises.length)}</summary>
-          <p class="muted">{s.unknownHint}</p>
+          <summary>{s.unknown(unknown.length)}</summary>
+          <p class="muted">
+            {s.unknownHint.before}
+            <code>{s.unknownHint.file}</code>
+            {s.unknownHint.after}
+          </p>
           <ul class="lines">
-            {snapshot.unknownExercises.map((name) => (
+            {unknown.map((name) => (
               <li>{name}</li>
             ))}
           </ul>
         </details>
       )}
-    </>
+    </section>
   );
 }
 
@@ -159,8 +182,7 @@ export function HomePage({
       {ranking.state === "ready" && (
         <Ranking snapshot={ranking.snapshot} emblems={ranking.emblems} />
       )}
-      {ranking.state === "no-reference" && <p class="muted">{s.noReference}</p>}
-      {ranking.state === "no-sets" && <p class="muted">{s.noSets}</p>}
+      {ranking.state !== "ready" && <MissingData state={ranking.state} />}
     </Layout>
   );
 }

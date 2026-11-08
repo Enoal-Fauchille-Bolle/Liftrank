@@ -166,6 +166,10 @@ details[open] > summary::after { transform: rotate(45deg); }
   .overall, summary, .lines li { flex-wrap: wrap; }
 }
 details > p { margin: 0 0 8px 12px; }
+.review { margin-top: 32px; color: var(--muted); }
+.review h2, .review summary { font-weight: 500; }
+code { font: 0.875em ui-monospace, monospace; }
+code.command { display: inline-block; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-wrap: anywhere; }
 form { margin-top: 24px; }
 a { color: var(--accent); }
 h3 { margin: 16px 0 4px; font-size: 1rem; }

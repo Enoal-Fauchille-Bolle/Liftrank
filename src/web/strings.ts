@@ -56,10 +56,16 @@ export const strings = {
   home: {
     title: "Classement",
     welcome: (username: string) => `Bienvenue, ${username}.`,
-    noReference:
-      "Les données de référence ne sont pas chargées. Chargez-les avec « pnpm rank reference <dossier> ».",
-    noSets:
-      "Aucune séance importée. Importez un export Hevy avec « pnpm rank import <fichier> ».",
+    // An empty state: a sentence, then the command to run on its own line.
+    noReference: {
+      text: "Les données de référence (exercices, standards de force et échelle des rangs) ne sont pas encore chargées. Commande à lancer sur le serveur :",
+      command: "pnpm rank reference <dossier>",
+    },
+    noSets: {
+      text: "Aucune séance importée pour l'instant. Pour importer un export Hevy, lancez sur le serveur :",
+      command: "pnpm rank import <fichier>",
+    },
+    review: "À vérifier",
     noRanked: "Aucun exercice n'est classé pour l'instant.",
     asOf: (date: string, days: number) =>
       `Classement au ${date}, sur les ${String(days)} jours jusqu'à la dernière séance`,
@@ -82,8 +88,13 @@ export const strings = {
     },
     unranked: (count: number) => `Non classés (${String(count)})`,
     unknown: (count: number) => `Exercices inconnus (${String(count)})`,
-    unknownHint:
-      "Ces noms apparaissent dans les séances mais pas dans le catalogue. Ajoutez-les à exercise-names.csv ou au catalogue.",
+    // The file name sits between the two parts, shown as code.
+    unknownHint: {
+      before:
+        "Ces exercices ne sont reliés à aucun exercice connu, donc ils ne sont pas classés. Pour les classer, ajoutez-les au fichier ",
+      file: "exercise-names.csv",
+      after: " des données de référence.",
+    },
     reason: (reason: UnrankedReason): string => {
       switch (reason.code) {
         case "duration_missing":

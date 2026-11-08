@@ -502,7 +502,19 @@ describe("the ranking on the home page", () => {
     const page = await (await h.get("/", cookie)).text();
     expect(page).toContain("Exercices inconnus (1)");
     expect(page).toContain("Lat Pulldown (Cable)");
+    expect(page).toContain("<code>exercise-names.csv</code>");
     expect(page).not.toContain("Non classés");
+  });
+
+  it("keeps the exercises to check apart, after the muscles", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, true);
+    const page = await (await h.get("/", cookie)).text();
+    const review = page.indexOf('<section class="review"><h2>À vérifier</h2>');
+    expect(review).toBeGreaterThan(page.indexOf('<div class="muscles">'));
+    expect(page.indexOf("Non classés (1)")).toBeGreaterThan(review);
+    expect(page.indexOf("Exercices inconnus (1)")).toBeGreaterThan(review);
   });
 
   it("lists the exercises it could not rank, with the reason", async () => {
@@ -519,7 +531,11 @@ describe("the ranking on the home page", () => {
     const cookie = await loggedIn(h);
     const response = await h.get("/", cookie);
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain("ne sont pas chargées");
+    const page = await response.text();
+    expect(page).toContain("ne sont pas encore chargées");
+    expect(page).toContain(
+      '<code class="command">pnpm rank reference &lt;dossier&gt;</code>',
+    );
   });
 
   it("says what is missing when no set was imported", async () => {
@@ -528,6 +544,9 @@ describe("the ranking on the home page", () => {
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
     const page = await (await h.get("/", cookie)).text();
     expect(page).toContain("Aucune séance importée");
+    expect(page).toContain(
+      '<code class="command">pnpm rank import &lt;fichier&gt;</code>',
+    );
   });
 
   it("stays behind the login", async () => {
@@ -609,7 +628,7 @@ describe("the ranks over time page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     expect(await (await h.get("/history", cookie)).text()).toContain(
-      "ne sont pas chargées",
+      "ne sont pas encore chargées",
     );
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
     expect(await (await h.get("/history", cookie)).text()).toContain(

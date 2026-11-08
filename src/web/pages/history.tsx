@@ -1,6 +1,7 @@
 import { dateOf, frenchDate, type Curve, type History } from "../history.ts";
 import { strings } from "../strings.ts";
 import { Layout } from "./layout.tsx";
+import { MissingData } from "./missing.tsx";
 
 /** What the history page can show: the charts, or why there are none. */
 export type HistoryView =
@@ -158,8 +159,7 @@ export function HistoryPage({ view }: { view: HistoryView }) {
   return (
     <Layout title={`${s.title} · ${strings.appName}`} wide nav="history">
       <h1>{s.title}</h1>
-      {view.state === "no-reference" && <p class="muted">{home.noReference}</p>}
-      {view.state === "no-sets" && <p class="muted">{home.noSets}</p>}
+      {view.state !== "ready" && <MissingData state={view.state} />}
       {view.state === "ready" &&
         (view.history.overall.length === 0 ? (
           <p>{home.noRanked}</p>
