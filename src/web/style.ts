@@ -80,7 +80,14 @@ h2 { margin: 24px 0 8px; font-size: 1.125rem; }
   font-size: 1.25rem;
   font-weight: 600;
 }
-.value { font-weight: 600; text-align: right; }
+.value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  text-align: right;
+}
+.emblem { flex: none; }
 details { border-top: 1px solid var(--border); }
 summary {
   display: flex;

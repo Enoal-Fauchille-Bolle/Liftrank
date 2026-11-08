@@ -5,6 +5,7 @@ import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import type { Db } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
+import { loadRankEmblems } from "../db/reference.ts";
 import { profile, rankScale, user } from "../db/schema.ts";
 import { latestSetDate, rankAt } from "../ranking/index.ts";
 import {
@@ -86,7 +87,11 @@ export function createApp(deps: AppDeps): Hono {
     }
     const data = loadRankingData(db);
     if (data.sets.length === 0) return { state: "no-sets" };
-    return { state: "ready", snapshot: rankAt(data, latestSetDate(data)) };
+    return {
+      state: "ready",
+      snapshot: rankAt(data, latestSetDate(data)),
+      emblems: loadRankEmblems(db),
+    };
   };
 
   // One line per event: both addresses are logged as seen, because only the person who

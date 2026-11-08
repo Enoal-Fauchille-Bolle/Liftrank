@@ -5,6 +5,7 @@ import { session, user } from "../db/schema.ts";
 import { importSets } from "../db/sets.ts";
 import { readHevyExportFile } from "../hevy/export.ts";
 import { readReferenceFiles } from "../reference/files.ts";
+import type { ReferenceData } from "../reference/types.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { createApp, SESSION_COOKIE } from "./app.tsx";
 import { SetupCode } from "./auth/setup-code.ts";
@@ -374,8 +375,13 @@ describe("logging in", () => {
 });
 
 describe("the ranking on the home page", () => {
-  const seed = (h: Harness, uncertainPushUp = false) => {
-    const loaded = readReferenceFiles(EXAMPLES_DIR);
+  const seed = (
+    h: Harness,
+    uncertainPushUp = false,
+    emblems?: ReferenceData["emblems"],
+  ) => {
+    const base = readReferenceFiles(EXAMPLES_DIR);
+    const loaded = emblems === undefined ? base : { ...base, emblems };
     const reference = uncertainPushUp
       ? {
           ...loaded,
@@ -409,15 +415,58 @@ describe("the ranking on the home page", () => {
     expect(page).toContain("<details>");
     expect(page).not.toContain("<details open");
     expect(page).toMatch(
-      /Bench press<\/span><span class="value">Silver 1 - 80 Points · 80 kg/,
+      /Bench press<\/span><span class="value"><svg.*?<\/svg>Silver 1 - 80 Points · 80 kg/,
     );
     expect(page).toMatch(
-      /Push-up<\/span><span class="value">Bronze 2 - 97 Points · 18 rép\./,
+      /Push-up<\/span><span class="value"><svg.*?<\/svg>Bronze 2 - 97 Points · 18 rép\./,
     );
     expect(page).toMatch(
-      /Plank<\/span><span class="value">Bronze 3 - 86 Points · 75 s/,
+      /Plank<\/span><span class="value"><svg.*?<\/svg>Bronze 3 - 86 Points · 75 s/,
     );
     expect(page).toContain("55,7 kg");
+  });
+
+  // The `<li>` of one exercise, with its emblem.
+  const lineOf = (page: string, exercise: string) =>
+    new RegExp(`<li><span>${exercise}</span>.*?</li>`).exec(page)?.[0] ?? "";
+  const dotsIn = (line: string) => (line.match(/class="dot"/g) ?? []).length;
+
+  it("draws each rank as a disc in its colour with one dot per division", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/", cookie)).text();
+    const bench = lineOf(page, "Bench press");
+    expect(bench).toContain('fill="#a9b1ba"');
+    expect(dotsIn(bench)).toBe(1);
+    // Dark dots on a light disc, white on a dark one.
+    expect(bench).toContain('fill="#1b1d20"');
+    const push = lineOf(page, "Push-up");
+    expect(push).toContain('fill="#a8693a"');
+    expect(dotsIn(push)).toBe(2);
+    expect(push).toContain('fill="#ffffff"');
+    // The overall rank has the large disc.
+    expect(page).toMatch(/class="overall".*?width="40"/);
+  });
+
+  it("uses the dots of the scale file instead of the number in the name", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, false, new Map([["Silver 1", { color: "#f5c400", dots: 8 }]]));
+    const page = await (await h.get("/", cookie)).text();
+    expect(dotsIn(lineOf(page, "Bench press"))).toBe(8);
+    expect(lineOf(page, "Bench press")).toContain('fill="#f5c400"');
+  });
+
+  it("draws a grey disc when the scale file declares no emblem", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, false, new Map());
+    const page = await (await h.get("/", cookie)).text();
+    const bench = lineOf(page, "Bench press");
+    expect(bench).toContain('fill="#8a9099"');
+    // The dots still come from the number in the name.
+    expect(dotsIn(bench)).toBe(1);
   });
 
   it("lists the unknown exercise names to map", async () => {
