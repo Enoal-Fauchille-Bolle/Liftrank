@@ -24,7 +24,7 @@ import type { LoginThrottle } from "./auth/throttle.ts";
 import { HomePage } from "./pages/home.tsx";
 import { LoginPage } from "./pages/login.tsx";
 import { MessagePage } from "./pages/message.tsx";
-import { SetupPage } from "./pages/setup.tsx";
+import { SetupAccountPage, SetupCodePage } from "./pages/setup.tsx";
 import { strings } from "./strings.ts";
 import { STYLE } from "./style.ts";
 
@@ -117,33 +117,55 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get("/setup", (c) => {
     if (account() !== undefined) return c.notFound();
-    return c.html(<SetupPage />);
+    return c.html(<SetupCodePage />);
   });
 
+  const refuseCode = (c: Context) => {
+    log(c, "setup_code_invalid");
+    return c.html(<SetupCodePage error={strings.setup.codeInvalid} />, 403);
+  };
+
+  // Step 1: the code alone. A valid code opens the account form, which carries it
+  // along and is checked again when submitted.
   app.post("/setup", async (c) => {
+    if (account() !== undefined) return c.notFound();
+    const code = field(await c.req.parseBody(), "code");
+    if (!setupCode.matches(code)) return refuseCode(c);
+    return c.html(
+      <SetupAccountPage code={code} minLength={PASSWORD_MIN_LENGTH} />,
+    );
+  });
+
+  // Step 2: username and password.
+  app.post("/setup/account", async (c) => {
     if (account() !== undefined) return c.notFound();
     const body = await c.req.parseBody();
     const code = field(body, "code");
     const username = field(body, "username").trim();
     const password = field(body, "password");
     const confirm = field(body, "confirm");
-    const refuse = (error: string, status: 400 | 403) =>
-      c.html(<SetupPage error={error} username={username} />, status);
+    const refuse = (error: string) =>
+      c.html(
+        <SetupAccountPage
+          code={code}
+          minLength={PASSWORD_MIN_LENGTH}
+          error={error}
+          username={username}
+        />,
+        400,
+      );
 
-    if (!setupCode.matches(code)) {
-      log(c, "setup_code_invalid");
-      return refuse(strings.setup.codeInvalid, 403);
-    }
-    if (username === "") return refuse(strings.setup.usernameRequired, 400);
+    if (!setupCode.matches(code)) return refuseCode(c);
+    if (username === "") return refuse(strings.setup.usernameRequired);
     // Characters, not UTF-16 units: an emoji counts once.
     const length = Array.from(password).length;
     if (length < PASSWORD_MIN_LENGTH) {
-      return refuse(strings.setup.passwordTooShort(PASSWORD_MIN_LENGTH), 400);
+      return refuse(strings.setup.passwordTooShort(PASSWORD_MIN_LENGTH));
     }
     if (length > PASSWORD_MAX_LENGTH) {
-      return refuse(strings.setup.passwordTooLong(PASSWORD_MAX_LENGTH), 400);
+      return refuse(strings.setup.passwordTooLong(PASSWORD_MAX_LENGTH));
     }
-    if (password !== confirm) return refuse(strings.setup.mismatch, 400);
+    if (password !== confirm) return refuse(strings.setup.mismatch);
 
     const passwordHash = await hashPassword(password, deps.passwordParams);
     // The table holds one row: a second setup racing this one ends up here.

@@ -72,7 +72,7 @@ function setup() {
 type Harness = ReturnType<typeof setup>;
 
 const createAccount = (h: Harness, password = PASSWORD) =>
-  h.form("/setup", {
+  h.form("/setup/account", {
     code: CODE,
     username: "Enoal",
     password,
@@ -101,14 +101,51 @@ describe("before the account exists", () => {
     }
   });
 
-  it("shows the form in French", async () => {
+  it("first asks for the code alone, in French", async () => {
     const h = setup();
     const response = await h.get("/setup");
     expect(response.status).toBe(200);
-    const html = await response.text();
-    expect(html).toMatch(/^<!DOCTYPE html>/);
-    expect(html).toContain("Première visite");
-    expect(html).toContain('autocomplete="new-password"');
+    const page = await response.text();
+    expect(page).toMatch(/^<!DOCTYPE html>/);
+    expect(page).toContain("Première visite");
+    expect(page).toContain('name="code"');
+    expect(page).not.toContain('name="username"');
+    expect(page).not.toContain('name="password"');
+  });
+});
+
+describe("entering the setup code", () => {
+  it("opens the account form and carries the code in a hidden field", async () => {
+    const h = setup();
+    const response = await h.form("/setup", { code: "abcdefghjkmn" });
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain('action="/setup/account"');
+    expect(page).toContain('type="hidden" name="code" value="abcdefghjkmn"');
+    expect(page).toContain('name="username"');
+    expect(page).toContain('autocomplete="new-password"');
+    expect(h.db.select().from(user).all()).toHaveLength(0);
+    expect(h.lines).toEqual([]);
+  });
+
+  it("lets the browser refuse a short password", async () => {
+    const h = setup();
+    const page = await (await h.form("/setup", { code: CODE })).text();
+    expect(page.match(/minlength="15"/g)).toHaveLength(2);
+  });
+
+  it("refuses a wrong code, asks again and logs it", async () => {
+    const h = setup();
+    const response = await h.form("/setup", { code: "nope" });
+    expect(response.status).toBe(403);
+    const page = await response.text();
+    expect(page).toContain(html("Code d'installation incorrect."));
+    expect(page).toContain('name="code"');
+    expect(page).not.toContain('value="nope"');
+    expect(page).not.toContain('name="username"');
+    expect(h.lines).toEqual([
+      '2026-11-04T10:00:00.000Z setup_code_invalid remote=192.0.2.7 forwarded="-"',
+    ]);
   });
 });
 
@@ -138,7 +175,7 @@ describe("creating the account", () => {
 
   it("accepts the code in lower case without dashes", async () => {
     const h = setup();
-    const response = await h.form("/setup", {
+    const response = await h.form("/setup/account", {
       code: "abcdefghjkmn",
       username: "Enoal",
       password: PASSWORD,
@@ -149,47 +186,71 @@ describe("creating the account", () => {
 
   it.each([
     [
-      "a wrong code",
-      { code: "ZZZZ-ZZZZ-ZZZZ" },
-      403,
-      "Code d'installation incorrect.",
-    ],
-    [
       "no username",
       { username: "  " },
-      400,
       "Le nom d'utilisateur est obligatoire.",
     ],
     [
       "a short password",
       { password: "x".repeat(14), confirm: "x".repeat(14) },
-      400,
       "au moins 15 caractères",
     ],
     [
       "a very long password",
       { password: "x".repeat(129), confirm: "x".repeat(129) },
-      400,
       "ne doit pas dépasser 128 caractères",
     ],
     [
       "passwords that differ",
       { confirm: `${PASSWORD}!` },
-      400,
       "ne correspondent pas",
     ],
-  ])("refuses %s", async (_name, change, status, message) => {
+  ])("refuses %s", async (_name, change, message) => {
     const h = setup();
-    const response = await h.form("/setup", {
+    const response = await h.form("/setup/account", {
       code: CODE,
       username: "Enoal",
       password: PASSWORD,
       confirm: PASSWORD,
       ...change,
     });
-    expect(response.status).toBe(status);
-    expect(await response.text()).toContain(html(message));
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain(html(message));
+    // The account form comes back with the code, and the username when it was given.
+    expect(page).toContain(`type="hidden" name="code" value="${CODE}"`);
+    expect(page).not.toContain(PASSWORD);
     expect(h.db.select().from(user).all()).toHaveLength(0);
+  });
+
+  it("keeps the username when the form comes back", async () => {
+    const h = setup();
+    const response = await h.form("/setup/account", {
+      code: CODE,
+      username: " Enoal ",
+      password: "x".repeat(14),
+      confirm: "x".repeat(14),
+    });
+    expect(await response.text()).toContain('value="Enoal"');
+  });
+
+  it("asks for the code again when the one carried along is wrong", async () => {
+    const h = setup();
+    const response = await h.form("/setup/account", {
+      code: "ZZZZ-ZZZZ-ZZZZ",
+      username: "Enoal",
+      password: PASSWORD,
+      confirm: PASSWORD,
+    });
+    expect(response.status).toBe(403);
+    const page = await response.text();
+    expect(page).toContain(html("Code d'installation incorrect."));
+    expect(page).not.toContain('name="username"');
+    expect(page).not.toContain("ZZZZ");
+    expect(h.db.select().from(user).all()).toHaveLength(0);
+    expect(h.lines).toEqual([
+      '2026-11-04T10:00:00.000Z setup_code_invalid remote=192.0.2.7 forwarded="-"',
+    ]);
   });
 
   it("counts an emoji as one character", async () => {
@@ -198,23 +259,11 @@ describe("creating the account", () => {
     expect((await createAccount(h, password)).status).toBe(303);
   });
 
-  it("logs a wrong code", async () => {
-    const h = setup();
-    await h.form("/setup", {
-      code: "nope",
-      username: "Enoal",
-      password: PASSWORD,
-      confirm: PASSWORD,
-    });
-    expect(h.lines).toEqual([
-      '2026-11-04T10:00:00.000Z setup_code_invalid remote=192.0.2.7 forwarded="-"',
-    ]);
-  });
-
   it("is gone once the account exists", async () => {
     const h = setup();
     await createAccount(h);
     expect((await h.get("/setup")).status).toBe(404);
+    expect((await h.form("/setup", { code: CODE })).status).toBe(404);
     expect((await createAccount(h)).status).toBe(404);
     expect(h.db.select().from(user).all()).toHaveLength(1);
   });

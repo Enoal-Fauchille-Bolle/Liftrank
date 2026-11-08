@@ -18,9 +18,12 @@ export const strings = {
   },
   setup: {
     title: "Première visite",
-    intro:
-      "Créez l'unique compte de cette instance. Le code d'installation est affiché dans les logs du serveur.",
+    codeIntro:
+      "Entrez le code d'installation affiché dans les logs du serveur pour créer l'unique compte de cette instance.",
+    accountIntro:
+      "Code accepté. Choisissez le nom d'utilisateur et le mot de passe de l'unique compte de cette instance.",
     code: "Code d'installation",
+    codeSubmit: "Continuer",
     username: "Nom d'utilisateur",
     password: "Mot de passe", // betterleaks:allow
     confirm: "Confirmer le mot de passe",
