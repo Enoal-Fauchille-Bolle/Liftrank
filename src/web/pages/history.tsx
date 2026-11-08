@@ -1,0 +1,176 @@
+import { dateOf, frenchDate, type Curve, type History } from "../history.ts";
+import { strings } from "../strings.ts";
+import { Layout } from "./layout.tsx";
+
+/** What the history page can show: the charts, or why there are none. */
+export type HistoryView =
+  | { readonly state: "ready"; readonly history: History }
+  | { readonly state: "no-reference" }
+  | { readonly state: "no-sets" };
+
+// The chart is drawn in a small box that the page scales, so text stays near 11 px on a phone.
+const WIDTH = 360;
+const LEFT = 72;
+const RIGHT = 10;
+const TOP = 8;
+const BOTTOM = 22;
+/** Smallest band height that still fits a label. */
+const LABEL_SPACE = 14;
+
+const round = (n: number) => Math.round(n * 10) / 10;
+
+function Chart({
+  name,
+  curve,
+  history,
+  height,
+}: {
+  name: string;
+  curve: Curve;
+  history: History;
+  height: number;
+}) {
+  const s = strings.history;
+  const heights = curve.map((p) => p.height);
+  // Only the ranks reached, plus one above and one below, so the line fills the chart.
+  const low = Math.max(0, Math.floor(Math.min(...heights)) - 1);
+  const high = Math.min(
+    history.ladder.length,
+    Math.max(low + 3, Math.floor(Math.max(...heights)) + 2),
+  );
+  const plotWidth = WIDTH - LEFT - RIGHT;
+  const plotHeight = height - TOP - BOTTOM;
+  const bandHeight = plotHeight / (high - low);
+  const step = Math.ceil(LABEL_SPACE / bandHeight);
+  const span = Math.max(1, history.lastDay - history.firstDay);
+  const x = (day: number) =>
+    round(LEFT + ((day - history.firstDay) / span) * plotWidth);
+  const y = (h: number) =>
+    round(TOP + ((high - h) / (high - low)) * plotHeight);
+
+  const bands = Array.from({ length: high - low }, (_, i) => low + i);
+  const ticks =
+    history.lastDay === history.firstDay
+      ? [{ day: history.firstDay, anchor: "start" }]
+      : [
+          { day: history.firstDay, anchor: "start" },
+          {
+            day: Math.round((history.firstDay + history.lastDay) / 2),
+            anchor: "middle",
+          },
+          { day: history.lastDay, anchor: "end" },
+        ];
+
+  const first = curve[0];
+  const last = curve.at(-1);
+  const text = (p: NonNullable<typeof first>) =>
+    strings.home.rank(p.rank, p.points);
+  const label =
+    first === undefined || last === undefined
+      ? name
+      : curve.length === 1
+        ? s.singleLabel(name, text(first))
+        : s.chartLabel(name, curve.length, text(first), text(last));
+
+  return (
+    <svg
+      class="chart"
+      viewBox={`0 0 ${String(WIDTH)} ${String(height)}`}
+      role="img"
+      aria-label={label}
+    >
+      {bands.map((i) => (
+        <>
+          {i % 2 === 1 && (
+            <rect
+              class="band"
+              x={LEFT}
+              y={y(i + 1)}
+              width={plotWidth}
+              height={round(bandHeight)}
+            />
+          )}
+          {(i - low) % step === 0 && (
+            <text
+              class="axis"
+              x={LEFT - 6}
+              y={y(i + 0.5)}
+              text-anchor="end"
+              dominant-baseline="middle"
+            >
+              {history.ladder[i]}
+            </text>
+          )}
+        </>
+      ))}
+      <line class="grid" x1={LEFT} x2={WIDTH - RIGHT} y1={y(low)} y2={y(low)} />
+      {ticks.map((tick) => (
+        <text
+          class="axis"
+          x={x(tick.day)}
+          y={height - 6}
+          text-anchor={tick.anchor}
+        >
+          {frenchDate(dateOf(tick.day))}
+        </text>
+      ))}
+      {curve.length > 1 && (
+        <path
+          class="line"
+          d={curve
+            .map(
+              (p, i) =>
+                `${i === 0 ? "M" : "L"}${String(x(p.day))} ${String(y(p.height))}`,
+            )
+            .join(" ")}
+        />
+      )}
+      {last !== undefined && (
+        <circle class="end" cx={x(last.day)} cy={y(last.height)} r="3.5" />
+      )}
+    </svg>
+  );
+}
+
+export function HistoryPage({ view }: { view: HistoryView }) {
+  const s = strings.history;
+  const home = strings.home;
+  return (
+    <Layout title={`${s.title} · ${strings.appName}`} wide>
+      <h1>{s.title}</h1>
+      <p>
+        <a href="/">{s.back}</a>
+      </p>
+      {view.state === "no-reference" && <p class="muted">{home.noReference}</p>}
+      {view.state === "no-sets" && <p class="muted">{home.noSets}</p>}
+      {view.state === "ready" &&
+        (view.history.overall.length === 0 ? (
+          <p>{home.noRanked}</p>
+        ) : (
+          <>
+            <h2>{home.overall}</h2>
+            <Chart
+              name={home.overall}
+              curve={view.history.overall}
+              history={view.history}
+              height={200}
+            />
+            {view.history.muscles.length > 0 && <h2>{home.muscles}</h2>}
+            <div class="charts">
+              {view.history.muscles.map((m) => (
+                <section>
+                  <h3>{m.muscle}</h3>
+                  <Chart
+                    name={m.muscle}
+                    curve={m.curve}
+                    history={view.history}
+                    height={130}
+                  />
+                </section>
+              ))}
+            </div>
+          </>
+        ))}
+    </Layout>
+  );
+}

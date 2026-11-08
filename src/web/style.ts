@@ -106,5 +106,14 @@ summary {
 }
 details > p { margin: 0 0 8px 12px; }
 form { margin-top: 24px; }
+a { color: var(--accent); }
+h3 { margin: 16px 0 4px; font-size: 1rem; }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 8px 24px; }
+svg.chart { display: block; width: 100%; max-width: 34rem; height: auto; }
+.chart .band { fill: var(--bg); }
+.chart .grid { stroke: var(--border); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font: 11px system-ui, sans-serif; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.chart .end { fill: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 `;

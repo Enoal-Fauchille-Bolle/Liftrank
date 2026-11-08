@@ -514,6 +514,66 @@ describe("the ranking on the home page", () => {
   });
 });
 
+describe("the ranks over time page", () => {
+  const seed = (h: Harness) => {
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+  };
+
+  it("draws the overall chart, then one chart per muscle, in French", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const response = await h.get("/history", cookie);
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain("Évolution des rangs");
+    expect(page.match(/<svg class="chart"/g)).toHaveLength(4);
+    for (const muscle of ["Abs", "Biceps", "Chest"]) {
+      expect(page).toContain(`<h3>${muscle}</h3>`);
+    }
+    // Two session dates, from Bronze to Silver for the overall rank.
+    expect(page).toMatch(
+      /aria-label="Global : .* - \d+ Points, puis Silver 1 - 79 Points après 2 séances\."/,
+    );
+    // Rank names on the vertical axis, the first and last dates below.
+    expect(page).toContain("Silver 1</text>");
+    expect(page).toContain("02/03/2026");
+    expect(page).toContain("04/03/2026");
+  });
+
+  it("is linked from the home page once there is a ranking", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    expect(await (await h.get("/", cookie)).text()).not.toContain("/history");
+    seed(h);
+    expect(await (await h.get("/", cookie)).text()).toContain(
+      '<a href="/history">Évolution des rangs</a>',
+    );
+  });
+
+  it("says what is missing when there is nothing to draw", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    expect(await (await h.get("/history", cookie)).text()).toContain(
+      "ne sont pas chargées",
+    );
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/history", cookie)).text()).toContain(
+      "Aucune séance importée",
+    );
+  });
+
+  it("stays behind the login", async () => {
+    const h = setup();
+    await createAccount(h);
+    seed(h);
+    const response = await h.get("/history");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/login");
+  });
+});
+
 describe("logging out", () => {
   it("ends the session and clears the cookie", async () => {
     const h = setup();

@@ -4,6 +4,7 @@ import type {
   RankingRow,
   RankingSnapshot,
 } from "../../ranking/index.ts";
+import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
 import { Emblem } from "./emblem.tsx";
 import { Layout } from "./layout.tsx";
@@ -21,9 +22,6 @@ export type HomeRanking =
 const numberFormat = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 1,
 });
-
-/** `2026-03-02` becomes `02/03/2026`. */
-const frenchDate = (iso: string) => iso.split("-").reverse().join("/");
 
 type Emblems = ReadonlyMap<string, RankEmblem>;
 
@@ -153,7 +151,12 @@ export function HomePage({
       <h1>{strings.appName}</h1>
       <p>{s.welcome(username)}</p>
       {ranking.state === "ready" && (
-        <Ranking snapshot={ranking.snapshot} emblems={ranking.emblems} />
+        <>
+          <p>
+            <a href="/history">{s.historyLink}</a>
+          </p>
+          <Ranking snapshot={ranking.snapshot} emblems={ranking.emblems} />
+        </>
       )}
       {ranking.state === "no-reference" && <p class="muted">{s.noReference}</p>}
       {ranking.state === "no-sets" && <p class="muted">{s.noSets}</p>}

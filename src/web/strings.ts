@@ -59,6 +59,7 @@ export const strings = {
       `Classement au ${date} (séries depuis le ${since})`,
     overall: "Global",
     muscles: "Muscles",
+    historyLink: "Évolution des rangs",
     exerciseCount: (count: number) =>
       count === 1 ? "1 exercice" : `${String(count)} exercices`,
     rank: (name: string, points: number) =>
@@ -90,6 +91,14 @@ export const strings = {
           return "aucun standard de force";
       }
     },
+  },
+  history: {
+    title: "Évolution des rangs",
+    back: "Retour au classement",
+    chartLabel: (name: string, count: number, from: string, to: string) =>
+      `${name} : ${from}, puis ${to} après ${String(count)} séance${count > 1 ? "s" : ""}.`,
+    singleLabel: (name: string, rank: string) =>
+      `${name} : ${rank}, une seule séance.`,
   },
   notFound: {
     title: "Page introuvable",
