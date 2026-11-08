@@ -1,0 +1,274 @@
+// The only script of the site: a box with the details of the session nearest the pointer
+// or finger on each chart of the history page. The charts read fine without it.
+import type { ChartCurve, ChartData, TipLabels } from "../chart-data.ts";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+/** Exercises listed in the box before "+ n autres". */
+const MAX_LINES = 6;
+/** Gap in pixels between the point and the box, and between the box and the screen edge. */
+const GAP = 12;
+
+const fill = (template: string, values: Record<string, string | number>) =>
+  template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
+
+const plural = (pair: readonly [string, string], n: number) =>
+  fill(n < 2 ? pair[0] : pair[1], { n });
+
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** The points of the chart line, in the units of its viewBox. */
+function linePoints(svg: SVGSVGElement): { x: number; y: number }[] {
+  const d = svg.querySelector(".line")?.getAttribute("d") ?? "";
+  const numbers = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const points: { x: number; y: number }[] = [];
+  for (let i = 0; i + 1 < numbers.length; i += 2) {
+    points.push({ x: numbers[i] ?? 0, y: numbers[i + 1] ?? 0 });
+  }
+  return points;
+}
+
+/** Change since the previous session: a rank won or lost, else the points. */
+function delta(
+  labels: TipLabels,
+  point: readonly [number, number, number],
+  previous: readonly [number, number, number] | undefined,
+): { text: string; trend: string } {
+  if (previous === undefined) return { text: labels.first, trend: "same" };
+  if (point[1] > previous[1]) return { text: labels.rankUp, trend: "up" };
+  if (point[1] < previous[1]) return { text: labels.rankDown, trend: "down" };
+  const diff = point[2] - previous[2];
+  if (diff > 0) return { text: fill(labels.gain, { n: diff }), trend: "up" };
+  if (diff < 0) return { text: fill(labels.loss, { n: -diff }), trend: "down" };
+  return { text: labels.same, trend: "same" };
+}
+
+/** The content of the box for one point of one curve. */
+function details(data: ChartData, curve: ChartCurve, index: number): Node[] {
+  const point = curve.points[index];
+  if (point === undefined) return [];
+  const [date, rank, points] = point;
+  const labels = data.labels;
+  const name = data.ladder[rank] ?? "";
+  const top = rank === data.ladder.length - 1;
+
+  const score = element("p", "tip-score");
+  const dot = element("span", "tip-dot");
+  dot.style.background = data.colors[rank] ?? "";
+  const change = delta(labels, point, curve.points[index - 1]);
+  score.append(
+    dot,
+    element(
+      "strong",
+      "",
+      top ? name : fill(labels.score, { rank: name, points }),
+    ),
+    element("span", `tip-delta ${change.trend}`, change.text),
+  );
+
+  const done = (data.sessions[date] ?? []).filter(
+    ([exercise]) =>
+      curve.muscle < 0 || data.exercises[exercise]?.[1] === curve.muscle,
+  );
+  const total = done.reduce((sum, [, sets]) => sum + sets, 0);
+  const summary =
+    done.length === 0
+      ? labels.none
+      : `${plural(labels.exercises, done.length)} · ${plural(labels.sets, total)}`;
+
+  const list = element("ul", "tip-list");
+  for (const [exercise, sets] of done.slice(0, MAX_LINES)) {
+    const label = fill(labels.exercise, {
+      name: data.exercises[exercise]?.[0] ?? "",
+      sets: plural(labels.sets, sets),
+    });
+    list.append(element("li", "", label));
+  }
+  if (done.length > MAX_LINES) {
+    list.append(
+      element("li", "more", fill(labels.more, { n: done.length - MAX_LINES })),
+    );
+  }
+
+  return [
+    element("p", "tip-date", data.dates[date] ?? ""),
+    score,
+    element("p", "tip-sum", summary),
+    list,
+  ];
+}
+
+/** Follows the pointer, a finger or the arrow keys on one copy of one chart. */
+class SessionTip {
+  /** The chart showing the box, if any: one box serves every chart of the page. */
+  static active: SessionTip | undefined;
+  private index = -1;
+  private readonly svg: SVGSVGElement;
+  private readonly curve: ChartCurve;
+  private readonly data: ChartData;
+  private readonly tip: HTMLElement;
+  private readonly points: { x: number; y: number }[];
+  private readonly guide = document.createElementNS(SVG_NS, "line");
+  private readonly marker = document.createElementNS(SVG_NS, "circle");
+
+  constructor(
+    svg: SVGSVGElement,
+    curve: ChartCurve,
+    data: ChartData,
+    tip: HTMLElement,
+  ) {
+    this.svg = svg;
+    this.curve = curve;
+    this.data = data;
+    this.tip = tip;
+    this.points = linePoints(svg);
+    this.guide.setAttribute("class", "guide");
+    this.marker.setAttribute("class", "focus");
+    this.marker.setAttribute("r", "6");
+    svg.append(this.guide, this.marker);
+    this.hide();
+
+    svg.tabIndex = 0;
+    svg.addEventListener("pointermove", (e) => {
+      this.follow(e);
+    });
+    svg.addEventListener("pointerdown", (e) => {
+      this.follow(e);
+    });
+    svg.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "mouse" && document.activeElement !== svg) {
+        this.hide();
+      }
+    });
+    svg.addEventListener("focus", () => {
+      if (this.index < 0) this.show(this.points.length - 1);
+    });
+    svg.addEventListener("blur", () => {
+      this.hide();
+    });
+    svg.addEventListener("keydown", (e) => {
+      this.key(e);
+    });
+  }
+
+  private follow(event: PointerEvent) {
+    const matrix = this.svg.getScreenCTM();
+    if (matrix === null) return;
+    const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+      matrix.inverse(),
+    );
+    let nearest = 0;
+    this.points.forEach((p, i) => {
+      const best = this.points[nearest];
+      if (
+        best !== undefined &&
+        Math.abs(p.x - at.x) < Math.abs(best.x - at.x)
+      ) {
+        nearest = i;
+      }
+    });
+    this.show(nearest);
+  }
+
+  private key(event: KeyboardEvent) {
+    const last = this.points.length - 1;
+    const moves: Record<string, number> = {
+      ArrowLeft: Math.max(0, this.index - 1),
+      ArrowRight: Math.min(last, this.index + 1),
+      Home: 0,
+      End: last,
+    };
+    const next = moves[event.key];
+    if (next !== undefined) {
+      event.preventDefault();
+      this.show(next);
+    } else if (event.key === "Escape") {
+      this.hide();
+    }
+  }
+
+  private show(index: number) {
+    const point = this.points[index];
+    const rank = this.curve.points[index]?.[1];
+    if (point === undefined || rank === undefined) return;
+    if (SessionTip.active !== this) SessionTip.active?.hide();
+    SessionTip.active = this;
+    if (index !== this.index) {
+      this.index = index;
+      this.tip.replaceChildren(...details(this.data, this.curve, index));
+    }
+    const { x, y } = point;
+    this.marker.setAttribute("cx", String(x));
+    this.marker.setAttribute("cy", String(y));
+    this.marker.style.fill = this.data.colors[rank] ?? "";
+    const top = this.svg.viewBox.baseVal;
+    this.guide.setAttribute("x1", String(x));
+    this.guide.setAttribute("x2", String(x));
+    this.guide.setAttribute("y1", String(top.y));
+    this.guide.setAttribute("y2", String(top.y + top.height));
+    this.guide.removeAttribute("visibility");
+    this.marker.removeAttribute("visibility");
+    this.tip.hidden = false;
+    this.place(x, y);
+  }
+
+  /**
+   * Placed on the screen rather than in the chart, so the panel edges never cut it:
+   * above the point when there is room, else below, and never past the screen sides.
+   */
+  private place(x: number, y: number) {
+    const chart = this.svg.getBoundingClientRect();
+    const scale = chart.width / this.svg.viewBox.baseVal.width;
+    const px = chart.left + x * scale;
+    const py = chart.top + y * scale;
+    // Measured from the corner, so the old position cannot squeeze its width.
+    this.tip.style.left = "0";
+    this.tip.style.top = "0";
+    const width = this.tip.offsetWidth;
+    const height = this.tip.offsetHeight;
+    const right = document.documentElement.clientWidth - width - GAP;
+    const left = Math.max(GAP, Math.min(px - width / 2, right));
+    const above = py - height - GAP;
+    this.tip.style.left = `${String(left)}px`;
+    this.tip.style.top = `${String(above >= GAP ? above : py + GAP)}px`;
+  }
+
+  hide() {
+    this.index = -1;
+    if (SessionTip.active === this) {
+      this.tip.hidden = true;
+      SessionTip.active = undefined;
+    }
+    this.guide.setAttribute("visibility", "hidden");
+    this.marker.setAttribute("visibility", "hidden");
+  }
+}
+
+const source = document.getElementById("chart-data")?.textContent;
+if (source != null) {
+  const data = JSON.parse(source) as ChartData;
+  const tip = element("div", "tip");
+  tip.setAttribute("role", "status");
+  tip.hidden = true;
+  document.body.append(tip);
+  for (const svg of document.querySelectorAll<SVGSVGElement>(
+    "svg.chart[data-curve]",
+  )) {
+    const curve = data.curves[Number(svg.dataset["curve"])];
+    if (curve !== undefined) new SessionTip(svg, curve, data, tip);
+  }
+  // The box stays where it was drawn, so it goes away once the page moves under it.
+  for (const event of ["scroll", "resize"]) {
+    window.addEventListener(event, () => SessionTip.active?.hide(), {
+      passive: true,
+    });
+  }
+}

@@ -30,7 +30,8 @@ import {
 import type { SetupCode } from "./auth/setup-code.ts";
 import type { LoginThrottle } from "./auth/throttle.ts";
 import { loadFonts } from "./fonts.ts";
-import { buildHistory, rankLadder } from "./history.ts";
+import { loadClientScript } from "./client-script.ts";
+import { buildHistory, buildSessions, rankLadder } from "./history.ts";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import { LoginPage } from "./pages/login.tsx";
@@ -122,7 +123,12 @@ export function createApp(deps: AppDeps): Hono {
     const built = buildHistory(rankHistory(loaded.data), loaded.data.scale);
     return built === null
       ? { state: "no-sets" }
-      : { state: "ready", history: built, emblems: loadRankEmblems(db) };
+      : {
+          state: "ready",
+          history: built,
+          sessions: buildSessions(loaded.data.sets, loaded.data.exercises),
+          emblems: loadRankEmblems(db),
+        };
   };
 
   // One line per event: both addresses are logged as seen, because only the person who
@@ -152,6 +158,7 @@ export function createApp(deps: AppDeps): Hono {
   };
 
   const fonts = loadFonts();
+  const script = loadClientScript();
   const app = new Hono();
 
   // Refuses form posts that do not come from this site.
@@ -159,6 +166,12 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get("/static/style.css", (c) =>
     c.body(STYLE, 200, { "Content-Type": "text/css; charset=UTF-8" }),
+  );
+
+  app.get("/static/chart.js", (c) =>
+    c.body(script, 200, {
+      "Content-Type": "text/javascript; charset=UTF-8",
+    }),
   );
 
   // Only the listed files: the name never reaches the file system.

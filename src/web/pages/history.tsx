@@ -1,10 +1,13 @@
+import type { IsoDate } from "../../ranking/index.ts";
 import type { RankEmblem } from "../../reference/types.ts";
+import type { ChartData } from "../chart-data.ts";
 import {
   dateOf,
   frenchDate,
   type Curve,
   type CurvePoint,
   type History,
+  type SessionExercise,
 } from "../history.ts";
 import { strings } from "../strings.ts";
 import { Emblem, GaugePlate, rankColor } from "./emblem.tsx";
@@ -16,12 +19,14 @@ export type HistoryView =
   | {
       readonly state: "ready";
       readonly history: History;
+      readonly sessions: Sessions;
       readonly emblems: ReadonlyMap<string, RankEmblem>;
     }
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
 
 type Emblems = ReadonlyMap<string, RankEmblem>;
+type Sessions = ReadonlyMap<IsoDate, readonly SessionExercise[]>;
 
 /** One copy of a chart, and the class that tells which window widths show it. */
 interface Copy {
@@ -82,6 +87,7 @@ const endText = (history: History, p: CurvePoint) =>
 
 function Chart({
   name,
+  index,
   curve,
   history,
   emblems,
@@ -89,6 +95,8 @@ function Chart({
   copy,
 }: {
   name: string;
+  /** Position of the curve in the chart data that the script reads. */
+  index: number;
   curve: Curve;
   history: History;
   emblems: Emblems;
@@ -142,6 +150,7 @@ function Chart({
     <svg
       class={`chart ${copy.className}`}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
+      data-curve={index}
       role="img"
       aria-label={label}
     >
@@ -195,6 +204,13 @@ function Chart({
             d={`${path} L${String(x(last.day))} ${String(y(low))} L${String(x(first.day))} ${String(y(low))} Z`}
           />
           <path class="line" d={path} />
+          {/* One dot per session: a zero-length stroke with round caps. */}
+          <path
+            class="dots"
+            d={curve
+              .map((p) => `M${String(x(p.day))} ${String(y(p.height))}h0.01`)
+              .join("")}
+          />
         </>
       )}
       {last !== undefined && (
@@ -264,6 +280,17 @@ export function HistoryPage({ view }: { view: HistoryView }) {
           <>
             <OverallPanel history={view.history} emblems={view.emblems} />
             <MuscleCharts history={view.history} emblems={view.emblems} />
+            <script
+              type="application/json"
+              id="chart-data"
+              // "<" escaped so that no "</script>" inside a name can end the block.
+              dangerouslySetInnerHTML={{
+                __html: JSON.stringify(
+                  chartData(view.history, view.sessions, view.emblems),
+                ).replaceAll("<", "\\u003c"),
+              }}
+            />
+            <script type="module" src="/static/chart.js"></script>
           </>
         ))}
     </Layout>
@@ -308,6 +335,7 @@ function OverallPanel({
         OVERALL_COPIES.map((copy) => (
           <Chart
             name={home.overall}
+            index={0}
             curve={curve}
             history={history}
             emblems={emblems}
@@ -341,7 +369,7 @@ function MuscleCharts({
         <span class="count">{history.muscles.length}</span>
       </div>
       <div class="chart-grid">
-        {history.muscles.map((m) => {
+        {history.muscles.map((m, i) => {
           const last = m.curve.at(-1);
           if (last === undefined) return null;
           const top = isTop(history, last.rank);
@@ -369,6 +397,7 @@ function MuscleCharts({
                 MUSCLE_COPIES.map((copy) => (
                   <Chart
                     name={m.muscle}
+                    index={i + 1}
                     curve={m.curve}
                     history={history}
                     emblems={emblems}
@@ -383,4 +412,50 @@ function MuscleCharts({
       </div>
     </section>
   );
+}
+
+/** The curves and sessions behind the charts, for the session box drawn by the script. */
+function chartData(
+  history: History,
+  sessions: Sessions,
+  emblems: Emblems,
+): ChartData {
+  const curves = [history.overall, ...history.muscles.map((m) => m.curve)];
+  const dates = [...new Set(curves.flat().map((p) => p.date))].sort();
+  const dateIndex = new Map(dates.map((date, i) => [date, i]));
+  const rankIndex = new Map(history.ladder.map((rank, i) => [rank, i]));
+  const muscles = history.muscles.map((m) => m.muscle);
+
+  const exercises: [string, number][] = [];
+  const exerciseIndex = new Map<string, number>();
+  const indexOf = (e: SessionExercise) => {
+    const known = exerciseIndex.get(e.exercise);
+    if (known !== undefined) return known;
+    exerciseIndex.set(e.exercise, exercises.length);
+    exercises.push([e.exercise, muscles.indexOf(e.muscle)]);
+    return exercises.length - 1;
+  };
+
+  return {
+    labels: strings.history.tip,
+    ladder: history.ladder,
+    colors: history.ladder.map((rank) => rankColor(emblems.get(rank))),
+    dates: dates.map(frenchDate),
+    muscles,
+    exercises,
+    sessions: dates.map((date) =>
+      (sessions.get(date) ?? []).map((e) => [indexOf(e), e.sets] as const),
+    ),
+    curves: curves.map((curve, i) => ({
+      muscle: i - 1,
+      points: curve.map(
+        (p) =>
+          [
+            dateIndex.get(p.date) ?? 0,
+            rankIndex.get(p.rank) ?? 0,
+            p.points,
+          ] as const,
+      ),
+    })),
+  };
 }

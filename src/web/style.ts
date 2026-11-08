@@ -233,6 +233,24 @@ svg.only-medium, svg.only-large, svg.only-wide, svg.fit-row { display: none; }
 .chart .area { fill: var(--text); fill-opacity: 0.06; }
 .chart .end { stroke: var(--text); stroke-width: 2.5; }
 .chart .end-label { fill: var(--text); font-size: 13px; font-weight: 800; text-transform: uppercase; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.chart .dots { fill: none; stroke: var(--text); stroke-width: 4.5; stroke-linecap: round; }
+/* The session box, drawn by the script: a finger sliding sideways moves along the line. */
+svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
+.chart .guide { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.5; }
+.chart .focus { stroke: var(--text); stroke-width: 2.5; }
+.tip { position: fixed; z-index: 10; width: max-content; max-width: min(17rem, calc(100vw - 24px)); padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); pointer-events: none; font-size: 0.875rem; line-height: 1.35; }
+.tip[hidden] { display: none; }
+.tip p { margin: 0; }
+.tip-date { color: var(--muted); font: 600 0.8125rem var(--condensed); letter-spacing: 0.06em; }
+.tip .tip-score { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0 4px; }
+.tip-score strong { font: 800 1.125rem/1.1 var(--condensed); text-transform: uppercase; }
+.tip-dot { width: 12px; height: 12px; border: 2px solid var(--text); border-radius: 50%; }
+.tip-delta { font: 700 0.875rem var(--condensed); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.tip-delta.up { color: var(--accent); }
+.tip-delta.down { color: var(--error); }
+.tip-sum { font-weight: 600; }
+.tip-list { margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); }
+.tip-list .more { font-style: italic; }
 
 /* Phones */
 @media (max-width: 599.98px) {

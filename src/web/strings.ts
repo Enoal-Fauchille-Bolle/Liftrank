@@ -150,6 +150,21 @@ export const strings = {
     since: (date: string) => `Depuis le ${date}`,
     single: (date: string) =>
       `Une seule séance pour l'instant, au ${date}. La courbe apparaîtra après la prochaine.`,
+    /** Text of the session box, filled in the browser: `{n}`, `{rank}`… are holes. */
+    tip: {
+      sets: ["{n} série", "{n} séries"],
+      exercises: ["{n} exercice", "{n} exercices"],
+      score: "{rank} · {points}",
+      exercise: "{name} · {sets}",
+      gain: "+{n} pts",
+      loss: "−{n} pts",
+      same: "Stable",
+      rankUp: "Rang supérieur",
+      rankDown: "Rang inférieur",
+      first: "Première séance",
+      none: "Aucun exercice de ce muscle",
+      more: "+ {n} autres",
+    },
   },
   notFound: {
     title: "Page introuvable",

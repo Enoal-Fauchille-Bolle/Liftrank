@@ -10,11 +10,11 @@
   },
   "scripts": {
     "rank": "node src/cli/main.ts",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsc -p src/web/client/tsconfig.build.json",
     "start": "node dist/web/main.js",
     "dev": "tsx watch src/web/main.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p src/web/client --noEmit",
     "lint": "eslint .",
     "format": "prettier . --write",
     "format:check": "prettier . --check",

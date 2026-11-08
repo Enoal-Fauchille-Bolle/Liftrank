@@ -16,6 +16,7 @@ import { buildHistory, frenchDate, rankLadder } from "./history.ts";
 import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { MessagePage } from "./pages/message.tsx";
+import type { ChartData } from "./chart-data.ts";
 import { strings } from "./strings.ts";
 
 const open: OpenDatabase[] = [];
@@ -707,6 +708,71 @@ describe("the ranks over time page", () => {
     expect(page).toContain("04/03/2026");
   });
 
+  it("draws one dot per session and hands the sessions to the chart script", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/history", cookie)).text();
+    // Two sessions: two dots in each of the four copies of the overall chart.
+    const overall =
+      /<svg class="chart only-narrow"[^>]*data-curve="0".*?<\/svg>/.exec(
+        page,
+      )?.[0];
+    expect(overall).toMatch(
+      /<path class="dots" d="M[\d.]+ [\d.]+h0\.01M[\d.]+ [\d.]+h0\.01"/,
+    );
+    expect(page).toContain(
+      '<script type="module" src="/static/chart.js"></script>',
+    );
+
+    const json =
+      /<script type="application\/json" id="chart-data">(.*?)<\/script>/s.exec(
+        page,
+      )?.[1];
+    const data = JSON.parse(json ?? "null") as ChartData;
+    expect(data.labels).toEqual(strings.history.tip);
+    expect(data.dates).toEqual(["02/03/2026", "04/03/2026"]);
+    expect(data.muscles).toEqual(["Abs", "Biceps", "Chest"]);
+    // The overall curve first, from Bronze to Silver 1 with 79 points.
+    expect(data.curves[0]?.muscle).toBe(-1);
+    const last = data.curves[0]?.points.at(-1);
+    expect(last?.[0]).toBe(1);
+    expect(data.ladder[last?.[1] ?? -1]).toBe("Silver 1");
+    expect(last?.[2]).toBe(79);
+    expect(data.colors[last?.[1] ?? -1]).toBe("#a9b1ba");
+    // Each session lists its exercises with their working sets.
+    for (const session of data.sessions) {
+      expect(session.length).toBeGreaterThan(0);
+      for (const [exercise, sets] of session) {
+        expect(data.exercises[exercise]?.[0]).not.toBe("");
+        expect(sets).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("keeps a name with markup inside the chart data", async () => {
+    const h = setup();
+    seed(h);
+    const data = loadRankingData(h.db);
+    const built = buildHistory(rankHistory(data), data.scale);
+    if (built === null) throw new Error("no history");
+    const date = built.overall[0]?.date ?? "";
+    const page = String(
+      await HistoryPage({
+        view: {
+          state: "ready",
+          history: built,
+          sessions: new Map([
+            [date, [{ exercise: "</script><b>x", muscle: "", sets: 1 }]],
+          ]),
+          emblems: loadRankEmblems(h.db),
+        },
+      }),
+    );
+    expect(page).not.toContain("</script><b>");
+    expect(page).toContain("\\u003c/script>\\u003cb>x");
+  });
+
   it("puts every muscle chart on the same rungs", async () => {
     const h = setup();
     seed(h);
@@ -723,7 +789,12 @@ describe("the ranks over time page", () => {
     };
     const page = String(
       await HistoryPage({
-        view: { state: "ready", history, emblems: loadRankEmblems(h.db) },
+        view: {
+          state: "ready",
+          history,
+          sessions: new Map(),
+          emblems: loadRankEmblems(h.db),
+        },
       }),
     );
     const rungs = [
@@ -781,7 +852,12 @@ describe("the ranks over time page", () => {
     };
     const page = String(
       await HistoryPage({
-        view: { state: "ready", history, emblems: loadRankEmblems(h.db) },
+        view: {
+          state: "ready",
+          history,
+          sessions: new Map(),
+          emblems: loadRankEmblems(h.db),
+        },
       }),
     );
     const card = /<h3>Abs<\/h3>.*?<\/details>/.exec(page)?.[0] ?? "";
@@ -876,6 +952,18 @@ describe("protection and errors", () => {
       "text/css; charset=UTF-8",
     );
     expect(await response.text()).toContain("prefers-color-scheme: dark");
+  });
+
+  it("serves the chart script as plain JavaScript", async () => {
+    const h = setup();
+    const response = await h.get("/static/chart.js");
+    expect(response.headers.get("content-type")).toBe(
+      "text/javascript; charset=UTF-8",
+    );
+    const script = await response.text();
+    expect(script).toContain("class SessionTip");
+    expect(script).not.toContain("import type");
+    expect(script).not.toContain(": SVGSVGElement");
   });
 
   it("serves the fonts from the instance, and only the listed files", async () => {

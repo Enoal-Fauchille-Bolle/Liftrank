@@ -5,7 +5,13 @@ import type {
   RankingRow,
   RankingSnapshot,
 } from "../ranking/index.ts";
-import { buildHistory, dateOf, dayOf, rankLadder } from "./history.ts";
+import {
+  buildHistory,
+  buildSessions,
+  dateOf,
+  dayOf,
+  rankLadder,
+} from "./history.ts";
 
 const percentile: PercentileScale = {
   basis: "percentile",
@@ -123,5 +129,57 @@ describe("buildHistory", () => {
     );
     expect(history?.overall).toEqual([]);
     expect(history?.muscles[0]?.curve[0]?.height).toBe(2);
+  });
+});
+
+describe("buildSessions", () => {
+  const set = (date: string, exercise: string, warmup = false) => ({
+    date,
+    exercise,
+    load: 50,
+    reps: 5,
+    rir: null,
+    duration: null,
+    warmup,
+  });
+  const exercises = new Map([
+    [
+      "Squat",
+      {
+        name: "Squat",
+        muscle: "Quadriceps",
+        standard: "squat",
+        measure: "1rm" as const,
+        mapping: "exact" as const,
+      },
+    ],
+  ]);
+
+  it("counts working sets per exercise, in recording order, per date", () => {
+    const sessions = buildSessions(
+      [
+        set("2026-03-02", "Squat", true),
+        set("2026-03-02", "Squat"),
+        set("2026-03-02", "Mystery"),
+        set("2026-03-02", "Squat"),
+        set("2026-03-04", "Squat"),
+      ],
+      exercises,
+    );
+    expect(sessions.get("2026-03-02")).toEqual([
+      { exercise: "Squat", muscle: "Quadriceps", sets: 2 },
+      { exercise: "Mystery", muscle: "", sets: 1 },
+    ]);
+    expect(sessions.get("2026-03-04")).toEqual([
+      { exercise: "Squat", muscle: "Quadriceps", sets: 1 },
+    ]);
+  });
+
+  it("leaves out a date with warm-ups only", () => {
+    const sessions = buildSessions(
+      [set("2026-03-02", "Squat", true)],
+      exercises,
+    );
+    expect(sessions.size).toBe(0);
   });
 });

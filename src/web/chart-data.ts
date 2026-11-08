@@ -1,0 +1,45 @@
+/**
+ * What the history page hands to the chart script, as JSON. Shared by the server, which
+ * writes it, and by `client/chart.ts`, which reads it. Lists hold indexes into the other
+ * lists, so the many points of a long history stay small.
+ */
+export interface ChartData {
+  /** Interface text for the session box; `{n}`-style holes are filled by the script. */
+  readonly labels: TipLabels;
+  /** Rank names from the lowest to the highest. */
+  readonly ladder: readonly string[];
+  /** Colour of each rank of `ladder`. */
+  readonly colors: readonly string[];
+  /** Session dates, written for display. */
+  readonly dates: readonly string[];
+  readonly muscles: readonly string[];
+  /** Exercise name, then the index of its muscle, or -1 when it has none. */
+  readonly exercises: readonly (readonly [string, number])[];
+  /** For each date of `dates`: the index of each exercise done, then its sets. */
+  readonly sessions: readonly (readonly (readonly [number, number])[])[];
+  /** The overall curve first, then one per muscle, in the order of the page. */
+  readonly curves: readonly ChartCurve[];
+}
+
+export interface ChartCurve {
+  /** Index into `muscles`, or -1 for the overall rank. */
+  readonly muscle: number;
+  /** One per session: index into `dates`, index into `ladder`, then the points. */
+  readonly points: readonly (readonly [number, number, number])[];
+}
+
+export interface TipLabels {
+  /** Singular then plural, French style: 0 and 1 take the singular. */
+  readonly sets: readonly [string, string];
+  readonly exercises: readonly [string, string];
+  readonly score: string;
+  readonly exercise: string;
+  readonly gain: string;
+  readonly loss: string;
+  readonly same: string;
+  readonly rankUp: string;
+  readonly rankDown: string;
+  readonly first: string;
+  readonly none: string;
+  readonly more: string;
+}

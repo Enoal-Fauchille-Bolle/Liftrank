@@ -1,8 +1,10 @@
 import {
   compareCodePoints,
+  type Exercise,
   type IsoDate,
   type RankingSnapshot,
   type RankScale,
+  type WorkoutSet,
 } from "../ranking/index.ts";
 
 /** One session date on one curve. */
@@ -83,6 +85,38 @@ export function buildHistory(
       .sort(([a], [b]) => compareCodePoints(a, b))
       .map(([muscle, curve]) => ({ muscle, curve })),
   };
+}
+
+/** One exercise done during a session, with its working sets (warm-ups left out). */
+export interface SessionExercise {
+  readonly exercise: string;
+  /** Empty when the exercise is missing from the catalog. */
+  readonly muscle: string;
+  readonly sets: number;
+}
+
+/** What was done on each session date, exercises in the order they were recorded. */
+export function buildSessions(
+  sets: readonly WorkoutSet[],
+  exercises: ReadonlyMap<string, Exercise>,
+): ReadonlyMap<IsoDate, readonly SessionExercise[]> {
+  const counts = new Map<IsoDate, Map<string, number>>();
+  for (const s of sets) {
+    if (s.warmup) continue;
+    const day = counts.get(s.date) ?? new Map<string, number>();
+    day.set(s.exercise, (day.get(s.exercise) ?? 0) + 1);
+    counts.set(s.date, day);
+  }
+  return new Map(
+    [...counts].map(([date, day]) => [
+      date,
+      [...day].map(([exercise, n]) => ({
+        exercise,
+        muscle: exercises.get(exercise)?.muscle ?? "",
+        sets: n,
+      })),
+    ]),
+  );
 }
 
 /** `2026-03-02` becomes `02/03/2026`. */
