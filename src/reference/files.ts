@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { nonEmpty, notNegative, positive } from "../csv/cells.ts";
@@ -36,13 +36,45 @@ export const FILES = {
 
 const LEVEL_COLUMN = /^level_(\d+)$/;
 
-function readText(dir: string, file: string, problems: string[]) {
+/** Where the reference files come from: a folder on disk, or files sent to the site. */
+export interface ReferenceSource {
+  /** The text of a file, `null` when it is missing. Throws when it cannot be read. */
+  read(file: string): string | null;
+}
+
+/** The files of a folder on disk. */
+export function folderSource(dir: string): ReferenceSource {
+  return {
+    read: (file) => {
+      try {
+        return readFileSync(join(dir, file), "utf8");
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ENOENT"
+        )
+          return null;
+        throw error;
+      }
+    },
+  };
+}
+
+/** Files already in memory, by name. */
+export function memorySource(
+  files: ReadonlyMap<string, string>,
+): ReferenceSource {
+  return { read: (file) => files.get(file) ?? null };
+}
+
+function readText(source: ReferenceSource, file: string, problems: string[]) {
   try {
-    return readFileSync(join(dir, file), "utf8");
-  } catch (error) {
-    const missing =
-      error instanceof Error && "code" in error && error.code === "ENOENT";
-    problems.push(`${file}: ${missing ? "file not found" : "cannot be read"}`);
+    const text = source.read(file);
+    if (text === null) problems.push(`${file}: file not found`);
+    return text ?? undefined;
+  } catch {
+    problems.push(`${file}: cannot be read`);
     return undefined;
   }
 }
@@ -70,13 +102,13 @@ function checkHeader(
 
 /** Reads a CSV file whose columns are fixed and parses each row with `schema`. */
 function readRows<S extends z.ZodType>(
-  dir: string,
+  source: ReferenceSource,
   file: string,
   columns: readonly string[],
   schema: S,
   problems: string[],
 ): z.output<S>[] {
-  const text = readText(dir, file, problems);
+  const text = readText(source, file, problems);
   const table = text === undefined ? undefined : readCsv(file, text, problems);
   if (!table || !checkHeader(file, table.header, columns, problems)) return [];
 
@@ -97,12 +129,12 @@ function readRows<S extends z.ZodType>(
 }
 
 function readJson<S extends z.ZodType>(
-  dir: string,
+  source: ReferenceSource,
   file: string,
   schema: S,
   problems: string[],
 ): z.output<S> | undefined {
-  const text = readText(dir, file, problems);
+  const text = readText(source, file, problems);
   if (text === undefined) return undefined;
   let value: unknown;
   try {
@@ -124,9 +156,9 @@ function readJson<S extends z.ZodType>(
  * lowest level first. The header fixes `n`, which must be the same for the whole file
  * because the percentile anchors are shared.
  */
-function readStandards(dir: string, problems: string[]) {
+function readStandards(source: ReferenceSource, problems: string[]) {
   const file = FILES.standards;
-  const text = readText(dir, file, problems);
+  const text = readText(source, file, problems);
   const table = text === undefined ? undefined : readCsv(file, text, problems);
   if (!table) return undefined;
 
@@ -193,16 +225,21 @@ function findDuplicates(values: readonly string[]) {
   return values.filter((v, i) => values.indexOf(v) !== i);
 }
 
+/** Reads the reference files of a directory: see `parseReferenceFiles`. */
+export function readReferenceFiles(dir: string): ReferenceData {
+  return parseReferenceFiles(folderSource(dir));
+}
+
 /**
- * Reads the reference files of a directory and checks them against each other.
+ * Reads the reference files of a source and checks them against each other.
  * Standards and percentile anchors are optional but come together: an instance
  * without them ranks nothing, and says why for each exercise.
  */
-export function readReferenceFiles(dir: string): ReferenceData {
+export function parseReferenceFiles(source: ReferenceSource): ReferenceData {
   const problems: string[] = [];
 
   const exercises: Exercise[] = readRows(
-    dir,
+    source,
     FILES.exercises,
     exerciseColumns,
     exerciseRow,
@@ -211,45 +248,47 @@ export function readReferenceFiles(dir: string): ReferenceData {
   // An unreadable exercise list would make every load rule look unknown.
   const exercisesRead = problems.length === 0;
   const loadRules = readRows(
-    dir,
+    source,
     FILES.loadRules,
     loadRuleColumns,
     loadRuleRow,
     problems,
   );
   const weights = readRows(
-    dir,
+    source,
     FILES.emptyWeights,
     emptyWeightColumns,
     emptyWeightRow,
     problems,
   );
   // Optional: without it every name a source uses is reported as unmapped.
-  const exerciseNames = fileExists(dir, FILES.exerciseNames)
+  const exerciseNames = fileExists(source, FILES.exerciseNames)
     ? readRows(
-        dir,
+        source,
         FILES.exerciseNames,
         exerciseNameColumns,
         exerciseNameRow,
         problems,
       )
     : [];
-  const scaleFile = readJson(dir, FILES.scale, rankScaleFile, problems);
+  const scaleFile = readJson(source, FILES.scale, rankScaleFile, problems);
   const { scale, emblems } = scaleFile
     ? splitScaleFile(scaleFile, problems)
     : { scale: undefined, emblems: new Map<string, RankEmblem>() };
-  const profile = readJson(dir, FILES.profile, profileFile, problems);
+  const profile = readJson(source, FILES.profile, profileFile, problems);
 
-  const hasStandards = fileExists(dir, FILES.standards);
-  const hasAnchors = fileExists(dir, FILES.percentileAnchors);
+  const hasStandards = fileExists(source, FILES.standards);
+  const hasAnchors = fileExists(source, FILES.percentileAnchors);
   if (hasStandards !== hasAnchors) {
     problems.push(
       `${hasStandards ? FILES.percentileAnchors : FILES.standards}: required together with ${hasStandards ? FILES.standards : FILES.percentileAnchors}`,
     );
   }
-  const standardsFile = hasStandards ? readStandards(dir, problems) : undefined;
+  const standardsFile = hasStandards
+    ? readStandards(source, problems)
+    : undefined;
   const anchors = hasAnchors
-    ? readJson(dir, FILES.percentileAnchors, percentileAnchorsFile, problems)
+    ? readJson(source, FILES.percentileAnchors, percentileAnchorsFile, problems)
     : undefined;
   if (standardsFile && anchors && anchors.length !== standardsFile.levels + 1) {
     problems.push(
@@ -338,6 +377,11 @@ function splitScaleFile(
   return { scale, emblems };
 }
 
-function fileExists(dir: string, file: string) {
-  return existsSync(join(dir, file));
+function fileExists(source: ReferenceSource, file: string) {
+  try {
+    return source.read(file) !== null;
+  } catch {
+    // Reported by the read that follows.
+    return true;
+  }
 }
