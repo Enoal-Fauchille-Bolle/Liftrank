@@ -19,12 +19,17 @@ const mappingNames: Record<MappingStatus, string> = {
   none: "aucune",
 };
 
+/** "1 série", "2 séries": French takes the singular for 0 and 1. */
+const plural = (n: number, one: string, many: string) =>
+  `${String(n)} ${n < 2 ? one : many}`;
+
 export const strings = {
   appName: "Liftrank",
   nav: {
     label: "Navigation principale",
     ranking: "Classement",
     history: "Évolution",
+    import: "Importer",
     logout: "Se déconnecter",
   },
   theme: {
@@ -68,14 +73,14 @@ export const strings = {
   home: {
     title: "Classement",
     welcome: (username: string) => `Bienvenue, ${username}.`,
-    // An empty state: a sentence, then the command to run on its own line.
+    // An empty state: a sentence, then a button to the import page.
     noReference: {
-      text: "Les données de référence (exercices, standards de force et échelle des rangs) ne sont pas encore chargées. Commande à lancer sur le serveur :",
-      command: "pnpm rank reference <dossier>",
+      text: "Les données de référence (exercices, standards de force et échelle des rangs) ne sont pas encore chargées.",
+      action: "Charger les données de référence",
     },
     noSets: {
-      text: "Aucune séance importée pour l'instant. Pour importer un export Hevy, lancez sur le serveur :",
-      command: "pnpm rank import <fichier>",
+      text: "Aucune séance importée pour l'instant.",
+      action: "Importer des séances",
     },
     overallEyebrow: "Rang global",
     /** Follows the points of the rank, as in "79 / 100 Points". */
@@ -171,6 +176,35 @@ export const strings = {
       none: "Aucun exercice de ce muscle",
       more: "+ {n} autres",
     },
+  },
+  import: {
+    title: "Importer",
+    workouts: {
+      title: "Séances",
+      help: "Le fichier CSV exporté depuis Hevy. Un nouvel export peut recouvrir le précédent : seules les séries nouvelles ou modifiées changent.",
+      file: "Export Hevy (CSV)",
+      submit: "Importer les séances",
+    },
+    reference: {
+      title: "Données de référence",
+      help: "Les fichiers de l'instance, tous ensemble : exercises.csv, load-rules.csv, empty-weights.csv, scale.json et profile.json, plus exercise-names.csv, thresholds.csv et percentile-anchors.json si vous les avez. Ils remplacent toutes les données de référence d'un coup.",
+      files: "Fichiers CSV et JSON",
+      submit: "Charger les fichiers",
+    },
+    imported: (added: number, updated: number, unchanged: number) =>
+      `Import terminé : ${plural(added, "série ajoutée", "séries ajoutées")}, ${plural(updated, "modifiée", "modifiées")}, ${plural(unchanged, "déjà à jour", "déjà à jour")}.`,
+    unmapped:
+      "Exercices inconnus, hors du classement tant qu'aucune ligne de exercise-names.csv ne les associe :",
+    loaded: (exercises: number, names: number) =>
+      `Données de référence chargées : ${plural(exercises, "exercice", "exercices")} et ${plural(names, "nom de source", "noms de source")}.`,
+    seeRanking: "Voir le classement",
+    workoutsFailed:
+      "Le fichier n'a pas pu être importé. Rien n'a changé. Détails :",
+    referenceFailed:
+      "Les fichiers n'ont pas pu être chargés. Rien n'a changé. Détails :",
+    noFile: "Choisissez au moins un fichier.",
+    tooLarge: "Envoi trop volumineux : 32 Mo au maximum.",
+    unexpected: (name: string) => `${name} : nom de fichier inattendu`,
   },
   notFound: {
     title: "Page introuvable",

@@ -1,5 +1,6 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
-import { Hono, type Context } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -7,7 +8,16 @@ import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import type { Db } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
-import { loadRankEmblems } from "../db/reference.ts";
+import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
+import { importSets } from "../db/sets.ts";
+import { parseHevyExport } from "../hevy/export.ts";
+import { ImportError } from "../import/types.ts";
+import {
+  FILES,
+  memorySource,
+  parseReferenceFiles,
+} from "../reference/files.ts";
+import { ReferenceDataError } from "../reference/types.ts";
 import { profile, rankScale, user } from "../db/schema.ts";
 import {
   latestSetDate,
@@ -36,6 +46,7 @@ import { loadClientScript } from "./client-script.ts";
 import { buildHistory, buildSessions, rankLadder } from "./history.ts";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
+import { ImportPage } from "./pages/import.tsx";
 import { LoginPage } from "./pages/login.tsx";
 import { MessagePage } from "./pages/message.tsx";
 import {
@@ -48,6 +59,9 @@ import { STYLE } from "./style.ts";
 import { PageContext, parseTheme, THEME_COOKIE } from "./theme.ts";
 
 export const SESSION_COOKIE = "liftrank_session";
+/** Largest import accepted: years of Hevy history weigh a few megabytes. */
+export const IMPORT_MAX_BYTES = 32 * 1024 * 1024;
+const REFERENCE_NAMES: ReadonlySet<string> = new Set(Object.values(FILES));
 
 export interface AppDeps {
   readonly db: Db;
@@ -58,6 +72,8 @@ export interface AppDeps {
   readonly now?: () => Date;
   /** Tests use cheap settings; the default is the real cost. */
   readonly passwordParams?: ScryptParams;
+  /** Largest import, `IMPORT_MAX_BYTES` by default. */
+  readonly importMaxBytes?: number;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -70,7 +86,18 @@ const field = (body: Record<string, unknown>, name: string): string => {
   return typeof value === "string" ? value : "";
 };
 
-/** Renders a page with the theme from its cookie and its own path. */
+/**
+ * The page to come back to after a theme change. A page answering a form, such as an
+ * import result, cannot be loaded again: it goes back to the page of the form.
+ */
+function backPath(c: Context): string {
+  const url = new URL(c.req.url);
+  if (c.req.method === "GET") return url.pathname;
+  const referer = URL.parse(c.req.header("referer") ?? "");
+  return referer?.origin === url.origin ? referer.pathname : "/";
+}
+
+/** Renders a page with the theme from its cookie and the path to come back to. */
 function page(
   c: Context,
   node: JSX.Element,
@@ -79,7 +106,7 @@ function page(
 ) {
   const info = {
     theme: parseTheme(getCookie(c, THEME_COOKIE)),
-    path: new URL(c.req.url).pathname,
+    path: backPath(c),
   };
   return c.html(
     <PageContext.Provider value={info}>{node}</PageContext.Provider>,
@@ -219,6 +246,127 @@ export function createApp(deps: AppDeps): Hono {
     if (account() === undefined) return c.redirect("/setup");
     if (!isLoggedIn(c)) return c.redirect("/login");
     return page(c, <HistoryPage view={history()} />);
+  });
+
+  // Pages that need the account and a login: anything else goes where it is missing.
+  const signedIn: MiddlewareHandler = async (c, next) => {
+    if (account() === undefined) return c.redirect("/setup", 303);
+    if (!isLoggedIn(c)) return c.redirect("/login", 303);
+    await next();
+  };
+  const importLimit = bodyLimit({
+    maxSize: deps.importMaxBytes ?? IMPORT_MAX_BYTES,
+    onError: (c) =>
+      page(
+        c,
+        <ImportPage
+          result={{
+            form: c.req.path.endsWith("/reference") ? "reference" : "workouts",
+            ok: false,
+            message: strings.import.tooLarge,
+          }}
+        />,
+        413,
+      ),
+  });
+  const s = strings.import;
+
+  app.get("/import", signedIn, (c) => page(c, <ImportPage />));
+
+  app.post("/import/workouts", signedIn, importLimit, async (c) => {
+    const file = (await c.req.parseBody())["file"];
+    if (!(file instanceof File) || file.size === 0) {
+      return page(
+        c,
+        <ImportPage
+          result={{ form: "workouts", ok: false, message: s.noFile }}
+        />,
+        400,
+      );
+    }
+    try {
+      const report = importSets(
+        db,
+        parseHevyExport(file.name, await file.text()),
+      );
+      return await page(
+        c,
+        <ImportPage
+          result={{
+            form: "workouts",
+            ok: true,
+            message: s.imported(report.added, report.updated, report.unchanged),
+            details: report.unmapped.map((u) => u.name),
+            detailsTitle: s.unmapped,
+          }}
+        />,
+      );
+    } catch (error) {
+      if (!(error instanceof ImportError)) throw error;
+      return page(
+        c,
+        <ImportPage
+          result={{
+            form: "workouts",
+            ok: false,
+            message: s.workoutsFailed,
+            details: error.problems,
+          }}
+        />,
+        400,
+      );
+    }
+  });
+
+  // The files replace all the reference data at once, as from the command line.
+  app.post("/import/reference", signedIn, importLimit, async (c) => {
+    const value = (await c.req.parseBody({ all: true }))["files"];
+    const files = (Array.isArray(value) ? value : [value]).filter(
+      (f): f is File => f instanceof File && f.size > 0,
+    );
+    const fail = (message: string, details?: readonly string[]) =>
+      page(
+        c,
+        <ImportPage
+          result={{
+            form: "reference",
+            ok: false,
+            message,
+            ...(details === undefined ? {} : { details }),
+          }}
+        />,
+        400,
+      );
+    if (files.length === 0) return fail(s.noFile);
+    const unexpected = files.filter((f) => !REFERENCE_NAMES.has(f.name));
+    if (unexpected.length > 0) {
+      return fail(
+        s.referenceFailed,
+        unexpected.map((f) => s.unexpected(f.name)),
+      );
+    }
+    const texts = new Map(
+      await Promise.all(
+        files.map(async (f) => [f.name, await f.text()] as const),
+      ),
+    );
+    try {
+      const data = parseReferenceFiles(memorySource(texts));
+      saveReferenceData(db, data);
+      return await page(
+        c,
+        <ImportPage
+          result={{
+            form: "reference",
+            ok: true,
+            message: s.loaded(data.exercises.size, data.exerciseNames.length),
+          }}
+        />,
+      );
+    } catch (error) {
+      if (!(error instanceof ReferenceDataError)) throw error;
+      return fail(s.referenceFailed, error.problems);
+    }
   });
 
   app.get("/setup", (c) => {

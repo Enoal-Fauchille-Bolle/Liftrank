@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
-import { session, user } from "../db/schema.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { session, sets, user } from "../db/schema.ts";
 import { importSets } from "../db/sets.ts";
 import { readHevyExportFile } from "../hevy/export.ts";
-import { readReferenceFiles } from "../reference/files.ts";
+import { FILES, readReferenceFiles } from "../reference/files.ts";
 import { latestSetDate, rankAt, rankHistory } from "../ranking/index.ts";
 import type { ReferenceData } from "../reference/types.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
@@ -47,6 +49,7 @@ function setup() {
     log: (line) => lines.push(line),
     now: () => new Date(time),
     passwordParams: { N: 2 ** 10, r: 8, p: 1 },
+    importMaxBytes: 64 * 1024,
   });
   const form = (
     path: string,
@@ -66,11 +69,26 @@ function setup() {
       },
       CONNECTION,
     );
+  const upload = (
+    path: string,
+    field: string,
+    files: readonly File[],
+    headers: Record<string, string> = {},
+  ) => {
+    const body = new FormData();
+    for (const file of files) body.append(field, file);
+    return app.request(
+      `${ORIGIN}${path}`,
+      { method: "POST", headers: { origin: ORIGIN, ...headers }, body },
+      CONNECTION,
+    );
+  };
   return {
     app,
     db: database.db,
     lines,
     form,
+    upload,
     wait: (seconds: number) => {
       time += seconds * 1000;
     },
@@ -638,8 +656,9 @@ describe("the ranking on the home page", () => {
     const page = await response.text();
     expect(page).toContain("ne sont pas encore chargées");
     expect(page).toContain(
-      '<code class="command">pnpm rank reference &lt;dossier&gt;</code>',
+      '<a class="button" href="/import">Charger les données de référence</a>',
     );
+    expect(page).not.toContain("pnpm");
   });
 
   it("says what is missing when no set was imported", async () => {
@@ -649,8 +668,9 @@ describe("the ranking on the home page", () => {
     const page = await (await h.get("/", cookie)).text();
     expect(page).toContain("Aucune séance importée");
     expect(page).toContain(
-      '<code class="command">pnpm rank import &lt;fichier&gt;</code>',
+      '<a class="button" href="/import">Importer des séances</a>',
     );
+    expect(page).not.toContain("pnpm");
   });
 
   it("stays behind the login", async () => {
@@ -933,6 +953,155 @@ describe("logging out", () => {
     const cookie = await loggedIn(h);
     h.wait(7 * 24 * 60 * 60);
     expect((await h.get("/", cookie)).status).toBe(302);
+  });
+});
+
+describe("the import page", () => {
+  const exampleFile = (name: string) =>
+    new File([readFileSync(join(EXAMPLES_DIR, name))], name);
+  const referenceFiles = () => Object.values(FILES).map(exampleFile);
+  const hevy = () => exampleFile("hevy-workouts.csv");
+
+  it("stays behind the login and is linked from the top bar", async () => {
+    const h = setup();
+    await createAccount(h);
+    expect((await h.get("/import")).headers.get("location")).toBe("/login");
+    const refused = await h.upload("/import/workouts", "file", [hevy()]);
+    expect(refused.headers.get("location")).toBe("/login");
+    expect(h.db.select().from(sets).all()).toHaveLength(0);
+
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/import", cookie)).text();
+    expect(page).toContain(
+      '<a href="/import" aria-current="page">Importer</a>',
+    );
+    expect(page).toContain('enctype="multipart/form-data"');
+    expect(page).toContain('<input id="reference" name="files" type="file"');
+  });
+
+  it("loads the reference files, then imports the sessions and reports the counts", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const loaded = await h.upload(
+      "/import/reference",
+      "files",
+      referenceFiles(),
+      {
+        cookie,
+      },
+    );
+    expect(loaded.status).toBe(200);
+    expect(await loaded.text()).toMatch(
+      /Données de référence chargées : \d+ exercices et \d+ noms de source\./,
+    );
+
+    const first = await h.upload("/import/workouts", "file", [hevy()], {
+      cookie,
+      referer: `${ORIGIN}/import`,
+    });
+    expect(first.status).toBe(200);
+    const stored = h.db.select().from(sets).all().length;
+    // The theme switch of the result page goes back to the form, not to the post.
+    const result = await first.clone().text();
+    expect(result).toContain(
+      '<input type="hidden" name="back" value="/import"/>',
+    );
+    expect(stored).toBeGreaterThan(0);
+    expect(await first.text()).toContain(
+      `Import terminé : ${String(stored)} séries ajoutées, 0 modifiée, 0 déjà à jour.`,
+    );
+    const again = await h.upload("/import/workouts", "file", [hevy()], {
+      cookie,
+    });
+    expect(await again.text()).toContain(
+      `0 série ajoutée, 0 modifiée, ${String(stored)} déjà à jour.`,
+    );
+    expect(await (await h.get("/", cookie)).text()).toContain("Rang global");
+  });
+
+  it("lists the exercise names that no mapping covers", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const csv = readFileSync(join(EXAMPLES_DIR, "hevy-workouts.csv"), "utf8");
+    const [header, row] = csv.split("\n");
+    const odd = new File(
+      [
+        `${header ?? ""}\n${(row ?? "").replace("Bench Press (Barbell)", "Mystery press")}\n`,
+      ],
+      "odd.csv",
+    );
+    const page = await (
+      await h.upload("/import/workouts", "file", [odd], { cookie })
+    ).text();
+    expect(page).toContain("Exercices inconnus");
+    expect(page).toContain("<li>Mystery press</li>");
+  });
+
+  it("refuses a broken export, an empty form and an unknown file name, changing nothing", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const broken = await h.upload(
+      "/import/workouts",
+      "file",
+      [new File(["title,nothing\n1,2\n"], "broken.csv")],
+      { cookie },
+    );
+    expect(broken.status).toBe(400);
+    const text = await broken.text();
+    expect(text).toContain("Le fichier n&#39;a pas pu être importé.");
+    expect(text).toContain("broken.csv: missing column(s)");
+    expect(h.db.select().from(sets).all()).toHaveLength(0);
+
+    const empty = await h.upload("/import/workouts", "file", [], { cookie });
+    expect(empty.status).toBe(400);
+    expect(await empty.text()).toContain("Choisissez au moins un fichier.");
+
+    const unknown = await h.upload(
+      "/import/reference",
+      "files",
+      [...referenceFiles(), new File(["x"], "notes.txt")],
+      { cookie },
+    );
+    expect(unknown.status).toBe(400);
+    expect(await unknown.text()).toContain(
+      "notes.txt : nom de fichier inattendu",
+    );
+
+    const partial = await h.upload(
+      "/import/reference",
+      "files",
+      [exampleFile("exercises.csv")],
+      { cookie },
+    );
+    expect(partial.status).toBe(400);
+    expect(await partial.text()).toContain("scale.json: file not found");
+    expect(await (await h.get("/", cookie)).text()).toContain(
+      "ne sont pas encore chargées",
+    );
+  });
+
+  it("refuses an upload above the size limit", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const big = new File(["x".repeat(65 * 1024)], "big.csv");
+    const response = await h.upload("/import/workouts", "file", [big], {
+      cookie,
+    });
+    expect(response.status).toBe(413);
+    expect(await response.text()).toContain("Envoi trop volumineux");
+  });
+
+  it("refuses an upload from another site", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const response = await h.upload("/import/workouts", "file", [hevy()], {
+      cookie,
+      origin: "http://evil.example",
+      "sec-fetch-site": "cross-site",
+    });
+    expect(response.status).toBe(403);
+    expect(h.db.select().from(sets).all()).toHaveLength(0);
   });
 });
 

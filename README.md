@@ -35,7 +35,7 @@ pnpm check
 
 ## Command line
 
-Until the site exists, `pnpm rank` loads data into a SQLite file and prints the current ranking. The example files in `examples/` are enough to try it.
+The site loads the reference files and Hevy exports on its Import page. `pnpm rank` does the same from a terminal and prints the current ranking. The example files in `examples/` are enough to try it.
 
 ```sh
 pnpm rank reference examples                  # load the reference files

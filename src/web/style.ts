@@ -195,6 +195,16 @@ input.code { font: 600 1.25rem ui-monospace, monospace; letter-spacing: 0.2em; t
 /* A thicker border, so the field in error does not rely on its colour alone. */
 input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error); }
 .error { margin: 16px 0 0; padding: 10px 12px; color: var(--error); font-weight: 600; background: color-mix(in srgb, var(--error) 10%, transparent); border-left: 4px solid var(--error); border-radius: 4px; }
+.notice { margin: 16px 0 0; padding: 10px 12px; font-weight: 600; background: var(--surface-2); border-left: 4px solid var(--accent); border-radius: 4px; }
+.notice p, .error p { margin: 0; }
+.notice ul, .error ul { margin: 8px 0 0; padding-left: 20px; font-weight: 400; }
+.notice p + p, .notice ul + p { margin-top: 8px; }
+/* Import: one card per kind of file, side by side on wide screens. */
+.import-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+@media (min-width: 800px) { .import-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.import-grid h2 { margin-bottom: 8px; }
+.import-grid form button { margin-top: 16px; }
+.missing .button { display: inline-block; width: auto; }
 button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.25rem var(--condensed); letter-spacing: 0.08em; text-transform: uppercase; text-align: center; text-decoration: none; color: var(--accent-text); background: var(--accent); border: 0; border-radius: 8px; box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 60%, #000); cursor: pointer; }
 
 /* Not found and errors */
