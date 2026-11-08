@@ -8,10 +8,20 @@ export interface ExerciseName {
   readonly exercise: string;
 }
 
+/** How the site draws the emblem of one rank. */
+export interface RankEmblem {
+  /** `#rrggbb`, or `null` for a neutral disc. */
+  readonly color: string | null;
+  /** Dots on the disc, or `null` to count them from the number ending the rank name. */
+  readonly dots: number | null;
+}
+
 /** Everything the ranking module needs except the sets and the optional conversion. */
 export type ReferenceData = Omit<RankingData, "sets" | "convertAddedLoad"> & {
   /** Names used by the sources; a name missing here leaves its sets unmapped. */
   readonly exerciseNames: readonly ExerciseName[];
+  /** Emblems by rank name; display only, the ranking never reads them. */
+  readonly emblems: ReadonlyMap<string, RankEmblem>;
 };
 
 /** Raised when a reference file is missing, malformed or inconsistent. */

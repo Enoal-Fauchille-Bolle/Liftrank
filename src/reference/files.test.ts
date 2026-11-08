@@ -111,6 +111,69 @@ describe("readReferenceFiles", () => {
     });
   });
 
+  it("reads the emblem fields of the scale file", () => {
+    const data = readReferenceFiles(
+      variant({
+        "scale.json": JSON.stringify({
+          basis: "level",
+          levels: [{ divisions: ["I-1", "I-2"] }, { divisions: ["II-1"] }],
+          top: "Top",
+          colors: { "I-1": "#a8693a", Top: "#F5C400" },
+          dots: { Top: 8, "I-2": 2 },
+        }),
+      }),
+    );
+    // The scale the ranking reads carries none of them.
+    expect(data.scale).toEqual({
+      basis: "level",
+      levels: [{ divisions: ["I-1", "I-2"] }, { divisions: ["II-1"] }],
+      top: "Top",
+    });
+    expect([...data.emblems]).toEqual([
+      ["I-1", { color: "#a8693a", dots: null }],
+      ["Top", { color: "#F5C400", dots: 8 }],
+      ["I-2", { color: null, dots: 2 }],
+    ]);
+  });
+
+  it("has no emblem when the scale file declares none", () => {
+    const data = readReferenceFiles(
+      variant({
+        "scale.json": JSON.stringify({
+          basis: "percentile",
+          ceiling: null,
+          ranks: [{ name: "Bronze", share: 100 }],
+        }),
+      }),
+    );
+    expect(data.emblems.size).toBe(0);
+  });
+
+  it("refuses a colour that is not #rrggbb, dots out of range and unknown ranks", () => {
+    const scaleProblems = (extra: object) =>
+      problemsOf(
+        variant({
+          "scale.json": JSON.stringify({
+            basis: "percentile",
+            ceiling: null,
+            ranks: [{ name: "Bronze", share: 100 }],
+            ...extra,
+          }),
+        }),
+      );
+    expect(scaleProblems({ colors: { Bronze: "brown" } }).join()).toContain(
+      "expected a colour written #rrggbb",
+    );
+    expect(scaleProblems({ dots: { Bronze: 13 } })).not.toEqual([]);
+    expect(scaleProblems({ dots: { Bronze: 0 } })).not.toEqual([]);
+    expect(scaleProblems({ colors: { Gold: "#d4a017" } })).toEqual([
+      'scale.json: colors: "Gold" is not a rank of the scale',
+    ]);
+    expect(scaleProblems({ dots: { Gold: 3 } })).toEqual([
+      'scale.json: dots: "Gold" is not a rank of the scale',
+    ]);
+  });
+
   it("accepts an instance without standards", () => {
     const data = readReferenceFiles(
       variant({ "thresholds.csv": null, "percentile-anchors.json": null }),

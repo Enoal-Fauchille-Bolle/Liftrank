@@ -1,6 +1,6 @@
 import { asc, sql } from "drizzle-orm";
 import type { RankScale } from "../ranking/index.ts";
-import type { ReferenceData } from "../reference/types.ts";
+import type { RankEmblem, ReferenceData } from "../reference/types.ts";
 import type { Db } from "./client.ts";
 import * as t from "./schema.ts";
 
@@ -29,6 +29,7 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
     tx.delete(t.exercises).run();
     tx.delete(t.emptyWeights).run();
     tx.delete(t.percentileAnchors).run();
+    tx.delete(t.rankEmblems).run();
     tx.delete(t.scaleRanks).run();
     tx.delete(t.scaleDivisions).run();
     tx.delete(t.rankScale).run();
@@ -108,6 +109,9 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
       );
       tx.insert(t.scaleDivisions).values(divisions).run();
     }
+
+    const emblems = [...data.emblems].map(([name, e]) => ({ name, ...e }));
+    if (emblems.length > 0) tx.insert(t.rankEmblems).values(emblems).run();
 
     tx.insert(t.profile).values({ id: 1, bodyweight: data.bodyweight }).run();
   });
@@ -220,6 +224,7 @@ export function loadReferenceData(db: Db): ReferenceData {
   return {
     exercises,
     exerciseNames,
+    emblems: loadRankEmblems(db),
     loadRules,
     emptyWeights,
     standards,
@@ -227,4 +232,15 @@ export function loadReferenceData(db: Db): ReferenceData {
     scale,
     bodyweight: profileRow.bodyweight,
   };
+}
+
+/** Emblems by rank name; empty when the scale file declared none. */
+export function loadRankEmblems(db: Db): ReadonlyMap<string, RankEmblem> {
+  return new Map(
+    db
+      .select()
+      .from(t.rankEmblems)
+      .all()
+      .map(({ name, color, dots }) => [name, { color, dots }]),
+  );
 }

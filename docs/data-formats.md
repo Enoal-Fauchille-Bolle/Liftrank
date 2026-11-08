@@ -129,6 +129,11 @@ Either a percentile scale or a level scale, as described in [methods.md](methods
 - **Percentile scale**: `ranks`, a list of `name` and `share`, from lowest to highest; `ceiling`, a percentile or `null`.
 - **Level scale**: `levels`, one list of division names per level, from below the first threshold upwards; `top`, the rank reached at the last threshold.
 
+Both kinds accept two optional maps, read by the site only (the ranking never uses them). Each key must be a rank name of the scale.
+
+- **`colors`**: rank name to a colour written `#rrggbb`. A rank without a colour gets a neutral disc.
+- **`dots`**: rank name to a number of dots from 1 to 12 drawn on the disc. Without it, the dots are counted from the number ending the name, so `Bronze 2` gets two. A name that does not end with a number gets none.
+
 ## Added-load conversion
 
 Optional function from body weight, added load and estimated maximum (repetitions plus RIR) to equivalent repetitions at body weight. Without it, a `reps` set with added load stays unranked with the reason `added_load_unsupported`.

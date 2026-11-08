@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { nonEmpty, notNegative, positive } from "../csv/cells.ts";
 import { readCsv, where } from "../csv/read.ts";
-import type { Exercise, StandardRow } from "../ranking/index.ts";
+import type { Exercise, RankScale, StandardRow } from "../ranking/index.ts";
 import {
   emptyWeightColumns,
   emptyWeightRow,
@@ -17,7 +17,11 @@ import {
   profileFile,
   rankScaleFile,
 } from "./schemas.ts";
-import { ReferenceDataError, type ReferenceData } from "./types.ts";
+import {
+  ReferenceDataError,
+  type RankEmblem,
+  type ReferenceData,
+} from "./types.ts";
 
 export const FILES = {
   exercises: "exercises.csv",
@@ -230,7 +234,10 @@ export function readReferenceFiles(dir: string): ReferenceData {
         problems,
       )
     : [];
-  const scale = readJson(dir, FILES.scale, rankScaleFile, problems);
+  const scaleFile = readJson(dir, FILES.scale, rankScaleFile, problems);
+  const { scale, emblems } = scaleFile
+    ? splitScaleFile(scaleFile, problems)
+    : { scale: undefined, emblems: new Map<string, RankEmblem>() };
   const profile = readJson(dir, FILES.profile, profileFile, problems);
 
   const hasStandards = fileExists(dir, FILES.standards);
@@ -288,6 +295,7 @@ export function readReferenceFiles(dir: string): ReferenceData {
   return {
     exercises: new Map(exercises.map((e) => [e.name, e])),
     exerciseNames,
+    emblems,
     loadRules,
     emptyWeights: new Map(weights.map((w) => [w.equipment, w.weight_kg])),
     standards: standardsFile?.standards ?? new Map(),
@@ -295,6 +303,39 @@ export function readReferenceFiles(dir: string): ReferenceData {
     scale,
     bodyweight: profile.bodyweight,
   };
+}
+
+/** Separates the scale the ranking reads from the emblem fields the site reads. */
+function splitScaleFile(
+  file: z.output<typeof rankScaleFile>,
+  problems: string[],
+): { scale: RankScale; emblems: Map<string, RankEmblem> } {
+  const scale: RankScale =
+    file.basis === "percentile"
+      ? { basis: "percentile", ceiling: file.ceiling, ranks: file.ranks }
+      : { basis: "level", levels: file.levels, top: file.top };
+  const names = new Set(
+    scale.basis === "percentile"
+      ? scale.ranks.map((r) => r.name)
+      : [...scale.levels.flatMap((l) => l.divisions), scale.top],
+  );
+  const emblems = new Map<string, RankEmblem>();
+  const set = (field: "colors" | "dots", name: string) => {
+    if (names.has(name)) return true;
+    problems.push(
+      `${FILES.scale}: ${field}: "${name}" is not a rank of the scale`,
+    );
+    return false;
+  };
+  for (const [name, color] of Object.entries(file.colors ?? {})) {
+    if (set("colors", name)) emblems.set(name, { color, dots: null });
+  }
+  for (const [name, dots] of Object.entries(file.dots ?? {})) {
+    if (set("dots", name)) {
+      emblems.set(name, { color: emblems.get(name)?.color ?? null, dots });
+    }
+  }
+  return { scale, emblems };
 }
 
 function fileExists(dir: string, file: string) {

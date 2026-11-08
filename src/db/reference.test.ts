@@ -5,7 +5,11 @@ import { EXAMPLES_DIR as VALID_DIR } from "../test-support/paths.ts";
 import { readReferenceFiles } from "../reference/files.ts";
 import type { ReferenceData } from "../reference/types.ts";
 import { openDatabase, type OpenDatabase } from "./client.ts";
-import { loadReferenceData, saveReferenceData } from "./reference.ts";
+import {
+  loadRankEmblems,
+  loadReferenceData,
+  saveReferenceData,
+} from "./reference.ts";
 
 const open: OpenDatabase[] = [];
 afterEach(() => {
@@ -53,6 +57,38 @@ describe("reference data in the database", () => {
     };
     saveReferenceData(db, data);
     expect(loadReferenceData(db).scale).toEqual(data.scale);
+  });
+
+  it("keeps the emblems and replaces them on a reload", () => {
+    const db = memoryDb();
+    const base = readReferenceFiles(VALID_DIR);
+    const data: ReferenceData = {
+      ...base,
+      emblems: new Map([
+        ["Bronze", { color: "#a8693a", dots: null }],
+        ["Gold", { color: null, dots: 8 }],
+      ]),
+    };
+    saveReferenceData(db, data);
+    expect(loadReferenceData(db).emblems).toEqual(data.emblems);
+    expect(loadRankEmblems(db)).toEqual(data.emblems);
+
+    saveReferenceData(db, { ...base, emblems: new Map() });
+    expect(loadRankEmblems(db).size).toBe(0);
+  });
+
+  it("refuses a colour or a dot count the files would have refused", () => {
+    const db = memoryDb();
+    const bad = (emblem: { color: string | null; dots: number | null }) => ({
+      ...readReferenceFiles(VALID_DIR),
+      emblems: new Map([["Bronze", emblem]]),
+    });
+    expect(() => {
+      saveReferenceData(db, bad({ color: "brown", dots: null }));
+    }).toThrow(/rank_emblems_color_valid/);
+    expect(() => {
+      saveReferenceData(db, bad({ color: null, dots: 13 }));
+    }).toThrow(/rank_emblems_dots_valid/);
   });
 
   it("gives the same ranks as the files it was loaded from", () => {

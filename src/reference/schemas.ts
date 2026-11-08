@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Exercise, LoadRule, RankScale } from "../ranking/index.ts";
+import type { Exercise, LoadRule } from "../ranking/index.ts";
 import { emptyAsNull, nonEmpty, notNegative } from "../csv/cells.ts";
 import { LOAD_ENTRY_KINDS, MAPPINGS, MEASURES } from "./enums.ts";
 
@@ -92,12 +92,23 @@ export const profileFile = z.strictObject({
   bodyweight: z.number().positive(),
 });
 
+const hexColor = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, "expected a colour written #rrggbb");
+
+/** How the site draws the emblem of a rank; the ranking itself never reads these. */
+const emblemFields = {
+  colors: z.record(nonEmpty, hexColor).optional(),
+  dots: z.record(nonEmpty, z.number().int().min(1).max(12)).optional(),
+};
+
 const percentileScale = z.strictObject({
   basis: z.literal("percentile"),
   ceiling: z.number().gt(0).max(100).nullable(),
   ranks: z
     .array(z.strictObject({ name: nonEmpty, share: z.number().positive() }))
     .min(1),
+  ...emblemFields,
 });
 
 const levelScale = z.strictObject({
@@ -106,9 +117,10 @@ const levelScale = z.strictObject({
     .array(z.strictObject({ divisions: z.array(nonEmpty).min(1) }))
     .min(1),
   top: nonEmpty,
+  ...emblemFields,
 });
 
-export const rankScaleFile: z.ZodType<RankScale> = z.discriminatedUnion(
-  "basis",
-  [percentileScale, levelScale],
-);
+export const rankScaleFile = z.discriminatedUnion("basis", [
+  percentileScale,
+  levelScale,
+]);

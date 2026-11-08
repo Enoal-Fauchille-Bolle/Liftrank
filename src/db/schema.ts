@@ -175,6 +175,28 @@ export const scaleRanks = sqliteTable(
   (t) => [check("scale_ranks_share_positive", sql`${t.share} > 0`)],
 );
 
+// How the site draws the emblem of a rank; the ranking never reads it.
+export const rankEmblems = sqliteTable(
+  "rank_emblems",
+  {
+    name: text("name").primaryKey(),
+    // `#rrggbb`, or null for a neutral disc.
+    color: text("color"),
+    // Dots on the disc, or null to count them from the number ending the name.
+    dots: integer("dots"),
+  },
+  (t) => [
+    check(
+      "rank_emblems_color_valid",
+      sql`${t.color} IS NULL OR ${t.color} GLOB '#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]'`,
+    ),
+    check(
+      "rank_emblems_dots_valid",
+      sql`${t.dots} IS NULL OR (${t.dots} BETWEEN 1 AND 12)`,
+    ),
+  ],
+);
+
 // Level scales: the divisions of each level, from below the first threshold upwards.
 export const scaleDivisions = sqliteTable(
   "scale_divisions",
