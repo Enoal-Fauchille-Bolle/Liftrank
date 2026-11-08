@@ -1,11 +1,15 @@
 import { strings } from "../strings.ts";
+import { ERROR_ID, fieldAria } from "./fields.ts";
 import { Layout } from "./layout.tsx";
 
+/** `invalid` marks both fields when the username and password did not match. */
 export function LoginPage({
   error,
+  invalid = false,
   username = "",
 }: {
   error?: string;
+  invalid?: boolean;
   username?: string;
 }) {
   const s = strings.login;
@@ -13,7 +17,7 @@ export function LoginPage({
     <Layout title={`${s.title} · ${strings.appName}`}>
       <h1>{s.title}</h1>
       {error !== undefined && (
-        <p class="error" role="alert">
+        <p class="error" role="alert" id={ERROR_ID}>
           {error}
         </p>
       )}
@@ -26,6 +30,7 @@ export function LoginPage({
           autocomplete="username"
           value={username}
           required
+          {...fieldAria(invalid)}
         />
         <label for="password">{s.password}</label>
         <input
@@ -34,6 +39,7 @@ export function LoginPage({
           type="password"
           autocomplete="current-password"
           required
+          {...fieldAria(invalid)}
         />
         <button type="submit">{s.submit}</button>
       </form>

@@ -35,7 +35,7 @@ export const strings = {
   setup: {
     title: "Première visite",
     codeIntro:
-      "Entrez le code d'installation affiché dans les logs du serveur pour créer l'unique compte de cette instance.",
+      "Entrez le code d'installation affiché dans le journal du serveur pour créer l'unique compte de cette instance.",
     accountIntro:
       "Code accepté. Choisissez le nom d'utilisateur et le mot de passe de l'unique compte de cette instance.",
     code: "Code d'installation",
@@ -43,6 +43,7 @@ export const strings = {
     username: "Nom d'utilisateur",
     password: "Mot de passe", // betterleaks:allow
     confirm: "Confirmer le mot de passe",
+    passwordHint: (min: number) => `${String(min)} caractères minimum`,
     submit: "Créer le compte",
     codeInvalid: "Code d'installation incorrect.",
     usernameRequired: "Le nom d'utilisateur est obligatoire.",
@@ -60,15 +61,25 @@ export const strings = {
     noSets:
       "Aucune séance importée. Importez un export Hevy avec « pnpm rank import <fichier> ».",
     noRanked: "Aucun exercice n'est classé pour l'instant.",
-    asOf: (date: string, since: string) =>
-      `Classement au ${date} (séries depuis le ${since})`,
+    asOf: (date: string, days: number) =>
+      `Classement au ${date}, sur les ${String(days)} jours jusqu'à la dernière séance`,
     overall: "Global",
     muscles: "Muscles",
     exerciseCount: (count: number) =>
       count === 1 ? "1 exercice" : `${String(count)} exercices`,
     rank: (name: string, points: number) =>
       `${name} - ${String(points)} ${points > 1 ? "Points" : "Point"}`,
-    units: { "1rm": "kg", reps: "rép.", time: "s" },
+    units: { "1rm": "kg", reps: "rép." },
+    /** 112 seconds read "1 min 52 s". */
+    duration: (seconds: number) => {
+      const total = Math.round(seconds);
+      const min = Math.floor(total / 60);
+      const sec = total % 60;
+      if (min === 0) return `${String(sec)} s`;
+      return sec === 0
+        ? `${String(min)} min`
+        : `${String(min)} min ${String(sec)} s`;
+    },
     unranked: (count: number) => `Non classés (${String(count)})`,
     unknown: (count: number) => `Exercices inconnus (${String(count)})`,
     unknownHint:

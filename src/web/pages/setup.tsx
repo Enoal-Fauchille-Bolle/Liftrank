@@ -1,7 +1,8 @@
 import { strings } from "../strings.ts";
+import { ERROR_ID, fieldAria } from "./fields.ts";
 import { Layout } from "./layout.tsx";
 
-/** Step 1: the setup code alone. */
+/** Step 1: the setup code alone. An error always concerns the code. */
 export function SetupCodePage({ error }: { error?: string }) {
   const s = strings.setup;
   return (
@@ -9,7 +10,7 @@ export function SetupCodePage({ error }: { error?: string }) {
       <h1>{s.title}</h1>
       <p class="muted">{s.codeIntro}</p>
       {error !== undefined && (
-        <p class="error" role="alert">
+        <p class="error" role="alert" id={ERROR_ID}>
           {error}
         </p>
       )}
@@ -23,12 +24,18 @@ export function SetupCodePage({ error }: { error?: string }) {
           autocapitalize="characters"
           spellcheck={false}
           required
+          {...fieldAria(error !== undefined)}
         />
         <button type="submit">{s.codeSubmit}</button>
       </form>
     </Layout>
   );
 }
+
+/** The account field an error concerns. */
+export type AccountField = "username" | "password" | "confirm";
+
+const PASSWORD_HINT_ID = "password-hint";
 
 /**
  * Step 2: username and password. The accepted code travels in a hidden field and is
@@ -39,11 +46,13 @@ export function SetupAccountPage({
   code,
   minLength,
   error,
+  errorField,
   username = "",
 }: {
   code: string;
   minLength: number;
   error?: string;
+  errorField?: AccountField;
   username?: string;
 }) {
   const s = strings.setup;
@@ -52,7 +61,7 @@ export function SetupAccountPage({
       <h1>{s.title}</h1>
       <p class="muted">{s.accountIntro}</p>
       {error !== undefined && (
-        <p class="error" role="alert">
+        <p class="error" role="alert" id={ERROR_ID}>
           {error}
         </p>
       )}
@@ -66,8 +75,12 @@ export function SetupAccountPage({
           autocomplete="username"
           value={username}
           required
+          {...fieldAria(errorField === "username")}
         />
         <label for="password">{s.password}</label>
+        <p class="hint" id={PASSWORD_HINT_ID}>
+          {s.passwordHint(minLength)}
+        </p>
         <input
           id="password"
           name="password"
@@ -75,6 +88,7 @@ export function SetupAccountPage({
           autocomplete="new-password"
           minlength={minLength}
           required
+          {...fieldAria(errorField === "password", PASSWORD_HINT_ID)}
         />
         <label for="confirm">{s.confirm}</label>
         <input
@@ -84,6 +98,7 @@ export function SetupAccountPage({
           autocomplete="new-password"
           minlength={minLength}
           required
+          {...fieldAria(errorField === "confirm")}
         />
         <button type="submit">{s.submit}</button>
       </form>

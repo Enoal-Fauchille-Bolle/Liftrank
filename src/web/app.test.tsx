@@ -196,23 +196,27 @@ describe("creating the account", () => {
       "no username",
       { username: "  " },
       "Le nom d'utilisateur est obligatoire.",
+      "username",
     ],
     [
       "a short password",
       { password: "x".repeat(14), confirm: "x".repeat(14) },
       "au moins 15 caractères",
+      "password",
     ],
     [
       "a very long password",
       { password: "x".repeat(129), confirm: "x".repeat(129) },
       "ne doit pas dépasser 128 caractères",
+      "password",
     ],
     [
       "passwords that differ",
       { confirm: `${PASSWORD}!` },
       "ne correspondent pas",
+      "confirm",
     ],
-  ])("refuses %s", async (_name, change, message) => {
+  ])("refuses %s", async (_name, change, message, field) => {
     const h = setup();
     const response = await h.form("/setup/account", {
       code: CODE,
@@ -224,10 +228,25 @@ describe("creating the account", () => {
     expect(response.status).toBe(400);
     const page = await response.text();
     expect(page).toContain(html(message));
+    // Only the field concerned is marked, and it points to the error.
+    expect(page.match(/aria-invalid="true"/g)).toHaveLength(1);
+    expect(page).toMatch(
+      new RegExp(`id="${field}"[^>]*aria-invalid="true"[^>]*form-error`),
+    );
     // The account form comes back with the code, and the username when it was given.
     expect(page).toContain(`type="hidden" name="code" value="${CODE}"`);
     expect(page).not.toContain(PASSWORD);
     expect(h.db.select().from(user).all()).toHaveLength(0);
+  });
+
+  it("states the password length before the form is sent", async () => {
+    const h = setup();
+    const page = await (await h.form("/setup", { code: CODE })).text();
+    expect(page).toContain(
+      '<p class="hint" id="password-hint">15 caractères minimum</p>',
+    );
+    expect(page).toMatch(/id="password"[^>]*aria-describedby="password-hint"/);
+    expect(page).not.toContain("aria-invalid");
   });
 
   it("keeps the username when the form comes back", async () => {
@@ -315,9 +334,11 @@ describe("logging in", () => {
     });
     for (const response of [wrongUser, wrongPassword]) {
       expect(response.status).toBe(401);
-      expect(await response.text()).toContain(
+      const page = await response.text();
+      expect(page).toContain(
         html("Nom d'utilisateur ou mot de passe incorrect."),
       );
+      expect(page.match(/aria-invalid="true"/g)).toHaveLength(2);
       expect(response.headers.get("set-cookie")).toBeNull();
     }
   });
@@ -406,7 +427,9 @@ describe("the ranking on the home page", () => {
     seed(h);
     const page = await (await h.get("/", cookie)).text();
     expect(page).toContain(
-      "Classement au 04/03/2026 (séries depuis le 05/02/2026)",
+      html(
+        "Classement au 04/03/2026, sur les 28 jours jusqu'à la dernière séance",
+      ),
     );
     expect(page).toContain("Silver 1 - 79 Points");
     for (const muscle of ["Abs", "Biceps", "Chest"]) {
@@ -423,7 +446,7 @@ describe("the ranking on the home page", () => {
       /Push-up<span class="detail">18 rép\.<\/span><\/span><span class="value"><svg.*?<\/svg>Bronze 2 - 97 Points/,
     );
     expect(page).toMatch(
-      /Plank<span class="detail">75 s<\/span><\/span><span class="value"><svg.*?<\/svg>Bronze 3 - 86 Points/,
+      /Plank<span class="detail">1 min 15 s<\/span><\/span><span class="value"><svg.*?<\/svg>Bronze 3 - 86 Points/,
     );
     expect(page).toContain("55,7 kg");
   });

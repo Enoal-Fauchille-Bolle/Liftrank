@@ -34,7 +34,11 @@ import { HistoryPage, type HistoryView } from "./pages/history.tsx";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import { LoginPage } from "./pages/login.tsx";
 import { MessagePage } from "./pages/message.tsx";
-import { SetupAccountPage, SetupCodePage } from "./pages/setup.tsx";
+import {
+  SetupAccountPage,
+  SetupCodePage,
+  type AccountField,
+} from "./pages/setup.tsx";
 import { strings } from "./strings.ts";
 import { STYLE } from "./style.ts";
 
@@ -196,28 +200,36 @@ export function createApp(deps: AppDeps): Hono {
     const username = field(body, "username").trim();
     const password = field(body, "password");
     const confirm = field(body, "confirm");
-    const refuse = (error: string) =>
+    const refuse = (error: string, errorField: AccountField) =>
       c.html(
         <SetupAccountPage
           code={code}
           minLength={PASSWORD_MIN_LENGTH}
           error={error}
+          errorField={errorField}
           username={username}
         />,
         400,
       );
 
     if (!setupCode.matches(code)) return refuseCode(c);
-    if (username === "") return refuse(strings.setup.usernameRequired);
+    if (username === "")
+      return refuse(strings.setup.usernameRequired, "username");
     // Characters, not UTF-16 units: an emoji counts once.
     const length = Array.from(password).length;
     if (length < PASSWORD_MIN_LENGTH) {
-      return refuse(strings.setup.passwordTooShort(PASSWORD_MIN_LENGTH));
+      return refuse(
+        strings.setup.passwordTooShort(PASSWORD_MIN_LENGTH),
+        "password",
+      );
     }
     if (length > PASSWORD_MAX_LENGTH) {
-      return refuse(strings.setup.passwordTooLong(PASSWORD_MAX_LENGTH));
+      return refuse(
+        strings.setup.passwordTooLong(PASSWORD_MAX_LENGTH),
+        "password",
+      );
     }
-    if (password !== confirm) return refuse(strings.setup.mismatch);
+    if (password !== confirm) return refuse(strings.setup.mismatch, "confirm");
 
     const passwordHash = await hashPassword(password, deps.passwordParams);
     // The table holds one row: a second setup racing this one ends up here.
@@ -271,7 +283,7 @@ export function createApp(deps: AppDeps): Hono {
       throttle.recordFailure();
       log(c, "login_failed");
       return c.html(
-        <LoginPage error={strings.login.invalid} username={username} />,
+        <LoginPage error={strings.login.invalid} invalid username={username} />,
         401,
       );
     }

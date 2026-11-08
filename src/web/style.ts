@@ -7,6 +7,8 @@ export const STYLE = `
   --text: #1c2026;
   --muted: #5b6470;
   --border: #d3d8df;
+  /* At least 3:1 against the card and the field, for WCAG 1.4.11. */
+  --input-border: #848c97;
   --accent: #1e5bc6;
   --accent-text: #ffffff;
   --error: #b3261e;
@@ -18,6 +20,7 @@ export const STYLE = `
     --text: #e8eaed;
     --muted: #9aa3ae;
     --border: #353b44;
+    --input-border: #6b7480;
     --accent: #6c9cf0;
     --accent-text: #0c1424;
     --error: #f2877f;
@@ -79,9 +82,11 @@ input {
   font: inherit;
   color: var(--text);
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--input-border);
   border-radius: 8px;
 }
+input[aria-invalid="true"] { border-color: var(--error); }
+.hint { margin: 0 0 4px; font-size: 0.875rem; color: var(--muted); }
 button {
   width: 100%;
   padding: 10px 12px;

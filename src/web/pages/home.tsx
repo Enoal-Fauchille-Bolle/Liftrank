@@ -1,8 +1,9 @@
 import type { RankEmblem } from "../../reference/types.ts";
-import type {
-  RankedExercise,
-  RankingRow,
-  RankingSnapshot,
+import {
+  WINDOW_DAYS,
+  type RankedExercise,
+  type RankingRow,
+  type RankingSnapshot,
 } from "../../ranking/index.ts";
 import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
@@ -38,7 +39,9 @@ function ExerciseLine({
       <span class="name">
         {row.exercise}
         <span class="detail">
-          {numberFormat.format(row.value)} {s.units[row.measure]}
+          {row.measure === "time"
+            ? s.duration(row.value)
+            : `${numberFormat.format(row.value)} ${s.units[row.measure]}`}
         </span>
       </span>
       <span class="value">
@@ -69,10 +72,7 @@ function Ranking({
   return (
     <>
       <p class="muted">
-        {s.asOf(
-          frenchDate(snapshot.referenceDate),
-          frenchDate(snapshot.windowStart),
-        )}
+        {s.asOf(frenchDate(snapshot.referenceDate), WINDOW_DAYS)}
       </p>
       {overall === undefined ? (
         <p>{s.noRanked}</p>
