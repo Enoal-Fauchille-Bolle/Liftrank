@@ -136,11 +136,8 @@ export function HistoryPage({ view }: { view: HistoryView }) {
   const s = strings.history;
   const home = strings.home;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} wide>
+    <Layout title={`${s.title} · ${strings.appName}`} wide nav="history">
       <h1>{s.title}</h1>
-      <p>
-        <a href="/">{s.back}</a>
-      </p>
       {view.state === "no-reference" && <p class="muted">{home.noReference}</p>}
       {view.state === "no-sets" && <p class="muted">{home.noSets}</p>}
       {view.state === "ready" &&

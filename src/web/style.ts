@@ -26,20 +26,46 @@ export const STYLE = `
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  padding: 16px;
   background: var(--bg);
   color: var(--text);
   font: 1rem/1.5 system-ui, sans-serif;
 }
 main {
+  width: calc(100% - 32px);
   max-width: 24rem;
-  margin: 8vh auto 0;
+  margin: 8vh auto 16px;
   padding: 24px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
 }
-main.wide { max-width: 48rem; margin-top: 4vh; }
+main.wide { max-width: 80rem; margin-top: 24px; }
+/* Phones: no card around the page, so the content gets the whole width. */
+@media (max-width: 599.98px) {
+  body { background: var(--surface); }
+  main, main.wide { width: auto; max-width: none; margin: 0; padding: 16px; border: 0; border-radius: 0; }
+}
+.brand { margin: 0 0 8px; font-size: 1.125rem; font-weight: 700; color: var(--text); text-decoration: none; }
+.bar { background: var(--surface); border-bottom: 1px solid var(--border); }
+.bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 4px 16px;
+}
+.bar .brand { margin: 0; }
+.bar nav { display: flex; gap: 4px; }
+.bar nav a { padding: 10px 12px; border-radius: 8px; color: var(--text); text-decoration: none; }
+.bar nav a[aria-current="page"] { background: var(--bg); font-weight: 600; }
+.bar form { margin: 0 0 0 auto; }
+button.link { width: auto; padding: 10px 0; color: var(--muted); background: none; font-weight: 400; text-decoration: underline; }
+/* Phones: app name and logout on the first line, the page links on the second. */
+@media (max-width: 599.98px) {
+  .bar nav { order: 3; width: 100%; margin-left: -12px; }
+}
 h1 { margin: 0 0 16px; font-size: 1.5rem; }
 p { margin: 0 0 16px; }
 .muted { color: var(--muted); }
@@ -75,34 +101,64 @@ button.secondary {
 h2 { margin: 24px 0 8px; font-size: 1.125rem; }
 .overall {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px;
   font-size: 1.25rem;
   font-weight: 600;
 }
 .value {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
   font-weight: 600;
-  text-align: right;
+  white-space: nowrap;
 }
 .emblem { flex: none; }
+.muscles { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); align-items: start; column-gap: 32px; }
+@media (max-width: 599.98px) {
+  .muscles { grid-template-columns: 1fr; }
+}
 details { border-top: 1px solid var(--border); }
 summary {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px;
   padding: 12px 0;
   cursor: pointer;
   font-weight: 600;
+  list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+/* A chevron that points right when closed and down when open. */
+summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 2px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+details[open] > summary::after { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) {
+  summary::after { transition: none; }
 }
 .lines { margin: 0 0 12px; padding: 0; list-style: none; }
 .lines li {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px;
   padding: 6px 0 6px 12px;
+}
+.lines .name { min-width: 0; }
+.lines .detail { display: block; font-size: 0.875rem; color: var(--muted); }
+/* Very narrow screens: the rank goes under the name instead of squeezing it. */
+@media (max-width: 359.98px) {
+  .overall, summary, .lines li { flex-wrap: wrap; }
 }
 details > p { margin: 0 0 8px 12px; }
 form { margin-top: 24px; }

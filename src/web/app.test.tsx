@@ -10,6 +10,7 @@ import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { createApp, SESSION_COOKIE } from "./app.tsx";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
+import { strings } from "./strings.ts";
 
 const open: OpenDatabase[] = [];
 afterEach(() => {
@@ -414,21 +415,23 @@ describe("the ranking on the home page", () => {
     // Exercises sit inside the closed block of their muscle.
     expect(page).toContain("<details>");
     expect(page).not.toContain("<details open");
+    // The best value sits under the exercise name, the rank on the right.
     expect(page).toMatch(
-      /Bench press<\/span><span class="value"><svg.*?<\/svg>Silver 1 - 80 Points · 80 kg/,
+      /Bench press<span class="detail">80 kg<\/span><\/span><span class="value"><svg.*?<\/svg>Silver 1 - 80 Points/,
     );
     expect(page).toMatch(
-      /Push-up<\/span><span class="value"><svg.*?<\/svg>Bronze 2 - 97 Points · 18 rép\./,
+      /Push-up<span class="detail">18 rép\.<\/span><\/span><span class="value"><svg.*?<\/svg>Bronze 2 - 97 Points/,
     );
     expect(page).toMatch(
-      /Plank<\/span><span class="value"><svg.*?<\/svg>Bronze 3 - 86 Points · 75 s/,
+      /Plank<span class="detail">75 s<\/span><\/span><span class="value"><svg.*?<\/svg>Bronze 3 - 86 Points/,
     );
     expect(page).toContain("55,7 kg");
   });
 
   // The `<li>` of one exercise, with its emblem.
   const lineOf = (page: string, exercise: string) =>
-    new RegExp(`<li><span>${exercise}</span>.*?</li>`).exec(page)?.[0] ?? "";
+    new RegExp(`<li><span class="name">${exercise}<.*?</li>`).exec(page)?.[0] ??
+    "";
   const dotsIn = (line: string) => (line.match(/class="dot"/g) ?? []).length;
 
   it("draws each rank as a disc in its colour with one dot per division", async () => {
@@ -542,14 +545,18 @@ describe("the ranks over time page", () => {
     expect(page).toContain("04/03/2026");
   });
 
-  it("is linked from the home page once there is a ranking", async () => {
+  it("is linked from the top bar, which marks the current page", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
-    expect(await (await h.get("/", cookie)).text()).not.toContain("/history");
-    seed(h);
-    expect(await (await h.get("/", cookie)).text()).toContain(
-      '<a href="/history">Évolution des rangs</a>',
+    const home = await (await h.get("/", cookie)).text();
+    expect(home).toContain('<a href="/" aria-current="page">Classement</a>');
+    expect(home).toContain('<a href="/history">Évolution</a>');
+    const history = await (await h.get("/history", cookie)).text();
+    expect(history).toContain('<a href="/">Classement</a>');
+    expect(history).toContain(
+      '<a href="/history" aria-current="page">Évolution</a>',
     );
+    expect(history).toContain('action="/logout"');
   });
 
   it("says what is missing when there is nothing to draw", async () => {
@@ -623,6 +630,6 @@ describe("protection and errors", () => {
     const h = setup();
     const response = await h.get("/nothing-here");
     expect(response.status).toBe(404);
-    expect(await response.text()).toContain("Page introuvable.");
+    expect(await response.text()).toContain(strings.notFound.message);
   });
 });

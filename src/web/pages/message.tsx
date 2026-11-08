@@ -11,8 +11,11 @@ export function MessagePage({
 }) {
   return (
     <Layout title={`${title} · ${strings.appName}`}>
-      <h1>{strings.appName}</h1>
+      <h1>{title}</h1>
       <p>{message}</p>
+      <p>
+        <a href="/">{strings.notFound.back}</a>
+      </p>
     </Layout>
   );
 }

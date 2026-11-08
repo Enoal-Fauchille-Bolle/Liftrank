@@ -35,11 +35,15 @@ function ExerciseLine({
   const s = strings.home;
   return (
     <li>
-      <span>{row.exercise}</span>
+      <span class="name">
+        {row.exercise}
+        <span class="detail">
+          {numberFormat.format(row.value)} {s.units[row.measure]}
+        </span>
+      </span>
       <span class="value">
         <Emblem rank={row.rank} emblem={emblems.get(row.rank)} size={20} />
-        {s.rank(row.rank, row.points)} · {numberFormat.format(row.value)}{" "}
-        {s.units[row.measure]}
+        {s.rank(row.rank, row.points)}
       </span>
     </li>
   );
@@ -86,28 +90,30 @@ function Ranking({
         </p>
       )}
       {muscles.length > 0 && <h2>{s.muscles}</h2>}
-      {muscles.map((muscle) => (
-        <details>
-          <summary>
-            <span>{muscle.muscle}</span>
-            <span class="value">
-              <Emblem
-                rank={muscle.rank}
-                emblem={emblems.get(muscle.rank)}
-                size={24}
-              />
-              {s.rank(muscle.rank, muscle.points)}
-            </span>
-          </summary>
-          <ul class="lines">
-            {exercises
-              .filter((e) => e.muscle === muscle.muscle)
-              .map((e) => (
-                <ExerciseLine row={e} emblems={emblems} />
-              ))}
-          </ul>
-        </details>
-      ))}
+      <div class="muscles">
+        {muscles.map((muscle) => (
+          <details>
+            <summary>
+              <span>{muscle.muscle}</span>
+              <span class="value">
+                <Emblem
+                  rank={muscle.rank}
+                  emblem={emblems.get(muscle.rank)}
+                  size={24}
+                />
+                {s.rank(muscle.rank, muscle.points)}
+              </span>
+            </summary>
+            <ul class="lines">
+              {exercises
+                .filter((e) => e.muscle === muscle.muscle)
+                .map((e) => (
+                  <ExerciseLine row={e} emblems={emblems} />
+                ))}
+            </ul>
+          </details>
+        ))}
+      </div>
       {unranked.length > 0 && (
         <details>
           <summary>{s.unranked(unranked.length)}</summary>
@@ -147,24 +153,14 @@ export function HomePage({
 }) {
   const s = strings.home;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} wide>
-      <h1>{strings.appName}</h1>
+    <Layout title={`${s.title} · ${strings.appName}`} wide nav="ranking">
+      <h1>{s.title}</h1>
       <p>{s.welcome(username)}</p>
       {ranking.state === "ready" && (
-        <>
-          <p>
-            <a href="/history">{s.historyLink}</a>
-          </p>
-          <Ranking snapshot={ranking.snapshot} emblems={ranking.emblems} />
-        </>
+        <Ranking snapshot={ranking.snapshot} emblems={ranking.emblems} />
       )}
       {ranking.state === "no-reference" && <p class="muted">{s.noReference}</p>}
       {ranking.state === "no-sets" && <p class="muted">{s.noSets}</p>}
-      <form method="post" action="/logout">
-        <button type="submit" class="secondary">
-          {s.logout}
-        </button>
-      </form>
     </Layout>
   );
 }

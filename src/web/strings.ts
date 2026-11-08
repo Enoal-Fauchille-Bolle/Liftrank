@@ -17,6 +17,12 @@ const mappingNames: Record<MappingStatus, string> = {
 
 export const strings = {
   appName: "Liftrank",
+  nav: {
+    label: "Navigation principale",
+    ranking: "Classement",
+    history: "Évolution",
+    logout: "Se déconnecter",
+  },
   login: {
     title: "Connexion",
     username: "Nom d'utilisateur",
@@ -47,9 +53,8 @@ export const strings = {
     mismatch: "Les mots de passe ne correspondent pas.",
   },
   home: {
-    title: "Accueil",
+    title: "Classement",
     welcome: (username: string) => `Bienvenue, ${username}.`,
-    logout: "Se déconnecter",
     noReference:
       "Les données de référence ne sont pas chargées. Chargez-les avec « pnpm rank reference <dossier> ».",
     noSets:
@@ -59,7 +64,6 @@ export const strings = {
       `Classement au ${date} (séries depuis le ${since})`,
     overall: "Global",
     muscles: "Muscles",
-    historyLink: "Évolution des rangs",
     exerciseCount: (count: number) =>
       count === 1 ? "1 exercice" : `${String(count)} exercices`,
     rank: (name: string, points: number) =>
@@ -94,7 +98,6 @@ export const strings = {
   },
   history: {
     title: "Évolution des rangs",
-    back: "Retour au classement",
     chartLabel: (name: string, count: number, from: string, to: string) =>
       `${name} : ${from}, puis ${to} après ${String(count)} séance${count > 1 ? "s" : ""}.`,
     singleLabel: (name: string, rank: string) =>
@@ -102,7 +105,8 @@ export const strings = {
   },
   notFound: {
     title: "Page introuvable",
-    message: "Page introuvable.",
+    message: "Cette adresse ne correspond à aucune page.",
+    back: "Retour au classement",
   },
   error: {
     title: "Erreur",
