@@ -401,7 +401,7 @@ describe("the ranking on the home page", () => {
     expect(page).toContain(
       "Classement au 04/03/2026 (séries depuis le 05/02/2026)",
     );
-    expect(page).toContain("Silver 29");
+    expect(page).toContain("Silver - 29 Points");
     for (const muscle of ["Abs", "Biceps", "Chest"]) {
       expect(page).toContain(`<span>${muscle}</span>`);
     }
@@ -409,12 +409,14 @@ describe("the ranking on the home page", () => {
     expect(page).toContain("<details>");
     expect(page).not.toContain("<details open");
     expect(page).toMatch(
-      /Bench press<\/span><span class="value">Silver 29 · 80 kg/,
+      /Bench press<\/span><span class="value">Silver - 29 Points · 80 kg/,
     );
     expect(page).toMatch(
-      /Push-up<\/span><span class="value">Bronze 69 · 18 rép\./,
+      /Push-up<\/span><span class="value">Bronze - 69 Points · 18 rép\./,
     );
-    expect(page).toMatch(/Plank<\/span><span class="value">Bronze 95 · 75 s/);
+    expect(page).toMatch(
+      /Plank<\/span><span class="value">Bronze - 95 Points · 75 s/,
+    );
     expect(page).toContain("55,7 kg");
   });
 

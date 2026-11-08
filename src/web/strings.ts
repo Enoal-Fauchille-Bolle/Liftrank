@@ -61,7 +61,8 @@ export const strings = {
     muscles: "Muscles",
     exerciseCount: (count: number) =>
       count === 1 ? "1 exercice" : `${String(count)} exercices`,
-    rank: (name: string, points: number) => `${name} ${String(points)}`,
+    rank: (name: string, points: number) =>
+      `${name} - ${String(points)} ${points > 1 ? "Points" : "Point"}`,
     units: { "1rm": "kg", reps: "rép.", time: "s" },
     unranked: (count: number) => `Non classés (${String(count)})`,
     unknown: (count: number) => `Exercices inconnus (${String(count)})`,
