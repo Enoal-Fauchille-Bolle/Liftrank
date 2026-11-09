@@ -12,6 +12,7 @@ import { latestSetDate, rankAt, rankHistory } from "../ranking/index.ts";
 import type { ReferenceData } from "../reference/types.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { createApp, SESSION_COOKIE } from "./app.tsx";
+import { PasswordTries } from "./auth/password-tries.ts";
 import { ResetCode } from "./auth/reset-code.ts";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
@@ -55,6 +56,7 @@ function setup() {
       () => RESET_CODES[resets++] ?? RESET_CODE,
     ),
     throttle: new LoginThrottle(() => time),
+    passwordTries: new PasswordTries(),
     log: (line) => lines.push(line),
     now: () => new Date(time),
     passwordParams: { N: 2 ** 10, r: 8, p: 1 },
@@ -634,6 +636,239 @@ describe("resetting the password", () => {
       (await h.form("/login", { username: "Enoal", password: NEW_PASSWORD }))
         .status,
     ).toBe(303);
+  });
+});
+
+describe("the account page", () => {
+  const NEW_PASSWORD = "another long passphrase"; // betterleaks:allow
+  const WRONG = "not the password"; // betterleaks:allow
+  const event = (name: string) =>
+    `2026-11-04T10:00:00.000Z ${name} remote=192.0.2.7 forwarded="-"`;
+  const login = async (h: Harness, password = PASSWORD) =>
+    cookieOf(await h.form("/login", { username: "Enoal", password }));
+  const rename = (
+    h: Harness,
+    cookie: string,
+    current: string,
+    username = "Lifter",
+  ) => h.form("/account/username", { username, current }, { cookie });
+  const changePassword = (
+    h: Harness,
+    cookie: string,
+    current: string,
+    fields: Record<string, string> = { logout: "on" },
+  ) =>
+    h.form(
+      "/account/password",
+      { current, password: NEW_PASSWORD, confirm: NEW_PASSWORD, ...fields },
+      { cookie },
+    );
+
+  it("needs a login", async () => {
+    const h = setup();
+    await createAccount(h);
+    expect((await h.get("/account")).headers.get("location")).toBe("/login");
+    const post = await rename(h, "", PASSWORD);
+    expect(post.status).toBe(303);
+    expect(post.headers.get("location")).toBe("/login");
+    expect(h.db.select().from(user).get()?.username).toBe("Enoal");
+  });
+
+  it("shows both forms, with the other devices ticked for logout", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/account", cookie)).text();
+    expect(page).toContain('action="/account/username"');
+    expect(page).toContain('action="/account/password"');
+    expect(page).toContain('value="Enoal"');
+    expect(page).toMatch(
+      /<input type="checkbox" name="logout" value="on" checked=""\/>Déconnecter les autres appareils/,
+    );
+    expect(page).toMatch(
+      /<a class="account-link" href="\/account" aria-current="page">.*<span class="account-label">Compte<\/span><\/a>/s,
+    );
+  });
+
+  it("links to the page from the top bar", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    expect(await (await h.get("/records", cookie)).text()).toMatch(
+      /<a class="account-link" href="\/account">/,
+    );
+  });
+
+  it("changes the username once the current password is given", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    h.lines.length = 0;
+    const response = await rename(h, cookie, PASSWORD, "  Lifter ");
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/account?saved=username");
+    expect(h.lines).toEqual([event("account_username_changed")]);
+    expect(
+      await (await h.get("/account?saved=username", cookie)).text(),
+    ).toContain("Nom d&#39;utilisateur enregistré.");
+    const next = await h.form("/login", {
+      username: "lifter",
+      password: PASSWORD,
+    });
+    expect(next.status).toBe(303);
+    // The other session is kept: the name is no secret.
+    expect((await h.get("/", cookie)).status).toBe(200);
+  });
+
+  it("refuses an empty username without spending a try", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    h.lines.length = 0;
+    const response = await rename(h, cookie, WRONG, "  ");
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(
+      "Le nom d&#39;utilisateur est obligatoire.",
+    );
+    expect(h.lines).toEqual([]);
+  });
+
+  it("sends the theme switch of a refused form back to the account page", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const response = await h.form(
+      "/account/username",
+      { username: "", current: WRONG },
+      { cookie, referer: `${ORIGIN}/account` },
+    );
+    expect(await response.text()).toContain(
+      '<input type="hidden" name="back" value="/account"/>',
+    );
+  });
+
+  it("counts wrong passwords across both forms and ends the session at the 5th", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const other = await login(h);
+    h.lines.length = 0;
+
+    const first = await rename(h, cookie, WRONG);
+    expect(first.status).toBe(403);
+    const page = await first.text();
+    expect(page).toContain("Mot de passe incorrect. Il reste 4 essais.");
+    expect(page).toContain('value="Lifter"');
+    expect(page).toMatch(/id="username-current"[^>]*aria-invalid="true"/);
+    const second = await (await changePassword(h, cookie, WRONG, {})).text();
+    expect(second).toContain("Il reste 3 essais.");
+    // The box the visitor unticked stays unticked.
+    expect(second).toMatch(/name="logout" value="on"\/>/);
+    await rename(h, cookie, WRONG);
+    expect(await (await rename(h, cookie, WRONG)).text()).toContain(
+      "Il reste 1 essai.",
+    );
+
+    const last = await rename(h, cookie, WRONG);
+    expect(last.status).toBe(403);
+    expect(await last.text()).toContain(
+      "Trop de mots de passe incorrects : cette session est fermée.",
+    );
+    expect(last.headers.get("set-cookie")).toMatch(/^liftrank_session=;/);
+    expect(h.lines.slice(-2)).toEqual([
+      event("account_password_invalid"),
+      event("account_session_ended"),
+    ]);
+    expect((await h.get("/account", cookie)).headers.get("location")).toBe(
+      "/login",
+    );
+    // Nothing changed, the other session stays and the login is not slowed down.
+    expect(h.db.select().from(user).get()?.username).toBe("Enoal");
+    expect((await h.get("/account", other)).status).toBe(200);
+    expect(
+      (await h.form("/login", { username: "Enoal", password: PASSWORD }))
+        .status,
+    ).toBe(303);
+  });
+
+  it("checks no more than five passwords when they arrive together", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    h.lines.length = 0;
+    await Promise.all(
+      Array.from({ length: 8 }, async () => rename(h, cookie, WRONG)),
+    );
+    const count = (name: string) =>
+      h.lines.filter((line) => line.includes(` ${name} `)).length;
+    expect(count("account_password_invalid")).toBe(5);
+    expect(count("account_session_ended")).toBe(1);
+    expect((await h.get("/account", cookie)).headers.get("location")).toBe(
+      "/login",
+    );
+  });
+
+  it("forgets the wrong tries after a right password", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    for (let i = 0; i < 4; i++) await rename(h, cookie, WRONG);
+    expect((await rename(h, cookie, PASSWORD)).status).toBe(303);
+    expect(await (await rename(h, cookie, WRONG)).text()).toContain(
+      "Il reste 4 essais.",
+    );
+  });
+
+  it("refuses a short new password without spending a try", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    h.lines.length = 0;
+    const response = await h.form(
+      "/account/password",
+      { current: WRONG, password: "too short", confirm: "too short" }, // betterleaks:allow
+      { cookie },
+    );
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("au moins 15 caractères");
+    expect(h.lines).toEqual([]);
+  });
+
+  it("changes the password and ends the other sessions when ticked", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const other = await login(h);
+    h.lines.length = 0;
+
+    const response = await changePassword(h, cookie, PASSWORD);
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      "/account?saved=password-others",
+    );
+    expect(h.lines).toEqual([event("account_password_changed")]);
+    const fresh = cookieOf(response);
+    expect(fresh).not.toBe(cookie);
+    expect(
+      await (await h.get("/account?saved=password-others", fresh)).text(),
+    ).toContain(
+      "Mot de passe enregistré. Les autres appareils sont déconnectés.",
+    );
+    expect((await h.get("/", cookie)).headers.get("location")).toBe("/login");
+    expect((await h.get("/", other)).headers.get("location")).toBe("/login");
+    expect(h.db.select().from(session).all()).toHaveLength(1);
+    expect(
+      (await h.form("/login", { username: "Enoal", password: PASSWORD }))
+        .status,
+    ).toBe(401);
+    expect(
+      (await h.form("/login", { username: "Enoal", password: NEW_PASSWORD }))
+        .status,
+    ).toBe(303);
+  });
+
+  it("keeps the other sessions when unticked", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const other = await login(h);
+    const response = await changePassword(h, cookie, PASSWORD, {});
+    expect(response.headers.get("location")).toBe("/account?saved=password");
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect((await h.get("/", cookie)).status).toBe(200);
+    expect((await h.get("/", other)).status).toBe(200);
+    expect(
+      await (await h.get("/account?saved=password", cookie)).text(),
+    ).toContain("Mot de passe enregistré.");
   });
 });
 
@@ -1476,11 +1711,6 @@ describe("the import page", () => {
     });
     expect(first.status).toBe(200);
     const stored = h.db.select().from(sets).all().length;
-    // The theme switch of the result page goes back to the form, not to the post.
-    const result = await first.clone().text();
-    expect(result).toContain(
-      '<input type="hidden" name="back" value="/import"/>',
-    );
     expect(stored).toBeGreaterThan(0);
     expect(await first.text()).toContain(
       `Import terminé : ${String(stored)} séries ajoutées, 0 modifiée, 0 déjà à jour.`,
@@ -1601,11 +1831,15 @@ describe("the theme switch", () => {
   it("follows the device until a theme is picked", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
-    const page = await (await h.get("/history", cookie)).text();
+    // The switch lives on the account page, not in the top bar.
+    expect(await (await h.get("/history", cookie)).text()).not.toContain(
+      'action="/theme"',
+    );
+    const page = await (await h.get("/account", cookie)).text();
     expect(page).toContain('<html lang="fr">');
     expect(page).toContain('<meta name="color-scheme" content="light dark"/>');
     expect(page).toContain(
-      '<input type="hidden" name="back" value="/history"/>',
+      '<input type="hidden" name="back" value="/account"/>',
     );
     expect(page).toContain('value="system" aria-pressed="true"');
     expect(page).toContain('value="dark" aria-pressed="false"');
@@ -1629,7 +1863,7 @@ describe("the theme switch", () => {
     expect(set).toContain("SameSite=Lax");
 
     const page = await (
-      await h.get("/", `${session}; ${cookieOf(response)}`)
+      await h.get("/account", `${session}; ${cookieOf(response)}`)
     ).text();
     expect(page).toContain('<html lang="fr" data-theme="dark">');
     expect(page).toContain('<meta name="color-scheme" content="dark"/>');

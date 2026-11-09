@@ -39,6 +39,16 @@ The link "Mot de passe oublié ?" on the login page leads to `/reset`, which tak
 
 A successful reset replaces the password, ends every session, clears the login throttle and logs the browser in. The code lives in memory, so a restart cancels it. `/reset` sends a logged-in visitor to the home page and, before the account exists, to `/setup`.
 
+## Account page
+
+`/account`, reached from the person icon of the top bar, has three cards:
+
+- **Username**: the new name and the current password. The other sessions stay.
+- **Password**: the current password, then the new one twice under the same rules as the first visit. The box "Déconnecter les autres appareils", ticked by default, ends every session and logs the browser in again.
+- **Theme**: the three theme buttons (device, light, dark).
+
+A wrong current password shows the tries left. The 5th wrong one of a session, counted across both forms, ends that session and shows the login page. The counts live in memory and never touch the login throttle. A new value that breaks the rules is refused before the current password is checked, and costs no try.
+
 ## Sessions and login throttle
 
 A login lasts 7 days. After 5 failed logins in a row, the next attempts must wait 60 seconds, then 300, then 900 (the maximum). The counter is global, kept in memory, and reset by a successful login or a restart.
@@ -53,7 +63,7 @@ Security events are one line each:
 <ISO time> <event> remote=<socket address> forwarded="<X-Forwarded-For as JSON string>"
 ```
 
-Events: `setup_code_invalid`, `setup_completed`, `login_throttled`, `login_failed`, `login_succeeded`, `reset_requested` (each press of the reset button), `reset_code_invalid` (each refused reset code), `reset_code_cancelled` (after the 5th wrong try), `reset_completed`. Errors print `server_error <message>`.
+Events: `setup_code_invalid`, `setup_completed`, `login_throttled`, `login_failed`, `login_succeeded`, `reset_requested` (each press of the reset button), `reset_code_invalid` (each refused reset code), `reset_code_cancelled` (after the 5th wrong try), `reset_completed`, `account_username_changed`, `account_password_changed`, `account_password_invalid` (each wrong current password), `account_session_ended` (after the 5th). Errors print `server_error <message>`.
 
 `remote` is the address of the connection and `forwarded` is the `X-Forwarded-For` header, both logged as received. Behind a reverse proxy, `remote` is the proxy and `forwarded` can be forged by the client unless the proxy overwrites it. A Fail2Ban filter has to match the field that the proxy sets reliably. The forwarded value is JSON-quoted, so a forged header cannot add fields to the line.
 

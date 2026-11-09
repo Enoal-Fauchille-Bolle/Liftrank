@@ -47,6 +47,7 @@ import {
   type ResetCheck,
   type ResetCode,
 } from "./auth/reset-code.ts";
+import type { PasswordTries } from "./auth/password-tries.ts";
 import type { SetupCode } from "./auth/setup-code.ts";
 import type { LoginThrottle } from "./auth/throttle.ts";
 import { loadFonts } from "./fonts.ts";
@@ -59,6 +60,11 @@ import {
   rankLadder,
 } from "./history.ts";
 import { buildCalculator, localIsoDate } from "./calculator.ts";
+import {
+  AccountPage,
+  type AccountError,
+  type AccountSaved,
+} from "./pages/account.tsx";
 import { CalculatorPage } from "./pages/calculator.tsx";
 import { ExercisePage, type ExerciseView } from "./pages/exercise.tsx";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
@@ -93,6 +99,8 @@ export interface AppDeps {
   readonly setupCode: SetupCode;
   readonly resetCode: ResetCode;
   readonly throttle: LoginThrottle;
+  /** Wrong current passwords on the account page, per session. */
+  readonly passwordTries: PasswordTries;
   /** Receives one line per security event, for the logs and Fail2Ban. */
   readonly log?: (line: string) => void;
   readonly now?: () => Date;
@@ -138,8 +146,8 @@ function passwordProblem(
 }
 
 /**
- * The page to come back to after a theme change. A page answering a form, such as an
- * import result, cannot be loaded again: it goes back to the page of the form.
+ * The page to come back to after a theme change. A page answering a form, such as a
+ * refused account form, cannot be loaded again: it goes back to the page of the form.
  */
 function backPath(c: Context): string {
   const url = new URL(c.req.url);
@@ -178,7 +186,7 @@ function usesHttps(c: Context): boolean {
 }
 
 export function createApp(deps: AppDeps): Hono {
-  const { db, setupCode, resetCode, throttle } = deps;
+  const { db, setupCode, resetCode, throttle, passwordTries } = deps;
   const now = deps.now ?? (() => new Date());
   const write =
     deps.log ??
@@ -729,6 +737,157 @@ export function createApp(deps: AppDeps): Hono {
     log(c, "reset_completed");
     startSession(c);
     return c.redirect("/", 303);
+  });
+
+  // Account page: the username and the password, each confirmed by the current password
+  // (docs/web-server.md).
+  const accountPage = (
+    c: Context,
+    props: {
+      error?: AccountError;
+      saved?: AccountSaved | undefined;
+      typedUsername?: string;
+      logoutOthers?: boolean;
+    } = {},
+    status?: ContentfulStatusCode,
+  ) =>
+    page(
+      c,
+      <AccountPage
+        username={account()?.username ?? ""}
+        minLength={PASSWORD_MIN_LENGTH}
+        {...props}
+      />,
+      status,
+    );
+
+  /**
+   * Checks the current password against this session's tries. A wrong one answers with
+   * the tries left, and the last one ends the session; `undefined` means it was right.
+   */
+  const checkCurrent = async (
+    c: Context,
+    typed: string,
+    refused: Omit<AccountError, "message" | "field"> & {
+      readonly typedUsername?: string;
+      readonly logoutOthers?: boolean;
+    },
+  ): Promise<Response | undefined> => {
+    const token = getCookie(c, SESSION_COOKIE) ?? "";
+    const current = account();
+    if (current === undefined) return c.redirect("/setup", 303);
+    const left = passwordTries.take(token);
+    if (left !== undefined) {
+      if (await verifyPassword(typed, current.passwordHash)) {
+        passwordTries.clear(token);
+        return undefined;
+      }
+      log(c, "account_password_invalid");
+    }
+    if (left !== undefined && left > 0) {
+      const { form, ...rest } = refused;
+      return accountPage(
+        c,
+        {
+          error: {
+            form,
+            message: strings.account.wrong(left),
+            field: "current",
+          },
+          ...rest,
+        },
+        403,
+      );
+    }
+    // Out of tries: the request that took the last one logs the end, once.
+    deleteSession(db, token);
+    deleteCookie(c, SESSION_COOKIE, { path: "/" });
+    if (left === 0) log(c, "account_session_ended");
+    return page(c, <LoginPage error={strings.account.sessionEnded} />, 403);
+  };
+
+  const SAVED: ReadonlySet<string> = new Set<AccountSaved>([
+    "username",
+    "password",
+    "password-others",
+  ]);
+
+  app.get("/account", signedIn, (c) => {
+    const saved = c.req.query("saved");
+    return accountPage(c, {
+      saved:
+        saved !== undefined && SAVED.has(saved)
+          ? (saved as AccountSaved)
+          : undefined,
+    });
+  });
+
+  app.post("/account/username", signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const username = field(body, "username").trim();
+    // An empty name is refused before the password is checked, so it costs no try.
+    if (username === "") {
+      return accountPage(
+        c,
+        {
+          error: {
+            form: "username",
+            message: strings.setup.usernameRequired,
+            field: "username",
+          },
+          typedUsername: username,
+        },
+        400,
+      );
+    }
+    const refused = await checkCurrent(c, field(body, "current"), {
+      form: "username",
+      typedUsername: username,
+    });
+    if (refused !== undefined) return refused;
+    // The table holds the single account, created with id 1.
+    db.update(user).set({ username }).where(eq(user.id, 1)).run();
+    log(c, "account_username_changed");
+    return c.redirect("/account?saved=username", 303);
+  });
+
+  app.post("/account/password", signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const password = field(body, "password");
+    const logoutOthers = field(body, "logout") === "on";
+    // The new password is checked first: a typo in it costs no try.
+    const problem = passwordProblem(password, field(body, "confirm"));
+    if (problem !== undefined) {
+      return accountPage(
+        c,
+        {
+          error: {
+            form: "password",
+            message: problem.error,
+            field: problem.field,
+          },
+          logoutOthers,
+        },
+        400,
+      );
+    }
+    const refused = await checkCurrent(c, field(body, "current"), {
+      form: "password",
+      logoutOthers,
+    });
+    if (refused !== undefined) return refused;
+    const passwordHash = await hashPassword(password, deps.passwordParams);
+    db.update(user).set({ passwordHash }).where(eq(user.id, 1)).run();
+    log(c, "account_password_changed");
+    if (logoutOthers) {
+      // Every session ends, then this browser gets a new one.
+      deleteAllSessions(db);
+      startSession(c);
+    }
+    return c.redirect(
+      `/account?saved=${logoutOthers ? "password-others" : "password"}`,
+      303,
+    );
   });
 
   // The theme is a preference of the browser, so it needs no login.

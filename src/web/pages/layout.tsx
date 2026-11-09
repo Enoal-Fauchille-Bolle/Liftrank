@@ -4,9 +4,9 @@ import { strings } from "../strings.ts";
 import { PageContext, THEMES, type Theme } from "../theme.ts";
 import { Emblem, PlateDefs } from "./emblem.tsx";
 
-/** The signed-in pages reachable from the top bar. */
+/** The signed-in pages reachable from the top bar: its links, and the account icon. */
 export type NavPage =
-  "ranking" | "history" | "records" | "calculator" | "import";
+  "ranking" | "history" | "records" | "calculator" | "import" | "account";
 
 /** Each link carries a line icon, shown above its label in the phone tab bar. */
 const navLinks: readonly {
@@ -94,7 +94,17 @@ function TopBar({ current }: { current: NavPage }) {
           ))}
         </nav>
         <div class="bar-tools">
-          <ThemeSwitch />
+          <a
+            class="account-link"
+            href="/account"
+            aria-current={current === "account" ? "page" : undefined}
+          >
+            {/* A head and shoulders. */}
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 20a8 8 0 0 1 16 0" />
+            </svg>
+            <span class="account-label">{strings.nav.account}</span>
+          </a>
           <form method="post" action="/logout">
             <button type="submit" class="logout">
               {/* A door with an arrow leaving it. */}
@@ -127,7 +137,7 @@ const THEME_ICONS: Record<Theme, string> = {
 };
 
 /** Three buttons: follow the device, light or dark. The current one is pressed. */
-function ThemeSwitch() {
+export function ThemeSwitch() {
   const { theme, path } = useContext(PageContext);
   return (
     <form method="post" action="/theme" class="theme">

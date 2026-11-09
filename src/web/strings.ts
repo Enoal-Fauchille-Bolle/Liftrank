@@ -36,6 +36,7 @@ export const strings = {
     records: "Records",
     calculator: "Calculer",
     import: "Importer",
+    account: "Compte",
     logout: "Se déconnecter",
   },
   theme: {
@@ -99,6 +100,31 @@ export const strings = {
     expired: "Ce code a expiré. Demandez-en un nouveau.",
     cancelled: "Trop d'essais : ce code est annulé. Demandez-en un nouveau.",
     none: "Aucun code en cours. Demandez-en un.",
+  },
+  account: {
+    title: "Compte",
+    current: "Mot de passe actuel",
+    wrong: (triesLeft: number) =>
+      `Mot de passe incorrect. Il reste ${plural(triesLeft, "essai", "essais")}.`,
+    sessionEnded:
+      "Trop de mots de passe incorrects : cette session est fermée. Reconnectez-vous.",
+    username: {
+      title: "Nom d'utilisateur",
+      field: "Nouveau nom d'utilisateur",
+      submit: "Changer le nom",
+      saved: "Nom d'utilisateur enregistré.",
+    },
+    password: {
+      title: "Mot de passe", // betterleaks:allow
+      field: "Nouveau mot de passe",
+      hint: (min: number) => `${String(min)} caractères minimum`,
+      confirm: "Confirmer le mot de passe",
+      logoutOthers: "Déconnecter les autres appareils",
+      submit: "Changer le mot de passe",
+      saved: "Mot de passe enregistré.",
+      savedOthers:
+        "Mot de passe enregistré. Les autres appareils sont déconnectés.",
+    },
   },
   home: {
     title: "Classement",

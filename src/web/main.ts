@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { openDatabase } from "../db/client.ts";
 import { user } from "../db/schema.ts";
 import { createApp } from "./app.tsx";
+import { PasswordTries } from "./auth/password-tries.ts";
 import { ResetCode } from "./auth/reset-code.ts";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
@@ -29,6 +30,7 @@ const app = createApp({
   setupCode,
   resetCode: new ResetCode(),
   throttle: new LoginThrottle(),
+  passwordTries: new PasswordTries(),
 });
 
 const server = serve(
