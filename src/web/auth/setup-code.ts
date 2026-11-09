@@ -5,7 +5,8 @@ const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const GROUPS = 3;
 const GROUP_LENGTH = 4;
 
-function generate(): string {
+/** Three groups of four characters, such as `ABCD-EFGH-JKMN`. */
+export function generateCode(): string {
   const groups: string[] = [];
   for (let g = 0; g < GROUPS; g++) {
     let group = "";
@@ -19,6 +20,13 @@ function generate(): string {
 
 const digest = (text: string) => createHash("sha256").update(text).digest();
 
+/** Case, spaces and the dashes are ignored when comparing. */
+export function codesMatch(input: string, code: string): boolean {
+  const clean = (text: string) => text.replace(/[\s-]/g, "").toUpperCase();
+  // Same-length digests keep `timingSafeEqual` valid whatever the input length.
+  return timingSafeEqual(digest(clean(input)), digest(clean(code)));
+}
+
 /**
  * The code that proves the person at the first-visit page also controls the server,
  * because it is only printed in the logs. It lives in memory: a restart makes a new one.
@@ -26,14 +34,11 @@ const digest = (text: string) => createHash("sha256").update(text).digest();
 export class SetupCode {
   readonly value: string;
 
-  constructor(value: string = generate()) {
+  constructor(value: string = generateCode()) {
     this.value = value;
   }
 
-  /** Case, spaces and the dashes are ignored when comparing. */
   matches(input: string): boolean {
-    const clean = (text: string) => text.replace(/[\s-]/g, "").toUpperCase();
-    // Same-length digests keep `timingSafeEqual` valid whatever the input length.
-    return timingSafeEqual(digest(clean(input)), digest(clean(this.value)));
+    return codesMatch(input, this.value);
   }
 }

@@ -6,6 +6,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
+import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
@@ -35,11 +36,17 @@ import {
 } from "./auth/password.ts";
 import {
   createSession,
+  deleteAllSessions,
   deleteExpiredSessions,
   deleteSession,
   isSessionValid,
   SESSION_LIFETIME_DAYS,
 } from "./auth/sessions.ts";
+import {
+  RESET_CODE_MINUTES,
+  type ResetCheck,
+  type ResetCode,
+} from "./auth/reset-code.ts";
 import type { SetupCode } from "./auth/setup-code.ts";
 import type { LoginThrottle } from "./auth/throttle.ts";
 import { loadFonts } from "./fonts.ts";
@@ -62,6 +69,12 @@ import { ImportPage } from "./pages/import.tsx";
 import { LoginPage } from "./pages/login.tsx";
 import { MessagePage } from "./pages/message.tsx";
 import {
+  ResetCodePage,
+  ResetPasswordPage,
+  ResetRequestPage,
+  type PasswordField,
+} from "./pages/reset.tsx";
+import {
   SetupAccountPage,
   SetupCodePage,
   type AccountField,
@@ -78,6 +91,7 @@ const REFERENCE_NAMES: ReadonlySet<string> = new Set(Object.values(FILES));
 export interface AppDeps {
   readonly db: Db;
   readonly setupCode: SetupCode;
+  readonly resetCode: ResetCode;
   readonly throttle: LoginThrottle;
   /** Receives one line per security event, for the logs and Fail2Ban. */
   readonly log?: (line: string) => void;
@@ -97,6 +111,31 @@ const field = (body: Record<string, unknown>, name: string): string => {
   const value = body[name];
   return typeof value === "string" ? value : "";
 };
+
+/** What is wrong with a new password and its confirmation, if anything. */
+function passwordProblem(
+  password: string,
+  confirm: string,
+): { readonly error: string; readonly field: PasswordField } | undefined {
+  // Characters, not UTF-16 units: an emoji counts once.
+  const length = Array.from(password).length;
+  if (length < PASSWORD_MIN_LENGTH) {
+    return {
+      error: strings.setup.passwordTooShort(PASSWORD_MIN_LENGTH),
+      field: "password",
+    };
+  }
+  if (length > PASSWORD_MAX_LENGTH) {
+    return {
+      error: strings.setup.passwordTooLong(PASSWORD_MAX_LENGTH),
+      field: "password",
+    };
+  }
+  if (password !== confirm) {
+    return { error: strings.setup.mismatch, field: "confirm" };
+  }
+  return undefined;
+}
 
 /**
  * The page to come back to after a theme change. A page answering a form, such as an
@@ -139,7 +178,7 @@ function usesHttps(c: Context): boolean {
 }
 
 export function createApp(deps: AppDeps): Hono {
-  const { db, setupCode, throttle } = deps;
+  const { db, setupCode, resetCode, throttle } = deps;
   const now = deps.now ?? (() => new Date());
   const write =
     deps.log ??
@@ -512,21 +551,8 @@ export function createApp(deps: AppDeps): Hono {
     if (!setupCode.matches(code)) return refuseCode(c);
     if (username === "")
       return refuse(strings.setup.usernameRequired, "username");
-    // Characters, not UTF-16 units: an emoji counts once.
-    const length = Array.from(password).length;
-    if (length < PASSWORD_MIN_LENGTH) {
-      return refuse(
-        strings.setup.passwordTooShort(PASSWORD_MIN_LENGTH),
-        "password",
-      );
-    }
-    if (length > PASSWORD_MAX_LENGTH) {
-      return refuse(
-        strings.setup.passwordTooLong(PASSWORD_MAX_LENGTH),
-        "password",
-      );
-    }
-    if (password !== confirm) return refuse(strings.setup.mismatch, "confirm");
+    const problem = passwordProblem(password, confirm);
+    if (problem !== undefined) return refuse(problem.error, problem.field);
 
     const passwordHash = await hashPassword(password, deps.passwordParams);
     // The table holds one row: a second setup racing this one ends up here.
@@ -588,6 +614,119 @@ export function createApp(deps: AppDeps): Hono {
 
     throttle.recordSuccess();
     log(c, "login_succeeded");
+    startSession(c);
+    return c.redirect("/", 303);
+  });
+
+  // Password reset: a code printed in the logs, then a new password (docs/web-server.md).
+  // Only for a visitor who is not logged in, once the account exists.
+  const resetGuard: MiddlewareHandler = async (c, next) => {
+    const status = c.req.method === "GET" ? 302 : 303;
+    if (account() === undefined) return c.redirect("/setup", status);
+    if (isLoggedIn(c)) return c.redirect("/", status);
+    await next();
+  };
+  // "/reset/*" also matches "/reset" itself.
+  app.use("/reset/*", resetGuard);
+
+  const requestPage = (c: Context, error?: string) =>
+    page(
+      c,
+      <ResetRequestPage minutes={RESET_CODE_MINUTES} error={error} />,
+      error === undefined ? undefined : 403,
+    );
+
+  /** Logs a refused code and answers with the page that fits its state. */
+  const refuseResetCode = (
+    c: Context,
+    check: Exclude<ResetCheck, { status: "ok" }>,
+  ) => {
+    const s = strings.reset;
+    log(c, "reset_code_invalid");
+    if (check.status === "wrong" && check.triesLeft > 0) {
+      return page(
+        c,
+        <ResetCodePage
+          minutes={RESET_CODE_MINUTES}
+          error={s.wrong(check.triesLeft)}
+        />,
+        403,
+      );
+    }
+    if (check.status === "wrong") log(c, "reset_code_cancelled");
+    return requestPage(
+      c,
+      check.status === "wrong" ? s.cancelled : s[check.status],
+    );
+  };
+
+  app.get("/reset", (c) => requestPage(c));
+
+  // A valid code is kept, not printed again, and keeps its expiry.
+  app.post("/reset/request", (c) => {
+    const request = resetCode.request();
+    log(c, "reset_requested");
+    if (request.created) {
+      write(
+        `${now().toISOString()} reset_code ${request.value} (valid until ${request.expiresAt.toISOString()}, enter it on /reset)`,
+      );
+    }
+    return page(c, <ResetCodePage minutes={RESET_CODE_MINUTES} />);
+  });
+
+  app.post("/reset", async (c) => {
+    const code = field(await c.req.parseBody(), "code");
+    const check = resetCode.check(code);
+    if (check.status !== "ok") return refuseResetCode(c, check);
+    return page(
+      c,
+      <ResetPasswordPage
+        code={code}
+        username={account()?.username ?? ""}
+        minLength={PASSWORD_MIN_LENGTH}
+      />,
+    );
+  });
+
+  app.post("/reset/password", async (c) => {
+    const current = account();
+    if (current === undefined) return c.redirect("/setup", 303);
+    const body = await c.req.parseBody();
+    const code = field(body, "code");
+    const check = resetCode.check(code);
+    if (check.status !== "ok") return refuseResetCode(c, check);
+
+    const problem = passwordProblem(
+      field(body, "password"),
+      field(body, "confirm"),
+    );
+    if (problem !== undefined) {
+      return page(
+        c,
+        <ResetPasswordPage
+          code={code}
+          username={current.username}
+          minLength={PASSWORD_MIN_LENGTH}
+          error={problem.error}
+          errorField={problem.field}
+        />,
+        400,
+      );
+    }
+
+    const passwordHash = await hashPassword(
+      field(body, "password"),
+      deps.passwordParams,
+    );
+    // Checked again: the hash takes time, and another request may have used the code.
+    const recheck = resetCode.check(code);
+    if (recheck.status !== "ok") return refuseResetCode(c, recheck);
+    resetCode.consume();
+    db.update(user).set({ passwordHash }).where(eq(user.id, current.id)).run();
+    // Every login ends, in case someone else had one, and the login wait is lifted.
+    deleteAllSessions(db);
+    throttle.recordSuccess();
+    log(c, "reset_completed");
     startSession(c);
     return c.redirect("/", 303);
   });

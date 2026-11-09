@@ -3,6 +3,7 @@ import { openDatabase, type OpenDatabase } from "../../db/client.ts";
 import { session } from "../../db/schema.ts";
 import {
   createSession,
+  deleteAllSessions,
   deleteExpiredSessions,
   deleteSession,
   isSessionValid,
@@ -73,6 +74,16 @@ describe("sessions", () => {
     deleteSession(db, first);
     expect(isSessionValid(db, first, START)).toBe(false);
     expect(isSessionValid(db, second, START)).toBe(true);
+  });
+
+  it("ends every session at once", () => {
+    const db = memoryDb();
+    const tokens = [createSession(db, START), createSession(db, START)];
+    deleteAllSessions(db);
+    expect(db.select().from(session).all()).toHaveLength(0);
+    for (const token of tokens) {
+      expect(isSessionValid(db, token, START)).toBe(false);
+    }
   });
 
   it("removes only the expired sessions", () => {

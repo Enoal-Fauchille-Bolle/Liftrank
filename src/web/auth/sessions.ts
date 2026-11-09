@@ -49,6 +49,11 @@ export function deleteSession(db: Db, token: string): void {
     .run();
 }
 
+/** Ends every login, such as after a password reset. */
+export function deleteAllSessions(db: Db): void {
+  db.delete(session).run();
+}
+
 /** Removes sessions whose time is up. */
 export function deleteExpiredSessions(db: Db, now: Date = new Date()): void {
   db.delete(session)

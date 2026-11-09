@@ -12,6 +12,7 @@ import { latestSetDate, rankAt, rankHistory } from "../ranking/index.ts";
 import type { ReferenceData } from "../reference/types.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { createApp, SESSION_COOKIE } from "./app.tsx";
+import { ResetCode } from "./auth/reset-code.ts";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
 import { buildHistory, frenchDate, rankLadder } from "./history.ts";
@@ -27,6 +28,9 @@ afterEach(() => {
 });
 
 const CODE = "ABCD-EFGH-JKMN";
+const RESET_CODE = "PQRS-TUVW-XYZ2";
+// The codes the reset hands out in turn, then `RESET_CODE` again.
+const RESET_CODES = [RESET_CODE, "3456-789A-BCDE"];
 const PASSWORD = "a long enough passphrase"; // betterleaks:allow
 const ORIGIN = "http://liftrank.lan";
 
@@ -41,10 +45,15 @@ function setup() {
   const database = openDatabase(":memory:");
   open.push(database);
   let time = Date.parse("2026-11-04T10:00:00Z");
+  let resets = 0;
   const lines: string[] = [];
   const app = createApp({
     db: database.db,
     setupCode: new SetupCode(CODE),
+    resetCode: new ResetCode(
+      () => time,
+      () => RESET_CODES[resets++] ?? RESET_CODE,
+    ),
     throttle: new LoginThrottle(() => time),
     log: (line) => lines.push(line),
     now: () => new Date(time),
@@ -431,6 +440,185 @@ describe("logging in", () => {
     for (let i = 0; i < 4; i++) await h.form("/login", wrong);
     expect((await h.form("/login", wrong)).status).toBe(401);
     expect((await h.form("/login", wrong)).status).toBe(429);
+  });
+});
+
+describe("resetting the password", () => {
+  const NEW_PASSWORD = "another long passphrase"; // betterleaks:allow
+  const codeLine = (code: string, until: string) =>
+    `2026-11-04T10:00:00.000Z reset_code ${code} (valid until ${until}, enter it on /reset)`;
+  const event = (name: string, at = "2026-11-04T10:00:00.000Z") =>
+    `${at} ${name} remote=192.0.2.7 forwarded="-"`;
+  const newPassword = (
+    h: Harness,
+    code = RESET_CODE,
+    password = NEW_PASSWORD,
+  ) => h.form("/reset/password", { code, password, confirm: password });
+
+  it("links to the reset from the login page", async () => {
+    const h = setup();
+    await createAccount(h);
+    expect(await (await h.get("/login")).text()).toContain(
+      '<a href="/reset">Mot de passe oublié ?</a>',
+    );
+  });
+
+  it("sends a visitor to the first visit before the account exists", async () => {
+    const h = setup();
+    expect((await h.get("/reset")).headers.get("location")).toBe("/setup");
+    const press = await h.form("/reset/request", {});
+    expect(press.status).toBe(303);
+    expect(press.headers.get("location")).toBe("/setup");
+    expect(h.lines).toEqual([]);
+  });
+
+  it("sends a logged-in visitor home", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const response = await h.get("/reset", cookie);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/");
+  });
+
+  it("prints a code once, and a second press keeps it", async () => {
+    const h = setup();
+    await createAccount(h);
+    expect(await (await h.get("/reset")).text()).toContain(
+      'action="/reset/request"',
+    );
+    h.lines.length = 0;
+    const first = await h.form("/reset/request", {});
+    expect(first.status).toBe(200);
+    expect(await first.text()).toContain('action="/reset"');
+    h.wait(60);
+    const second = await (await h.form("/reset/request", {})).text();
+    expect(second).toContain('action="/reset"');
+    expect(h.lines).toEqual([
+      event("reset_requested"),
+      codeLine(RESET_CODE, "2026-11-04T10:10:00.000Z"),
+      event("reset_requested", "2026-11-04T10:01:00.000Z"),
+    ]);
+  });
+
+  it("asks for a code first when none was requested", async () => {
+    const h = setup();
+    await createAccount(h);
+    const response = await h.form("/reset", { code: RESET_CODE });
+    expect(response.status).toBe(403);
+    const page = await response.text();
+    expect(page).toContain("Aucun code en cours. Demandez-en un.");
+    expect(page).toContain('action="/reset/request"');
+  });
+
+  it("counts down the tries, then cancels the code and offers a new one", async () => {
+    const h = setup();
+    await createAccount(h);
+    await h.form("/reset/request", {});
+    h.lines.length = 0;
+    const wrong = await h.form("/reset", { code: "WRONG" });
+    expect(wrong.status).toBe(403);
+    const page = await wrong.text();
+    expect(page).toContain("Code incorrect. Il reste 4 essais.");
+    expect(page).toContain('aria-invalid="true"');
+    for (let i = 0; i < 3; i++) await h.form("/reset", { code: "WRONG" });
+    expect(
+      await (await h.form("/reset", { code: "WRONG" })).text(),
+    ).not.toContain("Il reste 0");
+    expect(h.lines.slice(-2)).toEqual([
+      event("reset_code_invalid"),
+      event("reset_code_cancelled"),
+    ]);
+    // The right code no longer works, and the next press prints a new one.
+    const cancelled = await (
+      await h.form("/reset", { code: RESET_CODE })
+    ).text();
+    expect(cancelled).toContain(
+      html("Trop d'essais : ce code est annulé. Demandez-en un nouveau."),
+    );
+    expect(cancelled).toContain('action="/reset/request"');
+    await h.form("/reset/request", {});
+    expect(h.lines.at(-1)).toBe(
+      codeLine("3456-789A-BCDE", "2026-11-04T10:10:00.000Z"),
+    );
+  });
+
+  it("says when the code has expired", async () => {
+    const h = setup();
+    await createAccount(h);
+    await h.form("/reset/request", {});
+    h.wait(10 * 60);
+    const page = await (await h.form("/reset", { code: RESET_CODE })).text();
+    expect(page).toContain(html("Ce code a expiré. Demandez-en un nouveau."));
+  });
+
+  it("shows the username with the new password form", async () => {
+    const h = setup();
+    await createAccount(h);
+    await h.form("/reset/request", {});
+    const response = await h.form("/reset", { code: RESET_CODE.toLowerCase() });
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain("Compte : Enoal");
+    expect(page).toContain('action="/reset/password"');
+    expect(page).toContain(
+      `<input type="hidden" name="code" value="${RESET_CODE.toLowerCase()}"/>`,
+    );
+  });
+
+  it("refuses a short password and keeps the code", async () => {
+    const h = setup();
+    await createAccount(h);
+    await h.form("/reset/request", {});
+    const short = await newPassword(h, RESET_CODE, "too short");
+    expect(short.status).toBe(400);
+    expect(await short.text()).toContain("au moins 15 caractères");
+    expect((await newPassword(h)).status).toBe(303);
+  });
+
+  it("refuses the new password once the code has expired", async () => {
+    const h = setup();
+    await createAccount(h);
+    await h.form("/reset/request", {});
+    h.wait(10 * 60);
+    const response = await newPassword(h);
+    expect(response.status).toBe(403);
+    expect(await response.text()).toContain(html("Ce code a expiré."));
+    const login = await h.form("/login", {
+      username: "Enoal",
+      password: PASSWORD,
+    });
+    expect(login.status).toBe(303);
+  });
+
+  it("changes the password, ends every login and logs this browser in", async () => {
+    const h = setup();
+    const oldCookie = await loggedIn(h);
+    const wrong = { username: "Enoal", password: "wrong" }; // betterleaks:allow
+    for (let i = 0; i < 5; i++) await h.form("/login", wrong);
+    await h.form("/reset/request", {});
+    h.lines.length = 0;
+
+    const response = await newPassword(h);
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/");
+    expect(h.lines).toEqual([event("reset_completed")]);
+    const cookie = cookieOf(response);
+    expect((await h.get("/", cookie)).status).toBe(200);
+    expect((await h.get("/", oldCookie)).headers.get("location")).toBe(
+      "/login",
+    );
+    expect(h.db.select().from(session).all()).toHaveLength(1);
+
+    // The code is spent, the old password fails and the login wait is lifted.
+    expect((await newPassword(h)).status).toBe(403);
+    expect(
+      (await h.form("/login", { username: "Enoal", password: PASSWORD }))
+        .status,
+    ).toBe(401);
+    expect(
+      (await h.form("/login", { username: "Enoal", password: NEW_PASSWORD }))
+        .status,
+    ).toBe(303);
   });
 });
 

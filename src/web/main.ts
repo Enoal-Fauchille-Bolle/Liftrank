@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { openDatabase } from "../db/client.ts";
 import { user } from "../db/schema.ts";
 import { createApp } from "./app.tsx";
+import { ResetCode } from "./auth/reset-code.ts";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
 import { ConfigError, readConfig } from "./config.ts";
@@ -23,7 +24,12 @@ const database = openDatabase(config.dbPath);
 const { db } = database;
 const setupCode = new SetupCode();
 
-const app = createApp({ db, setupCode, throttle: new LoginThrottle() });
+const app = createApp({
+  db,
+  setupCode,
+  resetCode: new ResetCode(),
+  throttle: new LoginThrottle(),
+});
 
 const server = serve(
   { fetch: app.fetch, hostname: config.host, port: config.port },

@@ -44,6 +44,9 @@ export function LoginPage({
           />
           <button type="submit">{s.submit}</button>
         </form>
+        <p class="form-link">
+          <a href="/reset">{s.forgot}</a>
+        </p>
       </FormCard>
     </Layout>
   );

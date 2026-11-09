@@ -23,6 +23,10 @@ const mappingNames: Record<MappingStatus, string> = {
 const plural = (n: number, one: string, many: string) =>
   `${String(n)} ${n < 2 ? one : many}`;
 
+/** "Étape 1 / 2", above the title of a form in several steps. */
+const step = (current: number, total: number) =>
+  `Étape ${String(current)} / ${String(total)}`;
+
 export const strings = {
   appName: "Liftrank",
   nav: {
@@ -48,11 +52,11 @@ export const strings = {
     invalid: "Nom d'utilisateur ou mot de passe incorrect.",
     throttled: (seconds: number) =>
       `Trop d'échecs. Réessayez dans ${minutes(seconds)}.`,
+    forgot: "Mot de passe oublié ?",
   },
   setup: {
     title: "Première visite",
-    step: (step: number, total: number) =>
-      `Étape ${String(step)} / ${String(total)}`,
+    step,
     codeIntro:
       "Entrez le code d'installation affiché dans le journal du serveur pour créer l'unique compte de cette instance.",
     accountIntro:
@@ -71,6 +75,29 @@ export const strings = {
     passwordTooLong: (max: number) =>
       `Le mot de passe ne doit pas dépasser ${String(max)} caractères.`,
     mismatch: "Les mots de passe ne correspondent pas.",
+  },
+  reset: {
+    title: "Mot de passe oublié",
+    step,
+    requestIntro: (minutes: number) =>
+      `Un code de réinitialisation va être affiché dans le journal du serveur. Il prouve que vous gérez cette instance et reste valable ${String(minutes)} minutes.`,
+    requestSubmit: "Afficher un code",
+    codeIntro: (minutes: number) =>
+      `Entrez le code affiché dans le journal du serveur. Il reste valable ${String(minutes)} minutes après sa création.`,
+    code: "Code de réinitialisation",
+    codeSubmit: "Continuer",
+    passwordIntro:
+      "Code accepté. Choisissez le nouveau mot de passe : tous les appareils connectés seront déconnectés.",
+    account: (username: string) => `Compte : ${username}`,
+    password: "Nouveau mot de passe", // betterleaks:allow
+    confirm: "Confirmer le mot de passe",
+    passwordHint: (min: number) => `${String(min)} caractères minimum`,
+    submit: "Changer le mot de passe",
+    wrong: (triesLeft: number) =>
+      `Code incorrect. Il reste ${plural(triesLeft, "essai", "essais")}.`,
+    expired: "Ce code a expiré. Demandez-en un nouveau.",
+    cancelled: "Trop d'essais : ce code est annulé. Demandez-en un nouveau.",
+    none: "Aucun code en cours. Demandez-en un.",
   },
   home: {
     title: "Classement",

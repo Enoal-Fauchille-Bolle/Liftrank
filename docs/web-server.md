@@ -22,6 +22,23 @@ While no account exists, every start prints a setup code in the logs:
 
 The first-visit page asks for this code alone. Once the code is accepted, a second form asks for a username and a password of at least 15 characters, and the code is checked again when that form is sent. The code proves that the visitor can read the logs. A restart prints a new one. A form left open across a restart asks for the code again. Once the account exists, `/setup` answers 404.
 
+## Password reset
+
+The link "Mot de passe oublié ?" on the login page leads to `/reset`, which takes three steps:
+
+1. A button prints a reset code in the logs:
+
+   ```
+   <ISO time> reset_code XXXX-XXXX-XXXX (valid until <ISO time>, enter it on /reset)
+   ```
+
+   The code lasts 10 minutes from its creation. While it is valid, pressing again prints nothing and leaves the expiry unchanged; once it has expired, been used or been cancelled, the next press makes a new one.
+
+2. The code alone. A wrong code shows the tries left, and the 5th wrong try cancels the code. An expired or cancelled code leads back to the button with the reason.
+3. The new password, typed twice, under the same rules as the first visit. The page shows the username. The code is checked again when this form is sent.
+
+A successful reset replaces the password, ends every session, clears the login throttle and logs the browser in. The code lives in memory, so a restart cancels it. `/reset` sends a logged-in visitor to the home page and, before the account exists, to `/setup`.
+
 ## Sessions and login throttle
 
 A login lasts 7 days. After 5 failed logins in a row, the next attempts must wait 60 seconds, then 300, then 900 (the maximum). The counter is global, kept in memory, and reset by a successful login or a restart.
@@ -36,7 +53,7 @@ Security events are one line each:
 <ISO time> <event> remote=<socket address> forwarded="<X-Forwarded-For as JSON string>"
 ```
 
-Events: `setup_code_invalid`, `setup_completed`, `login_throttled`, `login_failed`, `login_succeeded`. Errors print `server_error <message>`.
+Events: `setup_code_invalid`, `setup_completed`, `login_throttled`, `login_failed`, `login_succeeded`, `reset_requested` (each press of the reset button), `reset_code_invalid` (each refused reset code), `reset_code_cancelled` (after the 5th wrong try), `reset_completed`. Errors print `server_error <message>`.
 
 `remote` is the address of the connection and `forwarded` is the `X-Forwarded-For` header, both logged as received. Behind a reverse proxy, `remote` is the proxy and `forwarded` can be forged by the client unless the proxy overwrites it. A Fail2Ban filter has to match the field that the proxy sets reliably. The forwarded value is JSON-quoted, so a forged header cannot add fields to the line.
 

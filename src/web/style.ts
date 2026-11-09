@@ -198,6 +198,10 @@ label { display: block; margin-bottom: 4px; font-weight: 600; }
 .hint { margin: 0 0 4px; color: var(--muted); font-size: 0.875rem; }
 input, select { display: block; width: 100%; margin-bottom: 16px; padding: 11px 12px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 8px; }
 input.code { font: 600 1.25rem ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; }
+.form-body .account { margin: 12px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+/* A link under a form, such as the forgotten password: padded to a 44 px touch target. */
+.form-link { margin: 12px 0 0; text-align: center; }
+.form-link a { display: inline-block; padding: 10px 8px; font-weight: 600; }
 /* A thicker border, so the field in error does not rely on its colour alone. */
 input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error); }
 .error { margin: 16px 0 0; padding: 10px 12px; color: var(--error); font-weight: 600; background: color-mix(in srgb, var(--error) 10%, transparent); border-left: 4px solid var(--error); border-radius: 4px; }
