@@ -239,6 +239,8 @@ input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error);
 /* Import and settings: one card per form, side by side on wide screens. */
 .import-grid, .settings-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
 @media (min-width: 800px) { .import-grid, .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The tall password card takes both rows, so the theme card fills the space under the username. */
+@media (min-width: 800px) { .settings-grid .password-card { grid-row: span 2; } }
 .import-grid h2, .settings-grid h2 { margin-bottom: 8px; }
 .import-grid form button { margin-top: 16px; }
 /* A checkbox before its text, the whole line clickable. */

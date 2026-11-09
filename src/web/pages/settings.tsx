@@ -109,7 +109,7 @@ export function SettingsPage({
             <button type="submit">{s.username.submit}</button>
           </form>
         </FormCard>
-        <FormCard>
+        <FormCard className="password-card">
           <h2>{s.password.title}</h2>
           <Outcome form="password" error={error} saved={saved} />
           <form method="post" action="/settings/password">

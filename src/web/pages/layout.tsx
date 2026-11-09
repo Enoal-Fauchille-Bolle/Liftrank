@@ -239,9 +239,14 @@ export function Layout({
 }
 
 /** A plain card around a form; forms have no rank, so no coloured band. */
-export function FormCard({ children }: PropsWithChildren) {
+export function FormCard({
+  children,
+  className,
+}: PropsWithChildren<{ className?: string }>) {
   return (
-    <section class="form-card">
+    <section
+      class={className === undefined ? "form-card" : `form-card ${className}`}
+    >
       <div class="form-body">{children}</div>
     </section>
   );

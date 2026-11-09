@@ -680,6 +680,8 @@ describe("the settings page", () => {
     const page = await (await h.get("/settings", cookie)).text();
     expect(page).toContain('action="/settings/username"');
     expect(page).toContain('action="/settings/password"');
+    // The password card spans both rows on wide screens (style.ts).
+    expect(page).toContain('<section class="form-card password-card">');
     expect(page).toContain('value="Enoal"');
     expect(page).toMatch(
       /<input type="checkbox" name="logout" value="on" checked=""\/>Déconnecter les autres appareils/,
