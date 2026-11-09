@@ -41,9 +41,9 @@ export const strings = {
   },
   theme: {
     label: "Thème",
-    system: "Thème de l'appareil",
-    light: "Thème clair",
-    dark: "Thème sombre",
+    system: "Appareil",
+    light: "Clair",
+    dark: "Sombre",
   },
   login: {
     title: "Connexion",

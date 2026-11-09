@@ -45,7 +45,7 @@ A successful reset replaces the password, ends every session, clears the login t
 
 - **Username**: the new name and the current password. The other sessions stay.
 - **Password**: the current password, then the new one twice under the same rules as the first visit. The box "Déconnecter les autres appareils", ticked by default, ends every session and logs the browser in again.
-- **Theme**: the three theme buttons (device, light, dark).
+- **Theme**: three tiles (device, light, dark), each with a small preview of the site in that theme. The device tile shows both, split along a diagonal.
 
 A wrong current password shows the tries left. The 5th wrong one of a session, counted across both forms, ends that session and shows the login page. The counts live in memory and never touch the login throttle. A new value that breaks the rules is refused before the current password is checked, and costs no try.
 

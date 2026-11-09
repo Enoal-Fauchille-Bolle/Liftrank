@@ -1844,6 +1844,12 @@ describe("the theme switch", () => {
     expect(page).toContain('value="system" aria-pressed="true"');
     expect(page).toContain('value="dark" aria-pressed="false"');
     expect(page).toContain('<div role="group" aria-label="Thème">');
+    // Each tile names its theme under a preview; the device one draws both themes.
+    expect(page).toMatch(
+      /value="system" aria-pressed="true"><span class="preview" aria-hidden="true"><span class="mock mock-light">.*?<span class="mock mock-dark">.*?<\/svg>Appareil<\/span><\/button>/s,
+    );
+    expect(page).toMatch(/<\/svg>Clair<\/span>/);
+    expect(page).toMatch(/<\/svg>Sombre<\/span>/);
   });
 
   it("keeps the picked theme in a cookie and goes back to the page", async () => {

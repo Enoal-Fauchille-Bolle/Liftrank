@@ -136,7 +136,22 @@ const THEME_ICONS: Record<Theme, string> = {
   dark: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
 };
 
-/** Three buttons: follow the device, light or dark. The current one is pressed. */
+/** A small drawing of a page: the top bar, two cards and a button, in the tile's colours. */
+function ThemeMock({ theme }: { theme: "light" | "dark" }) {
+  return (
+    <span class={`mock mock-${theme}`}>
+      <span class="mock-bar" />
+      <span class="mock-card" />
+      <span class="mock-card" />
+      <span class="mock-button" />
+    </span>
+  );
+}
+
+/**
+ * Three tiles: follow the device, light or dark, each with a preview of the site in that
+ * theme. The device tile shows both, split along a diagonal. The current one is pressed.
+ */
 export function ThemeSwitch() {
   const { theme, path } = useContext(PageContext);
   return (
@@ -149,12 +164,22 @@ export function ThemeSwitch() {
             name="theme"
             value={t}
             aria-pressed={t === theme ? "true" : "false"}
-            title={strings.theme[t]}
           >
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d={THEME_ICONS[t]} />
-            </svg>
-            <span class="visually-hidden">{strings.theme[t]}</span>
+            <span class="preview" aria-hidden="true">
+              {t === "dark" ? null : <ThemeMock theme="light" />}
+              {t === "light" ? null : <ThemeMock theme="dark" />}
+            </span>
+            <span class="tile-name">
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                aria-hidden="true"
+              >
+                <path d={THEME_ICONS[t]} />
+              </svg>
+              {strings.theme[t]}
+            </span>
           </button>
         ))}
       </div>

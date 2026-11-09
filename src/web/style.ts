@@ -2,7 +2,26 @@ import { FONT_FACES } from "./fonts.ts";
 
 // Served at /static/style.css. Kept as a string so the compiled server needs no copied file.
 
-/** Dark colour tokens, used by the device setting and by the theme picked in the top bar. */
+/** Light colour tokens: the default, and the light preview of the theme tiles. */
+const LIGHT = `
+  --bg: #e7e5df;
+  --surface: #f8f7f3;
+  --surface-2: #efede7;
+  --line: #d3cfc6;
+  --text: #16181b;
+  --muted: #575c63;
+  /* At least 3:1 against the card and the field, for WCAG 1.4.11. */
+  --input-border: #7d828a;
+  --accent: #c2410c;
+  --accent-text: #ffffff;
+  --error: #b3261e;
+  --rim: #3d424a;
+  --locked: #e1ded6;
+  --locked-line: #8b8f96;
+  --track: #dcd8cf;
+`;
+
+/** Dark colour tokens: the device setting, the picked dark theme and the dark preview. */
 const DARK = `
   --bg: #0f1113;
   --surface: #181b1f;
@@ -24,21 +43,7 @@ export const STYLE = `
 ${FONT_FACES}
 :root {
   color-scheme: light dark;
-  --bg: #e7e5df;
-  --surface: #f8f7f3;
-  --surface-2: #efede7;
-  --line: #d3cfc6;
-  --text: #16181b;
-  --muted: #575c63;
-  /* At least 3:1 against the card and the field, for WCAG 1.4.11. */
-  --input-border: #7d828a;
-  --accent: #c2410c;
-  --accent-text: #ffffff;
-  --error: #b3261e;
-  --rim: #3d424a;
-  --locked: #e1ded6;
-  --locked-line: #8b8f96;
-  --track: #dcd8cf;
+  ${LIGHT}
   --condensed: "Barlow Condensed", Barlow, system-ui, sans-serif;
 }
 /* Dark when the device is dark, unless light was picked, and whenever dark was picked. */
@@ -86,11 +91,27 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .bar nav a[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; background: var(--accent); border-radius: 3px 3px 0 0; }
 .bar-tools { display: flex; align-items: center; gap: 16px; margin-left: auto; }
 .bar-tools form { margin: 0; }
-/* Theme switch: three icon buttons in a pill, the pressed one raised. */
-.theme [role="group"] { display: flex; gap: 2px; padding: 3px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; }
-.theme button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 99px; box-shadow: none; }
-.theme button[aria-pressed="true"] { color: var(--text); background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
-.theme svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Theme tiles: a preview of the site in each theme, the pressed one outlined and ticked. */
+.theme { margin-top: 16px; }
+.theme [role="group"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.theme button { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 12px; color: var(--muted); background: var(--surface-2); border: 2px solid var(--line); border-radius: 12px; box-shadow: none; font-size: 1rem; letter-spacing: 0.06em; }
+.theme button:hover { border-color: var(--muted); }
+.theme button[aria-pressed="true"] { color: var(--text); border-color: var(--accent); }
+.theme button[aria-pressed="true"]::after { content: ""; position: absolute; top: -9px; right: -9px; width: 24px; height: 24px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat; }
+.tile-name { display: flex; align-items: center; justify-content: center; gap: 6px; }
+/* On phones the word alone fits the tile; the preview already shows the theme. */
+@media (max-width: 479.98px) { .tile-name svg { display: none; } }
+.theme svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Each drawing redefines the colour tokens, so it shows its theme whatever the page uses. */
+.preview { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 6px; }
+.mock { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8%; padding: 0 10% 10%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.mock-light { ${LIGHT} }
+.mock-dark { ${DARK} }
+.mock + .mock { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+/* The bar underlines its current link in the accent colour, as the real one does. */
+.mock-bar { flex: none; height: 16%; margin: 0 -11%; background: linear-gradient(var(--accent), var(--accent)) 14% 100% / 22% 2px no-repeat, var(--surface); border-bottom: 1px solid var(--line); }
+.mock-card { flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+.mock-button { flex: none; height: 12%; width: 50%; background: var(--accent); border-radius: 3px; }
 /* The settings and logout pills of the top bar, as tall as the theme pill. */
 .bar-tools .logout, .bar-tools .settings-link { display: flex; align-items: center; gap: 8px; width: auto; height: 40px; padding: 0 14px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; box-shadow: none; font: 700 1rem var(--condensed); letter-spacing: 0.06em; text-decoration: none; text-transform: uppercase; }
 .bar-tools .logout:hover, .bar-tools .settings-link:hover, .bar-tools .settings-link[aria-current="page"] { border-color: var(--accent); color: var(--accent); }
@@ -380,7 +401,8 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .bar nav a { font-size: 0.6875rem; letter-spacing: 0.02em; }
   .bar-inner { gap: 0 12px; }
   .bar-tools { gap: 6px; }
-  .theme button { width: 28px; height: 28px; }
+  .theme [role="group"] { gap: 8px; }
+  .theme button { padding: 6px 6px 10px; letter-spacing: 0.02em; }
   /* A long rank name such as "Platinum 1" stays inside the calculator card. */
   .calc-result .hero-plate svg { width: 80px; height: 80px; }
   .calc-result .rank-name { font-size: 2.25rem; }
