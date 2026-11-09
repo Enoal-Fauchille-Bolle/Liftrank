@@ -4,9 +4,9 @@ import { strings } from "../strings.ts";
 import { PageContext, THEMES, type Theme } from "../theme.ts";
 import { Emblem, PlateDefs } from "./emblem.tsx";
 
-/** The signed-in pages reachable from the top bar: its links, and the account icon. */
+/** The signed-in pages reachable from the top bar: its links, and the settings icon. */
 export type NavPage =
-  "ranking" | "history" | "records" | "calculator" | "import" | "account";
+  "ranking" | "history" | "records" | "calculator" | "import" | "settings";
 
 /** Each link carries a line icon, shown above its label in the phone tab bar. */
 const navLinks: readonly {
@@ -95,15 +95,15 @@ function TopBar({ current }: { current: NavPage }) {
         </nav>
         <div class="bar-tools">
           <a
-            class="account-link"
-            href="/account"
-            aria-current={current === "account" ? "page" : undefined}
+            class="settings-link"
+            href="/settings"
+            aria-current={current === "settings" ? "page" : undefined}
           >
-            {/* A head and shoulders. */}
+            {/* A gear: a ring with eight teeth around a hub. */}
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 20a8 8 0 0 1 16 0" />
+              <path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M19 12h3M16.95 16.95l2.12 2.12M12 19v3M7.05 16.95l-2.12 2.12M5 12H2M7.05 7.05L4.93 4.93M12 5V2M16.95 7.05l2.12-2.12" />
             </svg>
-            <span class="account-label">{strings.nav.account}</span>
+            <span class="settings-label">{strings.nav.settings}</span>
           </a>
           <form method="post" action="/logout">
             <button type="submit" class="logout">

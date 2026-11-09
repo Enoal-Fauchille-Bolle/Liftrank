@@ -61,10 +61,10 @@ import {
 } from "./history.ts";
 import { buildCalculator, localIsoDate } from "./calculator.ts";
 import {
-  AccountPage,
-  type AccountError,
-  type AccountSaved,
-} from "./pages/account.tsx";
+  SettingsPage,
+  type SettingsError,
+  type SettingsSaved,
+} from "./pages/settings.tsx";
 import { CalculatorPage } from "./pages/calculator.tsx";
 import { ExercisePage, type ExerciseView } from "./pages/exercise.tsx";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
@@ -99,7 +99,7 @@ export interface AppDeps {
   readonly setupCode: SetupCode;
   readonly resetCode: ResetCode;
   readonly throttle: LoginThrottle;
-  /** Wrong current passwords on the account page, per session. */
+  /** Wrong current passwords on the settings page, per session. */
   readonly passwordTries: PasswordTries;
   /** Receives one line per security event, for the logs and Fail2Ban. */
   readonly log?: (line: string) => void;
@@ -739,13 +739,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.redirect("/", 303);
   });
 
-  // Account page: the username and the password, each confirmed by the current password
+  // Settings page: the username and the password, each confirmed by the current password
   // (docs/web-server.md).
-  const accountPage = (
+  const settingsPage = (
     c: Context,
     props: {
-      error?: AccountError;
-      saved?: AccountSaved | undefined;
+      error?: SettingsError;
+      saved?: SettingsSaved | undefined;
       typedUsername?: string;
       logoutOthers?: boolean;
     } = {},
@@ -753,7 +753,7 @@ export function createApp(deps: AppDeps): Hono {
   ) =>
     page(
       c,
-      <AccountPage
+      <SettingsPage
         username={account()?.username ?? ""}
         minLength={PASSWORD_MIN_LENGTH}
         {...props}
@@ -768,7 +768,7 @@ export function createApp(deps: AppDeps): Hono {
   const checkCurrent = async (
     c: Context,
     typed: string,
-    refused: Omit<AccountError, "message" | "field"> & {
+    refused: Omit<SettingsError, "message" | "field"> & {
       readonly typedUsername?: string;
       readonly logoutOthers?: boolean;
     },
@@ -786,12 +786,12 @@ export function createApp(deps: AppDeps): Hono {
     }
     if (left !== undefined && left > 0) {
       const { form, ...rest } = refused;
-      return accountPage(
+      return settingsPage(
         c,
         {
           error: {
             form,
-            message: strings.account.wrong(left),
+            message: strings.settings.wrong(left),
             field: "current",
           },
           ...rest,
@@ -803,31 +803,31 @@ export function createApp(deps: AppDeps): Hono {
     deleteSession(db, token);
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
     if (left === 0) log(c, "account_session_ended");
-    return page(c, <LoginPage error={strings.account.sessionEnded} />, 403);
+    return page(c, <LoginPage error={strings.settings.sessionEnded} />, 403);
   };
 
-  const SAVED: ReadonlySet<string> = new Set<AccountSaved>([
+  const SAVED: ReadonlySet<string> = new Set<SettingsSaved>([
     "username",
     "password",
     "password-others",
   ]);
 
-  app.get("/account", signedIn, (c) => {
+  app.get("/settings", signedIn, (c) => {
     const saved = c.req.query("saved");
-    return accountPage(c, {
+    return settingsPage(c, {
       saved:
         saved !== undefined && SAVED.has(saved)
-          ? (saved as AccountSaved)
+          ? (saved as SettingsSaved)
           : undefined,
     });
   });
 
-  app.post("/account/username", signedIn, async (c) => {
+  app.post("/settings/username", signedIn, async (c) => {
     const body = await c.req.parseBody();
     const username = field(body, "username").trim();
     // An empty name is refused before the password is checked, so it costs no try.
     if (username === "") {
-      return accountPage(
+      return settingsPage(
         c,
         {
           error: {
@@ -848,17 +848,17 @@ export function createApp(deps: AppDeps): Hono {
     // The table holds the single account, created with id 1.
     db.update(user).set({ username }).where(eq(user.id, 1)).run();
     log(c, "account_username_changed");
-    return c.redirect("/account?saved=username", 303);
+    return c.redirect("/settings?saved=username", 303);
   });
 
-  app.post("/account/password", signedIn, async (c) => {
+  app.post("/settings/password", signedIn, async (c) => {
     const body = await c.req.parseBody();
     const password = field(body, "password");
     const logoutOthers = field(body, "logout") === "on";
     // The new password is checked first: a typo in it costs no try.
     const problem = passwordProblem(password, field(body, "confirm"));
     if (problem !== undefined) {
-      return accountPage(
+      return settingsPage(
         c,
         {
           error: {
@@ -885,7 +885,7 @@ export function createApp(deps: AppDeps): Hono {
       startSession(c);
     }
     return c.redirect(
-      `/account?saved=${logoutOthers ? "password-others" : "password"}`,
+      `/settings?saved=${logoutOthers ? "password-others" : "password"}`,
       303,
     );
   });

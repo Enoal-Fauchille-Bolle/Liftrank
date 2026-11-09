@@ -639,7 +639,7 @@ describe("resetting the password", () => {
   });
 });
 
-describe("the account page", () => {
+describe("the settings page", () => {
   const NEW_PASSWORD = "another long passphrase"; // betterleaks:allow
   const WRONG = "not the password"; // betterleaks:allow
   const event = (name: string) =>
@@ -651,7 +651,7 @@ describe("the account page", () => {
     cookie: string,
     current: string,
     username = "Lifter",
-  ) => h.form("/account/username", { username, current }, { cookie });
+  ) => h.form("/settings/username", { username, current }, { cookie });
   const changePassword = (
     h: Harness,
     cookie: string,
@@ -659,7 +659,7 @@ describe("the account page", () => {
     fields: Record<string, string> = { logout: "on" },
   ) =>
     h.form(
-      "/account/password",
+      "/settings/password",
       { current, password: NEW_PASSWORD, confirm: NEW_PASSWORD, ...fields },
       { cookie },
     );
@@ -667,7 +667,7 @@ describe("the account page", () => {
   it("needs a login", async () => {
     const h = setup();
     await createAccount(h);
-    expect((await h.get("/account")).headers.get("location")).toBe("/login");
+    expect((await h.get("/settings")).headers.get("location")).toBe("/login");
     const post = await rename(h, "", PASSWORD);
     expect(post.status).toBe(303);
     expect(post.headers.get("location")).toBe("/login");
@@ -677,15 +677,15 @@ describe("the account page", () => {
   it("shows both forms, with the other devices ticked for logout", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
-    const page = await (await h.get("/account", cookie)).text();
-    expect(page).toContain('action="/account/username"');
-    expect(page).toContain('action="/account/password"');
+    const page = await (await h.get("/settings", cookie)).text();
+    expect(page).toContain('action="/settings/username"');
+    expect(page).toContain('action="/settings/password"');
     expect(page).toContain('value="Enoal"');
     expect(page).toMatch(
       /<input type="checkbox" name="logout" value="on" checked=""\/>Déconnecter les autres appareils/,
     );
     expect(page).toMatch(
-      /<a class="account-link" href="\/account" aria-current="page">.*<span class="account-label">Compte<\/span><\/a>/s,
+      /<a class="settings-link" href="\/settings" aria-current="page">.*<span class="settings-label">Paramètres<\/span><\/a>/s,
     );
   });
 
@@ -693,7 +693,7 @@ describe("the account page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     expect(await (await h.get("/records", cookie)).text()).toMatch(
-      /<a class="account-link" href="\/account">/,
+      /<a class="settings-link" href="\/settings">/,
     );
   });
 
@@ -703,10 +703,10 @@ describe("the account page", () => {
     h.lines.length = 0;
     const response = await rename(h, cookie, PASSWORD, "  Lifter ");
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/account?saved=username");
+    expect(response.headers.get("location")).toBe("/settings?saved=username");
     expect(h.lines).toEqual([event("account_username_changed")]);
     expect(
-      await (await h.get("/account?saved=username", cookie)).text(),
+      await (await h.get("/settings?saved=username", cookie)).text(),
     ).toContain("Nom d&#39;utilisateur enregistré.");
     const next = await h.form("/login", {
       username: "lifter",
@@ -729,16 +729,16 @@ describe("the account page", () => {
     expect(h.lines).toEqual([]);
   });
 
-  it("sends the theme switch of a refused form back to the account page", async () => {
+  it("sends the theme switch of a refused form back to the settings page", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const response = await h.form(
-      "/account/username",
+      "/settings/username",
       { username: "", current: WRONG },
-      { cookie, referer: `${ORIGIN}/account` },
+      { cookie, referer: `${ORIGIN}/settings` },
     );
     expect(await response.text()).toContain(
-      '<input type="hidden" name="back" value="/account"/>',
+      '<input type="hidden" name="back" value="/settings"/>',
     );
   });
 
@@ -773,12 +773,12 @@ describe("the account page", () => {
       event("account_password_invalid"),
       event("account_session_ended"),
     ]);
-    expect((await h.get("/account", cookie)).headers.get("location")).toBe(
+    expect((await h.get("/settings", cookie)).headers.get("location")).toBe(
       "/login",
     );
     // Nothing changed, the other session stays and the login is not slowed down.
     expect(h.db.select().from(user).get()?.username).toBe("Enoal");
-    expect((await h.get("/account", other)).status).toBe(200);
+    expect((await h.get("/settings", other)).status).toBe(200);
     expect(
       (await h.form("/login", { username: "Enoal", password: PASSWORD }))
         .status,
@@ -796,7 +796,7 @@ describe("the account page", () => {
       h.lines.filter((line) => line.includes(` ${name} `)).length;
     expect(count("account_password_invalid")).toBe(5);
     expect(count("account_session_ended")).toBe(1);
-    expect((await h.get("/account", cookie)).headers.get("location")).toBe(
+    expect((await h.get("/settings", cookie)).headers.get("location")).toBe(
       "/login",
     );
   });
@@ -816,7 +816,7 @@ describe("the account page", () => {
     const cookie = await loggedIn(h);
     h.lines.length = 0;
     const response = await h.form(
-      "/account/password",
+      "/settings/password",
       { current: WRONG, password: "too short", confirm: "too short" }, // betterleaks:allow
       { cookie },
     );
@@ -834,13 +834,13 @@ describe("the account page", () => {
     const response = await changePassword(h, cookie, PASSWORD);
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(
-      "/account?saved=password-others",
+      "/settings?saved=password-others",
     );
     expect(h.lines).toEqual([event("account_password_changed")]);
     const fresh = cookieOf(response);
     expect(fresh).not.toBe(cookie);
     expect(
-      await (await h.get("/account?saved=password-others", fresh)).text(),
+      await (await h.get("/settings?saved=password-others", fresh)).text(),
     ).toContain(
       "Mot de passe enregistré. Les autres appareils sont déconnectés.",
     );
@@ -862,12 +862,12 @@ describe("the account page", () => {
     const cookie = await loggedIn(h);
     const other = await login(h);
     const response = await changePassword(h, cookie, PASSWORD, {});
-    expect(response.headers.get("location")).toBe("/account?saved=password");
+    expect(response.headers.get("location")).toBe("/settings?saved=password");
     expect(response.headers.get("set-cookie")).toBeNull();
     expect((await h.get("/", cookie)).status).toBe(200);
     expect((await h.get("/", other)).status).toBe(200);
     expect(
-      await (await h.get("/account?saved=password", cookie)).text(),
+      await (await h.get("/settings?saved=password", cookie)).text(),
     ).toContain("Mot de passe enregistré.");
   });
 });
@@ -1831,15 +1831,15 @@ describe("the theme switch", () => {
   it("follows the device until a theme is picked", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
-    // The switch lives on the account page, not in the top bar.
+    // The switch lives on the settings page, not in the top bar.
     expect(await (await h.get("/history", cookie)).text()).not.toContain(
       'action="/theme"',
     );
-    const page = await (await h.get("/account", cookie)).text();
+    const page = await (await h.get("/settings", cookie)).text();
     expect(page).toContain('<html lang="fr">');
     expect(page).toContain('<meta name="color-scheme" content="light dark"/>');
     expect(page).toContain(
-      '<input type="hidden" name="back" value="/account"/>',
+      '<input type="hidden" name="back" value="/settings"/>',
     );
     expect(page).toContain('value="system" aria-pressed="true"');
     expect(page).toContain('value="dark" aria-pressed="false"');
@@ -1863,7 +1863,7 @@ describe("the theme switch", () => {
     expect(set).toContain("SameSite=Lax");
 
     const page = await (
-      await h.get("/account", `${session}; ${cookieOf(response)}`)
+      await h.get("/settings", `${session}; ${cookieOf(response)}`)
     ).text();
     expect(page).toContain('<html lang="fr" data-theme="dark">');
     expect(page).toContain('<meta name="color-scheme" content="dark"/>');

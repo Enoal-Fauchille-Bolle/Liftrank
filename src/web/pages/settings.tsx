@@ -3,20 +3,21 @@ import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FormCard, Layout, ThemeSwitch } from "./layout.tsx";
 
 /** The two forms of the page. */
-export type AccountForm = "username" | "password";
+export type SettingsForm = "username" | "password";
 
 /** The field an error concerns. */
-export type AccountErrorField = "username" | "current" | "password" | "confirm";
+export type SettingsErrorField =
+  "username" | "current" | "password" | "confirm";
 
 /** A refused form: its message and the field to mark. */
-export interface AccountError {
-  readonly form: AccountForm;
+export interface SettingsError {
+  readonly form: SettingsForm;
   readonly message: string;
-  readonly field: AccountErrorField;
+  readonly field: SettingsErrorField;
 }
 
 /** What the last saved form changed. */
-export type AccountSaved = "username" | "password" | "password-others";
+export type SettingsSaved = "username" | "password" | "password-others";
 
 const PASSWORD_HINT_ID = "new-password-hint";
 
@@ -25,9 +26,9 @@ function Outcome({
   error,
   saved,
 }: {
-  form: AccountForm;
-  error: AccountError | undefined;
-  saved: AccountSaved | undefined;
+  form: SettingsForm;
+  error: SettingsError | undefined;
+  saved: SettingsSaved | undefined;
 }) {
   if (error?.form === form) {
     return (
@@ -36,7 +37,7 @@ function Outcome({
       </p>
     );
   }
-  const s = strings.account;
+  const s = strings.settings;
   const message =
     form === "username"
       ? saved === "username"
@@ -59,7 +60,7 @@ function Outcome({
  * with the choice to end the other sessions (ticked unless the visitor unticked it).
  * The theme switch sits here too, to keep the top bar on one row.
  */
-export function AccountPage({
+export function SettingsPage({
   username,
   minLength,
   error,
@@ -69,23 +70,23 @@ export function AccountPage({
 }: {
   username: string;
   minLength: number;
-  error?: AccountError;
-  saved?: AccountSaved | undefined;
+  error?: SettingsError;
+  saved?: SettingsSaved | undefined;
   /** The name typed in a refused username form, shown again. */
   typedUsername?: string;
   logoutOthers?: boolean;
 }) {
-  const s = strings.account;
-  const marked = (form: AccountForm, field: AccountErrorField) =>
+  const s = strings.settings;
+  const marked = (form: SettingsForm, field: SettingsErrorField) =>
     fieldAria(error?.form === form && error.field === field);
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} nav="account">
+    <Layout title={`${s.title} · ${strings.appName}`} nav="settings">
       <h1>{s.title}</h1>
-      <div class="account-grid">
+      <div class="settings-grid">
         <FormCard>
           <h2>{s.username.title}</h2>
           <Outcome form="username" error={error} saved={saved} />
-          <form method="post" action="/account/username">
+          <form method="post" action="/settings/username">
             <label for="new-username">{s.username.field}</label>
             <input
               id="new-username"
@@ -111,7 +112,7 @@ export function AccountPage({
         <FormCard>
           <h2>{s.password.title}</h2>
           <Outcome form="password" error={error} saved={saved} />
-          <form method="post" action="/account/password">
+          <form method="post" action="/settings/password">
             {/* Lets password managers file the new password under this account. */}
             <input
               type="hidden"

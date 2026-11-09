@@ -39,9 +39,9 @@ The link "Mot de passe oublié ?" on the login page leads to `/reset`, which tak
 
 A successful reset replaces the password, ends every session, clears the login throttle and logs the browser in. The code lives in memory, so a restart cancels it. `/reset` sends a logged-in visitor to the home page and, before the account exists, to `/setup`.
 
-## Account page
+## Settings page
 
-`/account`, reached from the person icon of the top bar, has three cards:
+`/settings`, reached from the gear icon of the top bar, has three cards:
 
 - **Username**: the new name and the current password. The other sessions stay.
 - **Password**: the current password, then the new one twice under the same rules as the first visit. The box "Déconnecter les autres appareils", ticked by default, ends every session and logs the browser in again.

@@ -36,7 +36,7 @@ export const strings = {
     records: "Records",
     calculator: "Calculer",
     import: "Importer",
-    account: "Compte",
+    settings: "Paramètres",
     logout: "Se déconnecter",
   },
   theme: {
@@ -101,8 +101,8 @@ export const strings = {
     cancelled: "Trop d'essais : ce code est annulé. Demandez-en un nouveau.",
     none: "Aucun code en cours. Demandez-en un.",
   },
-  account: {
-    title: "Compte",
+  settings: {
+    title: "Paramètres",
     current: "Mot de passe actuel",
     wrong: (triesLeft: number) =>
       `Mot de passe incorrect. Il reste ${plural(triesLeft, "essai", "essais")}.`,

@@ -91,10 +91,10 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .theme button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 99px; box-shadow: none; }
 .theme button[aria-pressed="true"] { color: var(--text); background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 .theme svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-/* The account and logout pills of the top bar, as tall as the theme pill. */
-.bar-tools .logout, .bar-tools .account-link { display: flex; align-items: center; gap: 8px; width: auto; height: 40px; padding: 0 14px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; box-shadow: none; font: 700 1rem var(--condensed); letter-spacing: 0.06em; text-decoration: none; text-transform: uppercase; }
-.bar-tools .logout:hover, .bar-tools .account-link:hover, .bar-tools .account-link[aria-current="page"] { border-color: var(--accent); color: var(--accent); }
-.logout svg, .account-link svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The settings and logout pills of the top bar, as tall as the theme pill. */
+.bar-tools .logout, .bar-tools .settings-link { display: flex; align-items: center; gap: 8px; width: auto; height: 40px; padding: 0 14px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; box-shadow: none; font: 700 1rem var(--condensed); letter-spacing: 0.06em; text-decoration: none; text-transform: uppercase; }
+.bar-tools .logout:hover, .bar-tools .settings-link:hover, .bar-tools .settings-link[aria-current="page"] { border-color: var(--accent); color: var(--accent); }
+.logout svg, .settings-link svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Plates */
 .plate { display: block; flex: none; }
@@ -215,10 +215,10 @@ input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error);
 .notice p, .error p { margin: 0; }
 .notice ul, .error ul { margin: 8px 0 0; padding-left: 20px; font-weight: 400; }
 .notice p + p, .notice ul + p { margin-top: 8px; }
-/* Import and account: one card per form, side by side on wide screens. */
-.import-grid, .account-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
-@media (min-width: 800px) { .import-grid, .account-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.import-grid h2, .account-grid h2 { margin-bottom: 8px; }
+/* Import and settings: one card per form, side by side on wide screens. */
+.import-grid, .settings-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+@media (min-width: 800px) { .import-grid, .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.import-grid h2, .settings-grid h2 { margin-bottom: 8px; }
 .import-grid form button { margin-top: 16px; }
 /* A checkbox before its text, the whole line clickable. */
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 16px; }
@@ -355,8 +355,8 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .bar-inner { padding-top: 10px; padding-bottom: 10px; }
   /* The icon alone on phones; the name stays for screen readers. */
   .bar-tools { gap: 8px; }
-  .bar-tools .logout, .bar-tools .account-link { width: 40px; padding: 0; justify-content: center; }
-  .logout-label, .account-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bar-tools .logout, .bar-tools .settings-link { width: 40px; padding: 0; justify-content: center; }
+  .logout-label, .settings-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   h2 { font-size: 1.5rem; }
   .hero-body { grid-template-columns: auto 1fr; gap: 16px 20px; padding: 20px; }
   .hero-plate svg { width: 96px; height: 96px; }
