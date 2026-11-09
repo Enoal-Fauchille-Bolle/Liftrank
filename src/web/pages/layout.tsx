@@ -157,11 +157,10 @@ export function Layout({
   );
 }
 
-/** A form card with the knurled strip along its top edge. */
+/** A plain card around a form; forms have no rank, so no coloured band. */
 export function FormCard({ children }: PropsWithChildren) {
   return (
     <section class="form-card">
-      <div class="knurl" aria-hidden="true"></div>
       <div class="form-body">{children}</div>
     </section>
   );

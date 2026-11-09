@@ -137,7 +137,7 @@ describe("before the account exists", () => {
     const h = setup();
     const first = await (await h.get("/setup")).text();
     expect(first).toContain(
-      '<section class="form-card"><div class="knurl" aria-hidden="true"></div><div class="form-body"><p class="eyebrow step">Étape 1 / 2</p><h1>Première visite</h1>',
+      '<section class="form-card"><div class="form-body"><p class="eyebrow step">Étape 1 / 2</p><h1>Première visite</h1>',
     );
     // Signed-out pages show the app name alone, without the page links.
     expect(first).toContain('<header class="bar solo">');
@@ -472,7 +472,7 @@ describe("the ranking on the home page", () => {
       expect(page).toContain(`<h3>${muscle}</h3>`);
     }
     // Exercises sit inside the card of their muscle, closed until opened on a phone.
-    expect(page).toContain('<details class="card">');
+    expect(page).toMatch(/<details class="card" style="--rank:#[0-9a-f]{6}">/);
     expect(page).not.toContain("<details open");
     // The best value sits under the exercise name, the rank and points on the right.
     const points = (n: number) =>
@@ -503,28 +503,39 @@ describe("the ranking on the home page", () => {
     expect(page).toContain('<h1 class="visually-hidden">Classement</h1>');
   });
 
-  it("shows the ranks around the current one, and the whole ladder", async () => {
+  it("colours the overall card, names the strongest and weakest muscles, and folds every rank", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     seed(h);
     const page = await (await h.get("/", cookie)).text();
+    const hero =
+      /<section class="hero ranked".*?<\/section>/.exec(page)?.[0] ?? "";
+    expect(hero).toMatch(
+      /^<section class="hero ranked" style="--rank:#[0-9a-f]{6}"><div class="band" aria-hidden="true"><\/div>/,
+    );
+    expect(hero).not.toContain("Précédent");
+    expect(hero).toMatch(
+      /<small>Point fort<\/small>Biceps<em>Diamond 1 · 96 pts<\/em>/,
+    );
+    expect(hero).toMatch(
+      /<small>À travailler<\/small>Chest<em>Silver 2 · 11 pts<\/em>/,
+    );
+    const ranks =
+      /<details class="all-ranks">.*?<\/details>/.exec(page)?.[0] ?? "";
+    expect(ranks).toContain(
+      '<summary>Voir les 25 rangs<span class="count">10 / 25 débloqués</span></summary>',
+    );
+    expect(ranks.match(/<li class="done">/g)).toHaveLength(9);
+    expect(ranks).toContain('<li class="current"><span class="you">Toi</span>');
+    // Ranks ahead show their own plate, faded by CSS, never a padlock.
+    expect(ranks.match(/<li class="ahead"><svg class="plate"/g)).toHaveLength(
+      15,
+    );
+    expect(ranks).not.toContain("plate locked");
+    // Each muscle card carries its rank colour for the band.
     expect(page).toMatch(
-      /<div class="neighbour past"><svg class="plate".*?<small>Précédent<\/small>Silver 3/,
+      /<details class="card" style="--rank:#[0-9a-f]{6}"><summary>/,
     );
-    expect(page).toMatch(
-      /<div class="neighbour next"><svg class="plate locked".*?<small>Prochain<\/small>Gold 2/,
-    );
-    expect(page).toContain("10 / 25 débloqués");
-    const ladder =
-      /<section class="ladder">.*?<\/section>/.exec(page)?.[0] ?? "";
-    expect(ladder.match(/<li class="done">/g)).toHaveLength(9);
-    expect(ladder).toContain(
-      '<li class="current"><span class="you">Toi</span>',
-    );
-    // Ranks not reached yet are locked plates, whatever their colour.
-    expect(
-      ladder.match(/<li class="locked"><svg class="plate locked"/g),
-    ).toHaveLength(15);
   });
 
   it("fills the gauges and says so at the top rank, which has no points", async () => {
@@ -550,7 +561,8 @@ describe("the ranking on the home page", () => {
         },
       }),
     );
-    const hero = /<section class="hero">.*?<\/section>/.exec(page)?.[0] ?? "";
+    const hero =
+      /<section class="hero ranked".*?<\/section>/.exec(page)?.[0] ?? "";
     expect(hero).toContain(
       '<p class="score"><strong>Rang maximal</strong></p>',
     );
@@ -560,7 +572,7 @@ describe("the ranking on the home page", () => {
     expect(hero).not.toContain("avant");
     expect(page).toContain("25 / 25 débloqués");
     const abs =
-      /<details class="card"><summary>.*?<h3>Abs<\/h3>.*?<\/summary>/.exec(
+      /<details class="card"[^>]*><summary>.*?<h3>Abs<\/h3>.*?<\/summary>/.exec(
         page,
       )?.[0] ?? "";
     expect(abs).toContain('<p class="card-pts">Rang maximal</p>');

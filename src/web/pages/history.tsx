@@ -304,8 +304,11 @@ function OverallPanel({
   if (first === undefined || last === undefined) return null;
   const range = rangeOf([curve], history.ladder.length);
   return (
-    <section class="panel">
-      <div class="knurl" aria-hidden="true"></div>
+    <section
+      class="panel ranked"
+      style={`--rank:${rankColor(emblems.get(last.rank))}`}
+    >
+      <div class="band" aria-hidden="true"></div>
       <div class="panel-head">
         <Emblem rank={last.rank} emblem={emblems.get(last.rank)} size={56} />
         <div>

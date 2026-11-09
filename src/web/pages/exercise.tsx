@@ -14,7 +14,7 @@ import {
   type LoggedSet,
 } from "../history.ts";
 import { strings } from "../strings.ts";
-import { Emblem, LockedPlate } from "./emblem.tsx";
+import { Emblem, LockedPlate, rankColor } from "./emblem.tsx";
 import type { ChartData } from "../chart-data.ts";
 import {
   Chart,
@@ -214,8 +214,18 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
     <Layout title={`${exercise.name} · ${strings.appName}`} nav="ranking">
       <p class="eyebrow">{exercise.muscle}</p>
       <h1>{exercise.name}</h1>
-      <section class="panel">
-        <div class="knurl" aria-hidden="true"></div>
+      {/* Band and glow only when the exercise has a rank to colour them. */}
+      <section
+        class={row?.kind === "exercise" ? "panel ranked" : "panel"}
+        style={
+          row?.kind === "exercise"
+            ? `--rank:${rankColor(emblems.get(row.rank))}`
+            : undefined
+        }
+      >
+        {row?.kind === "exercise" && (
+          <div class="band" aria-hidden="true"></div>
+        )}
         <Summary row={row} ladder={ladder} emblems={emblems} />
         {row === undefined && (
           <p class="single">{s.notInWindow(WINDOW_DAYS)}</p>

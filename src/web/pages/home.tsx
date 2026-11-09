@@ -7,7 +7,7 @@ import {
 } from "../../ranking/index.ts";
 import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
-import { Emblem, GaugePlate, LockedPlate, rankColor } from "./emblem.tsx";
+import { Emblem, GaugePlate, rankColor } from "./emblem.tsx";
 import { exercisePath } from "./exercise.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
@@ -64,28 +64,81 @@ function Segments({
   );
 }
 
+type MuscleRow = Extract<RankingRow, { kind: "muscle" }>;
+
+/**
+ * The highest and the lowest muscle: rank first, then points; on a tie the
+ * first in card order wins. None with fewer than two muscles.
+ */
+export function strongestAndWeakest(
+  muscles: readonly MuscleRow[],
+  ladder: Ladder,
+): { strongest: MuscleRow; weakest: MuscleRow } | undefined {
+  const [first, second] = muscles;
+  if (first === undefined || second === undefined) return undefined;
+  const score = (m: MuscleRow) => ladder.indexOf(m.rank) * 100 + m.points;
+  let strongest = first;
+  let weakest = first;
+  for (const m of muscles) {
+    if (score(m) > score(strongest)) strongest = m;
+    if (score(m) < score(weakest)) weakest = m;
+  }
+  return { strongest, weakest };
+}
+
+function SideMuscle({
+  label,
+  muscle,
+  emblems,
+  ladder,
+}: {
+  label: string;
+  muscle: MuscleRow;
+  emblems: Emblems;
+  ladder: Ladder;
+}) {
+  const s = strings.home;
+  return (
+    <div class="side-item">
+      <Emblem rank={muscle.rank} emblem={emblems.get(muscle.rank)} size={44} />
+      <span>
+        <small>{label}</small>
+        {muscle.muscle}
+        <em>
+          {s.sideRank(
+            muscle.rank,
+            isTop(ladder, muscle.rank) ? undefined : muscle.points,
+          )}
+        </em>
+      </span>
+    </div>
+  );
+}
+
 function Hero({
   overall,
   date,
   emblems,
   ladder,
+  muscles,
 }: {
   overall: Extract<RankingRow, { kind: "overall" }>;
   date: string;
   emblems: Emblems;
   ladder: Ladder;
+  muscles: readonly MuscleRow[];
 }) {
   const s = strings.home;
   const index = ladder.indexOf(overall.rank);
-  const previous = index > 0 ? ladder[index - 1] : undefined;
   const next = index >= 0 ? ladder[index + 1] : undefined;
   const top = isTop(ladder, overall.rank);
   const emblem = emblems.get(overall.rank);
   const toNext =
     next === undefined ? undefined : s.toNext(100 - overall.points, next);
+  const side = strongestAndWeakest(muscles, ladder);
   return (
-    <section class="hero">
-      <div class="knurl" aria-hidden="true"></div>
+    <section class="hero ranked" style={`--rank:${rankColor(emblem)}`}>
+      <div class="band" aria-hidden="true"></div>
       <div class="hero-body">
         <div class="hero-plate">
           <Emblem rank={overall.rank} emblem={emblem} size={168} big />
@@ -115,30 +168,20 @@ function Hero({
             </p>
           )}
         </div>
-        {(previous !== undefined || next !== undefined) && (
-          <div class="neighbours">
-            {previous !== undefined && (
-              <div class="neighbour past">
-                <Emblem
-                  rank={previous}
-                  emblem={emblems.get(previous)}
-                  size={44}
-                />
-                <span>
-                  <small>{s.previous}</small>
-                  {previous}
-                </span>
-              </div>
-            )}
-            {next !== undefined && (
-              <div class="neighbour next">
-                <LockedPlate size={44} />
-                <span>
-                  <small>{s.next}</small>
-                  {next}
-                </span>
-              </div>
-            )}
+        {side !== undefined && (
+          <div class="hero-side">
+            <SideMuscle
+              label={s.strongest}
+              muscle={side.strongest}
+              emblems={emblems}
+              ladder={ladder}
+            />
+            <SideMuscle
+              label={s.weakest}
+              muscle={side.weakest}
+              emblems={emblems}
+              ladder={ladder}
+            />
           </div>
         )}
       </div>
@@ -147,7 +190,7 @@ function Hero({
   );
 }
 
-/** Every rank of the scale: reached ones in colour, the others locked. */
+/** Every rank of the scale in its colour, folded under the overall rank; ranks ahead are faded. */
 function RankLadder({
   current,
   emblems,
@@ -161,29 +204,25 @@ function RankLadder({
   const reached = ladder.indexOf(current);
   if (reached < 0) return null;
   return (
-    <section class="ladder">
-      <div class="section-head">
-        <h2>{s.ladder}</h2>
+    <details class="all-ranks">
+      <summary>
+        {s.allRanks(ladder.length)}
         <span class="count">{s.unlocked(reached + 1, ladder.length)}</span>
-      </div>
+      </summary>
       <ol>
         {ladder.map((rank, i) => {
           const state =
-            i < reached ? "done" : i === reached ? "current" : "locked";
+            i < reached ? "done" : i === reached ? "current" : "ahead";
           return (
             <li class={state}>
               {state === "current" && <span class="you">{s.you}</span>}
-              {state === "locked" ? (
-                <LockedPlate size={52} />
-              ) : (
-                <Emblem rank={rank} emblem={emblems.get(rank)} size={52} />
-              )}
-              <span>{rank}</span>
+              <Emblem rank={rank} emblem={emblems.get(rank)} size={44} />
+              <span class="name">{rank}</span>
             </li>
           );
         })}
       </ol>
-    </section>
+    </details>
   );
 }
 
@@ -243,7 +282,10 @@ function MuscleCard({
   const s = strings.home;
   const top = isTop(ladder, muscle.rank);
   return (
-    <details class="card">
+    <details
+      class="card"
+      style={`--rank:${rankColor(emblems.get(muscle.rank))}`}
+    >
       <summary>
         <GaugePlate
           rank={muscle.rank}
@@ -306,6 +348,7 @@ function Ranking({
             date={frenchDate(snapshot.referenceDate)}
             emblems={emblems}
             ladder={ladder}
+            muscles={muscles}
           />
           <RankLadder
             current={overall.rank}

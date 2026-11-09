@@ -95,10 +95,13 @@ export const strings = {
       points: points(missing),
       rest: ` avant ${next}`,
     }),
-    previous: "Précédent",
-    next: "Prochain",
     you: "Toi",
-    ladder: "Échelle des rangs",
+    allRanks: (total: number) => `Voir les ${String(total)} rangs`,
+    strongest: "Point fort",
+    weakest: "À travailler",
+    /** "Platinum 1 · 30 pts", or the rank alone at the top of the scale. */
+    sideRank: (rank: string, points?: number) =>
+      points === undefined ? rank : `${rank} · ${String(points)} pts`,
     unlocked: (reached: number, total: number) =>
       `${String(reached)} / ${String(total)} débloqués`,
     review: "À vérifier",

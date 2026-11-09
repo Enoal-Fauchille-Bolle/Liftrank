@@ -17,7 +17,6 @@ const DARK = `
   --rim: rgba(0, 0, 0, 0.45);
   --locked: #23272c;
   --locked-line: #5c636b;
-  --knurl: rgba(255, 255, 255, 0.07);
   --track: #2c3137;
 `;
 
@@ -39,7 +38,6 @@ ${FONT_FACES}
   --rim: #3d424a;
   --locked: #e1ded6;
   --locked-line: #8b8f96;
-  --knurl: rgba(0, 0, 0, 0.08);
   --track: #dcd8cf;
   --condensed: "Barlow Condensed", Barlow, system-ui, sans-serif;
 }
@@ -62,7 +60,7 @@ svg.defs { position: absolute; }
 
 /* Condensed capitals for titles, ranks and labels. */
 h1, h2, h3, .brand, .bar nav a, .eyebrow, .rank-name, .count, .you,
-.ladder li span, .neighbour span, .card-rank, .ex-rank, .as-of {
+.all-ranks summary, .all-ranks .name, .side-item span, .card-rank, .ex-rank, .as-of {
   font-family: var(--condensed);
   text-transform: uppercase;
 }
@@ -110,14 +108,10 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .gauge .track { fill: none; stroke: var(--track); stroke-width: 5; }
 .gauge .arc-rim { fill: none; stroke: var(--rim); stroke-width: 7; stroke-linecap: round; }
 .gauge .arc { fill: none; stroke-width: 5; stroke-linecap: round; }
-.knurl {
-  height: 14px;
-  border-bottom: 1px solid var(--line);
-  background:
-    repeating-linear-gradient(45deg, var(--knurl) 0 1px, transparent 1px 6px),
-    repeating-linear-gradient(-45deg, var(--knurl) 0 1px, transparent 1px 6px),
-    var(--surface-2);
-}
+/* Strip in the colour of the rank shown. Form cards have none; an orange one was
+   considered, and adding .form-card::before { content: ""; display: block; height: 6px;
+   background: var(--accent); } would bring it back. */
+.band { height: 6px; background: var(--rank); }
 
 /* Overall rank */
 .welcome { color: var(--muted); }
@@ -130,28 +124,33 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .seg { height: 14px; border: 1px solid var(--rim); border-radius: 3px; background: linear-gradient(90deg, var(--rank) var(--fill), var(--track) var(--fill)); transform: skewX(-14deg); }
 .to-next { margin: 10px 0 0; color: var(--muted); }
 .to-next strong { color: var(--accent); }
-.neighbours { display: flex; flex-direction: column; gap: 16px; }
-.neighbour { display: flex; align-items: center; gap: 10px; }
-.neighbour.past { opacity: 0.55; }
-.neighbour span { display: flex; flex-direction: column; font-weight: 700; font-size: 1.125rem; line-height: 1.1; }
-.neighbour small { color: var(--muted); font-size: 0.8125rem; letter-spacing: 0.12em; }
+.hero-side { display: flex; flex-direction: column; gap: 18px; }
+.side-item { display: flex; align-items: center; gap: 12px; }
+.side-item span { display: flex; flex-direction: column; font-weight: 700; font-size: 1.25rem; line-height: 1.1; }
+.side-item small { color: var(--muted); font-size: 0.8125rem; letter-spacing: 0.12em; }
+.side-item em { color: var(--muted); font-style: normal; font-weight: 600; font-size: 0.9375rem; letter-spacing: 0.04em; }
 .as-of { margin: 0; padding: 0 40px 20px; color: var(--muted); font-size: 0.9375rem; letter-spacing: 0.06em; }
 
-/* Rank ladder: wraps onto more lines when a scale has many ranks. */
-.ladder ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 16px 8px; margin: 0; padding: 16px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
-.ladder li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 4px 10px; border-radius: 12px; }
-.ladder li span { font-weight: 700; font-size: 1rem; white-space: nowrap; }
-.ladder li.done { opacity: 0.7; }
-.ladder li.locked span { color: var(--muted); }
-.ladder li.current { background: var(--surface-2); outline: 2px solid var(--accent); }
-.ladder li .you { position: absolute; top: -10px; padding: 0 8px; color: var(--accent-text); background: var(--accent); border-radius: 99px; font-size: 0.8125rem; letter-spacing: 0.1em; }
+/* Every rank, folded under the overall rank; the grid wraps when a scale has many ranks. */
+.all-ranks { margin-top: 12px; }
+.all-ranks summary { display: inline-flex; align-items: baseline; gap: 10px; padding: 8px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; list-style: none; cursor: pointer; font-weight: 700; font-size: 1rem; letter-spacing: 0.06em; }
+.all-ranks summary::-webkit-details-marker { display: none; }
+.all-ranks summary::after { content: ""; align-self: center; width: 7px; height: 7px; margin: 0 2px 4px 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
+.all-ranks[open] summary::after { margin-bottom: -2px; transform: rotate(-135deg); }
+.all-ranks summary .count { font-size: 0.9375rem; }
+.all-ranks ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: 14px 6px; margin: 10px 0 0; padding: 18px 12px 12px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.all-ranks li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 2px 8px; border-radius: 12px; }
+.all-ranks .name { font-weight: 700; font-size: 0.9375rem; white-space: nowrap; }
+.all-ranks li.ahead { opacity: 0.45; }
+.all-ranks li.current { background: var(--surface-2); outline: 2px solid var(--accent); }
+.all-ranks .you { position: absolute; top: -9px; padding: 0 8px; color: var(--accent-text); background: var(--accent); border-radius: 99px; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.1em; }
 
 /* Muscle cards: they fold on phones, with a chevron down when closed and up when open. */
 /* Columns of 22rem or more, filled top to bottom, so a short card leaves no gap below it. */
 .cards { columns: 22rem; column-gap: 16px; }
 .cards > .card { margin-bottom: 16px; break-inside: avoid; }
 .card { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
-.card summary { display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--surface-2); list-style: none; cursor: pointer; }
+.card summary { display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--surface-2); box-shadow: inset 0 6px 0 var(--rank, transparent); list-style: none; cursor: pointer; }
 .card summary::-webkit-details-marker { display: none; }
 .card[open] summary { border-bottom: 1px solid var(--line); }
 .card summary::after { content: ""; flex: none; width: 10px; height: 10px; margin: 0 6px 6px auto; border-right: 2.5px solid var(--muted); border-bottom: 2.5px solid var(--muted); transform: rotate(45deg); transition: transform 0.15s; }
@@ -221,6 +220,10 @@ main.center .button { display: inline-block; width: auto; margin-top: 8px; }
 
 /* Ranks over time */
 .panel { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+/* A glow of the rank colour behind the emblem of a ranked card. Without color-mix() the card stays plain. */
+.hero { --glow: 26rem 16rem at 124px 150px; }
+.panel { --glow: 16rem 10rem at 52px 54px; }
+.ranked { background: var(--surface); background: radial-gradient(ellipse var(--glow), color-mix(in srgb, var(--rank) 40%, transparent), transparent 72%), var(--surface); }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 20px 24px 8px; }
 .panel-rank { margin: 0; font: 800 2rem/1 var(--condensed); text-transform: uppercase; }
 .panel-rank span, .card-rank span { color: var(--muted); font-weight: 600; font-size: 0.6em; letter-spacing: 0.04em; }
@@ -314,15 +317,13 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .hero-plate { grid-row: 1 / span 2; }
   .eyebrow { align-self: end; }
   .rank-name { align-self: start; font-size: 2.75rem; }
-  .score, .segments, .to-next, .neighbours { grid-column: 1 / -1; }
+  .score, .segments, .to-next, .hero-side { grid-column: 1 / -1; }
   .score { margin: 0; }
   .segments { max-width: none; }
-  .neighbours { flex-direction: row; justify-content: space-between; }
+  .hero-side { flex-direction: row; flex-wrap: wrap; gap: 12px 24px; }
+  .hero { --glow: 16rem 11rem at 68px 76px; }
+  .panel { --glow: 14rem 9rem at 44px 50px; }
   .as-of { padding: 0 20px 16px; }
-  /* As many columns as the longest names allow, so a long scale wraps instead of overflowing. */
-  .ladder ol { grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr)); padding: 12px 8px; }
-  .ladder li .plate { width: 40px; height: 40px; }
-  .ladder li span { font-size: 0.875rem; }
   .panel-head { padding: 16px 16px 4px; }
   .since { flex-basis: 100%; margin: 0; text-align: left; }
   .sessions > li { grid-template-columns: 1fr; padding: 12px 16px; }
