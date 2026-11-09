@@ -20,6 +20,7 @@ import {
 import { ReferenceDataError } from "../reference/types.ts";
 import { profile, rankScale, user } from "../db/schema.ts";
 import {
+  comparableLoad,
   latestSetDate,
   rankAt,
   rankHistory,
@@ -43,7 +44,14 @@ import type { SetupCode } from "./auth/setup-code.ts";
 import type { LoginThrottle } from "./auth/throttle.ts";
 import { loadFonts } from "./fonts.ts";
 import { loadClientScript } from "./client-script.ts";
-import { buildHistory, buildSessions, rankLadder } from "./history.ts";
+import {
+  buildHistory,
+  buildSessions,
+  exerciseCurve,
+  exerciseSessions,
+  rankLadder,
+} from "./history.ts";
+import { ExercisePage, type ExerciseView } from "./pages/exercise.tsx";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import { ImportPage } from "./pages/import.tsx";
@@ -179,6 +187,45 @@ export function createApp(deps: AppDeps): Hono {
         };
   };
 
+  const exerciseView = (name: string): ExerciseView | undefined => {
+    const loaded = rankingData();
+    if (loaded.state !== "ready") return loaded;
+    const { data } = loaded;
+    const exercise = data.exercises.get(name);
+    if (exercise === undefined) return undefined;
+    const ladder = rankLadder(data.scale);
+    const row = rankAt(data, latestSetDate(data)).rows.find(
+      (r) =>
+        (r.kind === "exercise" || r.kind === "unranked_exercise") &&
+        r.exercise === name,
+    );
+    // Loads are shown as the ranking counts them, such as plates plus the bar.
+    const sessions = exerciseSessions(data.sets, name, (set) => {
+      if (exercise.measure !== "1rm" || set.load === null) return undefined;
+      const load = comparableLoad(set, data.loadRules, data.emptyWeights);
+      return "value" in load && load.value !== set.load
+        ? load.value
+        : undefined;
+    });
+    // One point per session of this exercise, not per session of any exercise.
+    const done = new Set(sessions.map((s) => s.date));
+    const snapshots = rankHistory(data).filter((s) =>
+      done.has(s.referenceDate),
+    );
+    return {
+      state: "ready",
+      exercise,
+      row:
+        row?.kind === "exercise" || row?.kind === "unranked_exercise"
+          ? row
+          : undefined,
+      curve: exerciseCurve(snapshots, ladder, name),
+      ladder,
+      sessions,
+      emblems: loadRankEmblems(db),
+    };
+  };
+
   // One line per event: both addresses are logged as seen, because only the person who
   // runs the server knows whether the proxy in front can be trusted.
   const log = (c: Context, event: string) => {
@@ -269,6 +316,14 @@ export function createApp(deps: AppDeps): Hono {
         413,
       ),
   });
+  // Hono hands the name decoded. A name outside the catalog has no page.
+  app.get("/exercise/:name", signedIn, (c) => {
+    const view = exerciseView(c.req.param("name"));
+    return view === undefined
+      ? c.notFound()
+      : page(c, <ExercisePage view={view} />);
+  });
+
   const s = strings.import;
 
   app.get("/import", signedIn, (c) => page(c, <ImportPage />));

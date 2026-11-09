@@ -119,5 +119,62 @@ export function buildSessions(
   );
 }
 
+/** The rank of one exercise at each session date where it was ranked. */
+export function exerciseCurve(
+  snapshots: readonly RankingSnapshot[],
+  ladder: readonly string[],
+  exercise: string,
+): Curve {
+  return snapshots.flatMap((snapshot) => {
+    const row = snapshot.rows.find(
+      (r) => r.kind === "exercise" && r.exercise === exercise,
+    );
+    const index = row?.kind === "exercise" ? ladder.indexOf(row.rank) : -1;
+    if (row?.kind !== "exercise" || index < 0) return [];
+    const date = snapshot.referenceDate;
+    return [
+      {
+        date,
+        day: dayOf(date),
+        rank: row.rank,
+        points: row.points,
+        height: index + row.points / 100,
+      },
+    ];
+  });
+}
+
+/** A set as recorded, with the load the ranking counts when the load rules change it. */
+export interface LoggedSet extends WorkoutSet {
+  readonly counted?: number;
+}
+
+/** One session of one exercise: its working sets, in the order they were recorded. */
+export interface ExerciseSession {
+  readonly date: IsoDate;
+  readonly sets: readonly LoggedSet[];
+}
+
+/**
+ * Sessions of one exercise, newest first, warm-ups left out. `count` gives the load the
+ * ranking counts for a set, or `undefined` to keep the one entered.
+ */
+export function exerciseSessions(
+  sets: readonly WorkoutSet[],
+  exercise: string,
+  count: (set: WorkoutSet) => number | undefined = () => undefined,
+): ExerciseSession[] {
+  const byDate = new Map<IsoDate, LoggedSet[]>();
+  for (const s of sets) {
+    if (s.warmup || s.exercise !== exercise) continue;
+    const counted = count(s);
+    const logged = counted === undefined ? s : { ...s, counted };
+    byDate.set(s.date, [...(byDate.get(s.date) ?? []), logged]);
+  }
+  return [...byDate]
+    .sort(([a], [b]) => compareCodePoints(b, a))
+    .map(([date, list]) => ({ date, sets: list }));
+}
+
 /** `2026-03-02` becomes `02/03/2026`. */
 export const frenchDate = (iso: IsoDate) => iso.split("-").reverse().join("/");

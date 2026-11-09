@@ -177,6 +177,24 @@ export const strings = {
       more: "+ {n} autres",
     },
   },
+  exercise: {
+    current: "Rang actuel",
+    unranked: "Non classé",
+    best: "Meilleure performance",
+    on: (date: string) => `le ${date}`,
+    /** Follows a load, which is an estimated one-repetition maximum. */
+    estimated: "(1RM estimé)",
+    notInWindow: (days: number) =>
+      `Aucune série dans les ${String(days)} derniers jours, donc pas de rang pour l'instant.`,
+    sessions: "Séances",
+    latest: (shown: number) => `Les ${String(shown)} plus récentes.`,
+    noSessions: "Aucune série enregistrée pour cet exercice.",
+    reps: (n: number) => `${String(n)} rép.`,
+    rir: (n: string) => `RIR ${n}`,
+    emptySet: "Série sans valeur",
+    /** Beside a load the ranking counts differently, such as plates plus the bar. */
+    entered: (load: string) => `(${load} kg saisi)`,
+  },
   import: {
     title: "Importer",
     workouts: {

@@ -8,6 +8,7 @@ import {
 import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
 import { Emblem, GaugePlate, LockedPlate, rankColor } from "./emblem.tsx";
+import { exercisePath } from "./exercise.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 
@@ -200,28 +201,30 @@ function ExerciseLine({
   const top = isTop(ladder, row.rank);
   return (
     <li>
-      <span class="ex">
-        <span>{row.exercise}</span>
-        <small>
-          {row.measure === "time"
-            ? s.duration(row.value)
-            : `${numberFormat.format(row.value)} ${s.units[row.measure]}`}
-        </small>
-      </span>
-      <span class="ex-rank">
-        <Emblem rank={row.rank} emblem={emblem} size={22} />
-        <span>{row.rank}</span>
-        {!top && (
-          <b>
-            {row.points}
-            <span class="visually-hidden"> {s.pointsUnit}</span>
-          </b>
-        )}
-      </span>
-      <span
-        class="mini"
-        style={`--fill:${String(top ? 100 : row.points)}%;--rank:${rankColor(emblem)}`}
-      ></span>
+      <a class="ex-link" href={exercisePath(row.exercise)}>
+        <span class="ex">
+          <span>{row.exercise}</span>
+          <small>
+            {row.measure === "time"
+              ? s.duration(row.value)
+              : `${numberFormat.format(row.value)} ${s.units[row.measure]}`}
+          </small>
+        </span>
+        <span class="ex-rank">
+          <Emblem rank={row.rank} emblem={emblem} size={22} />
+          <span>{row.rank}</span>
+          {!top && (
+            <b>
+              {row.points}
+              <span class="visually-hidden"> {s.pointsUnit}</span>
+            </b>
+          )}
+        </span>
+        <span
+          class="mini"
+          style={`--fill:${String(top ? 100 : row.points)}%;--rank:${rankColor(emblem)}`}
+        ></span>
+      </a>
     </li>
   );
 }
@@ -355,7 +358,8 @@ function Review({
           <ul>
             {unranked.map((e) => (
               <li>
-                {e.exercise} ({e.muscle}) : {s.reason(e.reason)}
+                <a href={exercisePath(e.exercise)}>{e.exercise}</a> ({e.muscle})
+                : {s.reason(e.reason)}
               </li>
             ))}
           </ul>

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { session, sets, user } from "../db/schema.ts";
 import { importSets } from "../db/sets.ts";
-import { readHevyExportFile } from "../hevy/export.ts";
+import { parseHevyExport, readHevyExportFile } from "../hevy/export.ts";
 import { FILES, readReferenceFiles } from "../reference/files.ts";
 import { latestSetDate, rankAt, rankHistory } from "../ranking/index.ts";
 import type { ReferenceData } from "../reference/types.ts";
@@ -570,9 +570,9 @@ describe("the ranking on the home page", () => {
 
   // The `<li>` of one exercise, with its emblem.
   const lineOf = (page: string, exercise: string) =>
-    new RegExp(`<li><span class="ex"><span>${exercise}<.*?</li>`).exec(
-      page,
-    )?.[0] ?? "";
+    new RegExp(
+      `<li><a class="ex-link"[^>]*><span class="ex"><span>${exercise}<.*?</li>`,
+    ).exec(page)?.[0] ?? "";
   const dotsIn = (line: string) => (line.match(/class="dot"/g) ?? []).length;
 
   it("draws each rank as a disc in its colour with one dot per division", async () => {
@@ -929,6 +929,169 @@ describe("the ranks over time page", () => {
     seed(h);
     const response = await h.get("/history");
     expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/login");
+  });
+});
+
+describe("the exercise page", () => {
+  // `rename` gives an exercise another catalog name, `uncertain` unranks Push-up.
+  const seed = (
+    h: Harness,
+    options: { rename?: string; uncertain?: boolean } = {},
+  ) => {
+    const base = readReferenceFiles(EXAMPLES_DIR);
+    const named = (name: string) =>
+      name === "Bench press" ? (options.rename ?? name) : name;
+    saveReferenceData(h.db, {
+      ...base,
+      exercises: new Map(
+        [...base.exercises].map(([name, exercise]) => [
+          named(name),
+          {
+            ...exercise,
+            name: named(name),
+            ...(options.uncertain === true && name === "Push-up"
+              ? { standard: "", mapping: "to_confirm" as const }
+              : {}),
+          },
+        ]),
+      ),
+      exerciseNames: base.exerciseNames.map((n) => ({
+        ...n,
+        exercise: named(n.exercise),
+      })),
+      loadRules: base.loadRules.map((r) => ({
+        ...r,
+        exercise: named(r.exercise),
+      })),
+    });
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+  };
+
+  it("shows the current rank, the best performance, the chart and the sets", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const response = await h.get("/exercise/Bench%20press", cookie);
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain("<title>Bench press · Liftrank</title>");
+    expect(page).toContain('<p class="eyebrow">Chest</p><h1>Bench press</h1>');
+    expect(page).toMatch(
+      /<p class="panel-rank">Silver 1 <span>80 \/ 100 Points<\/span><\/p>/,
+    );
+    expect(page).toContain(
+      "Meilleure performance <strong>80 kg (1RM estimé)</strong>le 02/03/2026",
+    );
+    // Done on one date only: no line, even though the ranking ran on two dates.
+    expect(page).toContain(
+      "Une seule séance pour l&#39;instant, au 02/03/2026.",
+    );
+    expect(page).not.toContain('<svg class="chart');
+    // Working sets only: the warm-up at 40 kg is left out.
+    expect(page).toContain(
+      '<span class="session-date">02/03/2026</span><ul class="set-list"><li>60 kg × 8 · RIR 2</li><li>60 kg × 7 · RIR 0,5</li></ul>',
+    );
+    expect(page).not.toContain("40 kg");
+  });
+
+  it("draws the rank at each session of the exercise, without the session script", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const header = readFileSync(
+      `${EXAMPLES_DIR}/hevy-workouts.csv`,
+      "utf8",
+    ).split("\n")[0];
+    importSets(
+      h.db,
+      parseHevyExport(
+        "later.csv",
+        `${header ?? ""}\n"Push day","6 mars 2026, 18:00","6 mars 2026, 19:00","","Bench Press (Barbell)","","",0,"normal",70,8,"","",8\n`,
+      ),
+    );
+    const page = await (await h.get("/exercise/Bench%20press", cookie)).text();
+    // One copy per range of widths, as on the history page.
+    expect(page.match(/<svg class="chart /g)).toHaveLength(4);
+    expect(page).toContain("après 2 séances.");
+    expect(page).not.toContain("data-curve");
+    expect(page).not.toContain("/static/chart.js");
+    // Newest session first.
+    expect(page.indexOf("06/03/2026</span>")).toBeLessThan(
+      page.indexOf("02/03/2026</span>"),
+    );
+  });
+
+  it("shows the load the ranking counts, with the one entered beside it", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    // Plates only were entered: the load rule adds the 8 kg EZ bar.
+    const page = await (await h.get("/exercise/Barbell%20curl", cookie)).text();
+    expect(page).toContain(
+      "<li>38 kg × 10 · RIR 4<small> (30 kg saisi)</small></li>",
+    );
+  });
+
+  it("writes repetitions and durations without a load", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const push = await (await h.get("/exercise/Push-up", cookie)).text();
+    expect(push).toContain("<li>15 rép. · RIR 3</li>");
+    const plank = await (await h.get("/exercise/Plank", cookie)).text();
+    expect(plank).toContain("<li>1 min 15 s</li><li>1 min</li>");
+  });
+
+  it("explains an exercise without a rank", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, { uncertain: true });
+    const push = await (await h.get("/exercise/Push-up", cookie)).text();
+    expect(push).toContain('<p class="panel-rank">Non classé</p>');
+    expect(push).toContain(
+      '<p class="single">correspondance avec le standard : à confirmer</p>',
+    );
+    const running = await (await h.get("/exercise/Running", cookie)).text();
+    expect(running).toContain("Aucune série dans les 28 derniers jours");
+    expect(running).toContain("Aucune série enregistrée pour cet exercice.");
+    expect(running).not.toContain('<svg class="chart');
+  });
+
+  it("is linked from the home page, names with accents and slashes included", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, { rename: "Développé couché/barre", uncertain: true });
+    const home = await (await h.get("/", cookie)).text();
+    const path = "/exercise/D%C3%A9velopp%C3%A9%20couch%C3%A9%2Fbarre";
+    expect(home).toContain(`<a class="ex-link" href="${path}">`);
+    // The exercises to check link to their page too.
+    expect(home).toContain('<a href="/exercise/Push-up">Push-up</a> (Chest)');
+    const page = await (await h.get(path, cookie)).text();
+    expect(page).toContain("<h1>Développé couché/barre</h1>");
+  });
+
+  it("answers 404 for a name outside the catalog", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    for (const path of [
+      "/exercise/Squat",
+      // Named by a set, but missing from the catalog.
+      "/exercise/Lat%20Pulldown%20(Cable)",
+    ]) {
+      const response = await h.get(path, cookie);
+      expect(response.status).toBe(404);
+      expect(await response.text()).toContain("Page introuvable");
+    }
+  });
+
+  it("stays behind the login", async () => {
+    const h = setup();
+    await createAccount(h);
+    seed(h);
+    const response = await h.get("/exercise/Bench%20press");
+    expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/login");
   });
 });

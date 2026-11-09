@@ -165,8 +165,11 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .card-pts { margin: 0; color: var(--muted); font-size: 0.9375rem; }
 .card-pts b { color: var(--text); }
 .card ul { margin: 0; padding: 4px 20px 12px; list-style: none; }
-.card li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.card li { border-bottom: 1px solid var(--line); }
 .card li:last-child { border-bottom: 0; }
+/* The whole line opens the exercise page. */
+.ex-link { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 10px 0; color: inherit; text-decoration: none; }
+.ex-link:hover .ex > span { color: var(--accent); text-decoration: underline; }
 .ex { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .ex small { color: var(--muted); font-size: 0.875rem; }
 .ex-rank { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 1.0625rem; white-space: nowrap; }
@@ -278,6 +281,15 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
 .tip-list { margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); }
 .tip-list .more { font-style: italic; }
 
+/* Exercise page: one line per session, its sets as chips. */
+.sessions { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.sessions > li { display: grid; grid-template-columns: 7rem 1fr; align-items: baseline; gap: 8px 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.sessions > li:last-child { border-bottom: 0; }
+.session-date { color: var(--muted); font: 700 1rem var(--condensed); letter-spacing: 0.06em; }
+.set-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.set-list li { padding: 2px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.set-list small { color: var(--muted); font-size: 0.8125rem; }
+
 /* Phones */
 @media (max-width: 599.98px) {
   main.narrow { padding-top: 24px; }
@@ -304,5 +316,6 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .ladder li span { font-size: 0.875rem; }
   .panel-head { padding: 16px 16px 4px; }
   .since { flex-basis: 100%; margin: 0; text-align: left; }
+  .sessions > li { grid-template-columns: 1fr; padding: 12px 16px; }
 }
 `;

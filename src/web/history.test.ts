@@ -10,6 +10,8 @@ import {
   buildSessions,
   dateOf,
   dayOf,
+  exerciseCurve,
+  exerciseSessions,
   rankLadder,
 } from "./history.ts";
 
@@ -181,5 +183,80 @@ describe("buildSessions", () => {
       exercises,
     );
     expect(sessions.size).toBe(0);
+  });
+});
+
+describe("exerciseCurve", () => {
+  const ranked = (
+    exercise: string,
+    rank: string,
+    points: number,
+  ): RankingRow => ({
+    kind: "exercise",
+    exercise,
+    muscle: "Legs",
+    measure: "1rm",
+    value: 100,
+    bestSetDate: "2026-03-01",
+    rank,
+    points,
+    ...position,
+  });
+
+  it("follows one exercise, skipping dates where it was not ranked", () => {
+    const ladder = rankLadder(percentile);
+    const curve = exerciseCurve(
+      [
+        snapshot("2026-03-01", [ranked("Squat", "Bronze 1", 40)]),
+        snapshot("2026-03-08", [ranked("Curl", "Bronze 2", 10)]),
+        snapshot("2026-03-15", [
+          ranked("Squat", "Bronze 2", 25),
+          ranked("Curl", "Top", 0),
+        ]),
+      ],
+      ladder,
+      "Squat",
+    );
+    expect(curve.map((p) => [p.date, p.rank, p.height])).toEqual([
+      ["2026-03-01", "Bronze 1", 0.4],
+      ["2026-03-15", "Bronze 2", 1.25],
+    ]);
+  });
+
+  it("skips a rank the scale does not know", () => {
+    expect(
+      exerciseCurve(
+        [snapshot("2026-03-01", [ranked("Squat", "Unknown", 0)])],
+        rankLadder(percentile),
+        "Squat",
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("exerciseSessions", () => {
+  const set = (
+    date: string,
+    exercise: string,
+    load: number,
+    warmup = false,
+  ) => ({ date, exercise, load, reps: 5, rir: null, duration: null, warmup });
+
+  it("groups the working sets of one exercise by date, newest first", () => {
+    const sessions = exerciseSessions(
+      [
+        set("2026-03-02", "Squat", 20, true),
+        set("2026-03-02", "Squat", 60),
+        set("2026-03-02", "Curl", 10),
+        set("2026-03-02", "Squat", 65),
+        set("2026-03-09", "Squat", 70),
+        set("2026-03-16", "Squat", 20, true),
+      ],
+      "Squat",
+    );
+    expect(sessions.map((s) => [s.date, s.sets.map((x) => x.load)])).toEqual([
+      ["2026-03-09", [70]],
+      ["2026-03-02", [60, 65]],
+    ]);
   });
 });

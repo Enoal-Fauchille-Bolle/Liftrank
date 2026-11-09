@@ -39,7 +39,7 @@ interface Copy {
  * A chart is drawn in a fixed box that the page scales, text included. Each copy suits a
  * range of widths, so its labels stay between about 11 and 17 px (see style.ts).
  */
-const OVERALL_COPIES: readonly Copy[] = [
+export const OVERALL_COPIES: readonly Copy[] = [
   { className: "only-narrow", width: 360, height: 210 },
   { className: "only-medium", width: 540, height: 240 },
   { className: "only-large", width: 740, height: 260 },
@@ -68,7 +68,7 @@ interface Range {
 }
 
 /** Only the ranks reached, plus one above and one below, so the lines fill the chart. */
-function rangeOf(curves: readonly Curve[], rungs: number): Range {
+export function rangeOf(curves: readonly Curve[], rungs: number): Range {
   const heights = curves.flatMap((curve) => curve.map((p) => p.height));
   const low = Math.max(0, Math.floor(Math.min(...heights)) - 1);
   const high = Math.min(
@@ -85,7 +85,7 @@ const isTop = (history: History, rank: string) =>
 const endText = (history: History, p: CurvePoint) =>
   isTop(history, p.rank) ? p.rank : `${p.rank} · ${String(p.points)}`;
 
-function Chart({
+export function Chart({
   name,
   index,
   curve,
@@ -95,8 +95,8 @@ function Chart({
   copy,
 }: {
   name: string;
-  /** Position of the curve in the chart data that the script reads. */
-  index: number;
+  /** Position of the curve in the chart data that the script reads, if any. */
+  index?: number;
   curve: Curve;
   history: History;
   emblems: Emblems;
@@ -255,7 +255,7 @@ function EndPoint({
   );
 }
 
-function SingleSession({ point }: { point: CurvePoint }) {
+export function SingleSession({ point }: { point: CurvePoint }) {
   return <p class="single">{strings.history.single(frenchDate(point.date))}</p>;
 }
 
