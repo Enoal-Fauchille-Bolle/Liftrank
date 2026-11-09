@@ -465,9 +465,9 @@ describe("the ranking on the home page", () => {
     seed(h);
     const page = await (await h.get("/", cookie)).text();
     expect(page).toContain("Au 04/03/2026 · 28 derniers jours");
-    expect(page).toContain('<p class="rank-name">Silver 1</p>');
-    expect(page).toContain("<strong>79</strong><span> / 100 Points</span>");
-    expect(page).toContain("<strong>21 Points</strong> avant Silver 2");
+    expect(page).toContain('<p class="rank-name">Gold 1</p>');
+    expect(page).toContain("<strong>55</strong><span> / 100 Points</span>");
+    expect(page).toContain("<strong>45 Points</strong> avant Gold 2");
     for (const muscle of ["Abs", "Biceps", "Chest"]) {
       expect(page).toContain(`<h3>${muscle}</h3>`);
     }
@@ -479,17 +479,17 @@ describe("the ranking on the home page", () => {
       `<b>${String(n)}<span class="visually-hidden"> Points</span></b>`;
     expect(page).toMatch(
       new RegExp(
-        `<span>Bench press</span><small>80 kg</small></span><span class="ex-rank"><svg.*?</svg><span>Silver 1</span>${points(80)}`,
+        `<span>Bench press</span><small>80 kg</small></span><span class="ex-rank"><svg.*?</svg><span>Gold 1</span>${points(58)}`,
       ),
     );
     expect(page).toMatch(
       new RegExp(
-        `<span>Push-up</span><small>18 rép\\.</small></span><span class="ex-rank"><svg.*?</svg><span>Bronze 2</span>${points(97)}`,
+        `<span>Push-up</span><small>18 rép\\.</small></span><span class="ex-rank"><svg.*?</svg><span>Bronze 2</span>${points(94)}`,
       ),
     );
     expect(page).toMatch(
       new RegExp(
-        `<span>Plank</span><small>1 min 15 s</small></span><span class="ex-rank"><svg.*?</svg><span>Bronze 3</span>${points(86)}`,
+        `<span>Plank</span><small>1 min 15 s</small></span><span class="ex-rank"><svg.*?</svg><span>Silver 2</span>${points(18)}`,
       ),
     );
     expect(page).toContain("55,7 kg");
@@ -509,22 +509,22 @@ describe("the ranking on the home page", () => {
     seed(h);
     const page = await (await h.get("/", cookie)).text();
     expect(page).toMatch(
-      /<div class="neighbour past"><svg class="plate".*?<small>Précédent<\/small>Bronze 3/,
+      /<div class="neighbour past"><svg class="plate".*?<small>Précédent<\/small>Silver 3/,
     );
     expect(page).toMatch(
-      /<div class="neighbour next"><svg class="plate locked".*?<small>Prochain<\/small>Silver 2/,
+      /<div class="neighbour next"><svg class="plate locked".*?<small>Prochain<\/small>Gold 2/,
     );
-    expect(page).toContain("4 / 9 débloqués");
+    expect(page).toContain("10 / 25 débloqués");
     const ladder =
       /<section class="ladder">.*?<\/section>/.exec(page)?.[0] ?? "";
-    expect(ladder.match(/<li class="done">/g)).toHaveLength(3);
+    expect(ladder.match(/<li class="done">/g)).toHaveLength(9);
     expect(ladder).toContain(
       '<li class="current"><span class="you">Toi</span>',
     );
     // Ranks not reached yet are locked plates, whatever their colour.
     expect(
       ladder.match(/<li class="locked"><svg class="plate locked"/g),
-    ).toHaveLength(5);
+    ).toHaveLength(15);
   });
 
   it("fills the gauges and says so at the top rank, which has no points", async () => {
@@ -558,7 +558,7 @@ describe("the ranking on the home page", () => {
     expect(hero.match(/--fill:100%/g)).toHaveLength(10);
     expect(hero).not.toContain("Prochain");
     expect(hero).not.toContain("avant");
-    expect(page).toContain("9 / 9 débloqués");
+    expect(page).toContain("25 / 25 débloqués");
     const abs =
       /<details class="card"><summary>.*?<h3>Abs<\/h3>.*?<\/summary>/.exec(
         page,
@@ -581,7 +581,7 @@ describe("the ranking on the home page", () => {
     seed(h);
     const page = await (await h.get("/", cookie)).text();
     const bench = lineOf(page, "Bench press");
-    expect(bench).toContain('fill="#a9b1ba"');
+    expect(bench).toContain('fill="#d4a017"');
     expect(dotsIn(bench)).toBe(1);
     // Dark dots on a light disc, white on a dark one.
     expect(bench).toContain('fill="#1b1d20"');
@@ -598,7 +598,7 @@ describe("the ranking on the home page", () => {
   it("uses the dots of the scale file instead of the number in the name", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
-    seed(h, false, new Map([["Silver 1", { color: "#f5c400", dots: 8 }]]));
+    seed(h, false, new Map([["Gold 1", { color: "#f5c400", dots: 8 }]]));
     const page = await (await h.get("/", cookie)).text();
     expect(dotsIn(lineOf(page, "Bench press"))).toBe(8);
     expect(lineOf(page, "Bench press")).toContain('fill="#f5c400"');
@@ -718,12 +718,12 @@ describe("the ranks over time page", () => {
     for (const muscle of ["Abs", "Biceps", "Chest"]) {
       expect(page).toContain(`<h3>${muscle}</h3>`);
     }
-    // Two session dates, from Bronze to Silver for the overall rank.
+    // Two session dates for the overall rank, ending at Gold 1.
     expect(page).toMatch(
-      /aria-label="Global : .* - \d+ Points, puis Silver 1 - 79 Points après 2 séances\."/,
+      /aria-label="Global : .* - \d+ Points, puis Gold 1 - 55 Points après 2 séances\."/,
     );
     // Rank names on the vertical axis, the first and last dates below.
-    expect(page).toContain("Silver 1</text>");
+    expect(page).toContain("Gold 1</text>");
     expect(page).toContain("02/03/2026");
     expect(page).toContain("04/03/2026");
   });
@@ -753,13 +753,13 @@ describe("the ranks over time page", () => {
     expect(data.labels).toEqual(strings.history.tip);
     expect(data.dates).toEqual(["02/03/2026", "04/03/2026"]);
     expect(data.muscles).toEqual(["Abs", "Biceps", "Chest"]);
-    // The overall curve first, from Bronze to Silver 1 with 79 points.
+    // The overall curve first, ending at Gold 1 with 55 points.
     expect(data.curves[0]?.muscle).toBe(-1);
     const last = data.curves[0]?.points.at(-1);
     expect(last?.[0]).toBe(1);
-    expect(data.ladder[last?.[1] ?? -1]).toBe("Silver 1");
-    expect(last?.[2]).toBe(79);
-    expect(data.colors[last?.[1] ?? -1]).toBe("#a9b1ba");
+    expect(data.ladder[last?.[1] ?? -1]).toBe("Gold 1");
+    expect(last?.[2]).toBe(55);
+    expect(data.colors[last?.[1] ?? -1]).toBe("#d4a017");
     // Each session lists its exercises with their working sets.
     for (const session of data.sessions) {
       expect(session.length).toBeGreaterThan(0);
@@ -837,17 +837,17 @@ describe("the ranks over time page", () => {
     seed(h);
     const page = await (await h.get("/history", cookie)).text();
     expect(page).toMatch(
-      /<p class="since">Depuis le 02\/03\/2026 <strong>\S+ \d → Silver 1<\/strong><\/p>/,
+      /<p class="since">Depuis le 02\/03\/2026 <strong>\S+ \d → Gold 1<\/strong><\/p>/,
     );
     expect(page).toContain(
-      '<p class="panel-rank">Silver 1 <span>79 / 100 Points</span></p>',
+      '<p class="panel-rank">Gold 1 <span>55 / 100 Points</span></p>',
     );
     // The end point is labelled with its rank and points, in its rank colour.
-    expect(page).toContain(">Silver 1 · 79</text>");
-    expect(page).toMatch(/class="end" [^>]*style="fill:#a9b1ba"/);
+    expect(page).toContain(">Gold 1 · 55</text>");
+    expect(page).toMatch(/class="end" [^>]*style="fill:#d4a017"/);
     // The band of the current rank stands out from the others.
-    expect(page).toMatch(/<rect class="current" [^>]*style="--rank:#a9b1ba"/);
-    expect(page).toMatch(/<rect class="band" [^>]*style="--rank:#a8693a"/);
+    expect(page).toMatch(/<rect class="current" [^>]*style="--rank:#d4a017"/);
+    expect(page).toMatch(/<rect class="band" [^>]*style="--rank:#a9b1ba"/);
     // Muscle cards fold on phones, closed at first.
     expect(page.match(/<details class="card chart-card">/g)).toHaveLength(3);
     expect(page).not.toContain("<details open");
@@ -978,7 +978,7 @@ describe("the exercise page", () => {
     expect(page).toContain("<title>Bench press · Liftrank</title>");
     expect(page).toContain('<p class="eyebrow">Chest</p><h1>Bench press</h1>');
     expect(page).toMatch(
-      /<p class="panel-rank">Silver 1 <span>80 \/ 100 Points<\/span><\/p>/,
+      /<p class="panel-rank">Gold 1 <span>58 \/ 100 Points<\/span><\/p>/,
     );
     expect(page).toContain(
       "Meilleure performance <strong>80 kg (1RM estimé)</strong>le 02/03/2026",
