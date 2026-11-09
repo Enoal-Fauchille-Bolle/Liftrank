@@ -1,5 +1,6 @@
 // The only script of the site: a box with the details of the session nearest the pointer
-// or finger on each chart of the history page. The charts read fine without it.
+// or finger on each chart of the history and exercise pages. The charts read fine
+// without it.
 import type { ChartCurve, ChartData, TipLabels } from "../chart-data.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -74,36 +75,57 @@ function details(data: ChartData, curve: ChartCurve, index: number): Node[] {
     element("span", `tip-delta ${change.trend}`, change.text),
   );
 
-  const done = (data.sessions[date] ?? []).filter(
-    ([exercise]) =>
-      curve.muscle < 0 || data.exercises[exercise]?.[1] === curve.muscle,
-  );
-  const total = done.reduce((sum, [, sets]) => sum + sets, 0);
-  const summary =
-    done.length === 0
-      ? labels.none
-      : `${plural(labels.exercises, done.length)} · ${plural(labels.sets, total)}`;
+  const { summary, lines } =
+    data.sets === undefined
+      ? sessionLines(data, curve, date)
+      : setLines(labels, data.sets[date] ?? []);
 
   const list = element("ul", "tip-list");
-  for (const [exercise, sets] of done.slice(0, MAX_LINES)) {
-    const label = fill(labels.exercise, {
-      name: data.exercises[exercise]?.[0] ?? "",
-      sets: plural(labels.sets, sets),
-    });
-    list.append(element("li", "", label));
+  for (const line of lines.slice(0, MAX_LINES)) {
+    list.append(element("li", "", line));
   }
-  if (done.length > MAX_LINES) {
+  if (lines.length > MAX_LINES) {
     list.append(
-      element("li", "more", fill(labels.more, { n: done.length - MAX_LINES })),
+      element("li", "more", fill(labels.more, { n: lines.length - MAX_LINES })),
     );
   }
 
   return [
     element("p", "tip-date", data.dates[date] ?? ""),
     score,
-    element("p", "tip-sum", summary),
+    ...(summary === "" ? [] : [element("p", "tip-sum", summary)]),
     list,
   ];
+}
+
+/** History page: the exercises of the session that count for the curve. */
+function sessionLines(data: ChartData, curve: ChartCurve, date: number) {
+  const labels = data.labels;
+  const done = (data.sessions[date] ?? []).filter(
+    ([exercise]) =>
+      curve.muscle < 0 || data.exercises[exercise]?.[1] === curve.muscle,
+  );
+  const total = done.reduce((sum, [, sets]) => sum + sets, 0);
+  return {
+    summary:
+      done.length === 0
+        ? labels.none
+        : `${plural(labels.exercises, done.length)} · ${plural(labels.sets, total)}`,
+    lines: done.map(([exercise, sets]) =>
+      fill(labels.exercise, {
+        name: data.exercises[exercise]?.[0] ?? "",
+        sets: plural(labels.sets, sets),
+      }),
+    ),
+  };
+}
+
+/** Exercise page: the sets of that day, already written by the server. */
+function setLines(labels: TipLabels, sets: readonly string[]) {
+  return {
+    summary: sets.length === 0 ? "" : plural(labels.sets, sets.length),
+    lines: sets,
+  };
 }
 
 /** Follows the pointer, a finger or the arrow keys on one copy of one chart. */

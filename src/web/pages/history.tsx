@@ -280,17 +280,9 @@ export function HistoryPage({ view }: { view: HistoryView }) {
           <>
             <OverallPanel history={view.history} emblems={view.emblems} />
             <MuscleCharts history={view.history} emblems={view.emblems} />
-            <script
-              type="application/json"
-              id="chart-data"
-              // "<" escaped so that no "</script>" inside a name can end the block.
-              dangerouslySetInnerHTML={{
-                __html: JSON.stringify(
-                  chartData(view.history, view.sessions, view.emblems),
-                ).replaceAll("<", "\\u003c"),
-              }}
+            <ChartScript
+              data={chartData(view.history, view.sessions, view.emblems)}
             />
-            <script type="module" src="/static/chart.js"></script>
           </>
         ))}
     </Layout>
@@ -414,6 +406,27 @@ function MuscleCharts({
   );
 }
 
+/** The data of the session box, then the script that draws it. */
+export function ChartScript({ data }: { data: ChartData }) {
+  return (
+    <>
+      <script
+        type="application/json"
+        id="chart-data"
+        // "<" escaped so that no "</script>" inside a name can end the block.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(data).replaceAll("<", "\\u003c"),
+        }}
+      />
+      <script type="module" src="/static/chart.js"></script>
+    </>
+  );
+}
+
+/** Colour of each rank of the ladder, for the session box. */
+export const ladderColors = (ladder: readonly string[], emblems: Emblems) =>
+  ladder.map((rank) => rankColor(emblems.get(rank)));
+
 /** The curves and sessions behind the charts, for the session box drawn by the script. */
 function chartData(
   history: History,
@@ -439,7 +452,7 @@ function chartData(
   return {
     labels: strings.history.tip,
     ladder: history.ladder,
-    colors: history.ladder.map((rank) => rankColor(emblems.get(rank))),
+    colors: ladderColors(history.ladder, emblems),
     dates: dates.map(frenchDate),
     muscles,
     exercises,

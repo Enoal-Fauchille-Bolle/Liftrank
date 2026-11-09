@@ -995,7 +995,7 @@ describe("the exercise page", () => {
     expect(page).not.toContain("40 kg");
   });
 
-  it("draws the rank at each session of the exercise, without the session script", async () => {
+  it("draws the rank at each session of the exercise, with its sets in the session box", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     seed(h);
@@ -1014,8 +1014,26 @@ describe("the exercise page", () => {
     // One copy per range of widths, as on the history page.
     expect(page.match(/<svg class="chart /g)).toHaveLength(4);
     expect(page).toContain("après 2 séances.");
-    expect(page).not.toContain("data-curve");
-    expect(page).not.toContain("/static/chart.js");
+    expect(page.match(/<svg class="chart [^>]*data-curve="0"/g)).toHaveLength(
+      4,
+    );
+    expect(page).toContain('<script type="module" src="/static/chart.js">');
+    const json =
+      /<script type="application\/json" id="chart-data">(.*?)<\/script>/s.exec(
+        page,
+      )?.[1];
+    const data = JSON.parse(json ?? "null") as ChartData;
+    expect(data.dates).toEqual(["02/03/2026", "06/03/2026"]);
+    expect(data.curves).toHaveLength(1);
+    expect(data.curves[0]?.points.map(([date]) => date)).toEqual([0, 1]);
+    // The box lists the working sets of each day, written as on the page.
+    expect(data.sets?.[0]).toEqual([
+      "60 kg × 8 · RIR 2",
+      "60 kg × 7 · RIR 0,5",
+    ]);
+    expect(data.sets?.[1]).toHaveLength(1);
+    expect(data.sets?.[1]?.[0]).toMatch(/^70 kg × 8/);
+    expect(data.exercises).toEqual([]);
     // Newest session first.
     expect(page.indexOf("06/03/2026</span>")).toBeLessThan(
       page.indexOf("02/03/2026</span>"),

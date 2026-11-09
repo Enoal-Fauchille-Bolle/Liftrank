@@ -1,7 +1,7 @@
 /**
- * What the history page hands to the chart script, as JSON. Shared by the server, which
- * writes it, and by `client/chart.ts`, which reads it. Lists hold indexes into the other
- * lists, so the many points of a long history stay small.
+ * What the history and exercise pages hand to the chart script, as JSON. Shared by the
+ * server, which writes it, and by `client/chart.ts`, which reads it. Lists hold indexes
+ * into the other lists, so the many points of a long history stay small.
  */
 export interface ChartData {
   /** Interface text for the session box; `{n}`-style holes are filled by the script. */
@@ -17,6 +17,11 @@ export interface ChartData {
   readonly exercises: readonly (readonly [string, number])[];
   /** For each date of `dates`: the index of each exercise done, then its sets. */
   readonly sessions: readonly (readonly (readonly [number, number])[])[];
+  /**
+   * Exercise page only, where the box lists sets instead of exercises: for each date of
+   * `dates`, the working sets as the page writes them.
+   */
+  readonly sets?: readonly (readonly string[])[];
   /** The overall curve first, then one per muscle, in the order of the page. */
   readonly curves: readonly ChartCurve[];
 }

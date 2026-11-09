@@ -14,7 +14,15 @@ import {
 } from "../history.ts";
 import { strings } from "../strings.ts";
 import { Emblem, LockedPlate } from "./emblem.tsx";
-import { Chart, OVERALL_COPIES, rangeOf, SingleSession } from "./history.tsx";
+import type { ChartData } from "../chart-data.ts";
+import {
+  Chart,
+  ChartScript,
+  ladderColors,
+  OVERALL_COPIES,
+  rangeOf,
+  SingleSession,
+} from "./history.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 
@@ -60,16 +68,57 @@ function setText(set: LoggedSet): string {
   return set.rir === null ? main : `${main} · ${s.rir(format(set.rir))}`;
 }
 
+/** The load entered, when the ranking counts another one. */
+const enteredText = (set: LoggedSet) =>
+  set.counted !== undefined && set.load !== null
+    ? strings.exercise.entered(format(set.load))
+    : undefined;
+
 /** A set, with the load entered beside the one counted when they differ. */
 function SetChip({ set }: { set: LoggedSet }) {
+  const entered = enteredText(set);
   return (
     <li>
       {setText(set)}
-      {set.counted !== undefined && set.load !== null && (
-        <small> {strings.exercise.entered(format(set.load))}</small>
-      )}
+      {entered !== undefined && <small> {entered}</small>}
     </li>
   );
+}
+
+/** The curve and the sets of each of its days, for the session box drawn by the script. */
+export function exerciseChartData(
+  curve: Curve,
+  ladder: readonly string[],
+  sessions: readonly ExerciseSession[],
+  emblems: ReadonlyMap<string, RankEmblem>,
+): ChartData {
+  const byDate = new Map(sessions.map((s) => [s.date, s.sets]));
+  const rankIndex = new Map(ladder.map((rank, i) => [rank, i]));
+  return {
+    labels: strings.history.tip,
+    ladder,
+    colors: ladderColors(ladder, emblems),
+    dates: curve.map((p) => frenchDate(p.date)),
+    muscles: [],
+    exercises: [],
+    sessions: [],
+    sets: curve.map((p) =>
+      (byDate.get(p.date) ?? []).map((set) => {
+        const entered = enteredText(set);
+        return entered === undefined
+          ? setText(set)
+          : `${setText(set)} ${entered}`;
+      }),
+    ),
+    curves: [
+      {
+        muscle: -1,
+        points: curve.map(
+          (p, i) => [i, rankIndex.get(p.rank) ?? 0, p.points] as const,
+        ),
+      },
+    ],
+  };
 }
 
 /** The best value of the window in its unit: "44 kg (1RM estimé)", "17 rép.". */
@@ -178,16 +227,22 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
           (curve.length === 1 ? (
             <SingleSession point={last} />
           ) : (
-            OVERALL_COPIES.map((copy) => (
-              <Chart
-                name={exercise.name}
-                curve={curve}
-                history={history}
-                emblems={emblems}
-                range={rangeOf([curve], ladder.length)}
-                copy={copy}
+            <>
+              {OVERALL_COPIES.map((copy) => (
+                <Chart
+                  name={exercise.name}
+                  index={0}
+                  curve={curve}
+                  history={history}
+                  emblems={emblems}
+                  range={rangeOf([curve], ladder.length)}
+                  copy={copy}
+                />
+              ))}
+              <ChartScript
+                data={exerciseChartData(curve, ladder, sessions, emblems)}
               />
-            ))
+            </>
           ))}
       </section>
       <section>
