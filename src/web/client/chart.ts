@@ -1,6 +1,5 @@
-// The only script of the site: a box with the details of the session nearest the pointer
-// or finger on each chart of the history and exercise pages. The charts read fine
-// without it.
+// A box with the details of the session nearest the pointer or finger on each chart of
+// the history and exercise pages. The charts read fine without it.
 import type { ChartCurve, ChartData, TipLabels } from "../chart-data.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";

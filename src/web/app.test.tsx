@@ -1509,6 +1509,17 @@ describe("protection and errors", () => {
     expect(script).not.toContain(": SVGSVGElement");
   });
 
+  it("serves the calculator script as plain JavaScript", async () => {
+    const h = setup();
+    const response = await h.get("/static/calculator.js");
+    expect(response.headers.get("content-type")).toBe(
+      "text/javascript; charset=UTF-8",
+    );
+    const script = await response.text();
+    expect(script).toContain("class LiveCalculator");
+    expect(script).not.toContain("type Trigger");
+  });
+
   it("serves the fonts from the instance, and only the listed files", async () => {
     const h = setup();
     const css = await (await h.get("/static/style.css")).text();
@@ -1585,6 +1596,10 @@ describe("the calculator page", () => {
     expect(page).toContain('<p class="rank-name">');
     expect(page).toContain("Votre meilleure série du 02/03/2026.");
     expect(page).toContain("<h2>Paliers de cet exercice</h2>");
+    // The live script swaps the grid, so the status it fills sits outside it.
+    expect(page).toMatch(
+      /<\/div><p id="calc-status" class="visually-hidden" role="status"><\/p><script type="module" src="\/static\/calculator.js"><\/script>/,
+    );
   });
 
   it("points to the fields out of range", async () => {

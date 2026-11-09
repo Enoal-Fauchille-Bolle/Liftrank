@@ -43,7 +43,7 @@ import {
 import type { SetupCode } from "./auth/setup-code.ts";
 import type { LoginThrottle } from "./auth/throttle.ts";
 import { loadFonts } from "./fonts.ts";
-import { loadClientScript } from "./client-script.ts";
+import { CLIENT_SCRIPTS, loadClientScript } from "./client-script.ts";
 import {
   buildHistory,
   buildSessions,
@@ -267,7 +267,6 @@ export function createApp(deps: AppDeps): Hono {
   };
 
   const fonts = loadFonts();
-  const script = loadClientScript();
   const app = new Hono();
 
   // Refuses form posts that do not come from this site.
@@ -277,11 +276,14 @@ export function createApp(deps: AppDeps): Hono {
     c.body(STYLE, 200, { "Content-Type": "text/css; charset=UTF-8" }),
   );
 
-  app.get("/static/chart.js", (c) =>
-    c.body(script, 200, {
-      "Content-Type": "text/javascript; charset=UTF-8",
-    }),
-  );
+  for (const name of CLIENT_SCRIPTS) {
+    const script = loadClientScript(name);
+    app.get(`/static/${name}.js`, (c) =>
+      c.body(script, 200, {
+        "Content-Type": "text/javascript; charset=UTF-8",
+      }),
+    );
+  }
 
   // Only the listed files: the name never reaches the file system.
   app.get("/static/fonts/:file", (c) => {

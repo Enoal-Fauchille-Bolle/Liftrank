@@ -250,7 +250,6 @@ function ResultCard({
     <section
       class="hero ranked calc-result"
       style={`--rank:${rankColor(emblem)}`}
-      aria-live="polite"
     >
       <div class="band" aria-hidden="true"></div>
       <div class="hero-body">
@@ -391,6 +390,9 @@ export function CalculatorPage({
               </div>
             )}
           </div>
+          {/* Filled by the live script, which replaces the result instead of reloading the page. */}
+          <p id="calc-status" class="visually-hidden" role="status"></p>
+          <script type="module" src="/static/calculator.js"></script>
         </>
       )}
     </Layout>

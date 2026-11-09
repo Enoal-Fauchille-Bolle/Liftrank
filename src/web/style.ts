@@ -217,7 +217,8 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .calc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 @media (min-width: 900px) { .calc-grid { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); align-items: start; } }
 .calc-form { margin-top: 0; }
-.calc-output { display: grid; gap: 8px; }
+.calc-output { display: grid; gap: 8px; transition: opacity 0.15s; }
+.calc-output.stale { opacity: 0.45; }
 .switch { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
 .switch legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
 .switch div { display: inline-flex; padding: 3px; background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 10px; }
