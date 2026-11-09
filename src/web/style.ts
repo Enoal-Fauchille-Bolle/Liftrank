@@ -311,7 +311,8 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .segments { max-width: none; }
   .neighbours { flex-direction: row; justify-content: space-between; }
   .as-of { padding: 0 20px 16px; }
-  .ladder ol { grid-template-columns: repeat(5, 1fr); padding: 12px 8px; }
+  /* As many columns as the longest names allow, so a long scale wraps instead of overflowing. */
+  .ladder ol { grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr)); padding: 12px 8px; }
   .ladder li .plate { width: 40px; height: 40px; }
   .ladder li span { font-size: 0.875rem; }
   .panel-head { padding: 16px 16px 4px; }
