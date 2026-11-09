@@ -147,7 +147,9 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .ladder li .you { position: absolute; top: -10px; padding: 0 8px; color: var(--accent-text); background: var(--accent); border-radius: 99px; font-size: 0.8125rem; letter-spacing: 0.1em; }
 
 /* Muscle cards: they fold on phones, with a chevron down when closed and up when open. */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); align-items: start; gap: 16px; }
+/* Columns of 22rem or more, filled top to bottom, so a short card leaves no gap below it. */
+.cards { columns: 22rem; column-gap: 16px; }
+.cards > .card { margin-bottom: 16px; break-inside: avoid; }
 .card { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .card summary { display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--surface-2); list-style: none; cursor: pointer; }
 .card summary::-webkit-details-marker { display: none; }
