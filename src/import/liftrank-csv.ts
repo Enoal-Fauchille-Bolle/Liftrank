@@ -51,8 +51,7 @@ const row = z.object({
   set: emptyAsNull(wholeNumber(0)),
   load_kg: emptyAsNull(num),
   reps: emptyAsNull(wholeNumber(0)),
-  // Negative when a set stopped short of the target.
-  rir: emptyAsNull(num),
+  rir: emptyAsNull(notNegative),
   duration_s: emptyAsNull(notNegative),
   warmup,
 });

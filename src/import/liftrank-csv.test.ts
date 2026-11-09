@@ -60,12 +60,12 @@ describe("parseLiftrankCsv", () => {
     expect(sets.map((s) => s.setNumber)).toEqual([3, 4, 1]);
   });
 
-  it("keeps 0 apart from an empty cell, and a negative RIR", () => {
+  it("keeps 0 apart from an empty cell", () => {
     const [set] = parseLiftrankCsv(
       "notes.csv",
-      "date,exercise,load_kg,reps,rir\n2026-10-11,Curl,0,10,-1\n",
+      "date,exercise,load_kg,reps,rir\n2026-10-11,Curl,0,10,0\n",
     );
-    expect(set).toMatchObject({ load: 0, reps: 10, rir: -1 });
+    expect(set).toMatchObject({ load: 0, reps: 10, rir: 0 });
   });
 
   it("reports every problem with its line, and stores nothing", () => {
@@ -74,13 +74,13 @@ describe("parseLiftrankCsv", () => {
         parseLiftrankCsv(
           "notes.csv",
           [
-            "date,exercise,set,reps,warmup",
-            "2026-02-30,Curl,1,10,",
-            "2026-10-11 25:00,Curl,1,10,",
-            "2026-10-11,,1,10,",
-            "2026-10-11,Curl,1.5,ten,yes",
-            "2026-10-11,Curl,1,10,",
-            "2026-10-11,Curl,1,8,",
+            "date,exercise,set,reps,rir,warmup",
+            "2026-02-30,Curl,1,10,,",
+            "2026-10-11 25:00,Curl,1,10,,",
+            "2026-10-11,,1,10,,",
+            "2026-10-11,Curl,1.5,ten,-1,yes",
+            "2026-10-11,Curl,1,10,,",
+            "2026-10-11,Curl,1,8,,",
           ].join("\n"),
         ),
       ),
@@ -90,6 +90,7 @@ describe("parseLiftrankCsv", () => {
       "notes.csv line 4: exercise: must not be empty",
       "notes.csv line 5: set: expected a whole number",
       "notes.csv line 5: reps: expected a number",
+      "notes.csv line 5: rir: must not be negative",
       "notes.csv line 5: warmup: expected true, false or empty",
       "notes.csv line 7: same session, exercise and set number as line 6",
     ]);

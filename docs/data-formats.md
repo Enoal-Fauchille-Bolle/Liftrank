@@ -97,7 +97,7 @@ A plain CSV with one row per set, for training noted by hand or in a spreadsheet
 | `set`        | Set number, a whole number. Empty, it takes the next number after the highest one of the same exercise in the session, from 1. |
 | `load_kg`    | Load in kilograms, as the load rules expect it.                                                                                |
 | `reps`       | Repetitions.                                                                                                                   |
-| `rir`        | Repetitions in reserve. It may be negative when a set stopped short of its target.                                             |
+| `rir`        | Repetitions in reserve, 0 or more.                                                                                             |
 | `duration_s` | Duration in seconds.                                                                                                           |
 | `warmup`     | `true` marks a warm-up; `false` or empty is a working set.                                                                     |
 
