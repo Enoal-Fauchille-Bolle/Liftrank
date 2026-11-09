@@ -79,6 +79,8 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .bar.solo .bar-inner { justify-content: center; }
 .brand { display: flex; align-items: center; gap: 8px; padding: 12px 0; color: var(--text); text-decoration: none; font-weight: 800; font-size: 1.5rem; letter-spacing: 0.04em; }
 .bar nav { display: flex; gap: 4px; }
+/* Link icons only show in the phone tab bar. */
+.bar nav svg { display: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .bar nav a { position: relative; padding: 16px 12px; color: var(--muted); text-decoration: none; font-weight: 700; font-size: 1.125rem; letter-spacing: 0.06em; }
 .bar nav a[aria-current="page"] { color: var(--text); }
 .bar nav a[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; background: var(--accent); border-radius: 3px 3px 0 0; }
@@ -302,10 +304,16 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
 /* Phones */
 @media (max-width: 599.98px) {
   main.narrow { padding-top: 24px; }
-  /* Four links fit from 360 px; narrower screens scroll the bar sideways. */
-  .bar nav { order: 3; justify-content: space-between; width: calc(100% + 12px); margin: 0 -6px; gap: 0; overflow-x: auto; scrollbar-width: none; }
-  .bar nav a { flex: none; padding: 10px 6px; font-size: 1rem; }
-  .bar nav a[aria-current="page"]::after { left: 6px; right: 6px; }
+  /* The links become a tab bar fixed to the bottom, one equal column each, above the
+     system's bottom inset (the iPhone home indicator). The chart box (.tip) stays above it. */
+  body:has(.bar nav) { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .bar nav { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.08); }
+  .bar nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 64px; padding: 0 2px; font-size: 0.75rem; letter-spacing: 0.04em; }
+  .bar nav a svg { display: block; }
+  .bar nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar nav a[aria-current="page"] { color: var(--accent); }
+  .bar nav a[aria-current="page"]::after { top: 0; bottom: auto; left: 22%; right: 22%; border-radius: 0 0 3px 3px; }
+  .bar-inner { padding-top: 10px; padding-bottom: 10px; }
   /* The icon alone on phones; the name stays for screen readers. */
   .bar-tools { gap: 8px; }
   .bar-tools .logout { width: 40px; padding: 0; justify-content: center; }
@@ -328,4 +336,6 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .since { flex-basis: 100%; margin: 0; text-align: left; }
   .sessions > li { grid-template-columns: 1fr; padding: 12px 16px; }
 }
+/* Five tab labels fit side by side down to 320 px. */
+@media (max-width: 359.98px) { .bar nav a { font-size: 0.6875rem; letter-spacing: 0.02em; } }
 `;

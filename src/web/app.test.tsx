@@ -909,12 +909,17 @@ describe("the ranks over time page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const home = await (await h.get("/", cookie)).text();
-    expect(home).toContain('<a href="/" aria-current="page">Classement</a>');
-    expect(home).toContain('<a href="/history">Évolution</a>');
+    // Each link holds a hidden icon, for the phone tab bar, then its name.
+    const link = (attributes: string, label: string) =>
+      new RegExp(
+        `<a ${attributes}><svg [^>]*aria-hidden="true"><path [^>]*></path></svg><span>${label}</span></a>`,
+      );
+    expect(home).toMatch(link('href="/" aria-current="page"', "Classement"));
+    expect(home).toMatch(link('href="/history"', "Évolution"));
     const history = await (await h.get("/history", cookie)).text();
-    expect(history).toContain('<a href="/">Classement</a>');
-    expect(history).toContain(
-      '<a href="/history" aria-current="page">Évolution</a>',
+    expect(history).toMatch(link('href="/"', "Classement"));
+    expect(history).toMatch(
+      link('href="/history" aria-current="page"', "Évolution"),
     );
     expect(history).toContain('action="/logout"');
     // A real button, named for screen readers even when phones show the icon alone.
@@ -1239,8 +1244,8 @@ describe("the import page", () => {
 
     const cookie = await loggedIn(h);
     const page = await (await h.get("/import", cookie)).text();
-    expect(page).toContain(
-      '<a href="/import" aria-current="page">Importer</a>',
+    expect(page).toMatch(
+      /<a href="\/import" aria-current="page"><svg [^>]*><path [^>]*><\/path><\/svg><span>Importer<\/span><\/a>/,
     );
     expect(page).toContain('enctype="multipart/form-data"');
     expect(page).toContain('<input id="reference" name="files" type="file"');

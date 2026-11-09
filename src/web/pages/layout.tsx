@@ -7,11 +7,41 @@ import { Emblem, PlateDefs } from "./emblem.tsx";
 /** The signed-in pages reachable from the top bar. */
 export type NavPage = "ranking" | "history" | "records" | "import";
 
-const navLinks: readonly { page: NavPage; href: string; label: string }[] = [
-  { page: "ranking", href: "/", label: strings.nav.ranking },
-  { page: "history", href: "/history", label: strings.nav.history },
-  { page: "records", href: "/records", label: strings.nav.records },
-  { page: "import", href: "/import", label: strings.nav.import },
+/** Each link carries a line icon, shown above its label in the phone tab bar. */
+const navLinks: readonly {
+  page: NavPage;
+  href: string;
+  label: string;
+  icon: string;
+}[] = [
+  {
+    page: "ranking",
+    href: "/",
+    label: strings.nav.ranking,
+    // A trophy.
+    icon: "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4",
+  },
+  {
+    page: "history",
+    href: "/history",
+    label: strings.nav.history,
+    // A rising line chart.
+    icon: "M4 4v16h16M7 15l4-4 3 3 5-6M15 8h4v4",
+  },
+  {
+    page: "records",
+    href: "/records",
+    label: strings.nav.records,
+    // A medal on its ribbon.
+    icon: "M7 3l3 6M17 3l-3 6M12 9a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M12 12v5M10 14.5h4",
+  },
+  {
+    page: "import",
+    href: "/import",
+    label: strings.nav.import,
+    // An arrow going down into a tray.
+    icon: "M12 3v11M8 10l4 4 4-4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
+  },
 ];
 
 /** The app's mark: a gold plate, fixed, so it does not follow the rank scale. */
@@ -43,7 +73,15 @@ function TopBar({ current }: { current: NavPage }) {
               href={link.href}
               aria-current={link.page === current ? "page" : undefined}
             >
-              {link.label}
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                aria-hidden="true"
+              >
+                <path d={link.icon} />
+              </svg>
+              <span>{link.label}</span>
             </a>
           ))}
         </nav>
