@@ -29,6 +29,7 @@ export const strings = {
     label: "Navigation principale",
     ranking: "Classement",
     history: "Évolution",
+    records: "Records",
     import: "Importer",
     logout: "Se déconnecter",
   },
@@ -176,6 +177,17 @@ export const strings = {
       none: "Aucun exercice de ce muscle",
       more: "+ {n} autres",
     },
+  },
+  records: {
+    title: "Records",
+    intro:
+      "Un record bat la meilleure performance de toutes les séances précédentes du même exercice.",
+    none: "Aucun record pour l'instant : il faut une séance qui bat une séance précédente du même exercice.",
+    latestNone: (date: string) =>
+      `Aucun record à la dernière séance, le ${date}.`,
+    latest: (shown: number) =>
+      `Les ${String(shown)} dernières séances avec un record.`,
+    before: (value: string, date: string) => `avant : ${value} le ${date}`,
   },
   exercise: {
     current: "Rang actuel",

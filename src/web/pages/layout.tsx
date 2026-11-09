@@ -5,11 +5,12 @@ import { PageContext, THEMES, type Theme } from "../theme.ts";
 import { Emblem, PlateDefs } from "./emblem.tsx";
 
 /** The signed-in pages reachable from the top bar. */
-export type NavPage = "ranking" | "history" | "import";
+export type NavPage = "ranking" | "history" | "records" | "import";
 
 const navLinks: readonly { page: NavPage; href: string; label: string }[] = [
   { page: "ranking", href: "/", label: strings.nav.ranking },
   { page: "history", href: "/history", label: strings.nav.history },
+  { page: "records", href: "/records", label: strings.nav.records },
   { page: "import", href: "/import", label: strings.nav.import },
 ];
 

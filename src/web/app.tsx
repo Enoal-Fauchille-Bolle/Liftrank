@@ -53,6 +53,8 @@ import {
 } from "./history.ts";
 import { ExercisePage, type ExerciseView } from "./pages/exercise.tsx";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
+import { RecordsPage, type RecordsView } from "./pages/records.tsx";
+import { findRecords } from "./records.ts";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import { ImportPage } from "./pages/import.tsx";
 import { LoginPage } from "./pages/login.tsx";
@@ -187,6 +189,16 @@ export function createApp(deps: AppDeps): Hono {
         };
   };
 
+  const records = (): RecordsView => {
+    const loaded = rankingData();
+    if (loaded.state !== "ready") return loaded;
+    return {
+      state: "ready",
+      days: findRecords(loaded.data),
+      latest: latestSetDate(loaded.data),
+    };
+  };
+
   const exerciseView = (name: string): ExerciseView | undefined => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
@@ -316,6 +328,10 @@ export function createApp(deps: AppDeps): Hono {
         413,
       ),
   });
+  app.get("/records", signedIn, (c) =>
+    page(c, <RecordsPage view={records()} />),
+  );
+
   // Hono hands the name decoded. A name outside the catalog has no page.
   app.get("/exercise/:name", signedIn, (c) => {
     const view = exerciseView(c.req.param("name"));

@@ -287,7 +287,11 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
 .sessions { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .sessions > li { display: grid; grid-template-columns: 7rem 1fr; align-items: baseline; gap: 8px 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 .sessions > li:last-child { border-bottom: 0; }
-.session-date { color: var(--muted); font: 700 1rem var(--condensed); letter-spacing: 0.06em; }
+.records { margin: 0; padding: 0; list-style: none; }
+.records li + li { border-top: 1px solid var(--line); }
+.records .ex-link { padding: 6px 0; }
+.gain { color: var(--accent); font: 700 1.125rem var(--condensed); letter-spacing: 0.04em; white-space: nowrap; }
+.session-date {color: var(--muted); font: 700 1rem var(--condensed); letter-spacing: 0.06em; }
 .set-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .set-list li { padding: 2px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .set-list small { color: var(--muted); font-size: 0.8125rem; }
@@ -295,8 +299,10 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
 /* Phones */
 @media (max-width: 599.98px) {
   main.narrow { padding-top: 24px; }
-  .bar nav { order: 3; width: 100%; margin-left: -12px; }
-  .bar nav a { padding: 10px 12px; }
+  /* Four links fit from 360 px; narrower screens scroll the bar sideways. */
+  .bar nav { order: 3; justify-content: space-between; width: calc(100% + 12px); margin: 0 -6px; gap: 0; overflow-x: auto; scrollbar-width: none; }
+  .bar nav a { flex: none; padding: 10px 6px; font-size: 1rem; }
+  .bar nav a[aria-current="page"]::after { left: 6px; right: 6px; }
   /* The icon alone on phones; the name stays for screen readers. */
   .bar-tools { gap: 8px; }
   .bar-tools .logout { width: 40px; padding: 0; justify-content: center; }

@@ -1114,6 +1114,80 @@ describe("the exercise page", () => {
   });
 });
 
+describe("the records page", () => {
+  const seed = (h: Harness, later = false) => {
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    if (!later) return;
+    const header = readFileSync(
+      `${EXAMPLES_DIR}/hevy-workouts.csv`,
+      "utf8",
+    ).split("\n")[0];
+    importSets(
+      h.db,
+      parseHevyExport(
+        "later.csv",
+        `${header ?? ""}\n"Push day","6 mars 2026, 18:00","6 mars 2026, 19:00","","Bench Press (Barbell)","","",0,"normal",70,8,"","",8\n`,
+      ),
+    );
+  };
+
+  it("lists the records of each session, with the gain and the previous best", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, true);
+    const response = await h.get("/records", cookie);
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain("<title>Records · Liftrank</title>");
+    expect(page).toContain('aria-current="page"');
+    expect(page).toMatch(
+      /<span class="session-date">06\/03\/2026<\/span><ul class="records"><li><a class="ex-link" href="\/exercise\/Bench%20press"><span class="ex"><span>Bench press<\/span><small>93,3 kg \(1RM estimé\) · avant : 80 kg \(1RM estimé\) le 02\/03\/2026<\/small><\/span><span class="gain">\+13,3 kg<\/span>/,
+    );
+    expect(page).not.toContain("Aucun record à la dernière séance");
+  });
+
+  it("says when the latest session set no record", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, true);
+    const header = readFileSync(
+      `${EXAMPLES_DIR}/hevy-workouts.csv`,
+      "utf8",
+    ).split("\n")[0];
+    importSets(
+      h.db,
+      parseHevyExport(
+        "lighter.csv",
+        `${header ?? ""}\n"Push day","8 mars 2026, 18:00","8 mars 2026, 19:00","","Bench Press (Barbell)","","",0,"normal",50,5,"","",8\n`,
+      ),
+    );
+    const page = await (await h.get("/records", cookie)).text();
+    expect(page).toContain("Aucun record à la dernière séance, le 08/03/2026.");
+    expect(page).toContain("06/03/2026</span>");
+  });
+
+  it("says when no record exists yet", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/records", cookie)).text();
+    expect(page).toContain(
+      "Aucun record pour l&#39;instant : il faut une séance qui bat une séance précédente du même exercice.",
+    );
+    expect(page).not.toContain('<ol class="sessions">');
+  });
+
+  it("stays behind the login", async () => {
+    const h = setup();
+    await createAccount(h);
+    seed(h);
+    const response = await h.get("/records");
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/login");
+  });
+});
+
 describe("logging out", () => {
   it("ends the session and clears the cookie", async () => {
     const h = setup();

@@ -1,6 +1,7 @@
 import {
   WINDOW_DAYS,
   type Exercise,
+  type Measure,
   type RankedExercise,
   type UnrankedExercise,
 } from "../../ranking/index.ts";
@@ -121,10 +122,10 @@ export function exerciseChartData(
   };
 }
 
-/** The best value of the window in its unit: "44 kg (1RM estimé)", "17 rép.". */
-function valueText(row: RankedExercise | UnrankedExercise, value: number) {
+/** A performance in its unit: "44 kg (1RM estimé)", "17 rép.". */
+export function measureText(measure: Measure, value: number) {
   const home = strings.home;
-  switch (row.measure) {
+  switch (measure) {
     case "1rm":
       return `${format(value)} kg ${strings.exercise.estimated}`;
     case "reps":
@@ -176,7 +177,7 @@ function Summary({
       </div>
       {row !== undefined && row.value !== null && (
         <p class="since">
-          {s.best} <strong>{valueText(row, row.value)}</strong>
+          {s.best} <strong>{measureText(row.measure, row.value)}</strong>
           {s.on(frenchDate(row.bestSetDate))}
         </p>
       )}
