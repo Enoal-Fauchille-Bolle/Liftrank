@@ -30,6 +30,7 @@ export const strings = {
     ranking: "Classement",
     history: "Évolution",
     records: "Records",
+    calculator: "Calculer",
     import: "Importer",
     logout: "Se déconnecter",
   },
@@ -209,6 +210,66 @@ export const strings = {
     emptySet: "Série sans valeur",
     /** Beside a load the ranking counts differently, such as plates plus the bar. */
     entered: (load: string) => `(${load} kg saisi)`,
+  },
+  calculator: {
+    title: "Calculer un rang",
+    intro:
+      "Le rang qu'une série donnerait aujourd'hui, avec les mêmes calculs que le classement.",
+    exercise: "Exercice",
+    mode: "Saisie",
+    modes: { sets: "Charge × reps", e1rm: "e1RM" },
+    labels: {
+      load: "Charge (kg)",
+      reps: "Répétitions",
+      effort: "Effort",
+      e1rm: "e1RM (kg)",
+      duration: "Durée (secondes)",
+      bodyweight: "Poids de corps (kg)",
+    },
+    unit: "Unité de l'effort",
+    units: { rir: "RIR", rpe: "RPE" },
+    hints: {
+      asEntered: "Comme saisie dans Hevy.",
+      added: (kg: string, equipment: string) =>
+        `Comme saisie dans Hevy : ${kg} kg de ${equipment} sont ajoutés.`,
+      rir: "Répétitions en réserve, de 0 à 4. Vide : jusqu'à l'échec (RIR 0).",
+      rpe: "De 6 à 10, RPE = 10 − RIR. Vide : jusqu'à l'échec (RPE 10).",
+      e1rm: "Charge totale comparable, calculée par le site à partir d'une série : pas un max testé.",
+      bodyweight: (kg: string) => `Celui du profil : ${kg} kg.`,
+    },
+    submit: "Calculer",
+    errorTitle: "Vérifiez ces champs :",
+    errors: {
+      required: (field: string) => `${field} : obligatoire.`,
+      number: (field: string) => `${field} : un nombre, comme 82,5.`,
+      range: (field: string, min: string, max: string) =>
+        `${field} : entre ${min} et ${max}.`,
+      whole: (field: string) => `${field} : un nombre entier.`,
+      half: (field: string) => `${field} : par pas de 0,5.`,
+    },
+    eyebrow: "Rang de cette série",
+    stronger: (percent: number) => `Plus fort que ~${String(percent)} %`,
+    next: (rank: string, at: string, missing: string) => ({
+      label: "Prochain palier : ",
+      rank,
+      rest: ` à ${at} (+${missing})`,
+    }),
+    best: (date: string) => `Votre meilleure série du ${date}.`,
+    bestConverted: (date: string, logged: string, today: string) =>
+      `Votre meilleure série du ${date} : ${logged} kg saisis alors, soit ${today} kg avec la règle de charge d'aujourd'hui.`,
+    bodyweightChanged: (kg: string) =>
+      `Différent du profil : le classement du site utilise ${kg} kg.`,
+    tiers: "Paliers de cet exercice",
+    tiersFor: {
+      sets: (reps: number, effort: string) =>
+        `Charge minimale pour ${plural(reps, "répétition", "répétitions")} à ${effort}, arrondie aux 0,5 kg supérieurs.`,
+      e1rm: "e1RM minimal, arrondi aux 0,5 kg supérieurs.",
+      reps: (effort: string) => `Répétitions minimales à ${effort}.`,
+      time: "Durée minimale.",
+    },
+    unreachable: "Hors d'atteinte",
+    noExercises:
+      "Aucun exercice ne peut être classé : il manque les standards de force de l'instance.",
   },
   import: {
     title: "Importer",

@@ -1557,3 +1557,72 @@ describe("protection and errors", () => {
     expect(page).toContain('<p class="muted">Une erreur est survenue.</p>');
   });
 });
+
+describe("the calculator page", () => {
+  const seed = (h: Harness, sets = true) => {
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    if (sets) {
+      importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    }
+  };
+
+  it("opens on the best set of an exercise and ranks it", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const response = await h.get("/calculator?exercise=Bench%20press", cookie);
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain("<h1>Calculer un rang</h1>");
+    expect(page).toMatch(
+      /<a href="\/calculator" aria-current="page"><svg [^>]*><path [^>]*><\/path><\/svg><span>Calculer<\/span><\/a>/,
+    );
+    expect(page).toContain('<option value="Bench press" selected="">');
+    expect(page).not.toContain('<option value="Running"');
+    expect(page).toMatch(/name="load" value="60"/);
+    expect(page).toMatch(/name="reps" value="8"/);
+    expect(page).toMatch(/name="effort" value="2"/);
+    expect(page).toContain('<p class="rank-name">');
+    expect(page).toContain("Votre meilleure série du 02/03/2026.");
+    expect(page).toContain("<h2>Paliers de cet exercice</h2>");
+  });
+
+  it("points to the fields out of range", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (
+      await h.get(
+        "/calculator?exercise=Bench%20press&prev=Bench%20press%7Csets&prevUnit=rir&unit=rir&load=abc&reps=8&effort=&bodyweight=70",
+        cookie,
+      )
+    ).text();
+    expect(page).toContain("<li>Charge (kg) : un nombre, comme 82,5.</li>");
+    expect(page).toMatch(/name="load" value="abc"[^>]*aria-invalid="true"/);
+    expect(page).not.toContain('<p class="rank-name">');
+  });
+
+  it("works without sets, with an empty form", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, false);
+    const page = await (await h.get("/calculator", cookie)).text();
+    expect(page).toContain('<select id="calc-exercise" name="exercise">');
+    expect(page).not.toContain('<p class="rank-name">');
+  });
+
+  it("asks for the reference data first", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/calculator", cookie)).text();
+    expect(page).toContain(html(strings.home.noReference.text));
+  });
+
+  it("stays behind the login", async () => {
+    const h = setup();
+    await createAccount(h);
+    const response = await h.get("/calculator");
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/login");
+  });
+});

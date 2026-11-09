@@ -1,0 +1,582 @@
+import {
+  comparableLoad,
+  compareCodePoints,
+  isoDate,
+  latestSetDate,
+  locate,
+  performance,
+  rankAt,
+  rankLabel,
+  thresholdsAt,
+  type Exercise,
+  type IsoDate,
+  type Measure,
+  type RankingData,
+  type WorkoutSet,
+} from "../ranking/index.ts";
+import { rankLadder } from "./history.ts";
+
+/** How a load exercise is entered: a set as logged, or an e1RM typed directly. */
+export type Mode = "sets" | "e1rm";
+/** Unit of the effort field; the ranking itself always works in RIR. */
+export type EffortUnit = "rir" | "rpe";
+
+export type Field =
+  "load" | "reps" | "effort" | "e1rm" | "duration" | "bodyweight";
+
+export type FieldError =
+  | { readonly kind: "required" }
+  | { readonly kind: "number" }
+  | { readonly kind: "range"; readonly min: number; readonly max: number }
+  | { readonly kind: "whole" }
+  | { readonly kind: "half" };
+
+/** The form as typed, so a page with errors shows the values back. */
+export type FormValues = Readonly<Record<Field, string>>;
+
+/** Tier loads and e1RM go up by this step, so a shown load really reaches its rank. */
+export const LOAD_STEP = 0.5;
+
+const LIMITS: Readonly<
+  Record<Exclude<Field, "effort">, { min: number; max: number }>
+> = {
+  load: { min: 0, max: 1000 },
+  reps: { min: 1, max: 100 },
+  e1rm: { min: 0, max: 1000 },
+  duration: { min: 1, max: 3600 },
+  bodyweight: { min: 30, max: 200 },
+};
+
+export const EFFORT_LIMITS: Readonly<
+  Record<EffortUnit, { min: number; max: number }>
+> = {
+  rir: { min: 0, max: 4 },
+  rpe: { min: 6, max: 10 },
+};
+
+/** The fields shown for an exercise, in their order on the page. */
+export function fieldsFor(measure: Measure, mode: Mode): readonly Field[] {
+  if (measure === "time") return ["duration", "bodyweight"];
+  if (measure === "reps") return ["reps", "effort", "bodyweight"];
+  return mode === "e1rm"
+    ? ["e1rm", "bodyweight"]
+    : ["load", "reps", "effort", "bodyweight"];
+}
+
+/** The server's calendar day, which is the date of a set logged now. */
+export function localIsoDate(now: Date): IsoDate {
+  return isoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
+
+/** A set with every value missing, dated `date`, to fill in. */
+const blankSet = (exercise: string, date: IsoDate): WorkoutSet => ({
+  date,
+  exercise,
+  load: null,
+  reps: null,
+  rir: null,
+  duration: null,
+  warmup: false,
+});
+
+/** A set that any rankable exercise accepts, to find the ones that are not. */
+function probe(exercise: Exercise, date: IsoDate): WorkoutSet {
+  const set = blankSet(exercise.name, date);
+  return exercise.measure === "time"
+    ? { ...set, duration: 60 }
+    : { ...set, reps: 1, load: exercise.measure === "1rm" ? 20 : null };
+}
+
+export interface MuscleGroup {
+  readonly muscle: string;
+  readonly exercises: readonly Exercise[];
+}
+
+/**
+ * Exercises the site can rank on `today`: a measure, a standard with thresholds, and
+ * a load rule that counts the load. Grouped by muscle, in the order of the ranking.
+ */
+export function calculableExercises(
+  data: RankingData,
+  today: IsoDate,
+): MuscleGroup[] {
+  const groups = new Map<string, Exercise[]>();
+  const names = [...data.exercises.keys()].sort(compareCodePoints);
+  for (const name of names) {
+    const exercise = data.exercises.get(name);
+    if (exercise?.measure == null) continue;
+    if ((data.standards.get(exercise.standard)?.length ?? 0) < 2) continue;
+    if ("reason" in performance(probe(exercise, today), exercise, data)) {
+      continue;
+    }
+    const group = groups.get(exercise.muscle) ?? [];
+    group.push(exercise);
+    groups.set(exercise.muscle, group);
+  }
+  return [...groups]
+    .sort(([a], [b]) => compareCodePoints(a, b))
+    .map(([muscle, exercises]) => ({ muscle, exercises }));
+}
+
+/** Today's rule for the load, as the hint under the load field says it. */
+export type LoadHint =
+  | { readonly kind: "as_entered" }
+  | {
+      readonly kind: "add_empty_weight";
+      readonly equipment: string;
+      readonly kg: number;
+    };
+
+export function loadHint(
+  data: RankingData,
+  exercise: string,
+  today: IsoDate,
+): LoadHint {
+  const rule = data.loadRules.find(
+    (r) =>
+      r.exercise === exercise &&
+      r.from <= today &&
+      (r.until === null || today <= r.until),
+  );
+  if (rule?.entry.kind === "add_empty_weight") {
+    const kg = data.emptyWeights.get(rule.entry.equipment);
+    if (kg !== undefined) {
+      return { kind: "add_empty_weight", equipment: rule.entry.equipment, kg };
+    }
+  }
+  return { kind: "as_entered" };
+}
+
+/** Reads "82,5" as well as "82.5"; anything else is not a number. */
+function parseNumber(raw: string): number | undefined {
+  const text = raw.trim().replace(",", ".");
+  return /^\d+(\.\d+)?$/.test(text) ? Number(text) : undefined;
+}
+
+type Parsed =
+  { readonly value: number | null } | { readonly error: FieldError };
+
+function check(
+  raw: string,
+  limits: { min: number; max: number },
+  options: { required: boolean; whole?: boolean; half?: boolean },
+): Parsed {
+  if (raw.trim() === "") {
+    return options.required ? { error: { kind: "required" } } : { value: null };
+  }
+  const value = parseNumber(raw);
+  if (value === undefined) return { error: { kind: "number" } };
+  if (value < limits.min || value > limits.max) {
+    return { error: { kind: "range", ...limits } };
+  }
+  if (options.whole === true && !Number.isInteger(value)) {
+    return { error: { kind: "whole" } };
+  }
+  if (options.half === true && !Number.isInteger(value * 2)) {
+    return { error: { kind: "half" } };
+  }
+  return { value };
+}
+
+/** Values checked and converted: the effort is in RIR, blank meaning to failure. */
+export interface Inputs {
+  readonly load: number;
+  readonly reps: number;
+  readonly rir: number;
+  readonly e1rm: number;
+  readonly duration: number;
+  readonly bodyweight: number;
+}
+
+export function parseInputs(
+  values: FormValues,
+  fields: readonly Field[],
+  unit: EffortUnit,
+): { readonly inputs: Inputs } | { readonly errors: Map<Field, FieldError> } {
+  const errors = new Map<Field, FieldError>();
+  const read = (field: Field): number | null => {
+    const parsed =
+      field === "effort"
+        ? check(values.effort, EFFORT_LIMITS[unit], {
+            required: false,
+            half: true,
+          })
+        : check(values[field], LIMITS[field], {
+            required: true,
+            whole: field === "reps" || field === "duration",
+          });
+    if ("error" in parsed) {
+      errors.set(field, parsed.error);
+      return null;
+    }
+    return parsed.value;
+  };
+  const got = new Map(fields.map((f) => [f, read(f)]));
+  if (errors.size > 0) return { errors };
+  const effort = got.get("effort") ?? null;
+  const rir = effort === null ? 0 : unit === "rpe" ? 10 - effort : effort;
+  return {
+    inputs: {
+      load: got.get("load") ?? 0,
+      reps: got.get("reps") ?? 0,
+      rir,
+      e1rm: got.get("e1rm") ?? 0,
+      duration: got.get("duration") ?? 0,
+      bodyweight: got.get("bodyweight") ?? 0,
+    },
+  };
+}
+
+/** The quantity the tiers are stated in, and the step between two of its values. */
+interface Axis {
+  /** Performance in the exercise's measure for a value of this quantity. */
+  readonly perform: (x: number) => number | undefined;
+  readonly step: number;
+  /** Smallest value accepted, in steps. */
+  readonly first: number;
+  /** The quantity the user typed. */
+  readonly typed: number;
+}
+
+function axisOf(
+  data: RankingData,
+  exercise: Exercise,
+  mode: Mode,
+  inputs: Inputs,
+  today: IsoDate,
+): Axis {
+  const set = blankSet(exercise.name, today);
+  const scoped = { ...data, bodyweight: inputs.bodyweight };
+  const run = (s: WorkoutSet) => {
+    const outcome = performance(s, exercise, scoped);
+    return "value" in outcome ? outcome.value : undefined;
+  };
+  if (exercise.measure === "time") {
+    return {
+      perform: (x) => run({ ...set, duration: x }),
+      step: 1,
+      first: 1,
+      typed: inputs.duration,
+    };
+  }
+  if (exercise.measure === "reps") {
+    return {
+      perform: (x) => run({ ...set, reps: x, rir: inputs.rir }),
+      step: 1,
+      first: 1,
+      typed: inputs.reps,
+    };
+  }
+  if (mode === "e1rm") {
+    return { perform: (x) => x, step: LOAD_STEP, first: 0, typed: inputs.e1rm };
+  }
+  return {
+    perform: (x) =>
+      run({ ...set, load: x, reps: inputs.reps, rir: inputs.rir }),
+    step: LOAD_STEP,
+    first: 0,
+    typed: inputs.load,
+  };
+}
+
+export interface Tier {
+  readonly rank: string;
+  /** Smallest value of the typed quantity that reaches the rank, if any does. */
+  readonly min: number | undefined;
+}
+
+export interface Result {
+  /** Performance in the exercise's measure: e1RM, reps or seconds. */
+  readonly value: number;
+  readonly rank: string;
+  readonly points: number;
+  readonly percentile: number;
+  readonly tiers: readonly Tier[];
+  /** Index of the reached rank in `tiers`. */
+  readonly current: number;
+  /** The next rank, and how much of the typed quantity it still needs. */
+  readonly next:
+    | { readonly rank: string; readonly min: number; readonly missing: number }
+    | undefined;
+}
+
+/** Steps beyond which a rank counts as out of reach. */
+const MAX_STEPS = 2 ** 20;
+
+/** Ranks a value as `rankAt` would, then finds the minimum of every rank by bisection. */
+export function calculate(
+  data: RankingData,
+  exercise: Exercise,
+  mode: Mode,
+  inputs: Inputs,
+  today: IsoDate,
+): Result | undefined {
+  const ladder = rankLadder(data.scale);
+  const thresholds = thresholdsAt(
+    data.standards.get(exercise.standard) ?? [],
+    inputs.bodyweight,
+  );
+  const position = (value: number) =>
+    locate(value, thresholds, data.percentileAnchors);
+  const axis = axisOf(data, exercise, mode, inputs, today);
+  // The rank only rises with the value, which is what makes the bisection valid.
+  const indexAt = (steps: number) => {
+    const value = axis.perform(steps * axis.step);
+    if (value === undefined) return -1;
+    return ladder.indexOf(rankLabel(data.scale, position(value)).rank);
+  };
+  const minSteps = (target: number): number | undefined => {
+    let low = axis.first;
+    if (indexAt(low) >= target) return low;
+    let high = Math.max(1, low * 2);
+    while (indexAt(high) < target) {
+      if (high >= MAX_STEPS) return undefined;
+      low = high;
+      high *= 2;
+    }
+    // indexAt(low) < target <= indexAt(high)
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2);
+      if (indexAt(mid) >= target) high = mid;
+      else low = mid;
+    }
+    return high;
+  };
+
+  const value = axis.perform(axis.typed);
+  if (value === undefined) return undefined;
+  const at = position(value);
+  const label = rankLabel(data.scale, at);
+  const current = ladder.indexOf(label.rank);
+  const tiers = ladder.map((rank, i) => {
+    const steps = minSteps(i);
+    return { rank, min: steps === undefined ? undefined : steps * axis.step };
+  });
+  const following = tiers[current + 1];
+  return {
+    value,
+    rank: label.rank,
+    points: label.points,
+    percentile: at.percentile,
+    tiers,
+    current,
+    next:
+      following?.min === undefined
+        ? undefined
+        : {
+            rank: following.rank,
+            min: following.min,
+            missing: following.min - axis.typed,
+          },
+  };
+}
+
+/** The best ranked set of an exercise, from the snapshot the home page shows. */
+export interface BestSet {
+  readonly set: WorkoutSet;
+  /** Its performance in the exercise's measure, as the ranking counted it. */
+  readonly value: number;
+  /**
+   * The load to type today for the same comparable load, when today's load rule
+   * differs from the one of its date: plates logged alone become plates plus bar.
+   */
+  readonly load: number | null;
+}
+
+/** The load to type under today's rule for the comparable load the set had on its date. */
+function loadToday(
+  data: RankingData,
+  set: WorkoutSet,
+  today: IsoDate,
+): number | null {
+  if (set.load === null) return null;
+  const counted = comparableLoad(set, data.loadRules, data.emptyWeights);
+  if (!("value" in counted)) return set.load;
+  const hint = loadHint(data, set.exercise, today);
+  const added = hint.kind === "add_empty_weight" ? hint.kg : 0;
+  const load = counted.value - added;
+  return load < 0 ? set.load : load;
+}
+
+export function bestSets(
+  data: RankingData,
+  today: IsoDate,
+): ReadonlyMap<string, BestSet> {
+  const found = new Map<string, BestSet>();
+  if (data.sets.length === 0) return found;
+  for (const row of rankAt(data, latestSetDate(data)).rows) {
+    if (row.kind !== "exercise") continue;
+    const exercise = data.exercises.get(row.exercise);
+    if (exercise === undefined) continue;
+    // The first set of that day with that performance, as the ranking picks it.
+    const set = data.sets.find((s) => {
+      if (s.exercise !== row.exercise || s.date !== row.bestSetDate) {
+        return false;
+      }
+      if (s.warmup) return false;
+      const outcome = performance(s, exercise, data);
+      return "value" in outcome && outcome.value === row.value;
+    });
+    if (set !== undefined) {
+      found.set(row.exercise, {
+        set,
+        value: row.value,
+        load: loadToday(data, set, today),
+      });
+    }
+  }
+  return found;
+}
+
+/** "82.5" stays "82.5" and 103.3333 becomes "103.3", as a field shows a number. */
+const fieldText = (n: number) => String(Math.round(n * 10) / 10);
+
+/** The form filled from a best set, its effort written in `unit`. */
+export function valuesFromBest(
+  best: BestSet | undefined,
+  unit: EffortUnit,
+  bodyweight: string,
+): FormValues {
+  const set = best?.set;
+  const rir = set?.rir ?? null;
+  const effort = rir === null ? "" : fieldText(unit === "rpe" ? 10 - rir : rir);
+  return {
+    load: best?.load == null ? "" : fieldText(best.load),
+    reps: set?.reps == null ? "" : String(set.reps),
+    effort,
+    e1rm: best === undefined ? "" : fieldText(best.value),
+    duration: set?.duration == null ? "" : String(set.duration),
+    bodyweight,
+  };
+}
+
+/** The effort typed in one unit, written in the other: RPE = 10 − RIR both ways. */
+export function convertEffort(raw: string): string {
+  const value = parseNumber(raw);
+  return value === undefined || value > 10 ? raw : fieldText(10 - value);
+}
+
+/** What the calculator page shows, read from the address of the form. */
+export type CalculatorView =
+  | {
+      readonly state: "ready";
+      readonly groups: readonly MuscleGroup[];
+      readonly exercise: Exercise;
+      readonly mode: Mode;
+      readonly unit: EffortUnit;
+      readonly fields: readonly Field[];
+      readonly values: FormValues;
+      readonly errors: ReadonlyMap<Field, FieldError>;
+      readonly hint: LoadHint;
+      readonly result: Result | undefined;
+      /** Set when the fields hold the best ranked set of the exercise. */
+      readonly best:
+        | {
+            readonly date: IsoDate;
+            /** The load logged then and the one typed now, when the rule changed. */
+            readonly converted:
+              { readonly logged: number; readonly today: number } | undefined;
+          }
+        | undefined;
+      readonly profileBodyweight: number;
+      readonly bodyweightChanged: boolean;
+    }
+  | { readonly state: "no-exercises" };
+
+export type Query = Readonly<Record<string, string | undefined>>;
+
+/** Identifies the exercise and mode the form was showing, sent back as a hidden field. */
+export const formKey = (exercise: string, mode: Mode) => `${exercise}|${mode}`;
+
+const FIELDS: readonly Field[] = [
+  "load",
+  "reps",
+  "effort",
+  "e1rm",
+  "duration",
+  "bodyweight",
+];
+
+/**
+ * A new exercise or mode starts from the best ranked set; otherwise the typed values
+ * are checked and ranked. A change of effort unit converts the typed effort.
+ */
+export function buildCalculator(
+  data: RankingData,
+  query: Query,
+  today: IsoDate,
+): CalculatorView {
+  const groups = calculableExercises(data, today);
+  const all = groups.flatMap((g) => g.exercises);
+  const exercise = all.find((e) => e.name === query["exercise"]) ?? all[0];
+  if (exercise === undefined) return { state: "no-exercises" };
+  const measure = exercise.measure ?? "1rm";
+  const mode: Mode =
+    measure === "1rm" && query["mode"] === "e1rm" ? "e1rm" : "sets";
+  const unit: EffortUnit = query["unit"] === "rpe" ? "rpe" : "rir";
+  const fields = fieldsFor(measure, mode);
+  const fresh = query["prev"] !== formKey(exercise.name, mode);
+  const best = bestSets(data, today).get(exercise.name);
+  const bodyweight = query["bodyweight"] ?? fieldText(data.bodyweight);
+
+  let values: FormValues;
+  if (fresh) {
+    values = valuesFromBest(best, unit, bodyweight);
+  } else {
+    const typed = Object.fromEntries(
+      FIELDS.map((f) => [f, query[f] ?? ""]),
+    ) as Record<Field, string>;
+    const previousUnit = query["prevUnit"];
+    if (
+      (previousUnit === "rir" || previousUnit === "rpe") &&
+      previousUnit !== unit
+    ) {
+      typed.effort = convertEffort(typed.effort);
+    }
+    values = typed;
+  }
+
+  // A fresh form without a best set is simply empty: no error to show yet.
+  const parsed =
+    fresh && best === undefined ? undefined : parseInputs(values, fields, unit);
+  const inputs =
+    parsed !== undefined && "inputs" in parsed ? parsed.inputs : undefined;
+  const result =
+    inputs === undefined
+      ? undefined
+      : calculate(data, exercise, mode, inputs, today);
+
+  const fromBest = valuesFromBest(best, unit, values.bodyweight);
+  const holdsBest =
+    best !== undefined &&
+    result !== undefined &&
+    fields.every((f) => f === "bodyweight" || values[f].trim() === fromBest[f]);
+  return {
+    state: "ready",
+    groups,
+    exercise,
+    mode,
+    unit,
+    fields,
+    values,
+    errors:
+      parsed !== undefined && "errors" in parsed ? parsed.errors : new Map(),
+    hint: loadHint(data, exercise.name, today),
+    result,
+    best: holdsBest
+      ? {
+          date: best.set.date,
+          converted:
+            fields.includes("load") &&
+            best.set.load !== null &&
+            best.load !== null &&
+            best.load !== best.set.load
+              ? { logged: best.set.load, today: best.load }
+              : undefined,
+        }
+      : undefined,
+    profileBodyweight: data.bodyweight,
+    bodyweightChanged:
+      inputs !== undefined && inputs.bodyweight !== data.bodyweight,
+  };
+}

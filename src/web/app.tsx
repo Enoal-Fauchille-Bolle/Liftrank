@@ -51,6 +51,8 @@ import {
   exerciseSessions,
   rankLadder,
 } from "./history.ts";
+import { buildCalculator, localIsoDate } from "./calculator.ts";
+import { CalculatorPage } from "./pages/calculator.tsx";
 import { ExercisePage, type ExerciseView } from "./pages/exercise.tsx";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
 import { RecordsPage, type RecordsView } from "./pages/records.tsx";
@@ -338,6 +340,28 @@ export function createApp(deps: AppDeps): Hono {
     return view === undefined
       ? c.notFound()
       : page(c, <ExercisePage view={view} />);
+  });
+
+  // Works without sets too: only the prefill needs them.
+  app.get("/calculator", signedIn, (c) => {
+    if (
+      db.select().from(rankScale).get() === undefined ||
+      db.select().from(profile).get() === undefined
+    ) {
+      return page(
+        c,
+        <CalculatorPage view={{ state: "no-reference" }} emblems={new Map()} />,
+      );
+    }
+    const view = buildCalculator(
+      loadRankingData(db),
+      c.req.query(),
+      localIsoDate(now()),
+    );
+    return page(
+      c,
+      <CalculatorPage view={view} emblems={loadRankEmblems(db)} />,
+    );
   });
 
   const s = strings.import;

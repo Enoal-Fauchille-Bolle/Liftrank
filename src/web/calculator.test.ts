@@ -1,0 +1,316 @@
+import { describe, expect, it } from "vitest";
+import { rankAt, type RankingData, type WorkoutSet } from "../ranking/index.ts";
+import { readReferenceFiles } from "../reference/files.ts";
+import { EXAMPLES_DIR } from "../test-support/paths.ts";
+import {
+  buildCalculator,
+  calculableExercises,
+  calculate,
+  formKey,
+  loadHint,
+  parseInputs,
+  type FormValues,
+  type Inputs,
+} from "./calculator.ts";
+
+const reference = readReferenceFiles(EXAMPLES_DIR);
+
+const data = (sets: readonly WorkoutSet[]): RankingData => ({
+  ...reference,
+  sets,
+});
+
+const set = (
+  date: string,
+  exercise: string,
+  overrides: Partial<WorkoutSet> = {},
+): WorkoutSet => ({
+  date,
+  exercise,
+  load: null,
+  reps: null,
+  rir: null,
+  duration: null,
+  warmup: false,
+  ...overrides,
+});
+
+const SETS = [
+  set("2026-03-02", "Bench press", { load: 40, reps: 10, warmup: true }),
+  set("2026-03-02", "Bench press", { load: 60, reps: 8, rir: 2 }),
+  set("2026-03-02", "Push-up", { reps: 15, rir: 3 }),
+  set("2026-03-04", "Plank", { duration: 75 }),
+  set("2026-03-04", "Barbell curl", { load: 30, reps: 10, rir: 4 }),
+];
+
+const values = (overrides: Partial<FormValues>): FormValues => ({
+  load: "",
+  reps: "",
+  effort: "",
+  e1rm: "",
+  duration: "",
+  bodyweight: "70",
+  ...overrides,
+});
+
+const ready = (view: ReturnType<typeof buildCalculator>) => {
+  if (view.state !== "ready") throw new Error("Expected a ready view");
+  return view;
+};
+
+describe("calculableExercises", () => {
+  it("lists the exercises with a standard and a counted load, grouped by muscle", () => {
+    const groups = calculableExercises(data([]), "2026-03-05");
+    expect(
+      groups.map((g) => [g.muscle, g.exercises.map((e) => e.name)]),
+    ).toEqual([
+      ["Abs", ["Plank"]],
+      ["Biceps", ["Barbell curl"]],
+      ["Chest", ["Bench press", "Push-up"]],
+    ]);
+  });
+
+  it("leaves out an exercise whose load is not comparable on that day", () => {
+    const names = calculableExercises(data([]), "2025-12-15").flatMap((g) =>
+      g.exercises.map((e) => e.name),
+    );
+    expect(names).not.toContain("Bench press");
+    expect(names).toContain("Push-up");
+  });
+});
+
+describe("loadHint", () => {
+  it("names the equipment added on that day, and nothing once the rule ends", () => {
+    expect(loadHint(data([]), "Barbell curl", "2026-02-01")).toEqual({
+      kind: "add_empty_weight",
+      equipment: "EZ bar",
+      kg: 8,
+    });
+    expect(loadHint(data([]), "Barbell curl", "2026-04-02")).toEqual({
+      kind: "as_entered",
+    });
+  });
+});
+
+describe("parseInputs", () => {
+  const fields = ["load", "reps", "effort", "bodyweight"] as const;
+
+  it("reads a decimal comma and converts an RPE into RIR", () => {
+    const parsed = parseInputs(
+      values({ load: "82,5", reps: "5", effort: "8" }),
+      fields,
+      "rpe",
+    );
+    expect(parsed).toMatchObject({
+      inputs: { load: 82.5, reps: 5, rir: 2, bodyweight: 70 },
+    });
+  });
+
+  it("counts a blank effort as to failure", () => {
+    const parsed = parseInputs(
+      values({ load: "60", reps: "8" }),
+      fields,
+      "rir",
+    );
+    expect(parsed).toMatchObject({ inputs: { rir: 0 } });
+  });
+
+  it("reports every field out of its range", () => {
+    const parsed = parseInputs(
+      values({ load: "abc", reps: "2.5", effort: "4.5", bodyweight: "" }),
+      fields,
+      "rir",
+    );
+    expect("errors" in parsed && [...parsed.errors]).toEqual([
+      ["load", { kind: "number" }],
+      ["reps", { kind: "whole" }],
+      ["effort", { kind: "range", min: 0, max: 4 }],
+      ["bodyweight", { kind: "required" }],
+    ]);
+  });
+
+  it("takes efforts by steps of 0.5", () => {
+    const parsed = parseInputs(
+      values({ load: "60", reps: "8", effort: "7.3" }),
+      fields,
+      "rpe",
+    );
+    expect("errors" in parsed && parsed.errors.get("effort")).toEqual({
+      kind: "half",
+    });
+  });
+});
+
+describe("buildCalculator", () => {
+  it("opens on the best ranked set, with the rank the ranking gives it", () => {
+    const d = data(SETS);
+    const snapshot = rankAt(d, "2026-03-04");
+    for (const name of ["Bench press", "Push-up", "Plank"]) {
+      const view = ready(buildCalculator(d, { exercise: name }, "2026-03-05"));
+      const row = snapshot.rows.find(
+        (r) => r.kind === "exercise" && r.exercise === name,
+      );
+      expect(row?.kind).toBe("exercise");
+      if (row?.kind !== "exercise") continue;
+      expect(view.result?.rank).toBe(row.rank);
+      expect(view.result?.points).toBe(row.points);
+      expect(view.result?.value).toBeCloseTo(row.value, 9);
+      expect(view.best?.date).toBe(row.bestSetDate);
+    }
+  });
+
+  it("skips warm-up sets and writes the effort in the chosen unit", () => {
+    const view = ready(
+      buildCalculator(
+        data(SETS),
+        { exercise: "Bench press", unit: "rpe" },
+        "2026-03-05",
+      ),
+    );
+    expect(view.values).toMatchObject({ load: "60", reps: "8", effort: "8" });
+  });
+
+  it("converts a load logged under another rule into today's load", () => {
+    const d = data([
+      set("2026-02-01", "Barbell curl", { load: 30, reps: 10, rir: 1 }),
+    ]);
+    const view = ready(
+      buildCalculator(d, { exercise: "Barbell curl" }, "2026-04-10"),
+    );
+    // 30 kg plus the 8 kg EZ bar in February, typed as 38 kg once the bar is counted.
+    expect(view.values.load).toBe("38");
+    expect(view.best?.converted).toEqual({ logged: 30, today: 38 });
+    const row = rankAt(d, "2026-02-01").rows.find((r) => r.kind === "exercise");
+    expect(row?.kind === "exercise" && row.rank).toBe(view.result?.rank);
+  });
+
+  it("ranks the typed values once the form was shown for the same exercise", () => {
+    const view = ready(
+      buildCalculator(
+        data(SETS),
+        {
+          exercise: "Bench press",
+          prev: formKey("Bench press", "sets"),
+          prevUnit: "rir",
+          unit: "rir",
+          load: "100",
+          reps: "3",
+          effort: "",
+          bodyweight: "70",
+        },
+        "2026-03-05",
+      ),
+    );
+    expect(view.values.load).toBe("100");
+    expect(view.best).toBeUndefined();
+    expect(view.result?.value).toBeCloseTo(110, 9);
+  });
+
+  it("converts the typed effort when the unit changes", () => {
+    const view = ready(
+      buildCalculator(
+        data(SETS),
+        {
+          exercise: "Bench press",
+          prev: formKey("Bench press", "sets"),
+          prevUnit: "rir",
+          unit: "rpe",
+          load: "60",
+          reps: "8",
+          effort: "2",
+          bodyweight: "70",
+        },
+        "2026-03-05",
+      ),
+    );
+    expect(view.values.effort).toBe("8");
+    expect(view.errors.size).toBe(0);
+  });
+
+  it("starts from the best set again when the exercise changes", () => {
+    const view = ready(
+      buildCalculator(
+        data(SETS),
+        {
+          exercise: "Push-up",
+          prev: formKey("Bench press", "sets"),
+          reps: "99",
+          bodyweight: "70",
+        },
+        "2026-03-05",
+      ),
+    );
+    expect(view.values.reps).toBe("15");
+  });
+
+  it("leaves an exercise without a ranked set empty, with no error", () => {
+    const view = ready(
+      buildCalculator(data([]), { exercise: "Bench press" }, "2026-03-05"),
+    );
+    expect(view.values.load).toBe("");
+    expect(view.errors.size).toBe(0);
+    expect(view.result).toBeUndefined();
+  });
+
+  it("says when the body weight differs from the profile", () => {
+    const view = ready(
+      buildCalculator(
+        data(SETS),
+        { exercise: "Bench press", bodyweight: "80" },
+        "2026-03-05",
+      ),
+    );
+    expect(view.bodyweightChanged).toBe(true);
+  });
+});
+
+describe("calculate", () => {
+  const bench = reference.exercises.get("Bench press");
+  const inputs: Inputs = {
+    load: 60,
+    reps: 8,
+    rir: 2,
+    e1rm: 0,
+    duration: 0,
+    bodyweight: 70,
+  };
+
+  it("gives each tier the smallest load, by steps of 0.5 kg, that reaches it", () => {
+    if (bench === undefined) throw new Error("Missing exercise");
+    const d = data([]);
+    const result = calculate(d, bench, "sets", inputs, "2026-03-05");
+    expect(result?.tiers[0]?.min).toBe(0);
+    const ranks = result?.tiers ?? [];
+    expect(ranks.length).toBeGreaterThan(1);
+    for (const [i, tier] of ranks.entries()) {
+      if (i === 0 || tier.min === undefined) continue;
+      const at = calculate(
+        d,
+        bench,
+        "sets",
+        { ...inputs, load: tier.min },
+        "2026-03-05",
+      );
+      const below = calculate(
+        d,
+        bench,
+        "sets",
+        { ...inputs, load: tier.min - 0.5 },
+        "2026-03-05",
+      );
+      expect(at?.current).toBeGreaterThanOrEqual(i);
+      expect(below?.current).toBeLessThan(i);
+    }
+  });
+
+  it("names the next rank and the load still missing", () => {
+    if (bench === undefined) throw new Error("Missing exercise");
+    const result = calculate(data([]), bench, "sets", inputs, "2026-03-05");
+    const next = result?.tiers[result.current + 1];
+    expect(result?.next).toEqual({
+      rank: next?.rank,
+      min: next?.min,
+      missing: (next?.min ?? 0) - 60,
+    });
+  });
+});

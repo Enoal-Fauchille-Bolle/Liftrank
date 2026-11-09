@@ -5,7 +5,8 @@ import { PageContext, THEMES, type Theme } from "../theme.ts";
 import { Emblem, PlateDefs } from "./emblem.tsx";
 
 /** The signed-in pages reachable from the top bar. */
-export type NavPage = "ranking" | "history" | "records" | "import";
+export type NavPage =
+  "ranking" | "history" | "records" | "calculator" | "import";
 
 /** Each link carries a line icon, shown above its label in the phone tab bar. */
 const navLinks: readonly {
@@ -34,6 +35,13 @@ const navLinks: readonly {
     label: strings.nav.records,
     // A medal on its ribbon.
     icon: "M7 3l3 6M17 3l-3 6M12 9a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M12 12v5M10 14.5h4",
+  },
+  {
+    page: "calculator",
+    href: "/calculator",
+    label: strings.nav.calculator,
+    // A pocket calculator.
+    icon: "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 6h8v3H8zM8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01",
   },
   {
     page: "import",

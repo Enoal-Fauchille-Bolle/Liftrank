@@ -35,7 +35,7 @@ type Ladder = readonly string[];
 const isTop = (ladder: Ladder, rank: string) => ladder.at(-1) === rank;
 
 /** Ten slanted segments that fill with the points earned in the rank. */
-function Segments({
+export function Segments({
   points,
   top,
   color,

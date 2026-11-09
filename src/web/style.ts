@@ -196,7 +196,7 @@ code.command { display: inline-block; padding: 6px 10px; background: var(--surfa
 form { margin-top: 20px; }
 label { display: block; margin-bottom: 4px; font-weight: 600; }
 .hint { margin: 0 0 4px; color: var(--muted); font-size: 0.875rem; }
-input { display: block; width: 100%; margin-bottom: 16px; padding: 11px 12px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 8px; }
+input, select { display: block; width: 100%; margin-bottom: 16px; padding: 11px 12px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 8px; }
 input.code { font: 600 1.25rem ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; }
 /* A thicker border, so the field in error does not rely on its colour alone. */
 input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error); }
@@ -212,6 +212,31 @@ input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error);
 .import-grid form button { margin-top: 16px; }
 .missing .button { display: inline-block; width: auto; }
 button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.25rem var(--condensed); letter-spacing: 0.08em; text-transform: uppercase; text-align: center; text-decoration: none; color: var(--accent-text); background: var(--accent); border: 0; border-radius: 8px; box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 60%, #000); cursor: pointer; }
+
+/* Rank calculator: the form beside the result on wide screens, above it on phones. */
+.calc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@media (min-width: 900px) { .calc-grid { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); align-items: start; } }
+.calc-form { margin-top: 0; }
+.calc-output { display: grid; gap: 8px; }
+.switch { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+.switch legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.switch div { display: inline-flex; padding: 3px; background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 10px; }
+.switch label { margin: 0; font-weight: 700; }
+.switch input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.switch span { display: block; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
+.switch input:checked + span { color: var(--accent-text); background: var(--accent); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Full width when the phone layout spreads the hero text over the card grid. */
+.calc-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; color: var(--muted); }
+.calc-facts strong { color: var(--text); }
+.calc-result .as-of p { margin: 0; }
+.tiers .section-head { margin-top: 24px; }
+.tiers ol { display: grid; gap: 2px; margin: 10px 0 0; padding: 8px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.tiers li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 4px 10px; border-radius: 10px; }
+.tiers .name { font: 700 1.0625rem var(--condensed); text-transform: uppercase; }
+.tiers .min { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.tiers li.done .min { color: var(--muted); }
+.tiers li.current { background: var(--surface-2); outline: 2px solid var(--accent); }
 
 /* Not found and errors */
 main.center { text-align: center; }
@@ -342,5 +367,8 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .bar-inner { gap: 0 12px; }
   .bar-tools { gap: 6px; }
   .theme button { width: 28px; height: 28px; }
+  /* A long rank name such as "Platinum 1" stays inside the calculator card. */
+  .calc-result .hero-plate svg { width: 80px; height: 80px; }
+  .calc-result .rank-name { font-size: 2.25rem; }
 }
 `;
