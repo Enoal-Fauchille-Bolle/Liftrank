@@ -336,6 +336,11 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .since { flex-basis: 100%; margin: 0; text-align: left; }
   .sessions > li { grid-template-columns: 1fr; padding: 12px 16px; }
 }
-/* Five tab labels fit side by side down to 320 px. */
-@media (max-width: 359.98px) { .bar nav a { font-size: 0.6875rem; letter-spacing: 0.02em; } }
+/* Five tab labels fit side by side down to 320 px, and the top bar stays on one row. */
+@media (max-width: 359.98px) {
+  .bar nav a { font-size: 0.6875rem; letter-spacing: 0.02em; }
+  .bar-inner { gap: 0 12px; }
+  .bar-tools { gap: 6px; }
+  .theme button { width: 28px; height: 28px; }
+}
 `;
