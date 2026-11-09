@@ -79,6 +79,7 @@ export const strings = {
   reset: {
     title: "Mot de passe oublié",
     step,
+    back: "Retour à la connexion",
     requestIntro: (minutes: number) =>
       `Un code de réinitialisation va être affiché dans le journal du serveur. Il prouve que vous gérez cette instance et reste valable ${String(minutes)} minutes.`,
     requestSubmit: "Afficher un code",

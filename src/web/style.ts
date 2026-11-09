@@ -198,6 +198,12 @@ label { display: block; margin-bottom: 4px; font-weight: 600; }
 .hint { margin: 0 0 4px; color: var(--muted); font-size: 0.875rem; }
 input, select { display: block; width: 100%; margin-bottom: 16px; padding: 11px 12px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 8px; }
 input.code { font: 600 1.25rem ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; }
+/* A back arrow beside the step label, its 44 px target reaching into the card padding. */
+.form-top { display: flex; align-items: center; gap: 2px; margin: -12px 0 6px -12px; }
+.form-body .form-top .step { margin: 0; }
+.back { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--muted); border-radius: 8px; }
+.back:hover { color: var(--text); }
+.back svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .form-body .account { margin: 12px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 /* A link under a form, such as the forgotten password: padded to a 44 px touch target. */
 .form-link { margin: 12px 0 0; text-align: center; }

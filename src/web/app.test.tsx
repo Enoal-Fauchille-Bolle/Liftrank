@@ -500,6 +500,21 @@ describe("resetting the password", () => {
     ]);
   });
 
+  it("leads back to the login page from every step", async () => {
+    const h = setup();
+    await createAccount(h);
+    const pages = [
+      await h.get("/reset"),
+      await h.form("/reset/request", {}),
+      await h.form("/reset", { code: RESET_CODE }),
+    ];
+    for (const response of pages) {
+      expect(await response.text()).toMatch(
+        /<a class="back" href="\/login" title="Retour à la connexion">/,
+      );
+    }
+  });
+
   it("asks for a code first when none was requested", async () => {
     const h = setup();
     await createAccount(h);

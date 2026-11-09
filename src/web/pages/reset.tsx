@@ -8,7 +8,15 @@ function Head({ step, intro }: { step: number; intro: string }) {
   const s = strings.reset;
   return (
     <>
-      <p class="eyebrow step">{s.step(step, STEPS)}</p>
+      <div class="form-top">
+        <a class="back" href="/login" title={s.back}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M19 12H5M11 6l-6 6 6 6" />
+          </svg>
+          <span class="visually-hidden">{s.back}</span>
+        </a>
+        <p class="eyebrow step">{s.step(step, STEPS)}</p>
+      </div>
       <h1>{s.title}</h1>
       <p class="muted">{intro}</p>
     </>
