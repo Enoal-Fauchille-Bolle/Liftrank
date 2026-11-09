@@ -10,7 +10,7 @@ import type { Db } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
 import { importSets } from "../db/sets.ts";
-import { parseHevyExport } from "../hevy/export.ts";
+import { parseWorkoutFile } from "../import/workouts.ts";
 import { ImportError } from "../import/types.ts";
 import {
   FILES,
@@ -358,7 +358,7 @@ export function createApp(deps: AppDeps): Hono {
     try {
       const report = importSets(
         db,
-        parseHevyExport(file.name, await file.text()),
+        parseWorkoutFile(file.name, await file.text()),
       );
       return await page(
         c,

@@ -86,6 +86,23 @@ The importer reads the French CSV export, where dates look like `1 nov. 2026, 11
 
 Hevy does not document the values of `set_type` in its CSV export. The four above come from the vocabulary of its API, and any other value is reported as an error instead of guessed. Every problem is reported with its file and line, and nothing is stored while one remains.
 
+## Liftrank CSV
+
+A plain CSV with one row per set, for training noted by hand or in a spreadsheet, or converted from an application without its own importer. The import tells it from a Hevy export by its header. Only `date` and `exercise` are required: the other columns may be left out, and unknown columns are ignored. [examples/liftrank-workouts.csv](../examples/liftrank-workouts.csv) shows the format.
+
+| Column       | Stored as                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `date`       | Session start: `2026-10-11`, `2026-10-11 18:30` or `2026-10-11T18:30`. A date alone starts at midnight.                        |
+| `exercise`   | Exercise name, a catalog name or a name that `exercise-names.csv` maps for the source `liftrank`.                              |
+| `set`        | Set number, a whole number. Empty, it takes the next number after the highest one of the same exercise in the session, from 1. |
+| `load_kg`    | Load in kilograms, as the load rules expect it.                                                                                |
+| `reps`       | Repetitions.                                                                                                                   |
+| `rir`        | Repetitions in reserve. It may be negative when a set stopped short of its target.                                             |
+| `duration_s` | Duration in seconds.                                                                                                           |
+| `warmup`     | `true` marks a warm-up; `false` or empty is a working set.                                                                     |
+
+As with Hevy, an empty cell is missing and `0` is a value, the source is `liftrank` and a set is identified by its session start, exercise and set number, so importing the same file again changes nothing. Every problem is reported with its file and line, and nothing is stored while one remains.
+
 ## Load rules
 
 Dated rules describe how the load of an exercise was entered. For each set, the first rule whose range covers the set's date applies.

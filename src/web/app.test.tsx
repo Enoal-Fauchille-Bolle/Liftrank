@@ -1293,6 +1293,23 @@ describe("the import page", () => {
     expect(page).toContain("<li>Mystery press</li>");
   });
 
+  it("imports a Liftrank CSV through the same form", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const notes = new File(
+      [readFileSync(join(EXAMPLES_DIR, "liftrank-workouts.csv"), "utf8")],
+      "notes.csv",
+    );
+    const page = await (
+      await h.upload("/import/workouts", "file", [notes], { cookie })
+    ).text();
+    expect(page).toContain(
+      "Import terminé : 5 séries ajoutées, 0 modifiée, 0 déjà à jour.",
+    );
+    expect(page).not.toContain("Exercices inconnus");
+  });
+
   it("refuses a broken export, an empty form and an unknown file name, changing nothing", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
@@ -1305,7 +1322,7 @@ describe("the import page", () => {
     expect(broken.status).toBe(400);
     const text = await broken.text();
     expect(text).toContain("Le fichier n&#39;a pas pu être importé.");
-    expect(text).toContain("broken.csv: missing column(s)");
+    expect(text).toContain("broken.csv: unknown format");
     expect(h.db.select().from(sets).all()).toHaveLength(0);
 
     const empty = await h.upload("/import/workouts", "file", [], { cookie });

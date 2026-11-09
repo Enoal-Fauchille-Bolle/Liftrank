@@ -211,8 +211,8 @@ export const strings = {
     title: "Importer",
     workouts: {
       title: "Séances",
-      help: "Le fichier CSV exporté depuis Hevy. Un nouvel export peut recouvrir le précédent : seules les séries nouvelles ou modifiées changent.",
-      file: "Export Hevy (CSV)",
+      help: "Un export CSV de Hevy, ou un fichier CSV au format Liftrank, une ligne par série. Un nouveau fichier peut recouvrir le précédent : seules les séries nouvelles ou modifiées changent.",
+      file: "Fichier CSV (Hevy ou Liftrank)",
       submit: "Importer les séances",
     },
     reference: {

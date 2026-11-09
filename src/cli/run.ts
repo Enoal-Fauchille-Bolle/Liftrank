@@ -3,7 +3,7 @@ import { openDatabase } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { saveReferenceData } from "../db/reference.ts";
 import { importSets } from "../db/sets.ts";
-import { readHevyExportFile } from "../hevy/export.ts";
+import { readWorkoutFile } from "../import/workouts.ts";
 import { latestSetDate, rankAt } from "../ranking/index.ts";
 import { readReferenceFiles } from "../reference/files.ts";
 import { formatImport, formatSnapshot } from "./format.ts";
@@ -14,7 +14,7 @@ export const USAGE = `Usage: pnpm rank <command> [--db <file>]
 
 Commands:
   reference <dir>   Load the reference files of a directory (replaces what is stored)
-  import <file>     Import a Hevy CSV export
+  import <file>     Import a workout CSV: a Hevy export or a Liftrank CSV
   show              Print the current ranking
 
 Options:
@@ -81,7 +81,7 @@ export function runCli(
       );
     } else if (command === "import" && target !== undefined) {
       for (const line of formatImport(
-        importSets(db, readHevyExportFile(target)),
+        importSets(db, readWorkoutFile(target)),
       )) {
         print(line);
       }

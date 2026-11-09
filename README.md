@@ -11,7 +11,7 @@ Early development. The repository holds the project tooling, the ranking method 
 ## Planned first version
 
 - **Reference data**: exercises, thresholds, rank scale, equipment, dated load rules and body weight.
-- **Hevy import**: CSV import with deduplication. An unknown exercise is flagged for manual mapping.
+- **Workout import**: Hevy CSV exports and a plain Liftrank CSV, one row per set, with deduplication. An unknown exercise is flagged for manual mapping.
 - **Ranking**: the calculation described in [docs/methods.md](docs/methods.md).
 - **Views**: ranks over time, latest records, exercise details and a rank calculator.
 
@@ -35,11 +35,11 @@ pnpm check
 
 ## Command line
 
-The site loads the reference files and Hevy exports on its Import page. `pnpm rank` does the same from a terminal and prints the current ranking. The example files in `examples/` are enough to try it.
+The site loads the reference files and workout files on its Import page. `pnpm rank` does the same from a terminal and prints the current ranking. The example files in `examples/` are enough to try it.
 
 ```sh
 pnpm rank reference examples                  # load the reference files
-pnpm rank import examples/hevy-workouts.csv   # import a Hevy export
+pnpm rank import examples/hevy-workouts.csv   # import a Hevy export or a Liftrank CSV
 pnpm rank show                                # print the current ranking
 ```
 
