@@ -152,10 +152,14 @@ function ThemeMock({ theme }: { theme: "light" | "dark" }) {
  * Three tiles: follow the device, light or dark, each with a preview of the site in that
  * theme. The device tile shows both, split along a diagonal. The current one is pressed.
  */
-export function ThemeSwitch() {
+export function ThemeSwitch({ anchor }: { anchor?: string }) {
   const { theme, path } = useContext(PageContext);
   return (
-    <form method="post" action="/theme" class="theme">
+    <form
+      method="post"
+      action={anchor === undefined ? "/theme" : `/theme#${anchor}`}
+      class="theme"
+    >
       <input type="hidden" name="back" value={path} />
       <div role="group" aria-label={strings.theme.label}>
         {THEMES.map((t) => (
@@ -238,13 +242,18 @@ export function Layout({
   );
 }
 
-/** A plain card around a form; forms have no rank, so no coloured band. */
+/**
+ * A plain card around a form; forms have no rank, so no coloured band. A form that
+ * sends to `…#id` of its card comes back scrolled to it, its message in view.
+ */
 export function FormCard({
   children,
   className,
-}: PropsWithChildren<{ className?: string }>) {
+  id,
+}: PropsWithChildren<{ className?: string; id?: string }>) {
   return (
     <section
+      id={id}
       class={className === undefined ? "form-card" : `form-card ${className}`}
     >
       <div class="form-body">{children}</div>

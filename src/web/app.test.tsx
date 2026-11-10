@@ -696,10 +696,16 @@ describe("the settings page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const page = await (await h.get("/settings", cookie)).text();
-    expect(page).toContain('action="/settings/username"');
-    expect(page).toContain('action="/settings/password"');
+    // Each form sends to its card, so the answer opens scrolled to its message.
+    expect(page).toContain('action="/settings/username#username-card"');
+    expect(page).toContain('<section id="username-card" class="form-card">');
+    expect(page).toContain('action="/settings/password#password-card"');
     // The password card spans both rows on wide screens (style.ts).
-    expect(page).toContain('<section class="form-card password-card">');
+    expect(page).toContain(
+      '<section id="password-card" class="form-card password-card">',
+    );
+    expect(page).toContain('action="/theme#theme-card"');
+    expect(page).toContain('<section id="theme-card" class="form-card">');
     expect(page).toContain('value="Enoal"');
     expect(page).toMatch(
       /<input type="checkbox" name="logout" value="on" checked=""\/>Déconnecter les autres appareils/,
@@ -1707,6 +1713,11 @@ describe("the import page", () => {
     );
     expect(page).toContain('enctype="multipart/form-data"');
     expect(page).toContain('<input id="reference" name="files" type="file"');
+    // Each form sends to its card, so the answer opens scrolled to its result.
+    expect(page).toContain('action="/import/workouts#workouts-card"');
+    expect(page).toContain('<section id="workouts-card" class="form-card">');
+    expect(page).toContain('action="/import/reference#reference-card"');
+    expect(page).toContain('<section id="reference-card" class="form-card">');
   });
 
   it("loads the reference files, then imports the sessions and reports the counts", async () => {

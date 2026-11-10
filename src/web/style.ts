@@ -211,7 +211,7 @@ code { font: 0.875em ui-monospace, monospace; }
 code.command { display: inline-block; padding: 6px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; overflow-wrap: anywhere; }
 
 /* Forms */
-.form-card { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.form-card { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; scroll-margin-top: 16px; }
 .form-body { padding: 24px; }
 .form-body .step { margin-bottom: 6px; color: var(--accent); }
 form { margin-top: 20px; }

@@ -40,6 +40,10 @@ function Outcome({ result }: { result: ImportResult }) {
   );
 }
 
+// Each form sends to its own card, so the answer opens scrolled to it (FormCard).
+const WORKOUTS_CARD = "workouts-card";
+const REFERENCE_CARD = "reference-card";
+
 /** Two forms: the sessions exported by Hevy, and the reference files of the instance. */
 export function ImportPage({ result }: { result?: ImportResult }) {
   const s = strings.import;
@@ -49,12 +53,12 @@ export function ImportPage({ result }: { result?: ImportResult }) {
     <Layout title={`${s.title} · ${strings.appName}`} nav="import">
       <h1>{s.title}</h1>
       <div class="import-grid">
-        <FormCard>
+        <FormCard id={WORKOUTS_CARD}>
           <h2>{s.workouts.title}</h2>
           <p class="muted">{s.workouts.help}</p>
           <form
             method="post"
-            action="/import/workouts"
+            action={`/import/workouts#${WORKOUTS_CARD}`}
             enctype="multipart/form-data"
           >
             <label for="workouts">{s.workouts.file}</label>
@@ -69,12 +73,12 @@ export function ImportPage({ result }: { result?: ImportResult }) {
           </form>
           {shown("workouts")}
         </FormCard>
-        <FormCard>
+        <FormCard id={REFERENCE_CARD}>
           <h2>{s.reference.title}</h2>
           <p class="muted">{s.reference.help}</p>
           <form
             method="post"
-            action="/import/reference"
+            action={`/import/reference#${REFERENCE_CARD}`}
             enctype="multipart/form-data"
           >
             <label for="reference">{s.reference.files}</label>

@@ -21,6 +21,11 @@ export type SettingsSaved = "username" | "password" | "password-others";
 
 const PASSWORD_HINT_ID = "new-password-hint";
 
+// Each form sends to its own card, so the answer opens scrolled to it (FormCard).
+const USERNAME_CARD = "username-card";
+const PASSWORD_CARD = "password-card";
+const THEME_CARD = "theme-card";
+
 function Outcome({
   form,
   error,
@@ -83,10 +88,10 @@ export function SettingsPage({
     <Layout title={`${s.title} · ${strings.appName}`} nav="settings">
       <h1>{s.title}</h1>
       <div class="settings-grid">
-        <FormCard>
+        <FormCard id={USERNAME_CARD}>
           <h2>{s.username.title}</h2>
           <Outcome form="username" error={error} saved={saved} />
-          <form method="post" action="/settings/username">
+          <form method="post" action={`/settings/username#${USERNAME_CARD}`}>
             <label for="new-username">{s.username.field}</label>
             <input
               id="new-username"
@@ -109,10 +114,10 @@ export function SettingsPage({
             <button type="submit">{s.username.submit}</button>
           </form>
         </FormCard>
-        <FormCard className="password-card">
+        <FormCard className="password-card" id={PASSWORD_CARD}>
           <h2>{s.password.title}</h2>
           <Outcome form="password" error={error} saved={saved} />
-          <form method="post" action="/settings/password">
+          <form method="post" action={`/settings/password#${PASSWORD_CARD}`}>
             {/* Lets password managers file the new password under this account. */}
             <input
               type="hidden"
@@ -167,9 +172,9 @@ export function SettingsPage({
             <button type="submit">{s.password.submit}</button>
           </form>
         </FormCard>
-        <FormCard>
+        <FormCard id={THEME_CARD}>
           <h2>{strings.theme.label}</h2>
-          <ThemeSwitch />
+          <ThemeSwitch anchor={THEME_CARD} />
         </FormCard>
       </div>
     </Layout>
