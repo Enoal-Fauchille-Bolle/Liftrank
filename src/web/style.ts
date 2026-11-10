@@ -416,8 +416,8 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .theme button { padding: 6px 6px 10px; letter-spacing: 0.02em; }
   /* "Changer le mot de passe" stays on one line. */
   button, .button { padding-left: 8px; padding-right: 8px; letter-spacing: 0.04em; }
-  /* A long rank name such as "Platinum 1" stays inside the calculator card. */
-  .calc-result .hero-plate svg { width: 80px; height: 80px; }
-  .calc-result .rank-name { font-size: 2.25rem; }
+  /* A long rank name such as "Champion 1" stays inside the home and calculator cards. */
+  .hero-plate svg { width: 80px; height: 80px; }
+  .hero .rank-name { font-size: 2.25rem; }
 }
 `;
