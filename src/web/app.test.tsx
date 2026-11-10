@@ -443,6 +443,24 @@ describe("logging in", () => {
     expect((await h.form("/login", wrong)).status).toBe(401);
     expect((await h.form("/login", wrong)).status).toBe(429);
   });
+
+  it("checks no more than five passwords when they arrive together", async () => {
+    const h = setup();
+    await createAccount(h);
+    const wrong = { username: "Enoal", password: "wrong" }; // betterleaks:allow
+    const statuses = await Promise.all(
+      Array.from(
+        { length: 8 },
+        async () => (await h.form("/login", wrong)).status,
+      ),
+    );
+    expect(statuses.filter((status) => status === 401)).toHaveLength(5);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(3);
+    const count = (name: string) =>
+      h.lines.filter((line) => line.includes(` ${name} `)).length;
+    expect(count("login_failed")).toBe(5);
+    expect(count("login_throttled")).toBe(3);
+  });
 });
 
 describe("resetting the password", () => {

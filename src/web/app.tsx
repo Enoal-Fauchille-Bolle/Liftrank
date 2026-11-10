@@ -591,7 +591,8 @@ export function createApp(deps: AppDeps): Hono {
     const current = account();
     if (current === undefined) return c.redirect("/setup", 303);
 
-    const wait = throttle.retryAfterSeconds();
+    // Taken before the slow check, so requests sent together cannot all get one.
+    const wait = throttle.take();
     if (wait > 0) {
       log(c, "login_throttled");
       return page(c, <LoginPage error={strings.login.throttled(wait)} />, 429, {
@@ -611,7 +612,6 @@ export function createApp(deps: AppDeps): Hono {
       username.toLowerCase() === current.username.toLowerCase();
 
     if (!(passwordOk && usernameOk)) {
-      throttle.recordFailure();
       log(c, "login_failed");
       return page(
         c,

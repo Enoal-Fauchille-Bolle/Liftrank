@@ -6,8 +6,11 @@ export const DELAYS_SECONDS: readonly number[] = [60, 300, 900];
 
 /**
  * Slows down password guessing. One account means one counter for the whole instance.
- * It lives in memory, so a restart resets it. The caller refuses a login while
- * `retryAfterSeconds()` is above zero, without checking the password.
+ * It lives in memory, so a restart resets it.
+ *
+ * A try is counted as a failure before the password is checked, so requests sent in
+ * parallel cannot get more checks than one at a time would. A right password then
+ * clears the count.
  */
 export class LoginThrottle {
   private failures = 0;
@@ -19,18 +22,21 @@ export class LoginThrottle {
     this.now = now;
   }
 
-  /** Seconds to wait before the next attempt; 0 when an attempt is allowed. */
-  retryAfterSeconds(): number {
-    return Math.max(0, Math.ceil((this.blockedUntil - this.now()) / 1000));
-  }
-
-  recordFailure(): void {
+  /**
+   * Takes a try: returns 0 and counts it when an attempt is allowed, otherwise the
+   * seconds to wait, without counting anything.
+   */
+  take(): number {
+    const wait = Math.ceil((this.blockedUntil - this.now()) / 1000);
+    if (wait > 0) return wait;
     this.failures += 1;
     const step = this.failures - FREE_FAILURES;
-    if (step < 0) return;
-    const delay =
-      DELAYS_SECONDS[Math.min(step, DELAYS_SECONDS.length - 1)] ?? 0;
-    this.blockedUntil = this.now() + delay * 1000;
+    if (step >= 0) {
+      const delay =
+        DELAYS_SECONDS[Math.min(step, DELAYS_SECONDS.length - 1)] ?? 0;
+      this.blockedUntil = this.now() + delay * 1000;
+    }
+    return 0;
   }
 
   recordSuccess(): void {
