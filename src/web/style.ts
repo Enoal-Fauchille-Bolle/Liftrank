@@ -363,6 +363,19 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
 .set-list li { padding: 2px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .set-list small { color: var(--muted); font-size: 0.8125rem; }
 
+/* Below 1100 px the settings and logout pills show their icon alone, so the bar keeps
+   one row; the name stays for screen readers. */
+@media (max-width: 1099.98px) {
+  .bar-tools { gap: 8px; }
+  .bar-tools .logout, .bar-tools .settings-link { width: 40px; padding: 0; justify-content: center; }
+  .logout-label, .settings-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* Where even that row is too wide, the links take a second row under the logo and the
+   pills, their first word lined up with the logo. */
+@media (min-width: 600px) and (max-width: 849.98px) {
+  .bar nav { order: 1; flex-basis: 100%; margin-left: -12px; }
+}
+
 /* Phones */
 @media (max-width: 599.98px) {
   main.narrow { padding-top: 24px; }
@@ -376,10 +389,6 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .bar nav a[aria-current="page"] { color: var(--accent); }
   .bar nav a[aria-current="page"]::after { top: 0; bottom: auto; left: 22%; right: 22%; border-radius: 0 0 3px 3px; }
   .bar-inner { padding-top: 10px; padding-bottom: 10px; }
-  /* The icon alone on phones; the name stays for screen readers. */
-  .bar-tools { gap: 8px; }
-  .bar-tools .logout, .bar-tools .settings-link { width: 40px; padding: 0; justify-content: center; }
-  .logout-label, .settings-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   h2 { font-size: 1.5rem; }
   .hero-body { grid-template-columns: auto 1fr; gap: 16px 20px; padding: 20px; }
   .hero-plate svg { width: 96px; height: 96px; }
