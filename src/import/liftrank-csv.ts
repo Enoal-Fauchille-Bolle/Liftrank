@@ -49,7 +49,7 @@ const row = z.object({
   date,
   exercise: nonEmpty,
   set: emptyAsNull(wholeNumber(0)),
-  load_kg: emptyAsNull(num),
+  load_kg: emptyAsNull(notNegative),
   reps: emptyAsNull(wholeNumber(0)),
   rir: emptyAsNull(notNegative),
   duration_s: emptyAsNull(notNegative),

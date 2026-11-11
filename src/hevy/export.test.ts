@@ -134,6 +134,7 @@ describe("parseHevyExport", () => {
         line({ weight: "abc" }),
         line({ index: "-1" }),
         line({ exercise: "" }),
+        line({ weight: "-20" }),
       ),
     );
     expect(problems).toEqual([
@@ -144,6 +145,7 @@ describe("parseHevyExport", () => {
       "export.csv line 6: weight_kg: expected a number",
       "export.csv line 7: set_index: must be at least 0",
       "export.csv line 8: exercise_title: must not be empty",
+      "export.csv line 9: weight_kg: must not be negative",
     ]);
   });
 

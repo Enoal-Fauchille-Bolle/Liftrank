@@ -140,7 +140,7 @@ The importer reads the French CSV export, where dates look like `1 nov. 2026, 11
 | `exercise_title`   | Exercise name.                                                                                                         |
 | `set_index`        | Set number, a whole number counted from 0.                                                                             |
 | `set_type`         | `warmup` marks a warm-up. `normal`, `failure` and `dropset` are working sets.                                          |
-| `weight_kg`        | Load, any number, or empty.                                                                                            |
+| `weight_kg`        | Load, a number, 0 or more, or empty.                                                                                   |
 | `reps`             | Repetitions, a whole number, 0 or more, or empty.                                                                      |
 | `duration_seconds` | Duration, a number, 0 or more, or empty.                                                                               |
 | `rpe`              | A number from 0 to 10, or empty, stored as repetitions in reserve equal to `10 − RPE`, as in [methods.md](methods.md). |
@@ -158,7 +158,7 @@ A plain CSV with one row per set, for training noted by hand or in a spreadsheet
 | `date`       | Session start: `2026-10-11`, `2026-10-11 18:30` or `2026-10-11T18:30`. A date alone starts at midnight.                                   |
 | `exercise`   | Exercise name, a catalog name or a name that `exercise-names.csv` maps for the source `liftrank`.                                         |
 | `set`        | Set number, a whole number, 0 or more. Empty, it takes the next number after the highest one of the same exercise in the session, from 1. |
-| `load_kg`    | Load in kilograms, as the load rules expect it: any number.                                                                               |
+| `load_kg`    | Load in kilograms, as the load rules expect it: a number, 0 or more.                                                                      |
 | `reps`       | Repetitions, a whole number, 0 or more.                                                                                                   |
 | `rir`        | Repetitions in reserve, a number, 0 or more.                                                                                              |
 | `duration_s` | Duration in seconds, a number, 0 or more.                                                                                                 |

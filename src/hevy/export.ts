@@ -55,7 +55,7 @@ const row = z.object({
     Object.keys(WARMUP_BY_TYPE) as [keyof typeof WARMUP_BY_TYPE],
     "unknown set type",
   ),
-  weight_kg: emptyAsNull(num),
+  weight_kg: emptyAsNull(notNegative),
   reps: emptyAsNull(wholeNumber(0)),
   duration_seconds: emptyAsNull(notNegative),
   // Hevy records effort as RPE, and the ranking works with repetitions in reserve.

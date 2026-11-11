@@ -104,6 +104,15 @@ describe("parseLiftrankCsv", () => {
       "notes.csv: repeated column(s) reps",
     ]);
   });
+
+  it("refuses a negative load and accepts 0", () => {
+    const file = (load: string) =>
+      `date,exercise,load_kg,reps\n2026-10-11,Curl,${load},10\n`;
+    expect(problems(() => parseLiftrankCsv("notes.csv", file("-20")))).toEqual([
+      "notes.csv line 2: load_kg: must not be negative",
+    ]);
+    expect(parseLiftrankCsv("notes.csv", file("0"))[0]?.load).toBe(0);
+  });
 });
 
 describe("parseWorkoutFile", () => {
