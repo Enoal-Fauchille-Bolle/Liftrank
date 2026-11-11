@@ -83,6 +83,8 @@ class LiveCalculator {
     private readonly swapped: () => void,
   ) {
     this.shown = query(form);
+    // The result follows the form, so the submit button is hidden; Enter still sends it.
+    document.documentElement.classList.add("live-calc");
     document.addEventListener("input", (event) => {
       if (this.isField(event.target)) this.schedule();
     });
