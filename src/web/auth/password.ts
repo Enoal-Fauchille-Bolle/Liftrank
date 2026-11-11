@@ -24,24 +24,42 @@ const FORMAT = "scrypt";
 // Node refuses a derivation when 128 * N * r exceeds `maxmem` (32 MiB by default).
 const maxmemFor = ({ N, r }: ScryptParams) => 256 * N * r;
 
+/** Runs tasks one after another, in the order they arrive; a failed task does not stop the next. */
+export class OneAtATime {
+  private last: Promise<unknown> = Promise.resolve();
+
+  run<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.last.then(task);
+    this.last = result.catch(() => undefined);
+    return result;
+  }
+}
+
+// One derivation at a time keeps the memory to one block (about 128 MiB with the default
+// settings). The login throttle bounds the line, so the owner waits a few checks at most.
+const derivations = new OneAtATime();
+
 function derive(
   password: string,
   salt: Buffer,
   keyBytes: number,
   params: ScryptParams,
 ): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scrypt(
-      password.normalize("NFKC"),
-      salt,
-      keyBytes,
-      { ...params, maxmem: maxmemFor(params) },
-      (error, key) => {
-        if (error) reject(error);
-        else resolve(key);
-      },
-    );
-  });
+  return derivations.run(
+    () =>
+      new Promise<Buffer>((resolve, reject) => {
+        scrypt(
+          password.normalize("NFKC"),
+          salt,
+          keyBytes,
+          { ...params, maxmem: maxmemFor(params) },
+          (error, key) => {
+            if (error) reject(error);
+            else resolve(key);
+          },
+        );
+      }),
+  );
 }
 
 /** Returns `scrypt$N$r$p$salt$key` (salt and key in base64), ready to store. */
