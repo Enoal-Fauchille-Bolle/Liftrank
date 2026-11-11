@@ -2,6 +2,19 @@
 
 The ranking module in `src/ranking/` reads no file. It receives the data below as values (`RankingData` in `src/ranking/types.ts`) and returns ranks. Dates are ISO calendar dates (`YYYY-MM-DD`), loads are in kilograms and durations in seconds.
 
+## CSV files
+
+Every CSV file, reference or workout, follows the same syntax.
+
+- **Encoding**: UTF-8, with or without a byte order mark. A spreadsheet saves it with its "CSV UTF-8" option.
+- **Separator**: a comma. A semicolon, the default of some spreadsheets, is not accepted.
+- **Quotes**: a cell holding a comma is written between double quotes, and a double quote inside it is written twice.
+- **Header**: the first line names the columns, written exactly as below, in lowercase.
+- **Lines**: empty lines are skipped, and spaces around a cell are removed.
+- **Numbers**: a dot as decimal mark and no thousands separator, so `82.5` and not `82,5`.
+- **Empty and zero**: an empty cell means a missing value, and `0` is a value.
+- **Names**: a name that refers to another file must match it exactly, capitals and accents included.
+
 ## Reference files
 
 An instance describes its reference data in one directory. The loader in `src/reference/` reads it, checks it and stores it in the database in a single transaction. A new load replaces the previous reference data. The `examples/` directory holds an invented set to copy. The copy, usually named `data/`, is ignored by git, so real values such as body weight stay out of commits.
@@ -17,11 +30,57 @@ An instance describes its reference data in one directory. The loader in `src/re
 | `scale.json`              | JSON   | Rank scale, see [Rank scale](#rank-scale).                               |
 | `profile.json`            | JSON   | `{ "bodyweight": 70 }`, in kilograms.                                    |
 
-- **Cells**: an empty cell means a missing value, and `0` is a value. `until` empty means open-ended, `measure` empty means cardio, `standard` empty means no standard applies.
+- **Cells**: `until` empty means open-ended, `measure` empty means cardio, `standard` empty means no standard applies.
 - **Columns**: the header must list exactly the columns above, in any order. An unknown, missing or repeated column is an error.
 - **Standards**: `level_1` is the lowest level. The number of levels `n` comes from the header and is the same for the whole file. Each standard needs at least two body weights. The two optional files come together, because the anchors depend on the number of levels. Without them, no exercise is ranked.
 - **Exercise names**: one row per name a source application uses, with the catalog exercise it stands for. The same name may appear for two sources, but not twice for one. Without the file, every name is reported as unmapped.
 - **Errors**: every problem is reported with its file and line, and nothing is stored while one remains.
+
+### exercises.csv
+
+| Column     | Required | Allowed values                                                                                                | Example       |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------- | ------------- |
+| `name`     | Yes      | Any text, once per file.                                                                                      | `Bench press` |
+| `muscle`   | Yes      | Any text. Exercises with the same text form one muscle group.                                                 | `Chest`       |
+| `standard` | No       | A `standard` key of `thresholds.csv`. A key missing from it is not an error, but the exercise stays unranked. | `bench-press` |
+| `measure`  | No       | `1rm`, `reps` or `time`; empty for cardio.                                                                    | `1rm`         |
+| `mapping`  | Yes      | `exact`, `close`, `to_verify`, `to_confirm` or `none`.                                                        | `exact`       |
+
+### exercise-names.csv
+
+| Column     | Required | Allowed values                                                 | Example                 |
+| ---------- | -------- | -------------------------------------------------------------- | ----------------------- |
+| `source`   | Yes      | Any text. The importers use `hevy` and `liftrank`.             | `hevy`                  |
+| `name`     | Yes      | The name as the source application writes it, once per source. | `Bench Press (Barbell)` |
+| `exercise` | Yes      | A `name` of `exercises.csv`.                                   | `Bench press`           |
+
+### load-rules.csv
+
+| Column      | Required | Allowed values                                                                                                                                         | Example                |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| `exercise`  | Yes      | A `name` of `exercises.csv`.                                                                                                                           | `Barbell curl`         |
+| `from`      | Yes      | A real date written `YYYY-MM-DD`.                                                                                                                      | `2026-01-01`           |
+| `until`     | No       | A date written `YYYY-MM-DD`, not before `from`; empty for open-ended.                                                                                  | `2026-03-31`           |
+| `entry`     | Yes      | `as_entered`, `add_empty_weight` or `not_comparable`, see [Load rules](#load-rules).                                                                   | `add_empty_weight`     |
+| `equipment` | Depends  | Required with `add_empty_weight`, empty otherwise. It is not checked against `empty-weights.csv`: an equipment missing there leaves its sets unranked. | `EZ bar`               |
+| `comment`   | No       | Allowed with `not_comparable` only.                                                                                                                    | `Machine not recorded` |
+
+When several rows cover the same date for one exercise, the first one in the file applies. An exercise without a row counts its load as entered.
+
+### empty-weights.csv
+
+| Column      | Required | Allowed values                                          | Example  |
+| ----------- | -------- | ------------------------------------------------------- | -------- |
+| `equipment` | Yes      | Any text, once per file, as `load-rules.csv` writes it. | `EZ bar` |
+| `weight_kg` | Yes      | A number, 0 or more.                                    | `8`      |
+
+### thresholds.csv
+
+| Column                 | Required | Allowed values                                                                                    | Example       |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------- | ------------- |
+| `standard`             | Yes      | Any text, the key that `exercises.csv` refers to.                                                 | `bench-press` |
+| `bodyweight`           | Yes      | A number above 0, once per standard. Each standard needs at least two rows.                       | `80`          |
+| `level_1` to `level_n` | Yes      | A number, 0 or more, in the exercise's measure. At least two levels, numbered from 1 with no gap. | `40`          |
 
 ## Exercises
 
@@ -75,14 +134,18 @@ Every importer hands over sets in one shape, whatever the source application, an
 
 The importer reads the French CSV export, where dates look like `1 nov. 2026, 11:26`. It requires the columns below and ignores the others, such as the title, the notes, the distance and the superset.
 
-| Column                                  | Stored as                                                                     |
-| --------------------------------------- | ----------------------------------------------------------------------------- |
-| `start_time`                            | Session start.                                                                |
-| `exercise_title`                        | Exercise name.                                                                |
-| `set_index`                             | Set number, counted from 0.                                                   |
-| `set_type`                              | `warmup` marks a warm-up. `normal`, `failure` and `dropset` are working sets. |
-| `weight_kg`, `reps`, `duration_seconds` | Load, repetitions and duration. An empty cell is missing, and `0` is a value. |
-| `rpe`                                   | Repetitions in reserve, equal to `10 − RPE`, as in [methods.md](methods.md).  |
+| Column             | Stored as                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `start_time`       | Session start, such as `1 nov. 2026, 11:26`.                                                                           |
+| `exercise_title`   | Exercise name.                                                                                                         |
+| `set_index`        | Set number, a whole number counted from 0.                                                                             |
+| `set_type`         | `warmup` marks a warm-up. `normal`, `failure` and `dropset` are working sets.                                          |
+| `weight_kg`        | Load, any number, or empty.                                                                                            |
+| `reps`             | Repetitions, a whole number, 0 or more, or empty.                                                                      |
+| `duration_seconds` | Duration, a number, 0 or more, or empty.                                                                               |
+| `rpe`              | A number from 0 to 10, or empty, stored as repetitions in reserve equal to `10 − RPE`, as in [methods.md](methods.md). |
+
+The month of `start_time` is one of `janv`, `févr`, `mars`, `avr`, `mai`, `juin`, `juil`, `août`, `sept`, `oct`, `nov` and `déc`, with or without its final dot, and the time is on 24 hours, such as `9:05` or `18:30`.
 
 Hevy does not document the values of `set_type` in its CSV export. The four above come from the vocabulary of its API, and any other value is reported as an error instead of guessed. Every problem is reported with its file and line, and nothing is stored while one remains.
 
@@ -90,18 +153,18 @@ Hevy does not document the values of `set_type` in its CSV export. The four abov
 
 A plain CSV with one row per set, for training noted by hand or in a spreadsheet, or converted from an application without its own importer. The import tells it from a Hevy export by its header. Only `date` and `exercise` are required: the other columns may be left out, and unknown columns are ignored. [examples/liftrank-workouts.csv](../examples/liftrank-workouts.csv) shows the format.
 
-| Column       | Stored as                                                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `date`       | Session start: `2026-10-11`, `2026-10-11 18:30` or `2026-10-11T18:30`. A date alone starts at midnight.                        |
-| `exercise`   | Exercise name, a catalog name or a name that `exercise-names.csv` maps for the source `liftrank`.                              |
-| `set`        | Set number, a whole number. Empty, it takes the next number after the highest one of the same exercise in the session, from 1. |
-| `load_kg`    | Load in kilograms, as the load rules expect it.                                                                                |
-| `reps`       | Repetitions.                                                                                                                   |
-| `rir`        | Repetitions in reserve, 0 or more.                                                                                             |
-| `duration_s` | Duration in seconds.                                                                                                           |
-| `warmup`     | `true` marks a warm-up; `false` or empty is a working set.                                                                     |
+| Column       | Stored as                                                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `date`       | Session start: `2026-10-11`, `2026-10-11 18:30` or `2026-10-11T18:30`. A date alone starts at midnight.                                   |
+| `exercise`   | Exercise name, a catalog name or a name that `exercise-names.csv` maps for the source `liftrank`.                                         |
+| `set`        | Set number, a whole number, 0 or more. Empty, it takes the next number after the highest one of the same exercise in the session, from 1. |
+| `load_kg`    | Load in kilograms, as the load rules expect it: any number.                                                                               |
+| `reps`       | Repetitions, a whole number, 0 or more.                                                                                                   |
+| `rir`        | Repetitions in reserve, a number, 0 or more.                                                                                              |
+| `duration_s` | Duration in seconds, a number, 0 or more.                                                                                                 |
+| `warmup`     | `true` marks a warm-up; `false` or empty is a working set. Written in lowercase.                                                          |
 
-As with Hevy, an empty cell is missing and `0` is a value, the source is `liftrank` and a set is identified by its session start, exercise and set number, so importing the same file again changes nothing. Every problem is reported with its file and line, and nothing is stored while one remains.
+As with Hevy, an empty cell is missing and `0` is a value, the source is `liftrank` and a set is identified by its session start, exercise and set number, so importing the same file again changes nothing. Two rows with the same session start, exercise and set number are an error. Every problem is reported with its file and line, and nothing is stored while one remains.
 
 ## Load rules
 
