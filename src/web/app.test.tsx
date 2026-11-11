@@ -975,7 +975,7 @@ describe("the ranking on the home page", () => {
     const hero =
       /<section class="hero ranked".*?<\/section>/.exec(page)?.[0] ?? "";
     expect(hero).toMatch(
-      /^<section class="hero ranked" style="--rank:#[0-9a-f]{6}"><div class="band" aria-hidden="true"><\/div>/,
+      /^<section class="hero ranked" style="--rank:#[0-9a-f]{6};--glow-l:\d+;--glow-d:\d+"><div class="band" aria-hidden="true"><\/div>/,
     );
     expect(hero).not.toContain("Précédent");
     expect(hero).toMatch(

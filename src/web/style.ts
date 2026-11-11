@@ -2,10 +2,13 @@ import { FONT_FACES } from "./fonts.ts";
 
 // Served at /static/style.css. Kept as a string so the compiled server needs no copied file.
 
+/** Card colours, also read by the glow strength in `glow.ts`. */
+export const SURFACE = { light: "#f8f7f3", dark: "#181b1f" } as const;
+
 /** Light colour tokens: the default, and the light preview of the theme tiles. */
 const LIGHT = `
   --bg: #e7e5df;
-  --surface: #f8f7f3;
+  --surface: ${SURFACE.light};
   --surface-2: #efede7;
   --line: #d3cfc6;
   --text: #16181b;
@@ -19,12 +22,14 @@ const LIGHT = `
   --locked: #e1ded6;
   --locked-line: #8b8f96;
   --track: #dcd8cf;
+  /* 0 in the light theme, 1 in the dark one: picks the glow strength of a ranked card. */
+  --dark: 0;
 `;
 
 /** Dark colour tokens: the device setting, the picked dark theme and the dark preview. */
 const DARK = `
   --bg: #0f1113;
-  --surface: #181b1f;
+  --surface: ${SURFACE.dark};
   --surface-2: #20242a;
   --line: #2c3137;
   --text: #ecebe6;
@@ -37,6 +42,7 @@ const DARK = `
   --locked: #23272c;
   --locked-line: #5c636b;
   --track: #2c3137;
+  --dark: 1;
 `;
 
 export const STYLE = `
@@ -289,7 +295,7 @@ main.center .button { display: inline-block; width: auto; margin-top: 8px; }
    The card isolates it above its own background and crops it. Without color-mix() the card stays plain. */
 .ranked { isolation: isolate; }
 .hero-plate, .panel-plate { position: relative; flex: none; }
-.ranked :is(.hero-plate, .panel-plate)::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; width: 300%; height: 300%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, color-mix(in srgb, var(--rank) 40%, transparent), transparent 72%); pointer-events: none; }
+.ranked :is(.hero-plate, .panel-plate)::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; width: 300%; height: 300%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, color-mix(in srgb, var(--rank) calc((var(--glow-l) * (1 - var(--dark)) + var(--glow-d) * var(--dark)) * 1%), transparent), transparent 72%); pointer-events: none; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 20px 24px 8px; }
 .panel-rank { margin: 0; font: 800 2rem/1 var(--condensed); text-transform: uppercase; }
 .panel-rank span, .card-rank span { color: var(--muted); font-weight: 600; font-size: 0.6em; letter-spacing: 0.04em; }

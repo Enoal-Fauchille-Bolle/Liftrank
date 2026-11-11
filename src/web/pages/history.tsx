@@ -10,7 +10,7 @@ import {
   type SessionExercise,
 } from "../history.ts";
 import { strings } from "../strings.ts";
-import { Emblem, GaugePlate, rankColor } from "./emblem.tsx";
+import { Emblem, GaugePlate, rankColor, rankStyle } from "./emblem.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 
@@ -304,10 +304,7 @@ function OverallPanel({
   if (first === undefined || last === undefined) return null;
   const range = rangeOf([curve], history.ladder.length);
   return (
-    <section
-      class="panel ranked"
-      style={`--rank:${rankColor(emblems.get(last.rank))}`}
-    >
+    <section class="panel ranked" style={rankStyle(emblems.get(last.rank))}>
       <div class="band" aria-hidden="true"></div>
       <div class="panel-head">
         <div class="panel-plate">

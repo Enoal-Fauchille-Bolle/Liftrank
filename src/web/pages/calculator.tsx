@@ -10,7 +10,7 @@ import {
 } from "../calculator.ts";
 import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
-import { Emblem, rankColor } from "./emblem.tsx";
+import { Emblem, rankColor, rankStyle } from "./emblem.tsx";
 import { measureText } from "./exercise.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { Segments } from "./home.tsx";
@@ -247,10 +247,7 @@ function ResultCard({
           quantityText(view, result.next.missing),
         );
   return (
-    <section
-      class="hero ranked calc-result"
-      style={`--rank:${rankColor(emblem)}`}
-    >
+    <section class="hero ranked calc-result" style={rankStyle(emblem)}>
       <div class="band" aria-hidden="true"></div>
       <div class="hero-body">
         <div class="hero-plate">

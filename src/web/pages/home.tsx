@@ -7,7 +7,7 @@ import {
 } from "../../ranking/index.ts";
 import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
-import { Emblem, GaugePlate, rankColor } from "./emblem.tsx";
+import { Emblem, GaugePlate, rankColor, rankStyle } from "./emblem.tsx";
 import { exercisePath } from "./exercise.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
@@ -137,7 +137,7 @@ function Hero({
     next === undefined ? undefined : s.toNext(100 - overall.points, next);
   const side = strongestAndWeakest(muscles, ladder);
   return (
-    <section class="hero ranked" style={`--rank:${rankColor(emblem)}`}>
+    <section class="hero ranked" style={rankStyle(emblem)}>
       <div class="band" aria-hidden="true"></div>
       <div class="hero-body">
         <div class="hero-plate">

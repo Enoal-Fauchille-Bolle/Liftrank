@@ -14,7 +14,7 @@ import {
   type LoggedSet,
 } from "../history.ts";
 import { strings } from "../strings.ts";
-import { Emblem, LockedPlate, rankColor } from "./emblem.tsx";
+import { Emblem, LockedPlate, rankStyle } from "./emblem.tsx";
 import type { ChartData } from "../chart-data.ts";
 import {
   Chart,
@@ -221,7 +221,7 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
         class={row?.kind === "exercise" ? "panel ranked" : "panel"}
         style={
           row?.kind === "exercise"
-            ? `--rank:${rankColor(emblems.get(row.rank))}`
+            ? rankStyle(emblems.get(row.rank))
             : undefined
         }
       >

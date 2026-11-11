@@ -1,4 +1,5 @@
 import type { RankEmblem } from "../../reference/types.ts";
+import { glowMixes } from "../glow.ts";
 
 export const NEUTRAL = "#8a9099";
 const MAX_DOTS = 12;
@@ -21,6 +22,13 @@ function luminance(color: string): number {
 /** The colour of a rank, or grey when the scale file gives none. */
 export const rankColor = (emblem: RankEmblem | undefined) =>
   emblem?.color ?? NEUTRAL;
+
+/** The inline style of a card with a glow: its rank colour and the glow strength in each theme. */
+export function rankStyle(emblem: RankEmblem | undefined): string {
+  const color = rankColor(emblem);
+  const mix = glowMixes(color);
+  return `--rank:${color};--glow-l:${String(mix.light)};--glow-d:${String(mix.dark)}`;
+}
 
 /** Dots from the emblem, else from the number ending the rank name, else none. */
 export function dotCount(rank: string, emblem: RankEmblem | undefined): number {
