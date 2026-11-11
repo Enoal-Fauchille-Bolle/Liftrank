@@ -394,7 +394,7 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .hero-plate svg { width: 96px; height: 96px; }
   .hero-text { display: contents; }
   .hero-plate { grid-row: 1 / span 2; }
-  .eyebrow { align-self: end; }
+  .hero-text .eyebrow { align-self: end; }
   .rank-name { align-self: start; font-size: 2.75rem; }
   .score, .segments, .to-next, .hero-side { grid-column: 1 / -1; }
   .score { margin: 0; }
