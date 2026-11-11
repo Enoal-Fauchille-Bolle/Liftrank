@@ -11,7 +11,7 @@ Every CSV file, reference or workout, follows the same syntax.
 - **Quotes**: a cell holding a comma is written between double quotes, and a double quote inside it is written twice.
 - **Header**: the first line names the columns, written exactly as below, in lowercase.
 - **Lines**: empty lines are skipped, and spaces around a cell are removed.
-- **Numbers**: a dot as decimal mark and no thousands separator, so `82.5` and not `82,5`.
+- **Numbers**: digits with an optional minus sign in front and an optional decimal part, a dot as decimal mark and no thousands separator, so `82.5` and not `82,5`. Forms such as `.5`, `5.`, `+5`, `1e3` or `0x10` are refused.
 - **Empty and zero**: an empty cell means a missing value, and `0` is a value.
 - **Names**: a name that refers to another file must match it exactly, capitals and accents included.
 

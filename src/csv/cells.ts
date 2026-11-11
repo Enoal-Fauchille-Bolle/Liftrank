@@ -2,7 +2,9 @@ import { z } from "zod";
 
 // Cells arrive as trimmed strings. `z.coerce.number()` is avoided on purpose: it turns
 // an empty cell into 0, and "empty" and "0" mean different things in the data.
-const isNumber = (s: string) => s !== "" && Number.isFinite(Number(s));
+// Plain decimal numbers only: `Number()` alone would also take "1e3", "0x10", ".5" or "+5".
+const isNumber = (s: string) =>
+  /^-?\d+(\.\d+)?$/.test(s) && Number.isFinite(Number(s));
 
 export const nonEmpty = z.string().min(1, "must not be empty");
 export const num = z
