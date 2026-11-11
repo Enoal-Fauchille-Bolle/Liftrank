@@ -310,7 +310,9 @@ function OverallPanel({
     >
       <div class="band" aria-hidden="true"></div>
       <div class="panel-head">
-        <Emblem rank={last.rank} emblem={emblems.get(last.rank)} size={56} />
+        <div class="panel-plate">
+          <Emblem rank={last.rank} emblem={emblems.get(last.rank)} size={56} />
+        </div>
         <div>
           <p class="eyebrow">{home.overallEyebrow}</p>
           <p class="panel-rank">

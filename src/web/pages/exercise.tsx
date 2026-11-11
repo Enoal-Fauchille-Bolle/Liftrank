@@ -149,15 +149,17 @@ function Summary({
   const ranked = row?.kind === "exercise" ? row : undefined;
   return (
     <div class="panel-head">
-      {ranked === undefined ? (
-        <LockedPlate size={56} />
-      ) : (
-        <Emblem
-          rank={ranked.rank}
-          emblem={emblems.get(ranked.rank)}
-          size={56}
-        />
-      )}
+      <div class="panel-plate">
+        {ranked === undefined ? (
+          <LockedPlate size={56} />
+        ) : (
+          <Emblem
+            rank={ranked.rank}
+            emblem={emblems.get(ranked.rank)}
+            size={56}
+          />
+        )}
+      </div>
       <div>
         <p class="eyebrow">{s.current}</p>
         <p class="panel-rank">

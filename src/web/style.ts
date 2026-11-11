@@ -284,10 +284,14 @@ main.center .button { display: inline-block; width: auto; margin-top: 8px; }
 
 /* Ranks over time */
 .panel { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
-/* A glow of the rank colour behind the emblem of a ranked card. Without color-mix() the card stays plain. */
-.hero { --glow: 16rem 16rem at 124px 150px; }
-.panel { --glow: 12rem 8rem at 52px 54px; }
-.ranked { background: var(--surface); background: radial-gradient(ellipse var(--glow), color-mix(in srgb, var(--rank) 40%, transparent), transparent 72%), var(--surface); }
+/* A glow of the rank colour behind the emblem of a ranked card, drawn by the emblem's box so it stays
+   centred whatever the emblem size or the text height. The card isolates it above its own background
+   and crops it. --glow-x and --glow-y are its radii. Without color-mix() the card stays plain. */
+.hero { --glow-x: 16rem; --glow-y: 16rem; }
+.panel { --glow-x: 12rem; --glow-y: 8rem; }
+.ranked { isolation: isolate; }
+.hero-plate, .panel-plate { position: relative; flex: none; }
+.ranked :is(.hero-plate, .panel-plate)::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; width: calc(2 * var(--glow-x)); height: calc(2 * var(--glow-y)); transform: translate(-50%, -50%); background: radial-gradient(closest-side, color-mix(in srgb, var(--rank) 40%, transparent), transparent 72%); pointer-events: none; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 20px 24px 8px; }
 .panel-rank { margin: 0; font: 800 2rem/1 var(--condensed); text-transform: uppercase; }
 .panel-rank span, .card-rank span { color: var(--muted); font-weight: 600; font-size: 0.6em; letter-spacing: 0.04em; }
@@ -400,8 +404,8 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .score { margin: 0; }
   .segments { max-width: none; }
   .hero-side { flex-direction: row; flex-wrap: wrap; gap: 12px 24px; }
-  .hero { --glow: 16rem 11rem at 68px 76px; }
-  .panel { --glow: 14rem 9rem at 44px 50px; }
+  .hero { --glow-x: 16rem; --glow-y: 11rem; }
+  .panel { --glow-x: 14rem; --glow-y: 9rem; }
   .as-of { padding: 0 20px 16px; }
   .panel-head { padding: 16px 16px 4px; }
   .since { flex-basis: 100%; margin: 0; text-align: left; }
