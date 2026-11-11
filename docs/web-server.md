@@ -67,6 +67,14 @@ Events: `setup_code_invalid`, `setup_completed`, `login_throttled`, `login_faile
 
 `remote` is the address of the connection and `forwarded` is the `X-Forwarded-For` header, both logged as received. Behind a reverse proxy, `remote` is the proxy and `forwarded` can be forged by the client unless the proxy overwrites it. A Fail2Ban filter has to match the field that the proxy sets reliably. The forwarded value is JSON-quoted, so a forged header cannot add fields to the line.
 
+An instance open to the internet is expected to run Fail2Ban with the filter `deploy/fail2ban/filter.d/liftrank.conf`. The login throttle counts failures from everyone together, so on its own it lets one attacker keep the owner locked out, and Fail2Ban bans that attacker's address instead. The filter counts `login_failed`, `login_throttled`, `setup_code_invalid`, `reset_code_invalid` and `account_password_invalid`. Its `source` parameter picks the address to ban: `remote` (the default) when clients reach Liftrank directly, or `proxy` behind a reverse proxy, which reads the last entry of `forwarded`, the one the proxy wrote. `proxy` is safe only when the proxy appends the client address to `X-Forwarded-For` or replaces the header.
+
+```ini
+filter = liftrank[source=proxy]
+```
+
+The jail (log path, ban rules) is not in the repository yet.
+
 ## Reverse proxy and other clients
 
 - The session cookie gets the `Secure` flag when `X-Forwarded-Proto` says `https` (or, without that header, when the request itself uses HTTPS). The proxy has to send that header for HTTPS.
