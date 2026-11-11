@@ -932,7 +932,10 @@ export function createApp(deps: AppDeps): Hono {
   app.onError((error, c) => {
     // Errors raised on purpose, such as the 403 from the cross-site check.
     if (error instanceof HTTPException) return error.getResponse();
-    write(`${now().toISOString()} server_error ${error.message}`);
+    // JSON-quoted like `forwarded`, so a message cannot start a fake line for Fail2Ban.
+    write(
+      `${now().toISOString()} server_error ${JSON.stringify(error.message)}`,
+    );
     return page(
       c,
       <MessagePage

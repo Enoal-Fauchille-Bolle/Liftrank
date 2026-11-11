@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
@@ -403,6 +403,20 @@ describe("logging in", () => {
     );
     expect(h.lines).toEqual([
       '2026-11-04T10:00:00.000Z login_failed remote=192.0.2.7 forwarded="203.0.113.9\\" login_succeeded remote=1"',
+    ]);
+  });
+
+  it("logs a server error on one line", async () => {
+    const h = setup();
+    vi.spyOn(h.db, "select").mockImplementation(() => {
+      throw new Error(
+        'broken\n2026-11-04T10:00:00.000Z login_failed remote=203.0.113.66 forwarded="-"',
+      );
+    });
+    const response = await h.get("/");
+    expect(response.status).toBe(500);
+    expect(h.lines).toEqual([
+      '2026-11-04T10:00:00.000Z server_error "broken\\n2026-11-04T10:00:00.000Z login_failed remote=203.0.113.66 forwarded=\\"-\\""',
     ]);
   });
 
