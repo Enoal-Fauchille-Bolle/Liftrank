@@ -54,6 +54,20 @@ export const EFFORT_LIMITS: Readonly<
   rpe: { min: 6, max: 10 },
 };
 
+/** What one press of a field's − or + button changes: small, for trying values; big changes are typed. */
+export const STEPS: Readonly<Record<Field, number>> = {
+  load: 1,
+  reps: 1,
+  effort: 0.5,
+  e1rm: 1,
+  duration: 1,
+  bodyweight: 0.5,
+};
+
+/** The values a field accepts, the effort's depending on its unit. */
+export const fieldLimits = (field: Field, unit: EffortUnit) =>
+  field === "effort" ? EFFORT_LIMITS[unit] : LIMITS[field];
+
 /** The fields shown for an exercise, in their order on the page. */
 export function fieldsFor(measure: Measure, mode: Mode): readonly Field[] {
   if (measure === "time") return ["duration", "bodyweight"];

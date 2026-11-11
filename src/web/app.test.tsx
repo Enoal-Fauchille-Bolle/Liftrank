@@ -2076,6 +2076,31 @@ describe("the calculator page", () => {
     );
   });
 
+  it("puts − and + beside each field, with its step and limits", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (
+      await h.get("/calculator?exercise=Bench%20press", cookie)
+    ).text();
+    expect(page).toMatch(
+      /<div class="stepper" data-step="1" data-min="0" data-max="1000"><button type="button" class="step-down" id="calc-load-down" aria-label="Diminuer la charge" aria-controls="calc-load">−<\/button><input id="calc-load" name="load"[^>]*><button type="button" class="step-up" id="calc-load-up" aria-label="Augmenter la charge" aria-controls="calc-load">\+<\/button><\/div>/,
+    );
+    // An empty effort means to failure, so its buttons start from RIR 0.
+    expect(page).toContain(
+      '<div class="stepper" data-step="0.5" data-min="0" data-max="4" data-empty="0">',
+    );
+    const rpe = await (
+      await h.get(
+        "/calculator?exercise=Bench%20press&prev=Bench%20press%7Csets&prevUnit=rir&unit=rpe&load=60&reps=8&effort=&bodyweight=70",
+        cookie,
+      )
+    ).text();
+    expect(rpe).toContain(
+      '<div class="stepper" data-step="0.5" data-min="6" data-max="10" data-empty="10">',
+    );
+  });
+
   it("points to the fields out of range", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

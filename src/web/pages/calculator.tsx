@@ -1,7 +1,9 @@
 import type { RankEmblem } from "../../reference/types.ts";
 import {
   EFFORT_LIMITS,
+  fieldLimits,
   formKey,
+  STEPS,
   type CalculatorView,
   type EffortUnit,
   type Field,
@@ -129,6 +131,7 @@ function NumberField({ view, field }: { view: Ready; field: Field }) {
   const hint = hintOf(view, field);
   const hintId = hint === undefined ? undefined : `${id}-hint`;
   const effort = field === "effort" ? EFFORT_LIMITS[view.unit] : undefined;
+  const limits = fieldLimits(field, view.unit);
   return (
     <div class="calc-field">
       <label for={id}>
@@ -139,21 +142,53 @@ function NumberField({ view, field }: { view: Ready; field: Field }) {
           {hint}
         </p>
       )}
-      <input
-        id={id}
-        name={field}
-        value={view.values[field]}
-        inputmode={
-          field === "reps" || field === "duration" ? "numeric" : "decimal"
+      {/* The − and + buttons show only once the live script runs; it reads the step and limits here.
+          An empty effort means to failure, so the buttons start from RIR 0 or RPE 10. */}
+      <div
+        class="stepper"
+        data-step={String(STEPS[field])}
+        data-min={String(limits.min)}
+        data-max={String(limits.max)}
+        data-empty={
+          field === "effort"
+            ? String(view.unit === "rir" ? limits.min : limits.max)
+            : undefined
         }
-        autocomplete="off"
-        placeholder={
-          effort === undefined
-            ? undefined
-            : `${format(effort.min)} – ${format(effort.max)}`
-        }
-        {...fieldAria(view.errors.has(field), hintId)}
-      />
+      >
+        <button
+          type="button"
+          class="step-down"
+          id={`${id}-down`}
+          aria-label={s.stepDown[field]}
+          aria-controls={id}
+        >
+          −
+        </button>
+        <input
+          id={id}
+          name={field}
+          value={view.values[field]}
+          inputmode={
+            field === "reps" || field === "duration" ? "numeric" : "decimal"
+          }
+          autocomplete="off"
+          placeholder={
+            effort === undefined
+              ? undefined
+              : `${format(effort.min)} – ${format(effort.max)}`
+          }
+          {...fieldAria(view.errors.has(field), hintId)}
+        />
+        <button
+          type="button"
+          class="step-up"
+          id={`${id}-up`}
+          aria-label={s.stepUp[field]}
+          aria-controls={id}
+        >
+          +
+        </button>
+      </div>
     </div>
   );
 }

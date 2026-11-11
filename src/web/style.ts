@@ -273,6 +273,14 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .calc-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; color: var(--muted); }
 .calc-facts strong { color: var(--text); }
 .calc-result .as-of p { margin: 0; }
+/* − and + beside each calculator field, shown once the live script has run. A long press repeats,
+   so it must not select text or open the phone's menu. */
+.stepper { display: flex; gap: 6px; margin-bottom: 16px; }
+.stepper input { flex: 1; min-width: 0; margin-bottom: 0; }
+.stepper button { display: none; flex: none; width: 44px; padding: 0; font: 700 1.5rem/1 var(--condensed); color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); box-shadow: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.steppers .stepper button { display: block; }
+.stepper button:hover:not(:disabled) { border-color: var(--text); }
+.stepper button:disabled { color: var(--muted); opacity: 0.45; cursor: default; }
 .tiers .section-head { margin-top: 24px; }
 .tiers ol { display: grid; gap: 2px; margin: 10px 0 0; padding: 8px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .tiers li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 4px 10px; border-radius: 10px; }

@@ -282,6 +282,23 @@ export const strings = {
     },
     unit: "Unité de l'effort",
     units: { rir: "RIR", rpe: "RPE" },
+    /** Names of the − and + buttons beside each field, read by screen readers. */
+    stepDown: {
+      load: "Diminuer la charge",
+      reps: "Diminuer les répétitions",
+      effort: "Diminuer l'effort",
+      e1rm: "Diminuer l'e1RM",
+      duration: "Diminuer la durée",
+      bodyweight: "Diminuer le poids de corps",
+    },
+    stepUp: {
+      load: "Augmenter la charge",
+      reps: "Augmenter les répétitions",
+      effort: "Augmenter l'effort",
+      e1rm: "Augmenter l'e1RM",
+      duration: "Augmenter la durée",
+      bodyweight: "Augmenter le poids de corps",
+    },
     hints: {
       asEntered: "Comme saisie dans Hevy.",
       added: (kg: string, equipment: string) =>
