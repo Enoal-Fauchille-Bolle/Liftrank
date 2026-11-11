@@ -76,11 +76,11 @@ When several rows cover the same date for one exercise, the first one in the fil
 
 ### thresholds.csv
 
-| Column                 | Required | Allowed values                                                                                    | Example       |
-| ---------------------- | -------- | ------------------------------------------------------------------------------------------------- | ------------- |
-| `standard`             | Yes      | Any text, the key that `exercises.csv` refers to.                                                 | `bench-press` |
-| `bodyweight`           | Yes      | A number above 0, once per standard. Each standard needs at least two rows.                       | `80`          |
-| `level_1` to `level_n` | Yes      | A number, 0 or more, in the exercise's measure. At least two levels, numbered from 1 with no gap. | `40`          |
+| Column                 | Required | Allowed values                                                                                                                                  | Example       |
+| ---------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `standard`             | Yes      | Any text, the key that `exercises.csv` refers to.                                                                                               | `bench-press` |
+| `bodyweight`           | Yes      | A number above 0, once per standard. Each standard needs at least two rows.                                                                     | `80`          |
+| `level_1` to `level_n` | Yes      | A number, 0 or more, in the exercise's measure. At least two levels, numbered from 1 with no gap. Each level is greater than the one before it. | `40`          |
 
 ## Exercises
 

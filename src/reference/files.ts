@@ -196,6 +196,20 @@ function readStandards(source: ReferenceSource, problems: string[]) {
     const row = result.data as Record<string, string | number>;
     const key = String(row["standard"]);
     const bodyweight = Number(row["bodyweight"]);
+    const thresholds = levelColumns.map((_, i) =>
+      Number(row[`level_${String(i + 1)}`]),
+    );
+    const notRising = thresholds.flatMap((value, i) =>
+      i > 0 && value <= (thresholds[i - 1] ?? 0)
+        ? [
+            `${file} line ${String(line)}: level_${String(i + 1)} (${String(value)}) must be greater than level_${String(i)} (${String(thresholds[i - 1])})`,
+          ]
+        : [],
+    );
+    if (notRising.length > 0) {
+      problems.push(...notRising);
+      continue;
+    }
     const rows = standards.get(key) ?? [];
     if (rows.some((r) => r.bodyweight === bodyweight)) {
       problems.push(
@@ -203,12 +217,7 @@ function readStandards(source: ReferenceSource, problems: string[]) {
       );
       continue;
     }
-    rows.push({
-      bodyweight,
-      thresholds: levelColumns.map((_, i) =>
-        Number(row[`level_${String(i + 1)}`]),
-      ),
-    });
+    rows.push({ bodyweight, thresholds });
     standards.set(key, rows);
   }
   for (const [key, rows] of standards) {

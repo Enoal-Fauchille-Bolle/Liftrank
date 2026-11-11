@@ -329,6 +329,22 @@ describe("readReferenceFiles", () => {
     ]);
   });
 
+  it("rejects levels that do not rise", () => {
+    expect(
+      problemsOf(
+        variant({
+          "thresholds.csv":
+            "standard,bodyweight,level_1,level_2,level_3\nplank,60,20,40,60\nplank,80,30,30,20\n",
+          "percentile-anchors.json": "[0, 10, 50, 90]",
+        }),
+      ),
+    ).toEqual([
+      "thresholds.csv line 3: level_2 (30) must be greater than level_1 (30)",
+      "thresholds.csv line 3: level_3 (20) must be greater than level_2 (30)",
+      'thresholds.csv: standard "plank" needs at least two body weights',
+    ]);
+  });
+
   it("rejects standards with a level column missing from the sequence", () => {
     expect(
       problemsOf(
