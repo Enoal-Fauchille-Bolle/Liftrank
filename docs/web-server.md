@@ -53,7 +53,7 @@ A wrong current password shows the tries left. The 5th wrong one of a session, c
 
 A login lasts 7 days. After 5 failed logins in a row, the next attempts must wait 60 seconds, then 300, then 900 (the maximum). The counter is global, kept in memory, and reset by a successful login or a restart. Each attempt counts as a failure before its password is checked, so logins sent together get no more checks than logins sent one after another.
 
-Each password check uses about 128 MiB of memory (`scrypt`), so the server needs at least 256 MiB.
+Each password check uses about 128 MiB of memory (`scrypt`). Checks run one at a time, so they need about 128 MiB on top of the server's own use. Logins sent together wait in line, and the login throttle keeps that line to five checks at most.
 
 ## Logs and Fail2Ban
 
