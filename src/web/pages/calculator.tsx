@@ -254,7 +254,7 @@ function ResultCard({
       <div class="band" aria-hidden="true"></div>
       <div class="hero-body">
         <div class="hero-plate">
-          <Emblem rank={result.rank} emblem={emblem} size={120} big />
+          <Emblem rank={result.rank} emblem={emblem} size={140} big />
         </div>
         <div class="hero-text">
           <p class="eyebrow">{s.eyebrow}</p>

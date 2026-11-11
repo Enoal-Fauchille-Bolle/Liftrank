@@ -285,8 +285,8 @@ main.center .button { display: inline-block; width: auto; margin-top: 8px; }
 /* Ranks over time */
 .panel { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 /* A glow of the rank colour behind the emblem of a ranked card. Without color-mix() the card stays plain. */
-.hero { --glow: 26rem 16rem at 124px 150px; }
-.panel { --glow: 16rem 10rem at 52px 54px; }
+.hero { --glow: 16rem 16rem at 124px 150px; }
+.panel { --glow: 12rem 8rem at 52px 54px; }
 .ranked { background: var(--surface); background: radial-gradient(ellipse var(--glow), color-mix(in srgb, var(--rank) 40%, transparent), transparent 72%), var(--surface); }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 20px 24px 8px; }
 .panel-rank { margin: 0; font: 800 2rem/1 var(--condensed); text-transform: uppercase; }
