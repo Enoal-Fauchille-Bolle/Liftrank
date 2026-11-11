@@ -56,6 +56,15 @@ Then open http://127.0.0.1:3000. The terminal prints a setup code. Enter it on t
 
 Settings, logs, login protection and reverse proxy notes are in [docs/web-server.md](docs/web-server.md).
 
+### Docker
+
+```sh
+docker compose -f deploy/docker-compose.yml up -d
+docker compose -f deploy/docker-compose.yml logs liftrank   # shows the setup code
+```
+
+The port is reachable from the host only, for a reverse proxy on the same machine. In a `deploy/.env` file, `LIFTRANK_BIND=0.0.0.0` opens it to the network and `LIFTRANK_PUBLISHED_PORT` changes the host port (3000 by default). The database lives in the `liftrank-data` volume. The image is built from `deploy/Dockerfile` and runs as a non-root user.
+
 ## Documentation
 
 - [Ranking method](docs/methods.md)

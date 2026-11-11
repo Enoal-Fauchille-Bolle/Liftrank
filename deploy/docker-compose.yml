@@ -1,0 +1,15 @@
+# Start:            docker compose -f deploy/docker-compose.yml up -d
+# First setup code: docker compose -f deploy/docker-compose.yml logs liftrank
+services:
+  liftrank:
+    image: ghcr.io/enoal-fauchille-bolle/liftrank:latest
+    restart: unless-stopped
+    ports:
+      # Reachable from this machine only, for a reverse proxy on the same host.
+      # LIFTRANK_BIND=0.0.0.0 in a .env file next to this file opens it to the network.
+      - "${LIFTRANK_BIND:-127.0.0.1}:${LIFTRANK_PUBLISHED_PORT:-3000}:3000"
+    volumes:
+      - liftrank-data:/data
+
+volumes:
+  liftrank-data:
