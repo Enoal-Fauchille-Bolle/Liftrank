@@ -60,3 +60,37 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  release:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # The whole history, to find the previous final tag for the notes.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The notes always start at the previous final tag: `v0.2.0-rc.2` and
+      # `v0.2.0` both list everything since `v0.1.0`, never just since `rc.1`.
+      - id: range
+        run: |
+          previous=$(git tag --merged "$GITHUB_REF_NAME" --list 'v[0-9]*' --sort=-v:refname \
+            | grep -v -e '-' | grep -vx "$GITHUB_REF_NAME" | head -1 || true)
+          echo "range=${previous:+$previous..$GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      - uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: ${{ steps.range.outputs.range }} --tag ${{ github.ref_name }} --strip all
+        env:
+          OUTPUT: RELEASE_NOTES.md
+
+      # A tag with a hyphen gets no `latest` image, so it is a pre-release here too.
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Release ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body_path: RELEASE_NOTES.md
