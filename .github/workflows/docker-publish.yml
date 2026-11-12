@@ -80,10 +80,11 @@ jobs:
             | grep -v -e '-' | grep -vx "$GITHUB_REF_NAME" | head -1 || true)
           echo "range=${previous:+$previous..$GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
 
+      # `--offline` keeps the repository for the links only, with no GitHub API call.
       - uses: orhun/git-cliff-action@v4
         with:
           config: cliff.toml
-          args: ${{ steps.range.outputs.range }} --tag ${{ github.ref_name }} --strip all
+          args: ${{ steps.range.outputs.range }} --tag ${{ github.ref_name }} --github-repo ${{ github.repository }} --offline --strip all
         env:
           OUTPUT: RELEASE_NOTES.md
 

@@ -1,15 +1,20 @@
 # git-cliff builds the body of each GitHub Release from the Conventional
 # Commits enforced by commitlint. The notes live in the Release only: no
 # CHANGELOG.md is committed. The range (previous final tag to the released
-# tag) is given by .github/workflows/docker-publish.yml.
+# tag) is given by .github/workflows/docker-publish.yml. The workflow passes
+# the repository with `--github-repo`, so links follow the repository the notes
+# are built in.
 [changelog]
 body = """
 {% for group, commits in commits | group_by(attribute="group") %}
 ### {{ group | striptags | trim }}
 {% for commit in commits %}
-- {{ commit.message | split(pat="\n") | first | upper_first }}
+- {{ commit.message | split(pat="\n") | first | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/commit/{{ commit.id }}))
 {%- endfor %}
 {% endfor %}
+{% if previous.version %}
+**Full changelog**: [{{ previous.version }}...{{ version }}](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/compare/{{ previous.version }}...{{ version }})
+{% endif %}
 """
 trim = true
 
