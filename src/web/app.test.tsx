@@ -170,6 +170,36 @@ describe("before the account exists", () => {
   });
 });
 
+describe("health check", () => {
+  it("answers ok before the account exists, without a redirect", async () => {
+    const h = setup();
+    const response = await h.get("/healthz");
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("ok");
+    expect(h.lines).toEqual([]);
+  });
+
+  it("answers ok without a login once the account exists", async () => {
+    const h = setup();
+    await createAccount(h);
+    h.lines.length = 0;
+    const response = await h.get("/healthz");
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("ok");
+    expect(h.lines).toEqual([]);
+  });
+
+  it("answers 503 when the database cannot be read", async () => {
+    const h = setup();
+    // The harness's database is the last one opened.
+    open.at(-1)?.close();
+    const response = await h.get("/healthz");
+    expect(response.status).toBe(503);
+    expect(await response.text()).toBe("unavailable");
+    expect(h.lines).toEqual([]);
+  });
+});
+
 describe("entering the setup code", () => {
   it("opens the account form and carries the code in a hidden field", async () => {
     const h = setup();

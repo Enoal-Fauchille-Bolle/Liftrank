@@ -342,6 +342,17 @@ export function createApp(deps: AppDeps): Hono {
     });
   });
 
+  // For container probes: no login, no log line, and a read of the database
+  // file, so a lost or locked file answers 503.
+  app.get("/healthz", (c) => {
+    try {
+      db.select({ id: user.id }).from(user).get();
+    } catch {
+      return c.text("unavailable", 503);
+    }
+    return c.text("ok");
+  });
+
   app.get("/", (c) => {
     const current = account();
     if (current === undefined) return c.redirect("/setup");

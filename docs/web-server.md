@@ -77,6 +77,7 @@ The jail (log path, ban rules) is not in the repository yet.
 
 ## Reverse proxy and other clients
 
+- `/healthz` answers `200` with `ok`, without a login, when the database file can be read, and `503` otherwise. Container probes and health checks use it.
 - The session cookie gets the `Secure` flag when `X-Forwarded-Proto` says `https` (or, without that header, when the request itself uses HTTPS). The proxy has to send that header for HTTPS.
 - Form submissions are accepted only from the same site. A browser does this automatically; a client such as `curl` has to send an `Origin` header that matches the address:
 
