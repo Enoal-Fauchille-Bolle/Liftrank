@@ -39,6 +39,20 @@ export function rankLadder(scale: RankScale): string[] {
     : [...scale.levels.flatMap((l) => l.divisions), scale.top];
 }
 
+/**
+ * Points won or lost between two points of a curve, counted across ranks: each rank is
+ * worth 100 points, and the top rank counts with none. `chart.ts` repeats this formula.
+ */
+export function pointsChange(
+  ladder: readonly string[],
+  from: Pick<CurvePoint, "rank" | "points">,
+  to: Pick<CurvePoint, "rank" | "points">,
+): number {
+  const position = (p: Pick<CurvePoint, "rank" | "points">) =>
+    ladder.indexOf(p.rank) * 100 + p.points;
+  return position(to) - position(from);
+}
+
 export const dayOf = (date: IsoDate) =>
   Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 export const dateOf = (day: number): IsoDate =>

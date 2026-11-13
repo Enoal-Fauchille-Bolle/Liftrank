@@ -1362,6 +1362,10 @@ describe("the ranks over time page", () => {
     expect(page).toContain(
       '<p class="panel-rank">Gold 1 <span>55 / 100 Points</span></p>',
     );
+    // The change since the previous session, counted across ranks, in the gain colour.
+    expect(page).toContain(
+      '<p class="since">Depuis la séance du 02/03/2026 <strong class="up">+244 Points</strong></p>',
+    );
     // The end point is labelled with its rank and points, in its rank colour.
     expect(page).toContain(">Gold 1 · 55</text>");
     expect(page).toMatch(/class="end" [^>]*style="fill:#d4a017"/);

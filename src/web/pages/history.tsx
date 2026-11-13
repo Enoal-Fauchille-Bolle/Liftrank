@@ -4,6 +4,7 @@ import type { ChartData } from "../chart-data.ts";
 import {
   dateOf,
   frenchDate,
+  pointsChange,
   type Curve,
   type CurvePoint,
   type History,
@@ -302,6 +303,11 @@ function OverallPanel({
   const first = curve[0];
   const last = curve.at(-1);
   if (first === undefined || last === undefined) return null;
+  const previous = curve.at(-2);
+  const change =
+    previous === undefined
+      ? undefined
+      : pointsChange(history.ladder, previous, last);
   const range = rangeOf([curve], history.ladder.length);
   return (
     <section class="panel ranked" style={rankStyle(emblems.get(last.rank))}>
@@ -320,6 +326,14 @@ function OverallPanel({
           <p class="since">
             {strings.history.since(frenchDate(first.date))}{" "}
             <strong>{`${first.rank} → ${last.rank}`}</strong>
+          </p>
+        )}
+        {previous !== undefined && change !== undefined && (
+          <p class="since">
+            {strings.history.sinceSession(frenchDate(previous.date))}{" "}
+            <strong class={change > 0 ? "up" : change < 0 ? "down" : undefined}>
+              {strings.history.change(change)}
+            </strong>
           </p>
         )}
       </div>

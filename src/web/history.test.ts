@@ -12,6 +12,7 @@ import {
   dayOf,
   exerciseCurve,
   exerciseSessions,
+  pointsChange,
   rankLadder,
 } from "./history.ts";
 
@@ -258,5 +259,49 @@ describe("exerciseSessions", () => {
       ["2026-03-09", [70]],
       ["2026-03-02", [60, 65]],
     ]);
+  });
+});
+
+describe("pointsChange", () => {
+  const ladder = ["Silver 3", "Gold 1", "Gold 2", "Titan"];
+
+  it("counts the points within one rank", () => {
+    expect(
+      pointsChange(
+        ladder,
+        { rank: "Gold 1", points: 10 },
+        { rank: "Gold 1", points: 35 },
+      ),
+    ).toBe(25);
+  });
+
+  it("counts 100 points per rank across ranks", () => {
+    expect(
+      pointsChange(
+        ladder,
+        { rank: "Silver 3", points: 90 },
+        { rank: "Gold 1", points: 10 },
+      ),
+    ).toBe(20);
+  });
+
+  it("counts the top rank with no points", () => {
+    expect(
+      pointsChange(
+        ladder,
+        { rank: "Gold 2", points: 95 },
+        { rank: "Titan", points: 0 },
+      ),
+    ).toBe(5);
+  });
+
+  it("gives a loss as a negative number", () => {
+    expect(
+      pointsChange(
+        ladder,
+        { rank: "Gold 1", points: 10 },
+        { rank: "Silver 3", points: 85 },
+      ),
+    ).toBe(-25);
   });
 });

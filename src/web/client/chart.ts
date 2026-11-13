@@ -36,16 +36,23 @@ function linePoints(svg: SVGSVGElement): { x: number; y: number }[] {
   return points;
 }
 
-/** Change since the previous session: a rank won or lost, else the points. */
+/**
+ * Change since the previous session: a rank won or lost, and the points counted across
+ * ranks (100 per rank), as `pointsChange` in `history.ts`, which a browser script cannot import.
+ */
 function delta(
   labels: TipLabels,
   point: readonly [number, number, number],
   previous: readonly [number, number, number] | undefined,
 ): { text: string; trend: string } {
   if (previous === undefined) return { text: labels.first, trend: "same" };
-  if (point[1] > previous[1]) return { text: labels.rankUp, trend: "up" };
-  if (point[1] < previous[1]) return { text: labels.rankDown, trend: "down" };
-  const diff = point[2] - previous[2];
+  const diff = point[1] * 100 + point[2] - (previous[1] * 100 + previous[2]);
+  if (point[1] > previous[1]) {
+    return { text: fill(labels.rankUp, { n: diff }), trend: "up" };
+  }
+  if (point[1] < previous[1]) {
+    return { text: fill(labels.rankDown, { n: -diff }), trend: "down" };
+  }
   if (diff > 0) return { text: fill(labels.gain, { n: diff }), trend: "up" };
   if (diff < 0) return { text: fill(labels.loss, { n: -diff }), trend: "down" };
   return { text: labels.same, trend: "same" };

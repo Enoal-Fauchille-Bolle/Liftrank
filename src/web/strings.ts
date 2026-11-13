@@ -218,6 +218,10 @@ export const strings = {
     singleLabel: (name: string, rank: string) =>
       `${name} : ${rank}, une seule séance.`,
     since: (date: string) => `Depuis le ${date}`,
+    sinceSession: (date: string) => `Depuis la séance du ${date}`,
+    /** "+20 Points", "−5 Points" or "Stable". */
+    change: (n: number) =>
+      n === 0 ? "Stable" : `${n > 0 ? "+" : "−"}${points(Math.abs(n))}`,
     single: (date: string) =>
       `Une seule séance pour l'instant, au ${date}. La courbe apparaîtra après la prochaine.`,
     /** Text of the session box, filled in the browser: `{n}`, `{rank}`… are holes. */
@@ -229,8 +233,8 @@ export const strings = {
       gain: "+{n} pts",
       loss: "−{n} pts",
       same: "Stable",
-      rankUp: "Rang supérieur",
-      rankDown: "Rang inférieur",
+      rankUp: "Rang supérieur · +{n} pts",
+      rankDown: "Rang inférieur · −{n} pts",
       first: "Première séance",
       none: "Aucun exercice de ce muscle",
       more: "+ {n} autres",

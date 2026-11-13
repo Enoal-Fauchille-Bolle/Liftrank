@@ -310,6 +310,8 @@ main.center .button { display: inline-block; width: auto; margin-top: 8px; }
 .panel-rank span, .card-rank span { color: var(--muted); font-weight: 600; font-size: 0.6em; letter-spacing: 0.04em; }
 .since { margin: 0 0 0 auto; color: var(--muted); font-size: 0.9375rem; text-align: right; }
 .since strong { display: block; color: var(--text); font: 700 1.25rem var(--condensed); text-transform: uppercase; }
+.since strong.up { color: var(--accent); }
+.since strong.down { color: var(--error); }
 .panel .chart { padding: 0 12px 12px; }
 /* One column up to 799 px, two up to 1099 px, then as many 360 px columns as fit. */
 .chart-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
