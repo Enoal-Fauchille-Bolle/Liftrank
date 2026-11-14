@@ -106,9 +106,27 @@ export interface MuscleGroup {
   readonly exercises: readonly Exercise[];
 }
 
+/** The calculator opened on one exercise. */
+export const calculatorPath = (name: string) =>
+  `/calculator?exercise=${encodeURIComponent(name)}`;
+
 /**
- * Exercises the site can rank on `today`: a measure, a standard with thresholds, and
- * a load rule that counts the load. Grouped by muscle, in the order of the ranking.
+ * Whether the site can rank the exercise on `today`: a measure, a standard with
+ * thresholds, and a load rule that counts the load.
+ */
+export function isCalculable(
+  exercise: Exercise,
+  data: RankingData,
+  today: IsoDate,
+): boolean {
+  if (exercise.measure == null) return false;
+  if ((data.standards.get(exercise.standard)?.length ?? 0) < 2) return false;
+  return !("reason" in performance(probe(exercise, today), exercise, data));
+}
+
+/**
+ * Exercises the site can rank on `today` (see `isCalculable`), grouped by muscle, in
+ * the order of the ranking.
  */
 export function calculableExercises(
   data: RankingData,
@@ -118,9 +136,7 @@ export function calculableExercises(
   const names = [...data.exercises.keys()].sort(compareCodePoints);
   for (const name of names) {
     const exercise = data.exercises.get(name);
-    if (exercise?.measure == null) continue;
-    if ((data.standards.get(exercise.standard)?.length ?? 0) < 2) continue;
-    if ("reason" in performance(probe(exercise, today), exercise, data)) {
+    if (exercise === undefined || !isCalculable(exercise, data, today)) {
       continue;
     }
     const group = groups.get(exercise.muscle) ?? [];

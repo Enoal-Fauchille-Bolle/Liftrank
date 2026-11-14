@@ -16,6 +16,7 @@ import {
   type LoggedSet,
   type PerformancePoint,
 } from "../history.ts";
+import { calculatorPath } from "../calculator.ts";
 import { strings } from "../strings.ts";
 import { Emblem, LockedPlate, rankStyle } from "./emblem.tsx";
 import type { ChartChange, ChartData } from "../chart-data.ts";
@@ -43,6 +44,8 @@ export type ExerciseView =
       readonly curve: Curve;
       /** Best set of each session, for the chart of an exercise without a rank curve. */
       readonly performance: readonly PerformancePoint[];
+      /** Whether the calculator offers this exercise, which shows a link to it. */
+      readonly calculable: boolean;
       readonly ladder: readonly string[];
       readonly sessions: readonly ExerciseSession[];
       readonly emblems: ReadonlyMap<string, RankEmblem>;
@@ -412,6 +415,11 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
     <Layout title={`${exercise.name} · ${strings.appName}`} nav="ranking">
       <p class="eyebrow">{exercise.muscle}</p>
       <h1>{exercise.name}</h1>
+      {view.calculable && (
+        <p class="calc-link">
+          <a href={calculatorPath(exercise.name)}>{s.calculate}</a>
+        </p>
+      )}
       {/* Band and glow only when the exercise has a rank to colour them. */}
       <section
         class={row?.kind === "exercise" ? "panel ranked" : "panel"}

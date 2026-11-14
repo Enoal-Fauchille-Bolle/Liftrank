@@ -60,7 +60,7 @@ import {
   performanceCurve,
   rankLadder,
 } from "./history.ts";
-import { buildCalculator, localIsoDate } from "./calculator.ts";
+import { buildCalculator, isCalculable, localIsoDate } from "./calculator.ts";
 import {
   SettingsPage,
   type SettingsError,
@@ -298,6 +298,7 @@ export function createApp(deps: AppDeps): Hono {
           : undefined,
       curve: exerciseCurve(snapshots, ladder, name),
       performance: performanceCurve(data, name),
+      calculable: isCalculable(exercise, data, localIsoDate(now())),
       ladder,
       sessions,
       emblems: loadRankEmblems(db),

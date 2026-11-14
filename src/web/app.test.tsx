@@ -1683,6 +1683,19 @@ describe("the exercise page", () => {
     expect(push).not.toContain('<svg class="chart');
   });
 
+  it("links to the calculator only for an exercise it offers", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, { uncertain: true });
+    const bench = await (await h.get("/exercise/Bench%20press", cookie)).text();
+    expect(bench).toContain(
+      '<p class="calc-link"><a href="/calculator?exercise=Bench%20press">Calculer pour cet exercice</a></p>',
+    );
+    // The calculator leaves Running out, so a link would open another exercise.
+    const running = await (await h.get("/exercise/Running", cookie)).text();
+    expect(running).not.toContain('class="calc-link"');
+  });
+
   it("is linked from the home page, names with accents and slashes included", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

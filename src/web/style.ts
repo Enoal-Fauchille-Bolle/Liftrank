@@ -83,6 +83,9 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .section-head { display: flex; align-items: baseline; gap: 12px; margin: 40px 0 14px; }
 .count { color: var(--muted); font-weight: 600; font-size: 1.125rem; letter-spacing: 0.06em; }
 .eyebrow { margin: 0; color: var(--muted); font-weight: 700; font-size: 1rem; letter-spacing: 0.14em; }
+/* Under the title of an exercise page: padded to a 44 px tap target, pulled up to keep the title gap. */
+.calc-link { margin: -18px 0 8px; font-weight: 700; }
+.calc-link a { display: inline-block; padding: 10px 0; }
 
 /* Top bar */
 .bar { background: var(--surface); border-bottom: 1px solid var(--line); }

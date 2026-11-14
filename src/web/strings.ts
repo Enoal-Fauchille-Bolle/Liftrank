@@ -275,6 +275,7 @@ export const strings = {
     sessions: "Séances",
     latest: (shown: number) => `Les ${String(shown)} plus récentes.`,
     noSessions: "Aucune série enregistrée pour cet exercice.",
+    calculate: "Calculer pour cet exercice",
     reps: (n: number) => `${String(n)} rép.`,
     rir: (n: string) => `RIR ${n}`,
     emptySet: "Série sans valeur",
