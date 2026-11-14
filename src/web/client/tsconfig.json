@@ -8,6 +8,6 @@
     "moduleDetection": "force",
     "jsx": "preserve"
   },
-  "include": ["chart.ts", "calculator.ts"],
+  "include": ["chart.ts", "calculator.ts", "swap.ts"],
   "exclude": []
 }

@@ -1749,7 +1749,11 @@ describe("the records page", () => {
     expect(page).toContain("<title>Records · Liftrank</title>");
     expect(page).toContain('aria-current="page"');
     expect(page).toContain(
-      '<a href="/records" aria-current="true"><span>Séance</span></a><a href="/records?par=muscle"><span>Muscle</span></a>',
+      '<a href="/records" aria-current="true" data-swap=""><span>Séance</span></a><a href="/records?par=muscle" data-swap=""><span>Muscle</span></a>',
+    );
+    // The switch loads the other grouping in place.
+    expect(page).toContain(
+      '<script type="module" src="/static/swap.js"></script></main>',
     );
     expect(page).toContain(
       '<h2>06/03/2026</h2><p class="latest-sum">1 record · <span class="delta">+332 pts</span></p>',
@@ -1768,7 +1772,7 @@ describe("the records page", () => {
     seed(h, true);
     const page = await (await h.get("/records?par=muscle", cookie)).text();
     expect(page).toContain(
-      '<a href="/records?par=muscle" aria-current="true"><span>Muscle</span></a>',
+      '<a href="/records?par=muscle" aria-current="true" data-swap=""><span>Muscle</span></a>',
     );
     expect(page).not.toContain('class="latest');
     expect(page).toMatch(
@@ -1782,7 +1786,7 @@ describe("the records page", () => {
     seed(h, true);
     const page = await (await h.get("/records?par=exercise", cookie)).text();
     expect(page).toContain(
-      '<a href="/records" aria-current="true"><span>Séance</span></a>',
+      '<a href="/records" aria-current="true" data-swap=""><span>Séance</span></a>',
     );
     expect(page).toContain('<section class="latest ranked"');
   });
@@ -2152,6 +2156,17 @@ describe("protection and errors", () => {
     const script = await response.text();
     expect(script).toContain("class LiveCalculator");
     expect(script).not.toContain("type Trigger");
+  });
+
+  it("serves the swap script as plain JavaScript", async () => {
+    const h = setup();
+    const response = await h.get("/static/swap.js");
+    expect(response.headers.get("content-type")).toBe(
+      "text/javascript; charset=UTF-8",
+    );
+    const script = await response.text();
+    expect(script).toContain("class PageSwap");
+    expect(script).not.toContain("interface SwapState");
   });
 
   it("serves the fonts from the instance, and only the listed files", async () => {

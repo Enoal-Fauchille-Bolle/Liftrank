@@ -362,7 +362,10 @@ function ByMuscle({
   );
 }
 
-/** The two groupings as links, so each has its own address. */
+/**
+ * The two groupings as links, so each has its own address. The swap script loads them
+ * in place, without a reload.
+ */
 function GroupSwitch({ by }: { by: RecordGrouping }) {
   const s = strings.records;
   const options = [
@@ -376,7 +379,11 @@ function GroupSwitch({ by }: { by: RecordGrouping }) {
       </p>
       <div>
         {options.map((o) => (
-          <a href={o.href} aria-current={o.value === by ? "true" : undefined}>
+          <a
+            href={o.href}
+            aria-current={o.value === by ? "true" : undefined}
+            data-swap=""
+          >
             <span>{o.label}</span>
           </a>
         ))}
@@ -422,6 +429,8 @@ export function RecordsPage({ view }: { view: RecordsView }) {
               ladder={ladder}
             />
           )}
+          {/* Switches the grouping in place instead of reloading the page. */}
+          <script type="module" src="/static/swap.js"></script>
         </>
       )}
     </Layout>

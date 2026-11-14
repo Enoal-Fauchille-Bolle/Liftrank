@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 /** The browser scripts, each served at /static/<name>.js. */
-export const CLIENT_SCRIPTS = ["chart", "calculator"] as const;
+export const CLIENT_SCRIPTS = ["chart", "calculator", "swap"] as const;
 export type ClientScript = (typeof CLIENT_SCRIPTS)[number];
 
 /**
