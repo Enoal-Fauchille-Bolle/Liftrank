@@ -7,15 +7,18 @@ import {
 } from "../../ranking/index.ts";
 import type { RankEmblem } from "../../reference/types.ts";
 import {
+  dateOf,
   frenchDate,
+  valueAxis,
   type Curve,
   type ExerciseSession,
   type History,
   type LoggedSet,
+  type PerformancePoint,
 } from "../history.ts";
 import { strings } from "../strings.ts";
 import { Emblem, LockedPlate, rankStyle } from "./emblem.tsx";
-import type { ChartData } from "../chart-data.ts";
+import type { ChartChange, ChartData } from "../chart-data.ts";
 import {
   Chart,
   ChartScript,
@@ -38,6 +41,8 @@ export type ExerciseView =
       /** Its row in the current ranking, absent without a set in the window. */
       readonly row: RankedExercise | UnrankedExercise | undefined;
       readonly curve: Curve;
+      /** Best set of each session, for the chart of an exercise without a rank curve. */
+      readonly performance: readonly PerformancePoint[];
       readonly ladder: readonly string[];
       readonly sessions: readonly ExerciseSession[];
       readonly emblems: ReadonlyMap<string, RankEmblem>;
@@ -86,6 +91,12 @@ function SetChip({ set }: { set: LoggedSet }) {
   );
 }
 
+/** A set as one line of the session box, with the load entered when it differs. */
+function setLine(set: LoggedSet): string {
+  const entered = enteredText(set);
+  return entered === undefined ? setText(set) : `${setText(set)} ${entered}`;
+}
+
 /** The curve and the sets of each of its days, for the session box drawn by the script. */
 export function exerciseChartData(
   curve: Curve,
@@ -103,14 +114,7 @@ export function exerciseChartData(
     muscles: [],
     exercises: [],
     sessions: [],
-    sets: curve.map((p) =>
-      (byDate.get(p.date) ?? []).map((set) => {
-        const entered = enteredText(set);
-        return entered === undefined
-          ? setText(set)
-          : `${setText(set)} ${entered}`;
-      }),
-    ),
+    sets: curve.map((p) => (byDate.get(p.date) ?? []).map(setLine)),
     curves: [
       {
         muscle: -1,
@@ -133,6 +137,184 @@ export function measureText(measure: Measure, value: number) {
     case "time":
       return home.duration(value);
   }
+}
+
+/** A performance short enough for a chart, without "(1RM estimé)": "70 kg". */
+export function shortMeasureText(measure: Measure, value: number) {
+  return measure === "time"
+    ? strings.home.duration(value)
+    : `${format(value)} ${strings.home.units[measure]}`;
+}
+
+// Same frame as the rank charts of history.tsx, so both line up on the page.
+const LEFT = 78;
+const RIGHT = 14;
+const TOP = 10;
+const BOTTOM = 24;
+/** Room the end label needs on the left of its point, else it goes on the right. */
+const END_LABEL_SPACE = 110;
+const round = (n: number) => Math.round(n * 10) / 10;
+
+/** The best set of each session on a value axis fitted to them, for an exercise without a rank. */
+function PerformanceChart({
+  name,
+  measure,
+  points,
+  copy,
+}: {
+  name: string;
+  measure: Measure;
+  points: readonly PerformancePoint[];
+  copy: (typeof OVERALL_COPIES)[number];
+}) {
+  const first = points[0];
+  const last = points.at(-1);
+  if (first === undefined || last === undefined) return null;
+  const { width, height } = copy;
+  const { low, high, step } = valueAxis(
+    points.map((p) => p.value),
+    measure,
+  );
+  const plotWidth = width - LEFT - RIGHT;
+  const plotHeight = height - TOP - BOTTOM;
+  const span = Math.max(1, last.day - first.day);
+  const x = (day: number) =>
+    round(LEFT + ((day - first.day) / span) * plotWidth);
+  const y = (value: number) =>
+    round(TOP + ((high - value) / (high - low)) * plotHeight);
+
+  const grid = Array.from(
+    { length: Math.round((high - low) / step) + 1 },
+    (_, i) => low + i * step,
+  );
+  const ticks = [
+    { day: first.day, anchor: "start" },
+    { day: Math.round((first.day + last.day) / 2), anchor: "middle" },
+    { day: last.day, anchor: "end" },
+  ];
+  const path = points
+    .map(
+      (p, i) =>
+        `${i === 0 ? "M" : "L"}${String(x(p.day))} ${String(y(p.value))}`,
+    )
+    .join(" ");
+  const text = (p: PerformancePoint) => shortMeasureText(measure, p.value);
+  const endX = x(last.day);
+  const endY = y(last.value);
+  const left = endX - LEFT >= END_LABEL_SPACE;
+
+  return (
+    <svg
+      class={`chart ${copy.className}`}
+      viewBox={`0 0 ${String(width)} ${String(height)}`}
+      data-curve={0}
+      role="img"
+      aria-label={strings.exercise.performanceLabel(
+        name,
+        points.length,
+        text(first),
+        text(last),
+      )}
+    >
+      {grid.map((value) => (
+        <>
+          <line
+            class="rung"
+            x1={LEFT}
+            x2={width - RIGHT}
+            y1={y(value)}
+            y2={y(value)}
+          />
+          <text
+            class="value-label"
+            x={LEFT - 8}
+            y={y(value)}
+            text-anchor="end"
+            dominant-baseline="middle"
+          >
+            {shortMeasureText(measure, value)}
+          </text>
+        </>
+      ))}
+      {ticks.map((tick) => (
+        <text
+          class="date"
+          x={x(tick.day)}
+          y={height - 6}
+          text-anchor={tick.anchor}
+        >
+          {frenchDate(dateOf(tick.day))}
+        </text>
+      ))}
+      <path
+        class="area"
+        d={`${path} L${String(endX)} ${String(y(low))} L${String(x(first.day))} ${String(y(low))} Z`}
+      />
+      <path class="line" d={path} />
+      {/* One dot per session: a zero-length stroke with round caps. */}
+      <path
+        class="dots"
+        d={points
+          .map((p) => `M${String(x(p.day))} ${String(y(p.value))}h0.01`)
+          .join("")}
+      />
+      <circle
+        class="end"
+        cx={endX}
+        cy={endY}
+        r="5.5"
+        style="fill:var(--surface)"
+      />
+      <text
+        class="end-label"
+        x={left ? endX - 10 : endX + 10}
+        y={endY - 10 < TOP + 10 ? endY + 20 : endY - 10}
+        text-anchor={left ? "end" : "start"}
+      >
+        {text(last)}
+      </text>
+    </svg>
+  );
+}
+
+/** Change since the previous session, compared to one decimal as the records page does. */
+function performanceChange(
+  measure: Measure,
+  value: number,
+  previous: number | undefined,
+): ChartChange {
+  const tip = strings.history.tip;
+  if (previous === undefined) return { text: tip.first, trend: "same" };
+  const tenths = Math.round(value * 10) - Math.round(previous * 10);
+  if (tenths === 0) return { text: tip.same, trend: "same" };
+  const amount = shortMeasureText(measure, Math.abs(tenths) / 10);
+  return tenths > 0
+    ? { text: strings.exercise.gain(amount), trend: "up" }
+    : { text: strings.exercise.loss(amount), trend: "down" };
+}
+
+/** The performance curve, its texts and the sets of each day, for the session box. */
+export function performanceChartData(
+  points: readonly PerformancePoint[],
+  measure: Measure,
+  sessions: readonly ExerciseSession[],
+): ChartData {
+  const byDate = new Map(sessions.map((s) => [s.date, s.sets]));
+  return {
+    labels: strings.history.tip,
+    ladder: [],
+    colors: ["var(--text)"],
+    dates: points.map((p) => frenchDate(p.date)),
+    muscles: [],
+    exercises: [],
+    sessions: [],
+    sets: points.map((p) => (byDate.get(p.date) ?? []).map(setLine)),
+    scores: points.map((p) => shortMeasureText(measure, p.value)),
+    changes: points.map((p, i) =>
+      performanceChange(measure, p.value, points[i - 1]?.value),
+    ),
+    curves: [{ muscle: -1, points: points.map((_, i) => [i, 0, 0] as const) }],
+  };
 }
 
 function Summary({
@@ -196,7 +378,13 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
     );
   }
   const s = strings.exercise;
-  const { exercise, row, curve, ladder, sessions, emblems } = view;
+  const { exercise, row, curve, performance, ladder, sessions, emblems } = view;
+  const firstPerformance = performance[0];
+  // Without a rank curve, the performance itself is drawn: kg, repetitions or seconds.
+  const measure =
+    curve.length === 0 && firstPerformance !== undefined
+      ? exercise.measure
+      : null;
   const first = curve[0];
   const last = curve.at(-1);
   // The chart spans this exercise's own sessions, on the rungs it reached.
@@ -254,6 +442,27 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
               ))}
               <ChartScript
                 data={exerciseChartData(curve, ladder, sessions, emblems)}
+              />
+            </>
+          ))}
+        {measure !== null &&
+          firstPerformance !== undefined &&
+          (performance.length === 1 ? (
+            <p class="single">
+              {strings.history.single(frenchDate(firstPerformance.date))}
+            </p>
+          ) : (
+            <>
+              {OVERALL_COPIES.map((copy) => (
+                <PerformanceChart
+                  name={exercise.name}
+                  measure={measure}
+                  points={performance}
+                  copy={copy}
+                />
+              ))}
+              <ChartScript
+                data={performanceChartData(performance, measure, sessions)}
               />
             </>
           ))}

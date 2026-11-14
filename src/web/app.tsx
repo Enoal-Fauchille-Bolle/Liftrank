@@ -57,6 +57,7 @@ import {
   buildSessions,
   exerciseCurve,
   exerciseSessions,
+  performanceCurve,
   rankLadder,
 } from "./history.ts";
 import { buildCalculator, localIsoDate } from "./calculator.ts";
@@ -281,6 +282,7 @@ export function createApp(deps: AppDeps): Hono {
           ? row
           : undefined,
       curve: exerciseCurve(snapshots, ladder, name),
+      performance: performanceCurve(data, name),
       ladder,
       sessions,
       emblems: loadRankEmblems(db),

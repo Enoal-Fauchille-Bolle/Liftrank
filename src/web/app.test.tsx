@@ -1605,6 +1605,63 @@ describe("the exercise page", () => {
     expect(running).not.toContain('<svg class="chart');
   });
 
+  it("charts the performance of an exercise that never had a rank", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, { uncertain: true });
+    const header = readFileSync(
+      `${EXAMPLES_DIR}/hevy-workouts.csv`,
+      "utf8",
+    ).split("\n")[0];
+    importSets(
+      h.db,
+      parseHevyExport(
+        "later.csv",
+        [
+          header ?? "",
+          `"Push day","6 mars 2026, 18:00","6 mars 2026, 19:00","","Push Up","","",0,"normal","",20,"","",7`,
+          `"Push day","6 mars 2026, 18:00","6 mars 2026, 19:00","","Bench Press (Barbell)","","",0,"normal",70,8,"","",8`,
+        ].join("\n") + "\n",
+      ),
+    );
+    const push = await (await h.get("/exercise/Push-up", cookie)).text();
+    // RIR 3 makes 15 repetitions count as 18, then 20 at RIR 3 as 23.
+    expect(push.match(/<svg class="chart [^>]*data-curve="0"/g)).toHaveLength(
+      4,
+    );
+    expect(push).toContain(
+      'aria-label="Push-up : 2 séances, de 18 rép. à 23 rép."',
+    );
+    expect(push).toContain('<text class="value-label"');
+    const json =
+      /<script type="application\/json" id="chart-data">(.*?)<\/script>/s.exec(
+        push,
+      )?.[1];
+    const data = JSON.parse(json ?? "null") as ChartData;
+    expect(data.dates).toEqual(["02/03/2026", "06/03/2026"]);
+    expect(data.scores).toEqual(["18 rép.", "23 rép."]);
+    expect(data.changes).toEqual([
+      { text: "Première séance", trend: "same" },
+      { text: "+5 rép.", trend: "up" },
+    ]);
+    expect(data.sets).toEqual([["15 rép. · RIR 3"], ["20 rép. · RIR 3"]]);
+    // A ranked exercise keeps its rank chart only.
+    const bench = await (await h.get("/exercise/Bench%20press", cookie)).text();
+    expect(bench).toContain("après 2 séances.");
+    expect(bench).not.toContain('class="value-label"');
+  });
+
+  it("writes one sentence for an exercise without a rank done once", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, { uncertain: true });
+    const push = await (await h.get("/exercise/Push-up", cookie)).text();
+    expect(push).toContain(
+      "Une seule séance pour l&#39;instant, au 02/03/2026.",
+    );
+    expect(push).not.toContain('<svg class="chart');
+  });
+
   it("is linked from the home page, names with accents and slashes included", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

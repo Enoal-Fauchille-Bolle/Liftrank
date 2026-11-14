@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Exercise, RankingData, WorkoutSet } from "../ranking/index.ts";
-import { findRecords } from "./records.ts";
+import { bestsByDate, findRecords } from "./records.ts";
 
 const exercise = (
   name: string,
@@ -41,6 +41,34 @@ const data = (sets: readonly WorkoutSet[]): RankingData => ({
   scale: { basis: "percentile", ceiling: null, ranks: [] },
   bodyweight: 70,
   sets,
+});
+
+describe("bestsByDate", () => {
+  it("keeps the best measured set of each exercise on each date", () => {
+    const bests = bestsByDate(
+      data([
+        set("2026-01-01", "Curl", { load: 20, reps: 10, warmup: true }),
+        set("2026-01-01", "Curl", { load: 30, reps: 10 }),
+        set("2026-01-01", "Curl", { load: 30, reps: 12 }),
+        set("2026-01-01", "Plank", { duration: 60 }),
+        // No duration: the ranking cannot measure it.
+        set("2026-01-02", "Plank"),
+        set("2026-01-02", "Run", { duration: 600 }),
+      ]),
+    );
+    // Epley: 30 kg × 12 is 42 kg; the warm-up and the 40 kg set lose.
+    expect(bests).toEqual(
+      new Map([
+        [
+          "2026-01-01",
+          new Map([
+            ["Curl", 42],
+            ["Plank", 60],
+          ]),
+        ],
+      ]),
+    );
+  });
 });
 
 describe("findRecords", () => {

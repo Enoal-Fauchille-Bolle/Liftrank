@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import type {
   LevelScale,
   PercentileScale,
+  RankingData,
   RankingRow,
   RankingSnapshot,
+  WorkoutSet,
 } from "../ranking/index.ts";
 import {
   buildHistory,
@@ -12,8 +14,10 @@ import {
   dayOf,
   exerciseCurve,
   exerciseSessions,
+  performanceCurve,
   pointsChange,
   rankLadder,
+  valueAxis,
 } from "./history.ts";
 
 const percentile: PercentileScale = {
@@ -303,5 +307,92 @@ describe("pointsChange", () => {
         { rank: "Silver 3", points: 85 },
       ),
     ).toBe(-25);
+  });
+});
+
+describe("performanceCurve", () => {
+  const set = (
+    date: string,
+    exercise: string,
+    load: number | null,
+    reps: number,
+  ): WorkoutSet => ({
+    date,
+    exercise,
+    load,
+    reps,
+    rir: null,
+    duration: null,
+    warmup: false,
+  });
+  // Invented values: the curve needs no standard, scale or anchors.
+  const data = (sets: readonly WorkoutSet[]): RankingData => ({
+    exercises: new Map(
+      ["Curl", "Row"].map((name) => [
+        name,
+        {
+          name,
+          muscle: "Arms",
+          standard: "",
+          measure: "1rm",
+          mapping: "exact",
+        },
+      ]),
+    ),
+    loadRules: [],
+    emptyWeights: new Map(),
+    standards: new Map(),
+    percentileAnchors: [],
+    scale: { basis: "percentile", ceiling: null, ranks: [] },
+    bodyweight: 70,
+    sets,
+  });
+
+  it("keeps the best set of each session of one exercise, oldest first", () => {
+    const curve = performanceCurve(
+      data([
+        set("2026-03-09", "Curl", 30, 12),
+        set("2026-03-02", "Curl", 30, 10),
+        set("2026-03-02", "Curl", 20, 10),
+        set("2026-03-02", "Row", 50, 10),
+        // No load: the ranking cannot measure it, so the day has no point.
+        set("2026-03-16", "Curl", null, 10),
+      ]),
+      "Curl",
+    );
+    // Epley: 30 kg × 10 is 40 kg, 30 kg × 12 is 42 kg.
+    expect(curve).toEqual([
+      { date: "2026-03-02", day: dayOf("2026-03-02"), value: 40 },
+      { date: "2026-03-09", day: dayOf("2026-03-09"), value: 42 },
+    ]);
+  });
+});
+
+describe("valueAxis", () => {
+  it("fits the values with a margin, in round steps", () => {
+    expect(valueAxis([60, 62.5, 70], "1rm")).toEqual({
+      low: 55,
+      high: 75,
+      step: 5,
+    });
+  });
+
+  it("never goes below zero", () => {
+    expect(valueAxis([1, 10], "reps").low).toBe(0);
+  });
+
+  it("gives equal values some height", () => {
+    const axis = valueAxis([40, 40], "1rm");
+    expect(axis.low).toBeLessThan(40);
+    expect(axis.high).toBeGreaterThan(40);
+  });
+
+  it("steps repetitions and seconds by whole numbers, never 2.5", () => {
+    // A rough step of 2.4 rounds to 2.5 kg, but to 5 repetitions or seconds.
+    expect(valueAxis([40, 45], "1rm").step).toBe(2.5);
+    expect(valueAxis([40, 45], "reps").step).toBe(5);
+    expect(valueAxis([40, 45], "time").step).toBe(5);
+    // Never below one repetition or one second.
+    expect(valueAxis([3, 3.2], "reps").step).toBe(1);
   });
 });

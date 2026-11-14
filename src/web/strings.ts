@@ -268,6 +268,16 @@ export const strings = {
     emptySet: "Série sans valeur",
     /** Beside a load the ranking counts differently, such as plates plus the bar. */
     entered: (load: string) => `(${load} kg saisi)`,
+    /** Name of the performance chart, read by screen readers. */
+    performanceLabel: (
+      name: string,
+      count: number,
+      first: string,
+      last: string,
+    ) => `${name} : ${String(count)} séances, de ${first} à ${last}`,
+    /** Change since the previous session in the box of the performance chart. */
+    gain: (value: string) => `+${value}`,
+    loss: (value: string) => `−${value}`,
   },
   calculator: {
     title: "Calculer un rang",

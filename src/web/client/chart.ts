@@ -70,13 +70,16 @@ function details(data: ChartData, curve: ChartCurve, index: number): Node[] {
   const score = element("p", "tip-score");
   const dot = element("span", "tip-dot");
   dot.style.background = data.colors[rank] ?? "";
-  const change = delta(labels, point, curve.points[index - 1]);
+  // A performance chart brings its own texts; a rank chart writes them from the ladder.
+  const value = data.scores?.[index];
+  const change =
+    data.changes?.[index] ?? delta(labels, point, curve.points[index - 1]);
   score.append(
     dot,
     element(
       "strong",
       "",
-      top ? name : fill(labels.score, { rank: name, points }),
+      value ?? (top ? name : fill(labels.score, { rank: name, points })),
     ),
     element("span", `tip-delta ${change.trend}`, change.text),
   );

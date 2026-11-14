@@ -22,6 +22,12 @@ export interface ChartData {
    * `dates`, the working sets as the page writes them.
    */
   readonly sets?: readonly (readonly string[])[];
+  /**
+   * Performance chart only, which has no rank: for each point of the curve, the value
+   * and its change since the previous session, already written by the server.
+   */
+  readonly scores?: readonly string[];
+  readonly changes?: readonly ChartChange[];
   /** The overall curve first, then one per muscle, in the order of the page. */
   readonly curves: readonly ChartCurve[];
 }
@@ -31,6 +37,12 @@ export interface ChartCurve {
   readonly muscle: number;
   /** One per session: index into `dates`, index into `ladder`, then the points. */
   readonly points: readonly (readonly [number, number, number])[];
+}
+
+/** A change since the previous session: its text and its colour in the box. */
+export interface ChartChange {
+  readonly text: string;
+  readonly trend: "up" | "down" | "same";
 }
 
 export interface TipLabels {

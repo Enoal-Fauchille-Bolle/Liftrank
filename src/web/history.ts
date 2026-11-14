@@ -2,10 +2,13 @@ import {
   compareCodePoints,
   type Exercise,
   type IsoDate,
+  type Measure,
+  type RankingData,
   type RankingSnapshot,
   type RankScale,
   type WorkoutSet,
 } from "../ranking/index.ts";
+import { bestsByDate } from "./records.ts";
 
 /** One session date on one curve. */
 export interface CurvePoint {
@@ -192,3 +195,53 @@ export function exerciseSessions(
 
 /** `2026-03-02` becomes `02/03/2026`. */
 export const frenchDate = (iso: IsoDate) => iso.split("-").reverse().join("/");
+
+/** The best set of one session, measured as the ranking measures it. */
+export interface PerformancePoint {
+  readonly date: IsoDate;
+  readonly day: number;
+  readonly value: number;
+}
+
+/** One point per session of the exercise, oldest first, as the records page counts them. */
+export function performanceCurve(
+  data: RankingData,
+  exercise: string,
+): PerformancePoint[] {
+  const points: PerformancePoint[] = [];
+  for (const [date, bests] of bestsByDate(data)) {
+    const value = bests.get(exercise);
+    if (value !== undefined) points.push({ date, day: dayOf(date), value });
+  }
+  return points.sort((a, b) => compareCodePoints(a.date, b.date));
+}
+
+/** A value axis: from `low` to `high`, a grid line every `step`. */
+export interface ValueAxis {
+  readonly low: number;
+  readonly high: number;
+  readonly step: number;
+}
+
+/**
+ * Fitted to the values, with a margin on both sides so the line never touches the edges,
+ * never below zero, in round steps. Repetitions and seconds skip the 2.5 step.
+ */
+export function valueAxis(
+  values: readonly number[],
+  measure: Measure,
+): ValueAxis {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const margin = Math.max((max - min) / 4, max / 20) || 1;
+  const rough = (max - min + 2 * margin) / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const factors = measure === "1rm" ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10];
+  const step = Math.max(
+    measure === "1rm" ? 0 : 1,
+    (factors.find((f) => f * power >= rough) ?? 10) * power,
+  );
+  const low = Math.max(0, Math.floor((min - margin) / step) * step);
+  const high = Math.ceil((max + margin) / step) * step;
+  return { low, high, step };
+}

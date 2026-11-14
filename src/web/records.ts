@@ -27,12 +27,12 @@ export interface RecordDay {
 const tenths = (n: number) => Math.round(n * 10);
 
 /**
- * Session dates with at least one record, newest first. A record needs an earlier
- * session to beat, so the first session of an exercise sets none. Warm-ups and sets the
- * ranking cannot measure are left out, as in the ranking.
+ * Best performance of each exercise on each date, keyed by catalog name. Warm-ups and
+ * sets the ranking cannot measure are left out, as in the ranking.
  */
-export function findRecords(data: RankingData): RecordDay[] {
-  // Best performance of each exercise on each date.
+export function bestsByDate(
+  data: RankingData,
+): Map<IsoDate, Map<string, number>> {
   const byDate = new Map<IsoDate, Map<string, number>>();
   for (const set of data.sets) {
     const exercise = data.exercises.get(set.exercise);
@@ -48,7 +48,15 @@ export function findRecords(data: RankingData): RecordDay[] {
     );
     byDate.set(set.date, day);
   }
+  return byDate;
+}
 
+/**
+ * Session dates with at least one record, newest first. A record needs an earlier
+ * session to beat, so the first session of an exercise sets none.
+ */
+export function findRecords(data: RankingData): RecordDay[] {
+  const byDate = bestsByDate(data);
   const best = new Map<string, { value: number; date: IsoDate }>();
   const days: RecordDay[] = [];
   for (const date of [...byDate.keys()].sort(compareCodePoints)) {
