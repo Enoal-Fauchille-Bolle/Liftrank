@@ -2245,6 +2245,9 @@ describe("the calculator page", () => {
     expect(page).toContain('<p class="rank-name">');
     expect(page).toContain("Votre meilleure série du 02/03/2026.");
     expect(page).toContain("<h2>Paliers de cet exercice</h2>");
+    // A load typed as it is counted needs no hint, and only the import page names Hevy.
+    expect(page).not.toContain('id="calc-load-hint"');
+    expect(page).not.toContain("Hevy");
     // The live script swaps the grid, so the status it fills sits outside it.
     expect(page).toMatch(
       /<\/div><p id="calc-status" class="visually-hidden" role="status"><\/p><script type="module" src="\/static\/calculator.js"><\/script>/,
@@ -2289,6 +2292,24 @@ describe("the calculator page", () => {
       await h.get("/calculator", `${cookie}; liftrank_calc_exercise=Gone`)
     ).text();
     expect(selected(page)).toBe(first);
+  });
+
+  it("says when the load gets the weight of an empty bar", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    // Back to 2026-02-01, while the example rule adds the EZ bar to the Barbell curl.
+    h.wait(
+      (Date.parse("2026-02-01T10:00:00Z") -
+        Date.parse("2026-11-04T10:00:00Z")) /
+        1000,
+    );
+    const page = await (
+      await h.get("/calculator?exercise=Barbell%20curl", cookie)
+    ).text();
+    expect(page).toContain(
+      '<p class="hint" id="calc-load-hint">8 kg de EZ bar sont ajoutés à la charge.</p>',
+    );
   });
 
   it("offers the best set again once the form shows something else", async () => {

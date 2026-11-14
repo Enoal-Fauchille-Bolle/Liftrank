@@ -116,7 +116,7 @@ function hintOf(view: Ready, field: Field): string | undefined {
     case "load":
       return view.hint.kind === "add_empty_weight"
         ? h.added(format(view.hint.kg), view.hint.equipment)
-        : h.asEntered;
+        : undefined;
     case "effort":
       return h[view.unit];
     case "e1rm":
