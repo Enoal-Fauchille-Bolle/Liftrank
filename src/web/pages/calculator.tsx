@@ -73,7 +73,11 @@ function effortText(view: Ready): string {
 function tiersNote(view: Ready): string {
   const t = strings.calculator.tiersFor;
   if (view.exercise.measure === "time") return t.time;
-  if (view.exercise.measure === "reps") return t.reps(effortText(view));
+  if (view.exercise.measure === "reps") {
+    // A blank lest reads as 0, which leaves it out of the note.
+    const added = Number(view.values.added.trim().replace(",", "."));
+    return t.reps(effortText(view), added > 0 ? format(added) : undefined);
+  }
   if (view.mode === "e1rm") return t.e1rm;
   return t.sets(Number(view.values.reps), effortText(view));
 }
@@ -117,6 +121,10 @@ function hintOf(view: Ready, field: Field): string | undefined {
       return view.hint.kind === "add_empty_weight"
         ? h.added(format(view.hint.kg), view.hint.equipment)
         : undefined;
+    case "added":
+      return view.hint.kind === "add_empty_weight"
+        ? `${h.added(format(view.hint.kg), view.hint.equipment)} ${h.noAdded}`
+        : h.noAdded;
     case "effort":
       return h[view.unit];
     case "e1rm":
@@ -422,7 +430,7 @@ function MethodNotes({ view }: { view: Ready }) {
     view.exercise.measure === "time"
       ? [n.time]
       : view.exercise.measure === "reps"
-        ? [n.reps]
+        ? [n.reps, n.added]
         : [n.epley, n.comparison];
   return (
     <section class="method-notes">

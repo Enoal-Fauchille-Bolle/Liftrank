@@ -301,6 +301,7 @@ export const strings = {
     modes: { sets: "Charge × reps", e1rm: "e1RM" },
     labels: {
       load: "Charge (kg)",
+      added: "Lest (kg)",
       reps: "Répétitions",
       effort: "Effort",
       e1rm: "e1RM (kg)",
@@ -312,6 +313,7 @@ export const strings = {
     /** Names of the − and + buttons beside each field, read by screen readers. */
     stepDown: {
       load: "Diminuer la charge",
+      added: "Diminuer le lest",
       reps: "Diminuer les répétitions",
       effort: "Diminuer l'effort",
       e1rm: "Diminuer l'e1RM",
@@ -320,6 +322,7 @@ export const strings = {
     },
     stepUp: {
       load: "Augmenter la charge",
+      added: "Augmenter le lest",
       reps: "Augmenter les répétitions",
       effort: "Augmenter l'effort",
       e1rm: "Augmenter l'e1RM",
@@ -329,6 +332,7 @@ export const strings = {
     hints: {
       added: (kg: string, equipment: string) =>
         `${kg} kg de ${equipment} sont ajoutés à la charge.`,
+      noAdded: "Vide ou 0 : sans lest.",
       rir: "Répétitions en réserve, de 0 à 10. Vide : jusqu'à l'échec (RIR 0).",
       rpe: "De 0 à 10, RPE = 10 − RIR. Vide : jusqu'à l'échec (RPE 10).",
       e1rm: "Charge totale comparable, calculée par le site à partir d'une série : pas un max testé.",
@@ -364,6 +368,8 @@ export const strings = {
       comparison:
         "Il sert à se comparer, pas à connaître votre vrai max : au-delà d'environ 10 répétitions, il surestime de plus en plus.",
       reps: "Max estimé = répétitions + RIR. RIR vide : 0, jusqu'à l'échec.",
+      added:
+        "Avec un lest : la formule d'Epley est appliquée au poids de corps plus le lest, puis ramenée en répétitions au poids du corps.",
       time: "Secondes tenues jusqu'à ce que la position casse. Une durée fixe compte comme un minimum.",
       percentile:
         "Plus fort que ~X % : part estimée des pratiquants que cette performance dépasse, d'après les seuils chargés sur ce site.",
@@ -372,7 +378,10 @@ export const strings = {
       sets: (reps: number, effort: string) =>
         `Charge minimale pour ${plural(reps, "répétition", "répétitions")} à ${effort}, arrondie aux 0,5 kg supérieurs.`,
       e1rm: "e1RM minimal, arrondi aux 0,5 kg supérieurs.",
-      reps: (effort: string) => `Répétitions minimales à ${effort}.`,
+      reps: (effort: string, added: string | undefined) =>
+        added === undefined
+          ? `Répétitions minimales à ${effort}.`
+          : `Répétitions minimales avec ${added} kg de lest, à ${effort}.`,
       time: "Durée minimale.",
     },
     unreachable: "Hors d'atteinte",

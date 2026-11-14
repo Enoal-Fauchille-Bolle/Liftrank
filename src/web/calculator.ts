@@ -22,7 +22,7 @@ export type Mode = "sets" | "e1rm";
 export type EffortUnit = "rir" | "rpe";
 
 export type Field =
-  "load" | "reps" | "effort" | "e1rm" | "duration" | "bodyweight";
+  "load" | "added" | "reps" | "effort" | "e1rm" | "duration" | "bodyweight";
 
 export type FieldError =
   | { readonly kind: "required" }
@@ -41,6 +41,7 @@ const LIMITS: Readonly<
   Record<Exclude<Field, "effort">, { min: number; max: number }>
 > = {
   load: { min: 0, max: 1000 },
+  added: { min: 0, max: 1000 },
   reps: { min: 1, max: 100 },
   e1rm: { min: 0, max: 1000 },
   duration: { min: 1, max: 3600 },
@@ -57,6 +58,7 @@ export const EFFORT_LIMITS: Readonly<
 /** What one press of a field's − or + button changes: small, for trying values; big changes are typed. */
 export const STEPS: Readonly<Record<Field, number>> = {
   load: 1,
+  added: 1,
   reps: 1,
   effort: 0.5,
   e1rm: 1,
@@ -71,7 +73,7 @@ export const fieldLimits = (field: Field, unit: EffortUnit) =>
 /** The fields shown for an exercise, in their order on the page. */
 export function fieldsFor(measure: Measure, mode: Mode): readonly Field[] {
   if (measure === "time") return ["duration", "bodyweight"];
-  if (measure === "reps") return ["reps", "effort", "bodyweight"];
+  if (measure === "reps") return ["added", "reps", "effort", "bodyweight"];
   return mode === "e1rm"
     ? ["e1rm", "bodyweight"]
     : ["load", "reps", "effort", "bodyweight"];
@@ -208,9 +210,13 @@ function check(
   return { value };
 }
 
-/** Values checked and converted: the effort is in RIR, blank meaning to failure. */
+/**
+ * Values checked and converted: the effort is in RIR, blank meaning to failure, and a
+ * blank added load means none.
+ */
 export interface Inputs {
   readonly load: number;
+  readonly added: number;
   readonly reps: number;
   readonly rir: number;
   readonly e1rm: number;
@@ -232,7 +238,7 @@ export function parseInputs(
             half: true,
           })
         : check(values[field], LIMITS[field], {
-            required: true,
+            required: field !== "added",
             whole: field === "reps" || field === "duration",
           });
     if ("error" in parsed) {
@@ -248,6 +254,7 @@ export function parseInputs(
   return {
     inputs: {
       load: got.get("load") ?? 0,
+      added: got.get("added") ?? 0,
       reps: got.get("reps") ?? 0,
       rir,
       e1rm: got.get("e1rm") ?? 0,
@@ -291,7 +298,8 @@ function axisOf(
   }
   if (exercise.measure === "reps") {
     return {
-      perform: (x) => run({ ...set, reps: x, rir: inputs.rir }),
+      perform: (x) =>
+        run({ ...set, load: inputs.added, reps: x, rir: inputs.rir }),
       step: 1,
       first: 1,
       typed: inputs.reps,
@@ -472,6 +480,7 @@ export function valuesFromBest(
   const effort = rir === null ? "" : fieldText(unit === "rpe" ? 10 - rir : rir);
   return {
     load: best?.load == null ? "" : fieldText(best.load),
+    added: best?.load == null ? "" : fieldText(best.load),
     reps: set?.reps == null ? "" : String(set.reps),
     effort,
     e1rm: best === undefined ? "" : fieldText(best.value),
@@ -525,6 +534,7 @@ export const formKey = (exercise: string, mode: Mode) => `${exercise}|${mode}`;
 
 const FIELDS: readonly Field[] = [
   "load",
+  "added",
   "reps",
   "effort",
   "e1rm",
@@ -609,7 +619,7 @@ export function buildCalculator(
       ? {
           date: best.set.date,
           converted:
-            fields.includes("load") &&
+            (fields.includes("load") || fields.includes("added")) &&
             best.set.load !== null &&
             best.load !== null &&
             best.load !== best.set.load

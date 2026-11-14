@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { rankAt, type RankingData, type WorkoutSet } from "../ranking/index.ts";
+import {
+  addedLoadToReps,
+  rankAt,
+  type RankingData,
+  type WorkoutSet,
+} from "../ranking/index.ts";
 import { readReferenceFiles } from "../reference/files.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import {
@@ -15,9 +20,11 @@ import {
 
 const reference = readReferenceFiles(EXAMPLES_DIR);
 
+// With the conversion of added load, as the site loads it.
 const data = (sets: readonly WorkoutSet[]): RankingData => ({
   ...reference,
   sets,
+  convertAddedLoad: addedLoadToReps,
 });
 
 const set = (
@@ -45,6 +52,7 @@ const SETS = [
 
 const values = (overrides: Partial<FormValues>): FormValues => ({
   load: "",
+  added: "",
   reps: "",
   effort: "",
   e1rm: "",
@@ -106,6 +114,15 @@ describe("parseInputs", () => {
     });
   });
 
+  it("counts a blank added load as none", () => {
+    const parsed = parseInputs(
+      values({ reps: "12", effort: "2" }),
+      ["added", "reps", "effort", "bodyweight"],
+      "rir",
+    );
+    expect(parsed).toMatchObject({ inputs: { added: 0, reps: 12, rir: 2 } });
+  });
+
   it("counts a blank effort as to failure", () => {
     const parsed = parseInputs(
       values({ load: "60", reps: "8" }),
@@ -142,6 +159,22 @@ describe("parseInputs", () => {
 });
 
 describe("buildCalculator", () => {
+  it("opens a bodyweight exercise on its best set with its added load", () => {
+    const d = data([
+      set("2026-03-02", "Push-up", { load: 8, reps: 10, rir: 4 }),
+    ]);
+    const view = ready(
+      buildCalculator(d, { exercise: "Push-up" }, "2026-03-05"),
+    );
+    const row = rankAt(d, "2026-03-02").rows.find(
+      (r) => r.kind === "exercise" && r.exercise === "Push-up",
+    );
+    expect(view.fields).toEqual(["added", "reps", "effort", "bodyweight"]);
+    expect(view.values.added).toBe("8");
+    expect(view.best?.date).toBe("2026-03-02");
+    expect(row?.kind === "exercise" && row.rank).toBe(view.result?.rank);
+  });
+
   it("opens on the best ranked set, with the rank the ranking gives it", () => {
     const d = data(SETS);
     const snapshot = rankAt(d, "2026-03-04");
@@ -353,6 +386,7 @@ describe("calculate", () => {
   const bench = reference.exercises.get("Bench press");
   const inputs: Inputs = {
     load: 60,
+    added: 0,
     reps: 8,
     rir: 2,
     e1rm: 0,
@@ -385,6 +419,24 @@ describe("calculate", () => {
       );
       expect(at?.current).toBeGreaterThanOrEqual(i);
       expect(below?.current).toBeLessThan(i);
+    }
+  });
+
+  it("ranks a bodyweight set with added load, its tiers in repetitions", () => {
+    const pushUp = reference.exercises.get("Push-up");
+    if (pushUp === undefined) throw new Error("Missing exercise");
+    const d = data([]);
+    const loaded = { ...inputs, added: 8, reps: 10, rir: 4, bodyweight: 68 };
+    const result = calculate(d, pushUp, "sets", loaded, "2026-03-05");
+    // (68 + 8) × (1 + 14 / 30) read back at 68 kg: 19.18 repetitions.
+    expect(result?.value).toBeCloseTo(19.18, 2);
+    for (const [i, tier] of (result?.tiers ?? []).entries()) {
+      if (i === 0 || tier.min === undefined) continue;
+      expect(Number.isInteger(tier.min)).toBe(true);
+      const at = (reps: number) =>
+        calculate(d, pushUp, "sets", { ...loaded, reps }, "2026-03-05");
+      expect(at(tier.min)?.current).toBeGreaterThanOrEqual(i);
+      if (tier.min > 1) expect(at(tier.min - 1)?.current).toBeLessThan(i);
     }
   });
 

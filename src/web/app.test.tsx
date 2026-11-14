@@ -2321,9 +2321,28 @@ describe("the calculator page", () => {
       await h.get("/calculator?exercise=Push-up", cookie)
     ).text();
     expect(page).toContain(
-      "<p>Max estimé = répétitions + RIR. RIR vide : 0, jusqu&#39;à l&#39;échec.</p><p>Plus fort que ~X %",
+      "<p>Max estimé = répétitions + RIR. RIR vide : 0, jusqu&#39;à l&#39;échec.</p><p>Avec un lest : la formule d&#39;Epley est appliquée au poids de corps plus le lest, puis ramenée en répétitions au poids du corps.</p><p>Plus fort que ~X %",
     );
-    expect(page).not.toContain("formule d&#39;Epley");
+    expect(page).not.toContain("1RM estimé = charge");
+  });
+
+  it("takes an added load on a bodyweight exercise, its tiers in repetitions", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const blank = await (
+      await h.get("/calculator?exercise=Push-up", cookie)
+    ).text();
+    expect(blank).toContain(">Lest (kg)</label>");
+    expect(blank).toContain("Vide ou 0 : sans lest.");
+    const page = await (
+      await h.get(
+        "/calculator?exercise=Push-up&prev=Push-up%7Csets&added=8&reps=10&effort=4&bodyweight=70",
+        cookie,
+      )
+    ).text();
+    expect(page).toMatch(/name="added" value="8"/);
+    expect(page).toContain("Répétitions minimales avec 8 kg de lest, à RIR 4.");
   });
 
   it("says when the load gets the weight of an empty bar", async () => {
