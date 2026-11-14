@@ -95,6 +95,8 @@ import { STYLE } from "./style.ts";
 import { PageContext, parseTheme, THEME_COOKIE } from "./theme.ts";
 
 export const SESSION_COOKIE = "liftrank_session";
+/** The exercise the calculator last showed, for an address that names none. */
+export const CALCULATOR_EXERCISE_COOKIE = "liftrank_calc_exercise";
 /** Largest import accepted: years of Hevy history weigh a few megabytes. */
 export const IMPORT_MAX_BYTES = 32 * 1024 * 1024;
 const REFERENCE_NAMES: ReadonlySet<string> = new Set(Object.values(FILES));
@@ -433,11 +435,25 @@ export function createApp(deps: AppDeps): Hono {
         <CalculatorPage view={{ state: "no-reference" }} emblems={new Map()} />,
       );
     }
+    const query = c.req.query();
+    const remembered = getCookie(c, CALCULATOR_EXERCISE_COOKIE);
     const view = buildCalculator(
       loadRankingData(db),
-      c.req.query(),
+      query["exercise"] === undefined && remembered !== undefined
+        ? { ...query, exercise: remembered }
+        : query,
       localIsoDate(now()),
     );
+    // The live script's requests set it too, so a change of exercise is kept.
+    if (view.state === "ready") {
+      setCookie(c, CALCULATOR_EXERCISE_COOKIE, view.exercise.name, {
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: usesHttps(c),
+        path: "/",
+        maxAge: 365 * 24 * 60 * 60,
+      });
+    }
     return page(
       c,
       <CalculatorPage view={view} emblems={loadRankEmblems(db)} />,

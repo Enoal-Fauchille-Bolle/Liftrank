@@ -2251,6 +2251,46 @@ describe("the calculator page", () => {
     );
   });
 
+  it("remembers the exercise it showed", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const response = await h.get("/calculator?exercise=Bench%20press", cookie);
+    expect(response.headers.get("set-cookie")).toMatch(
+      /^liftrank_calc_exercise=Bench%20press; Max-Age=31536000; Path=\/; HttpOnly; SameSite=Lax$/,
+    );
+  });
+
+  it("opens on the remembered exercise when the address names none", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (
+      await h.get(
+        "/calculator",
+        `${cookie}; liftrank_calc_exercise=Bench%20press`,
+      )
+    ).text();
+    expect(page).toContain('<option value="Bench press" selected="">');
+    expect(page).toMatch(/name="load" value="60"/);
+  });
+
+  it("opens on the first exercise when the remembered one is gone", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const selected = (page: string) =>
+      /<option value="([^"]+)" selected="">/.exec(page)?.[1];
+    const first = selected(await (await h.get("/calculator", cookie)).text());
+    // Not the exercise of the test above, so that one proves the cookie.
+    expect(first).toMatch(/./);
+    expect(first).not.toBe("Bench press");
+    const page = await (
+      await h.get("/calculator", `${cookie}; liftrank_calc_exercise=Gone`)
+    ).text();
+    expect(selected(page)).toBe(first);
+  });
+
   it("offers the best set again once the form shows something else", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
