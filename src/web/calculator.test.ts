@@ -117,14 +117,14 @@ describe("parseInputs", () => {
 
   it("reports every field out of its range", () => {
     const parsed = parseInputs(
-      values({ load: "abc", reps: "2.5", effort: "4.5", bodyweight: "" }),
+      values({ load: "abc", reps: "2.5", effort: "10.5", bodyweight: "" }),
       fields,
       "rir",
     );
     expect("errors" in parsed && [...parsed.errors]).toEqual([
       ["load", { kind: "number" }],
       ["reps", { kind: "whole" }],
-      ["effort", { kind: "range", min: 0, max: 4 }],
+      ["effort", { kind: "range", min: 0, max: 10 }],
       ["bodyweight", { kind: "required" }],
     ]);
   });
@@ -168,6 +168,20 @@ describe("buildCalculator", () => {
       ),
     );
     expect(view.values).toMatchObject({ load: "60", reps: "8", effort: "8" });
+  });
+
+  it("opens without an error on a best set logged with a RIR above 4", () => {
+    const view = ready(
+      buildCalculator(
+        data([set("2026-03-02", "Bench press", { load: 60, reps: 8, rir: 6 })]),
+        { exercise: "Bench press" },
+        "2026-03-05",
+      ),
+    );
+    expect(view.values.effort).toBe("6");
+    expect(view.errors.size).toBe(0);
+    expect(view.result).toBeDefined();
+    expect(view.best?.date).toBe("2026-03-02");
   });
 
   it("converts a load logged under another rule into today's load", () => {

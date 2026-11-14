@@ -50,8 +50,8 @@ const LIMITS: Readonly<
 export const EFFORT_LIMITS: Readonly<
   Record<EffortUnit, { min: number; max: number }>
 > = {
-  rir: { min: 0, max: 4 },
-  rpe: { min: 6, max: 10 },
+  rir: { min: 0, max: 10 },
+  rpe: { min: 0, max: 10 },
 };
 
 /** What one press of a field's − or + button changes: small, for trying values; big changes are typed. */

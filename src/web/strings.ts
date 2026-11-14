@@ -329,8 +329,8 @@ export const strings = {
     hints: {
       added: (kg: string, equipment: string) =>
         `${kg} kg de ${equipment} sont ajoutés à la charge.`,
-      rir: "Répétitions en réserve, de 0 à 4. Vide : jusqu'à l'échec (RIR 0).",
-      rpe: "De 6 à 10, RPE = 10 − RIR. Vide : jusqu'à l'échec (RPE 10).",
+      rir: "Répétitions en réserve, de 0 à 10. Vide : jusqu'à l'échec (RIR 0).",
+      rpe: "De 0 à 10, RPE = 10 − RIR. Vide : jusqu'à l'échec (RPE 10).",
       e1rm: "Charge totale comparable, calculée par le site à partir d'une série : pas un max testé.",
       bodyweight: (kg: string) => `Celui du profil : ${kg} kg.`,
     },

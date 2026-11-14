@@ -2390,7 +2390,7 @@ describe("the calculator page", () => {
     );
     // An empty effort means to failure, so its buttons start from RIR 0.
     expect(page).toContain(
-      '<div class="stepper" data-step="0.5" data-min="0" data-max="4" data-empty="0">',
+      '<div class="stepper" data-step="0.5" data-min="0" data-max="10" data-empty="0">',
     );
     const rpe = await (
       await h.get(
@@ -2399,7 +2399,7 @@ describe("the calculator page", () => {
       )
     ).text();
     expect(rpe).toContain(
-      '<div class="stepper" data-step="0.5" data-min="6" data-max="10" data-empty="10">',
+      '<div class="stepper" data-step="0.5" data-min="0" data-max="10" data-empty="10">',
     );
   });
 
