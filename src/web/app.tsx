@@ -69,8 +69,12 @@ import {
 import { CalculatorPage } from "./pages/calculator.tsx";
 import { ExercisePage, type ExerciseView } from "./pages/exercise.tsx";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
-import { RecordsPage, type RecordsView } from "./pages/records.tsx";
-import { findRecords } from "./records.ts";
+import {
+  RecordsPage,
+  type RecordGrouping,
+  type RecordsView,
+} from "./pages/records.tsx";
+import { findRecords, rankRecords } from "./records.ts";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import { ImportPage } from "./pages/import.tsx";
 import { LoginPage } from "./pages/login.tsx";
@@ -239,13 +243,22 @@ export function createApp(deps: AppDeps): Hono {
         };
   };
 
-  const records = (): RecordsView => {
+  const records = (by: RecordGrouping): RecordsView => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
+    const { data } = loaded;
+    const snapshots = rankHistory(data);
+    const ladder = rankLadder(data.scale);
     return {
       state: "ready",
-      days: findRecords(loaded.data),
-      latest: latestSetDate(loaded.data),
+      by,
+      days: rankRecords(findRecords(data), snapshots, ladder),
+      latest: latestSetDate(data),
+      muscles: (snapshots.at(-1)?.rows ?? []).filter(
+        (r) => r.kind === "muscle",
+      ),
+      emblems: loadRankEmblems(db),
+      ladder,
     };
   };
 
@@ -393,7 +406,12 @@ export function createApp(deps: AppDeps): Hono {
       ),
   });
   app.get("/records", signedIn, (c) =>
-    page(c, <RecordsPage view={records()} />),
+    page(
+      c,
+      <RecordsPage
+        view={records(c.req.query("par") === "muscle" ? "muscle" : "session")}
+      />,
+    ),
   );
 
   // Hono hands the name decoded. A name outside the catalog has no page.

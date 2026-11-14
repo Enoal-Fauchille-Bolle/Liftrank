@@ -1739,7 +1739,7 @@ describe("the records page", () => {
     );
   };
 
-  it("lists the records of each session, with the gain and the previous best", async () => {
+  it("shows the latest session's records with the rank change, the gain and the previous best", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     seed(h, true);
@@ -1748,10 +1748,43 @@ describe("the records page", () => {
     const page = await response.text();
     expect(page).toContain("<title>Records · Liftrank</title>");
     expect(page).toContain('aria-current="page"');
+    expect(page).toContain(
+      '<a href="/records" aria-current="true"><span>Séance</span></a><a href="/records?par=muscle"><span>Muscle</span></a>',
+    );
+    expect(page).toContain(
+      '<h2>06/03/2026</h2><p class="latest-sum">1 record · <span class="delta">+332 pts</span></p>',
+    );
+    // Gold 1 · 58 on the previous session day, Platinum 1 · 90 after: three ranks and 32 points.
     expect(page).toMatch(
-      /<span class="session-date">06\/03\/2026<\/span><ul class="records"><li><a class="ex-link" href="\/exercise\/Bench%20press"><span class="ex"><span>Bench press<\/span><small>93,3 kg \(1RM estimé\) · avant : 80 kg \(1RM estimé\) le 02\/03\/2026<\/small><\/span><span class="gain">\+13,3 kg<\/span>/,
+      /<span class="record-name">Bench press<\/span><span class="rank-move"><span class="visually-hidden">Rang avant : <\/span><span class="was"><span class="rank-text">Gold 1<b>58<span class="visually-hidden"> Points<\/span><\/b><\/span><\/span><span class="arrow" aria-hidden="true">→<\/span><span class="visually-hidden">, après : <\/span><span class="rank-text">Platinum 1<b>90.*?<span class="delta">Rang supérieur · \+332 pts<\/span><\/span><span class="tile-perf"><span class="gain">\+13,3 kg<\/span> 93,3 kg<small>avant : 80 kg le 02\/03\/2026<\/small>/,
     );
     expect(page).not.toContain("Aucun record à la dernière séance");
+    expect(page).not.toContain("Records précédents");
+  });
+
+  it("groups the records by muscle at ?par=muscle", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, true);
+    const page = await (await h.get("/records?par=muscle", cookie)).text();
+    expect(page).toContain(
+      '<a href="/records?par=muscle" aria-current="true"><span>Muscle</span></a>',
+    );
+    expect(page).not.toContain('class="latest');
+    expect(page).toMatch(
+      /<details class="card" open="" style="--rank:#[0-9a-f]{6}"><summary><svg class="plate".*?<h3>[^<]+<\/h3><p class="card-pts">1 record · <span class="delta">\+332 pts<\/span><\/p><\/div><\/summary><ul class="record-list"><li><a class="record-line" href="\/exercise\/Bench%20press"><span class="record-date">06\/03<\/span><span class="ex"><span>Bench press<\/span><small>93,3 kg<\/small><\/span><span class="gain">\+13,3 kg<\/span>/,
+    );
+  });
+
+  it("groups by session for any other value of ?par", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, true);
+    const page = await (await h.get("/records?par=exercise", cookie)).text();
+    expect(page).toContain(
+      '<a href="/records" aria-current="true"><span>Séance</span></a>',
+    );
+    expect(page).toContain('<section class="latest ranked"');
   });
 
   it("says when the latest session set no record", async () => {
@@ -1771,7 +1804,7 @@ describe("the records page", () => {
     );
     const page = await (await h.get("/records", cookie)).text();
     expect(page).toContain("Aucun record à la dernière séance, le 08/03/2026.");
-    expect(page).toContain("06/03/2026</span>");
+    expect(page).toContain("<h2>06/03/2026</h2>");
   });
 
   it("says when no record exists yet", async () => {
@@ -1782,7 +1815,8 @@ describe("the records page", () => {
     expect(page).toContain(
       "Aucun record pour l&#39;instant : il faut une séance qui bat une séance précédente du même exercice.",
     );
-    expect(page).not.toContain('<ol class="sessions">');
+    expect(page).not.toContain('class="record-tiles"');
+    expect(page).not.toContain('class="switch"');
   });
 
   it("stays behind the login", async () => {

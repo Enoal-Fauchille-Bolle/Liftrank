@@ -1,20 +1,38 @@
-import type { IsoDate, Measure } from "../../ranking/index.ts";
+import type { RankEmblem } from "../../reference/types.ts";
+import type {
+  IsoDate,
+  Measure,
+  MuscleRank,
+  RankLabel,
+} from "../../ranking/index.ts";
 import { frenchDate } from "../history.ts";
-import type { PersonalRecord, RecordDay } from "../records.ts";
+import type { RankChange, RankedRecord, RankedRecordDay } from "../records.ts";
 import { strings } from "../strings.ts";
-import { exercisePath, measureText } from "./exercise.tsx";
+import { Emblem, rankColor, rankStyle } from "./emblem.tsx";
+import { exercisePath, shortMeasureText } from "./exercise.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 
 /** Session dates listed; older records stay on the exercise pages. */
 export const RECORD_DAYS = 20;
 
+/** `/records` groups by session, `/records?par=muscle` by muscle. */
+export type RecordGrouping = "session" | "muscle";
+
+type Emblems = ReadonlyMap<string, RankEmblem>;
+type Ladder = readonly string[];
+
 export type RecordsView =
   | {
       readonly state: "ready";
-      readonly days: readonly RecordDay[];
+      readonly by: RecordGrouping;
+      readonly days: readonly RankedRecordDay[];
       /** Date of the latest session, with or without a record. */
       readonly latest: IsoDate;
+      /** Current rank of each muscle, which colours its card. */
+      readonly muscles: readonly MuscleRank[];
+      readonly emblems: Emblems;
+      readonly ladder: Ladder;
     }
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
@@ -36,25 +54,334 @@ function gainText(measure: Measure, gain: number): string {
   }
 }
 
-function RecordLine({ record }: { record: PersonalRecord }) {
+const fill = (text: string, n: number) => text.replace("{n}", String(n));
+
+/** The texts of the session box of the Évolution charts, so both pages read alike. */
+function changeText(change: RankChange): string | undefined {
+  const tip = strings.history.tip;
+  switch (change.kind) {
+    case "up":
+      return fill(tip.rankUp, change.points);
+    case "gain":
+      return fill(tip.gain, change.points);
+    case "new":
+      return strings.records.newRank;
+    case "unranked":
+    case "same":
+      return undefined;
+  }
+}
+
+const changePoints = (change: RankChange) =>
+  change.kind === "up" || change.kind === "gain" ? change.points : 0;
+
+/** "4 records · +94 pts", the points left out when there are none. */
+function summary(records: readonly RankedRecord[]) {
+  const total = records.reduce((sum, r) => sum + changePoints(r.change), 0);
+  return (
+    <>
+      {strings.records.count(records.length)}
+      {total > 0 && (
+        <>
+          {" · "}
+          <span class="delta">{fill(strings.history.tip.gain, total)}</span>
+        </>
+      )}
+    </>
+  );
+}
+
+const position = (ladder: Ladder, label: RankLabel) =>
+  ladder.indexOf(label.rank) * 100 + label.points;
+
+/** The highest rank reached by a record of the list, which colours its card. */
+function bestRank(
+  ladder: Ladder,
+  records: readonly RankedRecord[],
+): RankLabel | undefined {
+  let best: RankLabel | undefined;
+  for (const { after } of records) {
+    if (after && (!best || position(ladder, after) > position(ladder, best))) {
+      best = after;
+    }
+  }
+  return best;
+}
+
+/** "Bronze 2 52" as on the home page: the points in grey, none for the last rank. */
+function RankText({ label, ladder }: { label: RankLabel; ladder: Ladder }) {
+  return (
+    <span class="rank-text">
+      {label.rank}
+      {ladder.at(-1) !== label.rank && (
+        <b>
+          {label.points}
+          <span class="visually-hidden"> {strings.home.pointsUnit}</span>
+        </b>
+      )}
+    </span>
+  );
+}
+
+/** Rank before → rank after, or "Sans rang" for an exercise without a standard. */
+function RankMove({
+  record,
+  emblems,
+  ladder,
+  plates,
+}: {
+  record: RankedRecord;
+  emblems: Emblems;
+  ladder: Ladder;
+  plates: boolean;
+}) {
+  const s = strings.records;
+  const { before, after } = record;
+  if (after === undefined) return <span class="muted">{s.noRank}</span>;
+  return (
+    <>
+      <span class="visually-hidden">{s.rankBefore} </span>
+      <span class="was">
+        {before === undefined ? (
+          strings.exercise.unranked
+        ) : (
+          <>
+            {plates && (
+              <Emblem
+                rank={before.rank}
+                emblem={emblems.get(before.rank)}
+                size={18}
+              />
+            )}
+            <RankText label={before} ladder={ladder} />
+          </>
+        )}
+      </span>
+      <span class="arrow" aria-hidden="true">
+        →
+      </span>
+      <span class="visually-hidden">{s.rankAfter} </span>
+      {plates && (
+        <Emblem rank={after.rank} emblem={emblems.get(after.rank)} size={18} />
+      )}
+      <RankText label={after} ladder={ladder} />
+    </>
+  );
+}
+
+function Delta({ change }: { change: RankChange }) {
+  const text = changeText(change);
+  return text === undefined ? null : <span class="delta">{text}</span>;
+}
+
+/** One record, the same line in both groupings. */
+function RecordLine({
+  record,
+  emblems,
+  ladder,
+}: {
+  record: RankedRecord;
+  emblems: Emblems;
+  ladder: Ladder;
+}) {
   return (
     <li>
-      <a class="ex-link" href={exercisePath(record.exercise)}>
+      <a class="record-line" href={exercisePath(record.exercise)}>
+        <span class="record-date">{frenchDate(record.date).slice(0, 5)}</span>
         <span class="ex">
           <span>{record.exercise}</span>
-          <small>
-            {measureText(record.measure, record.value)} ·{" "}
-            {strings.records.before(
-              measureText(record.measure, record.previous),
-              frenchDate(record.previousDate),
-            )}
-          </small>
+          <small>{shortMeasureText(record.measure, record.value)}</small>
         </span>
         <span class="gain">
           {gainText(record.measure, record.value - record.previous)}
         </span>
+        <span class="rank-move">
+          <RankMove record={record} emblems={emblems} ladder={ladder} plates />
+          <Delta change={record.change} />
+        </span>
       </a>
     </li>
+  );
+}
+
+/** A tile of the latest session: large emblem, rank change, gain and previous best. */
+function RecordTile({
+  record,
+  emblems,
+  ladder,
+}: {
+  record: RankedRecord;
+  emblems: Emblems;
+  ladder: Ladder;
+}) {
+  const emblem = record.after && emblems.get(record.after.rank);
+  return (
+    <li>
+      <a
+        class={record.after ? "record-tile ranked" : "record-tile"}
+        href={exercisePath(record.exercise)}
+        style={record.after && rankStyle(emblem)}
+      >
+        <span class="panel-plate">
+          {record.after && (
+            <Emblem rank={record.after.rank} emblem={emblem} size={52} />
+          )}
+        </span>
+        <span class="record-name">{record.exercise}</span>
+        <span class="rank-move">
+          <RankMove
+            record={record}
+            emblems={emblems}
+            ladder={ladder}
+            plates={false}
+          />
+        </span>
+        <span class="tile-delta">
+          <Delta change={record.change} />
+        </span>
+        <span class="tile-perf">
+          <span class="gain">
+            {gainText(record.measure, record.value - record.previous)}
+          </span>{" "}
+          {shortMeasureText(record.measure, record.value)}
+          <small>
+            {strings.records.before(
+              shortMeasureText(record.measure, record.previous),
+              frenchDate(record.previousDate),
+            )}
+          </small>
+        </span>
+      </a>
+    </li>
+  );
+}
+
+function BySession({
+  days,
+  emblems,
+  ladder,
+}: {
+  days: readonly RankedRecordDay[];
+  emblems: Emblems;
+  ladder: Ladder;
+}) {
+  const s = strings.records;
+  const [latest, ...earlier] = days;
+  if (latest === undefined) return null;
+  const best = bestRank(ladder, latest.records);
+  const rest = earlier.flatMap((day) => day.records);
+  return (
+    <>
+      <section
+        class={best ? "latest ranked" : "latest"}
+        style={best && rankStyle(emblems.get(best.rank))}
+      >
+        <div class="band"></div>
+        <div class="latest-head">
+          <p class="eyebrow">{s.latestTitle}</p>
+          <h2>{frenchDate(latest.date)}</h2>
+          <p class="latest-sum">{summary(latest.records)}</p>
+        </div>
+        <ul class="record-tiles">
+          {latest.records.map((record) => (
+            <RecordTile record={record} emblems={emblems} ladder={ladder} />
+          ))}
+        </ul>
+      </section>
+      {rest.length > 0 && (
+        <>
+          <div class="section-head">
+            <h2>{s.previous}</h2>
+            <span class="count">{rest.length}</span>
+          </div>
+          <ul class="record-list">
+            {rest.map((record) => (
+              <RecordLine record={record} emblems={emblems} ladder={ladder} />
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+function ByMuscle({
+  days,
+  muscles,
+  emblems,
+  ladder,
+}: {
+  days: readonly RankedRecordDay[];
+  muscles: readonly MuscleRank[];
+  emblems: Emblems;
+  ladder: Ladder;
+}) {
+  const byMuscle = new Map<string, RankedRecord[]>();
+  for (const record of days.flatMap((day) => day.records)) {
+    byMuscle.set(record.muscle, [
+      ...(byMuscle.get(record.muscle) ?? []),
+      record,
+    ]);
+  }
+  // Muscles in the order of the home page; one without a current rank comes last.
+  const order = muscles.map((m) => m.muscle);
+  const names = [...byMuscle.keys()].sort(
+    (a, b) =>
+      (order.indexOf(a) + 1 || Infinity) - (order.indexOf(b) + 1 || Infinity),
+  );
+  return (
+    <div class="cards">
+      {names.map((name) => {
+        const records = byMuscle.get(name) ?? [];
+        const muscle = muscles.find((m) => m.muscle === name);
+        const emblem = muscle && emblems.get(muscle.rank);
+        return (
+          <details
+            class="card"
+            open
+            style={muscle && `--rank:${rankColor(emblem)}`}
+          >
+            <summary>
+              {muscle && (
+                <Emblem rank={muscle.rank} emblem={emblem} size={44} />
+              )}
+              <div>
+                <h3>{name}</h3>
+                <p class="card-pts">{summary(records)}</p>
+              </div>
+            </summary>
+            <ul class="record-list">
+              {records.map((record) => (
+                <RecordLine record={record} emblems={emblems} ladder={ladder} />
+              ))}
+            </ul>
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The two groupings as links, so each has its own address. */
+function GroupSwitch({ by }: { by: RecordGrouping }) {
+  const s = strings.records;
+  const options = [
+    { value: "session", label: s.bySession, href: "/records" },
+    { value: "muscle", label: s.byMuscle, href: "/records?par=muscle" },
+  ] as const;
+  return (
+    <nav class="switch" aria-labelledby="group-by">
+      <p id="group-by" class="switch-label">
+        {s.groupBy}
+      </p>
+      <div>
+        {options.map((o) => (
+          <a href={o.href} aria-current={o.value === by ? "true" : undefined}>
+            <span>{o.label}</span>
+          </a>
+        ))}
+      </div>
+    </nav>
   );
 }
 
@@ -68,7 +395,7 @@ export function RecordsPage({ view }: { view: RecordsView }) {
       </Layout>
     );
   }
-  const { days, latest } = view;
+  const { by, days, latest, muscles, emblems, ladder } = view;
   const shown = days.slice(0, RECORD_DAYS);
   return (
     <Layout title={`${s.title} · ${strings.appName}`} nav="records">
@@ -78,24 +405,23 @@ export function RecordsPage({ view }: { view: RecordsView }) {
         <p>{s.none}</p>
       ) : (
         <>
+          <GroupSwitch by={by} />
           {days[0]?.date !== latest && (
             <p>{s.latestNone(frenchDate(latest))}</p>
           )}
           {days.length > RECORD_DAYS && (
             <p class="muted">{s.latest(RECORD_DAYS)}</p>
           )}
-          <ol class="sessions">
-            {shown.map((day) => (
-              <li>
-                <span class="session-date">{frenchDate(day.date)}</span>
-                <ul class="records">
-                  {day.records.map((record) => (
-                    <RecordLine record={record} />
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
+          {by === "session" ? (
+            <BySession days={shown} emblems={emblems} ladder={ladder} />
+          ) : (
+            <ByMuscle
+              days={shown}
+              muscles={muscles}
+              emblems={emblems}
+              ladder={ladder}
+            />
+          )}
         </>
       )}
     </Layout>

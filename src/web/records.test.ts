@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { Exercise, RankingData, WorkoutSet } from "../ranking/index.ts";
-import { bestsByDate, findRecords } from "./records.ts";
+import type {
+  Exercise,
+  RankingData,
+  RankingSnapshot,
+  WorkoutSet,
+} from "../ranking/index.ts";
+import {
+  bestsByDate,
+  findRecords,
+  rankRecords,
+  type RecordDay,
+} from "./records.ts";
 
 const exercise = (
   name: string,
@@ -143,5 +153,90 @@ describe("findRecords", () => {
       ]),
     );
     expect(days).toEqual([]);
+  });
+});
+
+describe("rankRecords", () => {
+  const ladder = ["Bronze 1", "Bronze 2", "Silver 1"];
+  // Only the fields rankRecords reads matter; the others are filler.
+  const snapshot = (
+    date: string,
+    ranks: Record<string, [string, number]>,
+  ): RankingSnapshot => ({
+    referenceDate: date,
+    windowStart: date,
+    rows: Object.entries(ranks).map(([exercise, [rank, points]]) => ({
+      kind: "exercise",
+      exercise,
+      muscle: "Arms",
+      measure: "1rm",
+      value: 0,
+      bestSetDate: date,
+      level: 0,
+      percentile: 0,
+      rank,
+      points,
+    })),
+    excluded: new Map(),
+    unknownExercises: [],
+  });
+  const record = (exercise: string) => ({
+    exercise,
+    muscle: "Arms",
+    measure: "1rm" as const,
+    value: 50,
+    previous: 45,
+    previousDate: "2026-01-01",
+  });
+  const day: RecordDay = {
+    date: "2026-01-10",
+    records: ["Curl", "Dip", "Fly", "Row", "Squat"].map(record),
+  };
+
+  it("compares the previous session day with the record's day", () => {
+    const [ranked] = rankRecords(
+      [day],
+      [
+        snapshot("2026-01-01", { Curl: ["Bronze 1", 10] }),
+        snapshot("2026-01-08", {
+          Curl: ["Bronze 1", 90],
+          Dip: ["Bronze 2", 40],
+          Squat: ["Bronze 2", 40],
+        }),
+        snapshot("2026-01-10", {
+          Curl: ["Bronze 2", 10],
+          Dip: ["Bronze 2", 75],
+          Fly: ["Bronze 1", 5],
+          Squat: ["Bronze 2", 40],
+        }),
+      ],
+      ladder,
+    );
+    const changes = Object.fromEntries(
+      (ranked?.records ?? []).map((r) => [r.exercise, r.change]),
+    );
+    // Across ranks, as on the Évolution page: Bronze 1 · 90 → Bronze 2 · 10 is +20.
+    expect(changes).toEqual({
+      Curl: { kind: "up", points: 20 },
+      Dip: { kind: "gain", points: 35 },
+      Fly: { kind: "new" },
+      Row: { kind: "unranked" },
+      Squat: { kind: "same" },
+    });
+    expect(ranked?.records[0]).toMatchObject({
+      date: "2026-01-10",
+      before: { rank: "Bronze 1", points: 90 },
+      after: { rank: "Bronze 2", points: 10 },
+    });
+  });
+
+  it("has no rank before the first session", () => {
+    const [ranked] = rankRecords(
+      [day],
+      [snapshot("2026-01-10", { Curl: ["Bronze 1", 5] })],
+      ladder,
+    );
+    expect(ranked?.records[0]?.before).toBeUndefined();
+    expect(ranked?.records[0]?.change).toEqual({ kind: "new" });
   });
 });

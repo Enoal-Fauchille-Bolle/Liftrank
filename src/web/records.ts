@@ -3,8 +3,11 @@ import {
   performance,
   type IsoDate,
   type Measure,
+  type RankLabel,
   type RankingData,
+  type RankingSnapshot,
 } from "../ranking/index.ts";
+import { pointsChange } from "./history.ts";
 
 /** A performance that beats every earlier session of the same exercise. */
 export interface PersonalRecord {
@@ -84,4 +87,88 @@ export function findRecords(data: RankingData): RecordDay[] {
     }
   }
   return days.reverse();
+}
+
+/**
+ * How the rank of the exercise moved with a record, from the previous session day to the
+ * record's day. A record can only keep or raise the rank, since it beats every set of the
+ * earlier window and the thresholds do not change between dates.
+ */
+export type RankChange =
+  /** No rank on the record's day: the exercise has no strength standard. */
+  | { readonly kind: "unranked" }
+  /** No rank on the previous session day: no set of the exercise in its window. */
+  | { readonly kind: "new" }
+  /** Points counted across ranks, as on the Évolution page; "up" when the rank itself rose. */
+  | { readonly kind: "up" | "gain"; readonly points: number }
+  /** Less than one point. */
+  | { readonly kind: "same" };
+
+export interface RankedRecord extends PersonalRecord {
+  readonly date: IsoDate;
+  readonly before: RankLabel | undefined;
+  readonly after: RankLabel | undefined;
+  readonly change: RankChange;
+}
+
+export interface RankedRecordDay {
+  readonly date: IsoDate;
+  readonly records: readonly RankedRecord[];
+}
+
+function exerciseRank(
+  snapshot: RankingSnapshot | undefined,
+  name: string,
+): RankLabel | undefined {
+  const row = snapshot?.rows.find(
+    (r) => r.kind === "exercise" && r.exercise === name,
+  );
+  return row?.kind === "exercise"
+    ? { rank: row.rank, points: row.points }
+    : undefined;
+}
+
+function rankChange(
+  ladder: readonly string[],
+  before: RankLabel | undefined,
+  after: RankLabel | undefined,
+): RankChange {
+  if (after === undefined) return { kind: "unranked" };
+  if (before === undefined) return { kind: "new" };
+  const points = pointsChange(ladder, before, after);
+  if (points <= 0) return { kind: "same" };
+  const up = ladder.indexOf(after.rank) > ladder.indexOf(before.rank);
+  return { kind: up ? "up" : "gain", points };
+}
+
+/**
+ * Adds to each record the rank of its exercise on the previous session day, of any
+ * exercise, and on the record's day, both from the snapshots of `rankHistory`.
+ */
+export function rankRecords(
+  days: readonly RecordDay[],
+  snapshots: readonly RankingSnapshot[],
+  ladder: readonly string[],
+): RankedRecordDay[] {
+  const byDate = new Map(snapshots.map((s) => [s.referenceDate, s]));
+  const dates = [...byDate.keys()].sort(compareCodePoints);
+  return days.map((day) => {
+    const index = dates.indexOf(day.date);
+    const previous = index > 0 ? byDate.get(dates[index - 1] ?? "") : undefined;
+    const current = byDate.get(day.date);
+    return {
+      date: day.date,
+      records: day.records.map((record) => {
+        const before = exerciseRank(previous, record.exercise);
+        const after = exerciseRank(current, record.exercise);
+        return {
+          ...record,
+          date: day.date,
+          before,
+          after,
+          change: rankChange(ladder, before, after),
+        };
+      }),
+    };
+  });
 }

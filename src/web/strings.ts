@@ -243,13 +243,24 @@ export const strings = {
   records: {
     title: "Records",
     intro:
-      "Un record bat la meilleure performance de toutes les séances précédentes du même exercice.",
+      "Un record bat la meilleure performance de toutes les séances précédentes du même exercice. Le rang « avant » est celui de la séance précédente.",
     none: "Aucun record pour l'instant : il faut une séance qui bat une séance précédente du même exercice.",
     latestNone: (date: string) =>
       `Aucun record à la dernière séance, le ${date}.`,
     latest: (shown: number) =>
       `Les ${String(shown)} dernières séances avec un record.`,
     before: (value: string, date: string) => `avant : ${value} le ${date}`,
+    groupBy: "Grouper par",
+    bySession: "Séance",
+    byMuscle: "Muscle",
+    latestTitle: "Dernière séance avec record",
+    previous: "Records précédents",
+    count: (n: number) => `${String(n)} record${n > 1 ? "s" : ""}`,
+    newRank: "Nouveau rang",
+    noRank: "Sans rang",
+    /** Read by screen readers in place of the arrow. */
+    rankBefore: "Rang avant :",
+    rankAfter: ", après :",
   },
   exercise: {
     current: "Rang actuel",

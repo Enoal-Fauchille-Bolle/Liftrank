@@ -375,11 +375,44 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
 .sessions { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .sessions > li { display: grid; grid-template-columns: 7rem 1fr; align-items: baseline; gap: 8px 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 .sessions > li:last-child { border-bottom: 0; }
-.records { margin: 0; padding: 0; list-style: none; }
-.records li + li { border-top: 1px solid var(--line); }
-.records .ex-link { padding: 6px 0; }
 .gain { color: var(--accent); font: 700 1.125rem var(--condensed); letter-spacing: 0.04em; white-space: nowrap; }
 .session-date {color: var(--muted); font: 700 1rem var(--condensed); letter-spacing: 0.06em; }
+
+/* Records page. The switch is a pair of links, styled as the calculator's. */
+.switch-label { margin: 0 0 4px; font-weight: 600; }
+.switch a { color: inherit; text-decoration: none; font-weight: 700; }
+.switch a[aria-current] span { color: var(--accent-text); background: var(--accent); }
+.switch a:hover:not([aria-current]) span { color: var(--accent); }
+.latest { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+/* Header on surface-2 and tiles on surface, as the home cards: the orange texts keep 4.5:1. */
+.latest-head { padding: 18px 20px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.latest-head .eyebrow { color: var(--accent); }
+.latest-head h2 { font-size: 2rem; }
+.latest-sum { margin: 4px 0 0; color: var(--muted); font: 700 1.125rem var(--condensed); letter-spacing: 0.06em; text-transform: uppercase; }
+.latest-sum .delta { font-size: 1.375rem; }
+.record-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 12px; margin: 0; padding: 16px 20px 20px; list-style: none; }
+.record-tile { display: grid; overflow: hidden; grid-template-columns: auto 1fr; align-items: center; gap: 2px 14px; height: 100%; padding: 12px 14px; color: inherit; text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--rank, var(--line)); border-radius: 12px; }
+.record-tile .panel-plate { grid-row: span 5; min-width: 52px; }
+.record-tile:hover .record-name { color: var(--accent); text-decoration: underline; }
+.record-name { font: 800 1.1875rem/1.15 var(--condensed); letter-spacing: 0.03em; text-transform: uppercase; }
+.tile-perf { color: var(--muted); font-size: 0.875rem; }
+.tile-perf .gain { font-size: 1.25rem; }
+.tile-perf small { display: block; font-size: 0.8125rem; }
+.rank-move { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font: 700 0.9375rem var(--condensed); letter-spacing: 0.03em; text-transform: uppercase; }
+.rank-move .was { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.rank-move .arrow { color: var(--muted); }
+.rank-text b { margin-left: 4px; color: var(--muted); font-weight: 600; }
+/* Same look as the rank change in the chart session box (.tip-delta.up). */
+.delta { color: var(--accent); font: 700 0.875rem var(--condensed); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.record-list { margin: 0; padding: 0 20px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.card .record-list { padding: 4px 20px 8px; border: 0; border-radius: 0; }
+.record-list li { border-bottom: 1px solid var(--line); }
+.record-list li:last-child { border-bottom: 0; }
+.record-line { display: grid; grid-template-columns: 2.75rem 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 0; color: inherit; text-decoration: none; }
+.record-line:hover .ex > span { color: var(--accent); text-decoration: underline; }
+.record-line .rank-move { grid-column: 2 / -1; }
+.record-date { color: var(--muted); font: 700 0.9375rem var(--condensed); letter-spacing: 0.04em; }
+
 .set-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .set-list li { padding: 2px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .set-list small { color: var(--muted); font-size: 0.8125rem; }
@@ -425,6 +458,9 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .panel-head { padding: 16px 16px 4px; }
   .since { flex-basis: 100%; margin: 0; text-align: left; }
   .sessions > li { grid-template-columns: 1fr; padding: 12px 16px; }
+  .latest-head { padding: 16px 16px 12px; }
+  .record-tiles { grid-template-columns: 1fr; padding: 12px 16px 16px; }
+  .record-list, .card .record-list { padding-left: 16px; padding-right: 16px; }
 }
 /* Five tab labels fit side by side down to 320 px, and the top bar stays on one row. */
 @media (max-width: 359.98px) {
