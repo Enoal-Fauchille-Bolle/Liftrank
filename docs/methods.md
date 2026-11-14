@@ -29,7 +29,7 @@ Epley formula: `1RM = load × (1 + (reps + RIR) / 30)`.
 ### Maximum repetitions
 
 1. Estimated maximum of a set: `reps + RIR`, with a missing RIR counted as 0. A set taken to failure (RPE 10) counts as performed. This method is a project choice and has no published source.
-2. Added load, such as a kettlebell during a Russian twist, is converted into equivalent repetitions at body weight. Each instance supplies this conversion; without it, a set with added load stays unranked.
+2. Added load, such as a kettlebell during a Russian twist, is converted into equivalent repetitions at body weight. The Epley formula is applied to body weight plus added load, `total = (body weight + added load) × (1 + (reps + RIR) / 30)`, then read back as repetitions at body weight, `30 × (total / body weight − 1)`. The whole body weight counts as lifted, which fits a pull-up better than a Russian twist; no published study validates this conversion for bodyweight exercises.
 3. Equivalent repetitions are compared to the thresholds in repetitions. Without added load, they equal the estimated maximum.
 
 ### Time
@@ -56,7 +56,7 @@ Dated load rules describe how a load was entered, following the Strength Level F
 6. **Rank**: derived from the rank scale described below, with points from 0 to 99 inside the division.
 7. **Muscle group**: mean of its ranked exercises.
 8. **Overall**: mean of the muscle groups trained so far.
-9. **Unranked exercises**: no matching standard, uncertain mapping, unknown total load, non-comparable entry or added load without a conversion. They stay tracked with their reason.
+9. **Unranked exercises**: no matching standard, uncertain mapping, unknown total load or non-comparable entry. They stay tracked with their reason.
 
 ## Rank scale
 
@@ -84,6 +84,7 @@ Fractional sets per week: 1 for the target muscle and 0.5 for each assisting mus
 - Strength Level, FAQ: https://strengthlevel.com/faq
 - Strength Level, standards: https://strengthlevel.com/strength-standards
 - Strength Level, data licensing: https://strengthlevel.com/data-licensing
+- Epley, _Poundage Chart_, Boyd Epley Workout, Body Enterprises, 1985, as cited by Wikipedia, "One-repetition maximum": https://en.wikipedia.org/wiki/One-repetition_maximum
 - Mayhew et al., 1995: https://acnpsearch.tweb-dev.unibo.it/singlejournalindex/597985
 - Halperin et al., _Sports Medicine_, 2022: https://cris.iucc.ac.il/en/publications/accuracy-in-predicting-repetitions-to-task-failure-in-resistance-/
 - Pelland et al., SportRxiv, 2024: https://sportrxiv.org/index.php/server/preprint/view/460

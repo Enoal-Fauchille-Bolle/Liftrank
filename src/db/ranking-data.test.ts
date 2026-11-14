@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { readHevyExportFile } from "../hevy/export.ts";
-import { latestSetDate, rankAt } from "../ranking/index.ts";
+import { addedLoadToReps, latestSetDate, rankAt } from "../ranking/index.ts";
 import { readReferenceFiles } from "../reference/files.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { openDatabase, type OpenDatabase } from "./client.ts";
@@ -33,7 +33,7 @@ describe("loadRankingData", () => {
     const data = loadRankingData(db);
     expect(data.bodyweight).toBe(reference.bodyweight);
     expect(data.sets).toHaveLength(8);
-    expect(data.convertAddedLoad).toBeUndefined();
+    expect(data.convertAddedLoad).toBe(addedLoadToReps);
 
     // Mapped names reach the ranking as catalog names; the example export also holds
     // one exercise nobody mapped, which the ranking reports instead of guessing.

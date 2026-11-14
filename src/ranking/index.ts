@@ -1,3 +1,4 @@
+export { addedLoadToReps } from "./added-load.ts";
 export { compareCodePoints } from "./compare.ts";
 export { addDays, isoDate, parseIsoDate } from "./dates.ts";
 export {

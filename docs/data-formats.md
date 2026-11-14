@@ -216,7 +216,7 @@ Both kinds accept two optional maps, read by the site only (the ranking never us
 
 ## Added-load conversion
 
-Optional function from body weight, added load and estimated maximum (repetitions plus RIR) to equivalent repetitions at body weight. Without it, a `reps` set with added load stays unranked with the reason `added_load_unsupported`.
+Optional function from body weight, added load and estimated maximum (repetitions plus RIR) to equivalent repetitions at body weight. Without it, a `reps` set with added load stays unranked with the reason `added_load_unsupported`. The site passes `addedLoadToReps`, the formula of `docs/methods.md`.
 
 ## Output
 
