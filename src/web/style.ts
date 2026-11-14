@@ -259,7 +259,12 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .calc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 @media (min-width: 900px) { .calc-grid { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); align-items: start; } }
 .calc-form { margin-top: 0; }
-.live-calc .calc-form button[type="submit"] { display: none; }
+.live-calc .calc-form button[type="submit"]:not(.restore) { display: none; }
+/* Quiet beside the accent submit button: text colour on the field background, icon in the accent. */
+.calc-form .restore { display: flex; align-items: center; gap: 8px; width: auto; margin: 0; padding: 8px 12px; font: 600 1rem/1.3 Barlow, system-ui, sans-serif; letter-spacing: 0; text-transform: none; text-align: left; color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); box-shadow: none; }
+.calc-form .restore:hover { border-color: var(--text); }
+.calc-form .restore + button { margin-top: 12px; }
+.calc-form .restore svg { flex: none; fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .calc-output { display: grid; gap: 8px; transition: opacity 0.15s; }
 .calc-output.stale { opacity: 0.45; }
 .switch { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }

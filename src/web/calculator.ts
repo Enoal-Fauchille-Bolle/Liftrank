@@ -494,6 +494,11 @@ export type CalculatorView =
         | undefined;
       readonly profileBodyweight: number;
       readonly bodyweightChanged: boolean;
+      /**
+       * Set when the form can go back to the best ranked set, with RIR and the
+       * profile body weight: the exercise has one and the form shows something else.
+       */
+      readonly restore: { readonly date: IsoDate } | undefined;
     }
   | { readonly state: "no-exercises" };
 
@@ -514,6 +519,8 @@ const FIELDS: readonly Field[] = [
 /**
  * A new exercise or mode starts from the best ranked set; otherwise the typed values
  * are checked and ranked. A change of effort unit converts the typed effort.
+ * `restore` starts from the best set again, in RIR with the profile body weight,
+ * keeping the mode, so it gives the same form whatever was typed before.
  */
 export function buildCalculator(
   data: RankingData,
@@ -527,11 +534,14 @@ export function buildCalculator(
   const measure = exercise.measure ?? "1rm";
   const mode: Mode =
     measure === "1rm" && query["mode"] === "e1rm" ? "e1rm" : "sets";
-  const unit: EffortUnit = query["unit"] === "rpe" ? "rpe" : "rir";
+  const restoring = query["restore"] !== undefined;
+  const unit: EffortUnit =
+    !restoring && query["unit"] === "rpe" ? "rpe" : "rir";
   const fields = fieldsFor(measure, mode);
-  const fresh = query["prev"] !== formKey(exercise.name, mode);
+  const fresh = restoring || query["prev"] !== formKey(exercise.name, mode);
   const best = bestSets(data, today).get(exercise.name);
-  const bodyweight = query["bodyweight"] ?? fieldText(data.bodyweight);
+  const bodyweight =
+    (restoring ? undefined : query["bodyweight"]) ?? fieldText(data.bodyweight);
 
   let values: FormValues;
   if (fresh) {
@@ -565,6 +575,8 @@ export function buildCalculator(
     best !== undefined &&
     result !== undefined &&
     fields.every((f) => f === "bodyweight" || values[f].trim() === fromBest[f]);
+  const bodyweightChanged =
+    inputs !== undefined && inputs.bodyweight !== data.bodyweight;
   return {
     state: "ready",
     groups,
@@ -590,7 +602,10 @@ export function buildCalculator(
         }
       : undefined,
     profileBodyweight: data.bodyweight,
-    bodyweightChanged:
-      inputs !== undefined && inputs.bodyweight !== data.bodyweight,
+    bodyweightChanged,
+    restore:
+      best === undefined || (holdsBest && unit === "rir" && !bodyweightChanged)
+        ? undefined
+        : { date: best.set.date },
   };
 }

@@ -351,6 +351,7 @@ export const strings = {
       rest: ` à ${at} (+${missing})`,
     }),
     best: (date: string) => `Votre meilleure série du ${date}.`,
+    restore: (date: string) => `Revenir à votre meilleure série du ${date}`,
     bestConverted: (date: string, logged: string, today: string) =>
       `Votre meilleure série du ${date} : ${logged} kg saisis alors, soit ${today} kg avec la règle de charge d'aujourd'hui.`,
     bodyweightChanged: (kg: string) =>

@@ -22,6 +22,9 @@ import { MissingData } from "./missing.tsx";
 type Emblems = ReadonlyMap<string, RankEmblem>;
 type Ready = Extract<CalculatorView, { state: "ready" }>;
 
+/** The form of the restore button, as `RESTORE_FORM` in `client/calculator.ts`. */
+const RESTORE_FORM = "calc-restore";
+
 const numberFormat = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 1,
 });
@@ -254,8 +257,31 @@ function CalculatorForm({ view }: { view: Ready }) {
             <NumberField view={view} field={field} />
           ))}
         </div>
+        {view.restore !== undefined && (
+          // Sends its own form, so Enter in a field still presses the calculate button.
+          <button type="submit" form={RESTORE_FORM} class="restore">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M4 5v5h5M4.6 10a8 8 0 1 1 1.4 7" />
+            </svg>
+            {s.restore(frenchDate(view.restore.date))}
+          </button>
+        )}
         <button type="submit">{s.submit}</button>
       </div>
+    </form>
+  );
+}
+
+/**
+ * What the restore button sends: the exercise and the mode, so the server fills the form
+ * with the best set, in RIR with the profile body weight. The live script does it without a reload.
+ */
+function RestoreForm({ view }: { view: Ready }) {
+  return (
+    <form id={RESTORE_FORM} method="get" action="/calculator" hidden>
+      <input type="hidden" name="exercise" value={view.exercise.name} />
+      <input type="hidden" name="mode" value={view.mode} />
+      <input type="hidden" name="restore" value="1" />
     </form>
   );
 }
@@ -409,6 +435,7 @@ export function CalculatorPage({
           <p class="muted">{s.intro}</p>
           <div class="calc-grid">
             <CalculatorForm view={view} />
+            {view.restore !== undefined && <RestoreForm view={view} />}
             {view.result !== undefined && (
               <div class="calc-output">
                 <ResultCard

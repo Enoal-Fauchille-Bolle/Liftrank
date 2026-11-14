@@ -2236,6 +2236,40 @@ describe("the calculator page", () => {
     );
   });
 
+  it("offers the best set again once the form shows something else", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const opened = await (
+      await h.get("/calculator?exercise=Bench%20press", cookie)
+    ).text();
+    expect(opened).not.toContain('class="restore"');
+    expect(opened).not.toContain('id="calc-restore"');
+    const typed = await (
+      await h.get(
+        "/calculator?exercise=Bench%20press&prev=Bench%20press%7Csets&prevUnit=rir&unit=rpe&load=100&reps=3&effort=9&bodyweight=80",
+        cookie,
+      )
+    ).text();
+    // Its own form, so Enter in a field still presses the calculate button.
+    expect(typed).toMatch(
+      /<\/div><\/div><button type="submit" form="calc-restore" class="restore"><svg [^>]*><path [^>]*><\/path><\/svg>Revenir à votre meilleure série du 02\/03\/2026<\/button><button type="submit">Calculer<\/button>/,
+    );
+    expect(typed).toContain(
+      '<form id="calc-restore" method="get" action="/calculator" hidden=""><input type="hidden" name="exercise" value="Bench press"/><input type="hidden" name="mode" value="sets"/><input type="hidden" name="restore" value="1"/></form>',
+    );
+    const restored = await (
+      await h.get(
+        "/calculator?exercise=Bench%20press&prev=Bench%20press%7Csets&prevUnit=rir&unit=rpe&load=100&reps=3&effort=9&bodyweight=80&restore=1",
+        cookie,
+      )
+    ).text();
+    expect(restored).toMatch(/name="load" value="60"/);
+    expect(restored).toMatch(/name="effort" value="2"/);
+    expect(restored).toMatch(/name="unit" value="rir" checked=""/);
+    expect(restored).not.toContain('class="restore"');
+  });
+
   it("puts − and + beside each field, with its step and limits", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

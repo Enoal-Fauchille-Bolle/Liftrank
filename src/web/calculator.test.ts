@@ -262,6 +262,77 @@ describe("buildCalculator", () => {
     );
     expect(view.bodyweightChanged).toBe(true);
   });
+
+  const typed = {
+    exercise: "Bench press",
+    prev: formKey("Bench press", "sets"),
+    prevUnit: "rpe",
+    unit: "rpe",
+    load: "100",
+    reps: "3",
+    effort: "9",
+    bodyweight: "80",
+  };
+
+  it("goes back to the best set, in RIR with the profile body weight, on restore", () => {
+    const d = data(SETS);
+    const opened = ready(
+      buildCalculator(d, { exercise: "Bench press" }, "2026-03-05"),
+    );
+    const restored = ready(
+      buildCalculator(d, { ...typed, restore: "1" }, "2026-03-05"),
+    );
+    expect(restored.unit).toBe("rir");
+    expect(restored.values).toEqual(opened.values);
+    expect(restored.result).toEqual(opened.result);
+    expect(restored.best?.date).toBe("2026-03-02");
+    expect(restored.bodyweightChanged).toBe(false);
+  });
+
+  it("keeps the mode on restore", () => {
+    const d = data(SETS);
+    const restored = ready(
+      buildCalculator(
+        d,
+        {
+          exercise: "Bench press",
+          mode: "e1rm",
+          prev: formKey("Bench press", "e1rm"),
+          e1rm: "150",
+          bodyweight: "70",
+          restore: "1",
+        },
+        "2026-03-05",
+      ),
+    );
+    const opened = ready(
+      buildCalculator(
+        d,
+        { exercise: "Bench press", mode: "e1rm" },
+        "2026-03-05",
+      ),
+    );
+    expect(restored.mode).toBe("e1rm");
+    expect(restored.values).toEqual(opened.values);
+  });
+
+  it("offers the restore only when the form differs from the best set in RIR", () => {
+    const d = data(SETS);
+    const at = (query: Record<string, string>) =>
+      ready(buildCalculator(d, query, "2026-03-05")).restore;
+    expect(at({ exercise: "Bench press" })).toBeUndefined();
+    expect(at({ ...typed, restore: "1" })).toBeUndefined();
+    expect(at(typed)).toEqual({ date: "2026-03-02" });
+    expect(at({ exercise: "Bench press", unit: "rpe" })).toEqual({
+      date: "2026-03-02",
+    });
+    expect(at({ exercise: "Bench press", bodyweight: "80" })).toEqual({
+      date: "2026-03-02",
+    });
+    expect(
+      ready(buildCalculator(data([]), typed, "2026-03-05")).restore,
+    ).toBeUndefined();
+  });
 });
 
 describe("calculate", () => {

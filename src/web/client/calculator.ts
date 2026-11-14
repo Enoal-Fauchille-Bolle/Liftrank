@@ -6,6 +6,8 @@
 const TYPING_PAUSE = 250;
 const GRID = ".calc-grid";
 const FORM = "form.calc-form";
+/** The form of the button that fills the calculator with the best set again. */
+const RESTORE_FORM = "form#calc-restore";
 /** The error block of the form, as `ERROR_ID` in `pages/fields.ts`. */
 const ERROR_ID = "form-error";
 /** A held − or + repeats after this pause, then once per interval, in milliseconds. */
@@ -95,9 +97,10 @@ class LiveCalculator {
     });
     document.addEventListener("submit", (event) => {
       if (!(event.target instanceof HTMLFormElement)) return;
-      if (!event.target.matches(FORM)) return;
+      const restore = event.target.matches(RESTORE_FORM);
+      if (!restore && !event.target.matches(FORM)) return;
       event.preventDefault();
-      void this.send("commit", true);
+      void this.send("commit", true, restore);
     });
   }
 
@@ -114,8 +117,11 @@ class LiveCalculator {
     this.timer = window.setTimeout(() => void this.send("live"), TYPING_PAUSE);
   }
 
-  /** `submitted`: the button or Enter, which falls back to loading the page on failure. */
-  private async send(trigger: Trigger, submitted = false) {
+  /**
+   * `submitted`: the button or Enter, which falls back to loading the page on failure.
+   * `restore`: the button that fills the form with the best set again.
+   */
+  private async send(trigger: Trigger, submitted = false, restore = false) {
     window.clearTimeout(this.timer);
     const form = currentForm();
     if (form === null) return;
@@ -124,7 +130,12 @@ class LiveCalculator {
     this.request?.abort();
     const request = new AbortController();
     this.request = request;
-    const url = `${form.action}?${sent}`;
+    const url = `${form.action}?${sent}${restore ? "&restore=1" : ""}`;
+    // form.submit() would leave out the pressed button, so a failed restore loads its address.
+    const fallBack = () => {
+      if (restore) window.location.assign(url);
+      else if (submitted) form.submit();
+    };
     let html: string;
     try {
       const response = await fetch(url, {
@@ -143,7 +154,7 @@ class LiveCalculator {
       html = await response.text();
     } catch (error) {
       if (request.signal.aborted) return;
-      if (submitted) form.submit();
+      fallBack();
       console.warn("Calculator update failed", error);
       return;
     }
@@ -153,7 +164,7 @@ class LiveCalculator {
     const fresh = doc.querySelector(GRID);
     const grid = document.querySelector(GRID);
     if (fresh === null || grid === null) {
-      if (submitted) form.submit();
+      fallBack();
       return;
     }
     if (trigger === "live" && doc.getElementById(ERROR_ID) !== null) {
@@ -165,6 +176,13 @@ class LiveCalculator {
     grid.replaceWith(document.adoptNode(fresh));
     this.swapped();
     restoreFocus(focus);
+    // The pressed button is gone with the old block. The exercise list takes the focus:
+    // a text field would open the phone's keyboard.
+    if (restore) {
+      fresh
+        .querySelector<HTMLElement>("#calc-exercise")
+        ?.focus({ preventScroll: true });
+    }
     announce(fresh);
     const shown = currentForm();
     if (shown === null) return;
