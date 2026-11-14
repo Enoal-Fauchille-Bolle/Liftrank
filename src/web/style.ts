@@ -294,6 +294,10 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .tiers .min { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .tiers li.done .min { color: var(--muted); }
 .tiers li.current { background: var(--surface-2); outline: 2px solid var(--accent); }
+/* Small print under the tiers: how the result is worked out. */
+.method-notes { margin-top: 16px; color: var(--muted); font-size: 0.875rem; }
+.method-notes h2 { margin: 0 0 4px; font-size: 1rem; color: var(--text); }
+.method-notes p { margin: 4px 0 0; }
 
 /* Not found and errors */
 main.center { text-align: center; }

@@ -415,6 +415,25 @@ function Tiers({
   );
 }
 
+/** How the result is worked out, for the measure of the exercise only. */
+function MethodNotes({ view }: { view: Ready }) {
+  const n = strings.calculator.notes;
+  const lines =
+    view.exercise.measure === "time"
+      ? [n.time]
+      : view.exercise.measure === "reps"
+        ? [n.reps]
+        : [n.epley, n.comparison];
+  return (
+    <section class="method-notes">
+      <h2>{n.title}</h2>
+      {[...lines, n.percentile].map((line) => (
+        <p>{line}</p>
+      ))}
+    </section>
+  );
+}
+
 export function CalculatorPage({
   view,
   emblems,
@@ -444,6 +463,7 @@ export function CalculatorPage({
                   emblems={emblems}
                 />
                 <Tiers view={view} result={view.result} emblems={emblems} />
+                <MethodNotes view={view} />
               </div>
             )}
           </div>

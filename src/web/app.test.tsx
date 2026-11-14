@@ -2245,6 +2245,12 @@ describe("the calculator page", () => {
     expect(page).toContain('<p class="rank-name">');
     expect(page).toContain("Votre meilleure série du 02/03/2026.");
     expect(page).toContain("<h2>Paliers de cet exercice</h2>");
+    // The notes explain the measure of this exercise, and name no source.
+    expect(page).toMatch(
+      /<section class="method-notes"><h2>Comment c&#39;est calculé<\/h2><p>1RM estimé = charge × \(1 \+ \(reps \+ RIR\) \/ 30\), la formule d&#39;Epley\..*?<\/p><p>Il sert à se comparer.*?<\/p><p>Plus fort que ~X % : .*?<\/p><\/section>/,
+    );
+    expect(page).not.toContain("Max estimé = répétitions");
+    expect(page).not.toContain("Strength Level");
     // A load typed as it is counted needs no hint, and only the import page names Hevy.
     expect(page).not.toContain('id="calc-load-hint"');
     expect(page).not.toContain("Hevy");
@@ -2292,6 +2298,19 @@ describe("the calculator page", () => {
       await h.get("/calculator", `${cookie}; liftrank_calc_exercise=Gone`)
     ).text();
     expect(selected(page)).toBe(first);
+  });
+
+  it("explains the estimate of a bodyweight exercise", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (
+      await h.get("/calculator?exercise=Push-up", cookie)
+    ).text();
+    expect(page).toContain(
+      "<p>Max estimé = répétitions + RIR. RIR vide : 0, jusqu&#39;à l&#39;échec.</p><p>Plus fort que ~X %",
+    );
+    expect(page).not.toContain("formule d&#39;Epley");
   });
 
   it("says when the load gets the weight of an empty bar", async () => {

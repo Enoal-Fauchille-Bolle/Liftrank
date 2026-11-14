@@ -356,6 +356,17 @@ export const strings = {
     bodyweightChanged: (kg: string) =>
       `Différent du profil : le classement du site utilise ${kg} kg.`,
     tiers: "Paliers de cet exercice",
+    notes: {
+      title: "Comment c'est calculé",
+      epley:
+        "1RM estimé = charge × (1 + (reps + RIR) / 30), la formule d'Epley. RIR vide : 0, jusqu'à l'échec.",
+      comparison:
+        "Il sert à se comparer, pas à connaître votre vrai max : au-delà d'environ 10 répétitions, il surestime de plus en plus.",
+      reps: "Max estimé = répétitions + RIR. RIR vide : 0, jusqu'à l'échec.",
+      time: "Secondes tenues jusqu'à ce que la position casse. Une durée fixe compte comme un minimum.",
+      percentile:
+        "Plus fort que ~X % : part estimée des pratiquants que cette performance dépasse, d'après les seuils chargés sur ce site.",
+    },
     tiersFor: {
       sets: (reps: number, effort: string) =>
         `Charge minimale pour ${plural(reps, "répétition", "répétitions")} à ${effort}, arrondie aux 0,5 kg supérieurs.`,
