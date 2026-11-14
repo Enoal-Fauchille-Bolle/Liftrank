@@ -1524,6 +1524,27 @@ describe("the exercise page", () => {
     expect(page).not.toContain("40 kg");
   });
 
+  it("shows the share of lifters beaten by a ranked exercise only", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, { uncertain: true });
+    const data = loadRankingData(h.db);
+    const bench = rankAt(data, latestSetDate(data)).rows.find(
+      (r) => r.kind === "exercise" && r.exercise === "Bench press",
+    );
+    const percentile = bench?.kind === "exercise" ? bench.percentile : NaN;
+    const ranked = await (
+      await h.get("/exercise/Bench%20press", cookie)
+    ).text();
+    // Same rounding as the calculator, right under the rank.
+    expect(ranked).toContain(
+      `Points</span></p><p class="stronger">Plus fort que ~${String(Math.min(99, Math.round(percentile)))} %</p>`,
+    );
+    const unranked = await (await h.get("/exercise/Push-up", cookie)).text();
+    expect(unranked).toContain("Non classé");
+    expect(unranked).not.toContain('class="stronger"');
+  });
+
   it("draws the rank at each session of the exercise, with its sets in the session box", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

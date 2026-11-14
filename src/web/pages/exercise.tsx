@@ -139,6 +139,11 @@ export function measureText(measure: Measure, value: number) {
   }
 }
 
+/** "Plus fort que ~26 %", rounded and capped at 99 so it never reads as stronger than everyone. */
+export function strongerText(percentile: number) {
+  return strings.exercise.stronger(Math.min(99, Math.round(percentile)));
+}
+
 /** A performance short enough for a chart, without "(1RM estimé)": "70 kg". */
 export function shortMeasureText(measure: Measure, value: number) {
   return measure === "time"
@@ -358,6 +363,9 @@ function Summary({
             </>
           )}
         </p>
+        {ranked !== undefined && (
+          <p class="stronger">{strongerText(ranked.percentile)}</p>
+        )}
       </div>
       {row !== undefined && row.value !== null && (
         <p class="since">

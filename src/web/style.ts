@@ -308,6 +308,7 @@ main.center .button { display: inline-block; width: auto; margin-top: 8px; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 20px 24px 8px; }
 .panel-rank { margin: 0; font: 800 2rem/1 var(--condensed); text-transform: uppercase; }
 .panel-rank span, .card-rank span { color: var(--muted); font-weight: 600; font-size: 0.6em; letter-spacing: 0.04em; }
+.stronger { margin: 4px 0 0; color: var(--muted); }
 .since { margin: 0 0 0 auto; color: var(--muted); font-size: 0.9375rem; text-align: right; }
 .since strong { display: block; color: var(--text); font: 700 1.25rem var(--condensed); text-transform: uppercase; }
 .since strong.up { color: var(--accent); }

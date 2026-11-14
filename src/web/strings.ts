@@ -254,6 +254,7 @@ export const strings = {
   exercise: {
     current: "Rang actuel",
     unranked: "Non classé",
+    stronger: (percent: number) => `Plus fort que ~${String(percent)} %`,
     best: "Meilleure performance",
     on: (date: string) => `le ${date}`,
     /** Follows a load, which is an estimated one-repetition maximum. */
@@ -333,7 +334,6 @@ export const strings = {
       half: (field: string) => `${field} : par pas de 0,5.`,
     },
     eyebrow: "Rang de cette série",
-    stronger: (percent: number) => `Plus fort que ~${String(percent)} %`,
     next: (rank: string, at: string, missing: string) => ({
       label: "Prochain palier : ",
       rank,

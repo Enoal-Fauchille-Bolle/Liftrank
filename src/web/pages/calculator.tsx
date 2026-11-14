@@ -13,7 +13,7 @@ import {
 import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
 import { Emblem, rankColor, rankStyle } from "./emblem.tsx";
-import { measureText } from "./exercise.tsx";
+import { measureText, strongerText } from "./exercise.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { Segments } from "./home.tsx";
 import { Layout } from "./layout.tsx";
@@ -317,9 +317,7 @@ function ResultCard({
             <strong>
               {measureText(view.exercise.measure ?? "1rm", result.value)}
             </strong>
-            <span>
-              {s.stronger(Math.min(99, Math.round(result.percentile)))}
-            </span>
+            <span>{strongerText(result.percentile)}</span>
           </p>
         </div>
       </div>
