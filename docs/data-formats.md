@@ -17,7 +17,7 @@ Every CSV file, reference or workout, follows the same syntax.
 
 ## Reference files
 
-An instance describes its reference data in one directory. The loader in `src/reference/` reads it, checks it and stores it in the database in a single transaction. A new load replaces the previous reference data. The `examples/` directory holds an invented set to copy. The copy, usually named `data/`, is ignored by git, so real values such as body weight stay out of commits.
+An instance describes its reference data in one directory. The loader in `src/reference/` reads it, checks it and stores it in the database in a single transaction. A new load replaces the previous reference data, except body weights, which are merged by date. The `examples/` directory holds an invented set to copy. The copy, usually named `data/`, is ignored by git, so real values such as body weight stay out of commits.
 
 | File                      | Format | Content                                                                  |
 | ------------------------- | ------ | ------------------------------------------------------------------------ |
@@ -28,13 +28,24 @@ An instance describes its reference data in one directory. The loader in `src/re
 | `thresholds.csv`          | CSV    | Columns `standard`, `bodyweight`, then `level_1` to `level_n`. Optional. |
 | `percentile-anchors.json` | JSON   | List of `n + 1` percentiles, from 0 to 100. Optional.                    |
 | `scale.json`              | JSON   | Rank scale, see [Rank scale](#rank-scale).                               |
-| `profile.json`            | JSON   | `{ "bodyweight": 70 }`, in kilograms.                                    |
+| `profile.json`            | JSON   | Dated body weights, see [profile.json](#profilejson). Optional.          |
 
 - **Cells**: `until` empty means open-ended, `measure` empty means cardio, `standard` empty means no standard applies.
 - **Columns**: the header must list exactly the columns above, in any order. An unknown, missing or repeated column is an error.
 - **Standards**: `level_1` is the lowest level. The number of levels `n` comes from the header and is the same for the whole file. Each standard needs at least two body weights. The two optional files come together, because the anchors depend on the number of levels. Without them, no exercise is ranked.
 - **Exercise names**: one row per name a source application uses, with the catalog exercise it stands for. The same name may appear for two sources, but not twice for one. Without the file, every name is reported as unmapped.
 - **Errors**: every problem is reported with its file and line, and nothing is stored while one remains.
+
+### profile.json
+
+```json
+{ "bodyweights": [{ "date": "2026-01-01", "bodyweight": 70 }] }
+```
+
+- **Weights**: each has a `date` (`YYYY-MM-DD`) and a `bodyweight` in kilograms, above 0. A date appears once. The order does not matter.
+- **No undated weight**: the earlier form `{ "bodyweight": 70 }` is refused, because a weight without a date would be a guess for every past session.
+- **Merge**: a load adds the file's weights to those already stored. A date that already holds another weight is replaced only after confirmation: the import page shows what changes in a dialog, and without its script the server refuses the load and offers a box to tick. Weights missing from the file stay.
+- **Without the file**: nothing changes in the stored weights.
 
 ### exercises.csv
 
@@ -200,7 +211,7 @@ Percentile at zero and at each threshold, so one more value than thresholds.
 
 ## Body weight
 
-Dated weights, each a `date` and a `bodyweight` in kilograms, sorted by date with one per date. A date uses the latest weight dated that day or before. Before the first one, no body weight is known: a snapshot of such a date ranks nothing (reason `bodyweight_unknown_on_rank_date`), and a `reps` set of such a day stays unranked (reason `bodyweight_unknown_on_set_date`). The site still stores the single value of `profile.json` and applies it from the earliest date.
+Dated weights, each a `date` and a `bodyweight` in kilograms, sorted by date with one per date. A date uses the latest weight dated that day or before. Before the first one, no body weight is known: a snapshot of such a date ranks nothing (reason `bodyweight_unknown_on_rank_date`), and a `reps` set of such a day stays unranked (reason `bodyweight_unknown_on_set_date`). The site keeps them in the `bodyweights` table. A weight stored before weights had dates stays in the `profile` table, ranks nothing and waits for a date.
 
 ## Rank scale
 
