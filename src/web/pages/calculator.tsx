@@ -1,6 +1,8 @@
 import type { RankEmblem } from "../../reference/types.ts";
 import {
   EFFORT_LIMITS,
+  EXACT_FIELDS,
+  EXACT_KEYS,
   fieldLimits,
   formKey,
   STEPS,
@@ -216,6 +218,19 @@ function CalculatorForm({ view }: { view: Ready }) {
           value={formKey(view.exercise.name, view.mode)}
         />
         <input type="hidden" name="prevUnit" value={view.unit} />
+        {/* The other mode's values and the unrounded ones, so a change of mode converts them exactly. */}
+        {view.carried.map((field) => (
+          <input type="hidden" name={field} value={view.values[field]} />
+        ))}
+        {view.carried.includes("effort") && (
+          <input type="hidden" name="unit" value={view.unit} />
+        )}
+        {EXACT_FIELDS.map((field) => {
+          const n = view.exact[field];
+          return n === undefined ? null : (
+            <input type="hidden" name={EXACT_KEYS[field]} value={String(n)} />
+          );
+        })}
         {view.errors.size > 0 && (
           <div class="error" id={ERROR_ID} role="alert">
             <p>{s.errorTitle}</p>

@@ -1,6 +1,7 @@
 import {
   comparableLoad,
   compareCodePoints,
+  estimateOneRepMax,
   isoDate,
   latestSetDate,
   locate,
@@ -179,10 +180,13 @@ export function loadHint(
   return { kind: "as_entered" };
 }
 
-/** Reads "82,5" as well as "82.5"; anything else is not a number. */
+/**
+ * Reads "82,5" as well as "82.5"; anything else is not a number. A negative value
+ * reads too, so a load worked out below zero reports its range.
+ */
 function parseNumber(raw: string): number | undefined {
   const text = raw.trim().replace(",", ".");
-  return /^\d+(\.\d+)?$/.test(text) ? Number(text) : undefined;
+  return /^-?\d+(\.\d+)?$/.test(text) ? Number(text) : undefined;
 }
 
 type Parsed =
@@ -466,8 +470,128 @@ export function bestSets(
   return found;
 }
 
-/** "82.5" stays "82.5" and 103.3333 becomes "103.3", as a field shows a number. */
-const fieldText = (n: number) => String(Math.round(n * 10) / 10);
+/** "82.5" stays "82.5" and 47.368421 becomes "47.37", as a field shows a number. */
+const fieldText = (n: number) => String(Math.round(n * 100) / 100);
+
+/** Fields whose value the site works out, so the field shows it rounded. */
+export type ExactField = "load" | "e1rm";
+
+/**
+ * The unrounded value behind a worked-out field. It counts while the field still shows
+ * it; once the field is edited, the typed value counts.
+ */
+export type Exact = Readonly<Partial<Record<ExactField, number>>>;
+
+/** The query keys that carry the exact values, as hidden fields. */
+export const EXACT_KEYS: Readonly<Record<ExactField, string>> = {
+  load: "exactLoad",
+  e1rm: "exactE1rm",
+};
+
+export const EXACT_FIELDS: readonly ExactField[] = ["load", "e1rm"];
+
+function readExact(query: Query): Exact {
+  const exact: Partial<Record<ExactField, number>> = {};
+  for (const field of EXACT_FIELDS) {
+    const raw = query[EXACT_KEYS[field]];
+    const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+    if (Number.isFinite(n)) exact[field] = n;
+  }
+  return exact;
+}
+
+/** The exact values the fields still show; the others are dropped. */
+function shownExact(exact: Exact, values: FormValues): Exact {
+  const kept: Partial<Record<ExactField, number>> = {};
+  for (const field of EXACT_FIELDS) {
+    const n = exact[field];
+    if (n !== undefined && values[field].trim() === fieldText(n)) {
+      kept[field] = n;
+    }
+  }
+  return kept;
+}
+
+/** Inputs with the exact value of each field that still shows it. */
+function withExact(inputs: Inputs, values: FormValues, exact: Exact): Inputs {
+  const shown = shownExact(exact, values);
+  return {
+    ...inputs,
+    load: shown.load ?? inputs.load,
+    e1rm: shown.e1rm ?? inputs.e1rm,
+  };
+}
+
+/** Equal but for the error of a division undone by a product. */
+const same = (a: number, b: number) =>
+  Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+
+/** Fields of a load exercise that the other mode shows. */
+const MODE_FIELDS: readonly Field[] = ["load", "reps", "effort", "e1rm"];
+
+/**
+ * A change of mode on the same exercise converts what was typed. Sets → e1RM ranks the
+ * set; e1RM → sets keeps the reps and effort and works out the load, or takes those of
+ * the best set when none were typed. Values that cannot be read leave the new field empty.
+ * A result equal to the field's previous value, but for rounding error, keeps that value,
+ * so a round trip gives back what was typed.
+ */
+function switchMode(
+  data: RankingData,
+  exercise: Exercise,
+  to: Mode,
+  typed: FormValues,
+  exact: Exact,
+  unit: EffortUnit,
+  fromBest: FormValues,
+  today: IsoDate,
+): { values: FormValues; exact: Exact } {
+  const target: ExactField = to === "e1rm" ? "e1rm" : "load";
+  const source =
+    to === "sets" && typed.reps.trim() === "" && fromBest.reps !== ""
+      ? { ...typed, reps: fromBest.reps, effort: fromBest.effort }
+      : typed;
+  const empty = {
+    values: { ...source, [target]: "" },
+    exact: { ...exact, [target]: undefined },
+  };
+  const read: readonly Field[] =
+    to === "e1rm" ? ["load", "reps", "effort"] : ["e1rm", "reps", "effort"];
+  const parsed = parseInputs(source, read, unit);
+  if ("errors" in parsed) return empty;
+  const inputs = withExact(parsed.inputs, source, exact);
+
+  let value: number;
+  if (to === "e1rm") {
+    const outcome = performance(
+      {
+        ...blankSet(exercise.name, today),
+        load: inputs.load,
+        reps: inputs.reps,
+        rir: inputs.rir,
+      },
+      exercise,
+      data,
+    );
+    if (!("value" in outcome)) return empty;
+    value = outcome.value;
+  } else {
+    // Epley is proportional to the load, so the e1RM of 1 kg is the factor to divide by.
+    const hint = loadHint(data, exercise.name, today);
+    const added = hint.kind === "add_empty_weight" ? hint.kg : 0;
+    value = inputs.e1rm / estimateOneRepMax(1, inputs.reps, inputs.rir) - added;
+  }
+
+  const previous =
+    shownExact(exact, source)[target] ?? parseNumber(source[target]);
+  if (previous !== undefined && same(previous, value)) {
+    return { values: source, exact };
+  }
+  return {
+    values: { ...source, [target]: fieldText(value) },
+    exact: { ...exact, [target]: value },
+  };
+}
 
 /** The form filled from a best set, its effort written in `unit`. */
 export function valuesFromBest(
@@ -492,7 +616,9 @@ export function valuesFromBest(
 /** The effort typed in one unit, written in the other: RPE = 10 − RIR both ways. */
 export function convertEffort(raw: string): string {
   const value = parseNumber(raw);
-  return value === undefined || value > 10 ? raw : fieldText(10 - value);
+  return value === undefined || value < 0 || value > 10
+    ? raw
+    : fieldText(10 - value);
 }
 
 /** What the calculator page shows, read from the address of the form. */
@@ -504,7 +630,11 @@ export type CalculatorView =
       readonly mode: Mode;
       readonly unit: EffortUnit;
       readonly fields: readonly Field[];
+      /** Fields of the other mode, kept as hidden fields for a change of mode. */
+      readonly carried: readonly Field[];
       readonly values: FormValues;
+      /** Exact values the fields show rounded, sent back as hidden fields. */
+      readonly exact: Exact;
       readonly errors: ReadonlyMap<Field, FieldError>;
       readonly hint: LoadHint;
       readonly result: Result | undefined;
@@ -543,8 +673,9 @@ const FIELDS: readonly Field[] = [
 ];
 
 /**
- * A new exercise or mode starts from the best ranked set; otherwise the typed values
- * are checked and ranked. A change of effort unit converts the typed effort.
+ * A new exercise starts from the best ranked set; otherwise the typed values are
+ * checked and ranked. A change of mode converts the typed values (see `switchMode`),
+ * and a change of effort unit converts the typed effort.
  * `restore` starts from the best set again, in RIR with the profile body weight,
  * keeping the mode, so it gives the same form whatever was typed before.
  */
@@ -564,14 +695,25 @@ export function buildCalculator(
   const unit: EffortUnit =
     !restoring && query["unit"] === "rpe" ? "rpe" : "rir";
   const fields = fieldsFor(measure, mode);
-  const fresh = restoring || query["prev"] !== formKey(exercise.name, mode);
+  const carried =
+    measure === "1rm" ? MODE_FIELDS.filter((f) => !fields.includes(f)) : [];
+  const other: Mode = mode === "sets" ? "e1rm" : "sets";
+  const switching =
+    !restoring &&
+    measure === "1rm" &&
+    query["prev"] === formKey(exercise.name, other);
+  const fresh =
+    !switching && (restoring || query["prev"] !== formKey(exercise.name, mode));
   const best = bestSets(data, today).get(exercise.name);
   const bodyweight =
     (restoring ? undefined : query["bodyweight"]) ?? fieldText(data.bodyweight);
 
   let values: FormValues;
+  let exact: Exact;
   if (fresh) {
     values = valuesFromBest(best, unit, bodyweight);
+    exact = best === undefined ? {} : { e1rm: best.value };
+    if (best?.load != null) exact = { ...exact, load: best.load };
   } else {
     const typed = Object.fromEntries(
       FIELDS.map((f) => [f, query[f] ?? ""]),
@@ -584,13 +726,29 @@ export function buildCalculator(
       typed.effort = convertEffort(typed.effort);
     }
     values = typed;
+    exact = readExact(query);
+    if (switching) {
+      ({ values, exact } = switchMode(
+        data,
+        exercise,
+        mode,
+        typed,
+        exact,
+        unit,
+        valuesFromBest(best, unit, typed.bodyweight),
+        today,
+      ));
+    }
   }
+  exact = shownExact(exact, values);
 
   // A fresh form without a best set is simply empty: no error to show yet.
   const parsed =
     fresh && best === undefined ? undefined : parseInputs(values, fields, unit);
   const inputs =
-    parsed !== undefined && "inputs" in parsed ? parsed.inputs : undefined;
+    parsed !== undefined && "inputs" in parsed
+      ? withExact(parsed.inputs, values, exact)
+      : undefined;
   const result =
     inputs === undefined
       ? undefined
@@ -610,7 +768,9 @@ export function buildCalculator(
     mode,
     unit,
     fields,
+    carried,
     values,
+    exact,
     errors:
       parsed !== undefined && "errors" in parsed ? parsed.errors : new Map(),
     hint: loadHint(data, exercise.name, today),

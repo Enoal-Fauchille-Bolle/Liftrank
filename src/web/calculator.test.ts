@@ -11,6 +11,8 @@ import {
   buildCalculator,
   calculableExercises,
   calculate,
+  EXACT_FIELDS,
+  EXACT_KEYS,
   formKey,
   loadHint,
   parseInputs,
@@ -379,6 +381,151 @@ describe("buildCalculator", () => {
     expect(
       ready(buildCalculator(data([]), typed, "2026-03-05")).restore,
     ).toBeUndefined();
+  });
+});
+
+describe("buildCalculator, change of mode", () => {
+  const d = data(SETS);
+  const TODAY = "2026-03-05";
+  type Ready = ReturnType<typeof ready>;
+
+  /** The query the browser sends for the form of `view`, hidden fields included. */
+  const resend = (view: Ready, changes: Record<string, string>) => {
+    const query: Record<string, string> = {
+      exercise: view.exercise.name,
+      prev: formKey(view.exercise.name, view.mode),
+      prevUnit: view.unit,
+      unit: view.unit,
+      mode: view.mode,
+    };
+    for (const field of [...view.fields, ...view.carried]) {
+      query[field] = view.values[field];
+    }
+    for (const field of EXACT_FIELDS) {
+      const n = view.exact[field];
+      if (n !== undefined) query[EXACT_KEYS[field]] = String(n);
+    }
+    return ready(buildCalculator(d, { ...query, ...changes }, TODAY));
+  };
+
+  const typedSet = ready(
+    buildCalculator(
+      d,
+      {
+        exercise: "Bench press",
+        prev: formKey("Bench press", "sets"),
+        prevUnit: "rir",
+        unit: "rir",
+        load: "45",
+        reps: "15",
+        effort: "2.5",
+        bodyweight: "70",
+      },
+      TODAY,
+    ),
+  );
+
+  it("converts the typed set into its e1RM, unrounded", () => {
+    const view = resend(typedSet, { mode: "e1rm" });
+    // 45 × (1 + 17.5 / 30) = 71.25, which one decimal would round to 71.3.
+    expect(view.values.e1rm).toBe("71.25");
+    expect(view.result?.value).toBe(typedSet.result?.value);
+    expect(view.result?.points).toBe(typedSet.result?.points);
+    expect(view.carried).toEqual(["load", "reps", "effort"]);
+  });
+
+  it("gives back the typed set after a round trip", () => {
+    const back = resend(resend(typedSet, { mode: "e1rm" }), { mode: "sets" });
+    expect(back.values).toMatchObject({
+      load: "45",
+      reps: "15",
+      effort: "2.5",
+    });
+    expect(back.result).toEqual(typedSet.result);
+  });
+
+  it("works out the load of a typed e1RM, keeping the reps and effort", () => {
+    const e1rm = resend(resend(typedSet, { mode: "e1rm" }), { e1rm: "75" });
+    const sets = resend(e1rm, { mode: "sets" });
+    // 75 / (1 + 17.5 / 30) = 47.368421…
+    expect(sets.values).toMatchObject({ load: "47.37", reps: "15" });
+    expect(sets.exact.load).toBeCloseTo(47.368421, 6);
+    expect(sets.result?.value).toBeCloseTo(75, 9);
+    const again = resend(sets, { mode: "e1rm" });
+    expect(again.values.e1rm).toBe("75");
+    expect(again.result?.value).toBe(75);
+  });
+
+  it("uses the typed value once a rounded field is edited", () => {
+    const e1rm = resend(resend(typedSet, { mode: "e1rm" }), { e1rm: "75" });
+    const sets = resend(e1rm, { mode: "sets" });
+    const edited = resend(sets, { load: "47.4" });
+    expect(edited.exact.load).toBeUndefined();
+    expect(edited.result?.value).toBeCloseTo(47.4 * (1 + 17.5 / 30), 9);
+  });
+
+  it("opens the e1RM of the best set unrounded, with the rank of the set", () => {
+    const best = data([
+      set("2026-03-02", "Bench press", { load: 61, reps: 7, rir: 1 }),
+    ]);
+    const open = (mode: string) =>
+      ready(buildCalculator(best, { exercise: "Bench press", mode }, TODAY));
+    const e1rm = open("e1rm");
+    // 61 × (1 + 8 / 30) = 77.2666…
+    expect(e1rm.values.e1rm).toBe("77.27");
+    expect(e1rm.result?.value).toBe(open("sets").result?.value);
+    expect(e1rm.best?.date).toBe("2026-03-02");
+  });
+
+  it("keeps the effort unit through the e1RM mode", () => {
+    const rpe = resend(typedSet, { unit: "rpe" });
+    const back = resend(resend(rpe, { mode: "e1rm" }), { mode: "sets" });
+    expect(back.unit).toBe("rpe");
+    expect(back.values.effort).toBe("7.5");
+  });
+
+  it("leaves the e1RM empty when the typed set cannot be read", () => {
+    const view = resend(typedSet, { mode: "e1rm", reps: "" });
+    expect(view.values.e1rm).toBe("");
+    expect(view.errors.get("e1rm")).toEqual({ kind: "required" });
+  });
+
+  it("takes the reps and effort of the best set when none were typed", () => {
+    const e1rm = resend(resend(typedSet, { mode: "e1rm" }), {
+      e1rm: "80",
+      reps: "",
+    });
+    const sets = resend(e1rm, { mode: "sets" });
+    // The best set is 60 × 8 at RIR 2: 80 / (1 + 10 / 30) = 60.
+    expect(sets.values).toMatchObject({ load: "60", reps: "8", effort: "2" });
+  });
+
+  it("reports a load worked out below zero as out of range", () => {
+    const curl = ready(
+      buildCalculator(
+        d,
+        {
+          exercise: "Barbell curl",
+          mode: "e1rm",
+          prev: formKey("Barbell curl", "e1rm"),
+          e1rm: "4",
+          load: "20",
+          reps: "10",
+          effort: "0",
+          unit: "rir",
+          bodyweight: "70",
+        },
+        TODAY,
+      ),
+    );
+    const sets = resend(curl, { mode: "sets" });
+    // 4 / (1 + 10 / 30) = 3 kg in all, less the 8 kg EZ bar.
+    expect(sets.values.load).toBe("-5");
+    expect(sets.errors.get("load")).toEqual({
+      kind: "range",
+      min: 0,
+      max: 1000,
+    });
   });
 });
 
