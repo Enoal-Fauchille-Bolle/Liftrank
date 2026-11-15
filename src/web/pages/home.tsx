@@ -5,6 +5,7 @@ import {
   type RankingRow,
   type RankingSnapshot,
 } from "../../ranking/index.ts";
+import { compareFrench } from "../collate.ts";
 import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
 import { Emblem, GaugePlate, rankColor, rankStyle } from "./emblem.tsx";
@@ -332,10 +333,18 @@ function Ranking({
     snapshot.rows.flatMap((r): Extract<RankingRow, { kind: K }>[] =>
       r.kind === kind ? [r as Extract<RankingRow, { kind: K }>] : [],
     );
+  // The ranking lists names in code point order; people read French order.
+  const byName = (a: { exercise: string }, b: { exercise: string }) =>
+    compareFrench(a.exercise, b.exercise);
   const overall = pick("overall")[0];
-  const muscles = pick("muscle");
-  const exercises = pick("exercise");
-  const unranked = pick("unranked_exercise");
+  const muscles = pick("muscle").sort((a, b) =>
+    compareFrench(a.muscle, b.muscle),
+  );
+  const exercises = pick("exercise").sort(byName);
+  const unranked = pick("unranked_exercise").sort(
+    (a, b) => compareFrench(a.muscle, b.muscle) || byName(a, b),
+  );
+  const unknown = [...snapshot.unknownExercises].sort(compareFrench);
 
   return (
     <>
@@ -375,7 +384,7 @@ function Ranking({
           </div>
         </section>
       )}
-      <Review unranked={unranked} unknown={snapshot.unknownExercises} />
+      <Review unranked={unranked} unknown={unknown} />
     </>
   );
 }

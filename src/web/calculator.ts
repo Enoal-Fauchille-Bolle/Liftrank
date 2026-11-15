@@ -1,6 +1,5 @@
 import {
   comparableLoad,
-  compareCodePoints,
   estimateOneRepMax,
   isoDate,
   latestSetDate,
@@ -15,6 +14,7 @@ import {
   type RankingData,
   type WorkoutSet,
 } from "../ranking/index.ts";
+import { compareFrench } from "./collate.ts";
 import { rankLadder } from "./history.ts";
 
 /** How a load exercise is entered: a set as logged, or an e1RM typed directly. */
@@ -136,7 +136,7 @@ export function calculableExercises(
   today: IsoDate,
 ): MuscleGroup[] {
   const groups = new Map<string, Exercise[]>();
-  const names = [...data.exercises.keys()].sort(compareCodePoints);
+  const names = [...data.exercises.keys()].sort(compareFrench);
   for (const name of names) {
     const exercise = data.exercises.get(name);
     if (exercise === undefined || !isCalculable(exercise, data, today)) {
@@ -147,7 +147,7 @@ export function calculableExercises(
     groups.set(exercise.muscle, group);
   }
   return [...groups]
-    .sort(([a], [b]) => compareCodePoints(a, b))
+    .sort(([a], [b]) => compareFrench(a, b))
     .map(([muscle, exercises]) => ({ muscle, exercises }));
 }
 

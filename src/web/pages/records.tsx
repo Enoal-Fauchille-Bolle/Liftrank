@@ -5,6 +5,7 @@ import type {
   MuscleRank,
   RankLabel,
 } from "../../ranking/index.ts";
+import { compareFrench } from "../collate.ts";
 import { frenchDate } from "../history.ts";
 import type { RankChange, RankedRecord, RankedRecordDay } from "../records.ts";
 import { strings } from "../strings.ts";
@@ -323,11 +324,11 @@ function ByMuscle({
       record,
     ]);
   }
-  // Muscles in the order of the home page; one without a current rank comes last.
-  const order = muscles.map((m) => m.muscle);
+  // French order, as on the home page; a muscle without a current rank comes last.
+  const ranked = new Set(muscles.map((m) => m.muscle));
   const names = [...byMuscle.keys()].sort(
     (a, b) =>
-      (order.indexOf(a) + 1 || Infinity) - (order.indexOf(b) + 1 || Infinity),
+      Number(!ranked.has(a)) - Number(!ranked.has(b)) || compareFrench(a, b),
   );
   return (
     <div class="cards">

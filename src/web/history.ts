@@ -8,6 +8,7 @@ import {
   type RankScale,
   type WorkoutSet,
 } from "../ranking/index.ts";
+import { compareFrench } from "./collate.ts";
 import { bestsByDate } from "./records.ts";
 
 /** One session date on one curve. */
@@ -99,7 +100,7 @@ export function buildHistory(
     lastDay: dayOf(last.referenceDate),
     overall,
     muscles: [...muscles]
-      .sort(([a], [b]) => compareCodePoints(a, b))
+      .sort(([a], [b]) => compareFrench(a, b))
       .map(([muscle, curve]) => ({ muscle, curve })),
   };
 }

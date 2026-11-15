@@ -7,6 +7,7 @@ import {
   type RankingData,
   type RankingSnapshot,
 } from "../ranking/index.ts";
+import { compareFrench } from "./collate.ts";
 import { pointsChange } from "./history.ts";
 
 /** A performance that beats every earlier session of the same exercise. */
@@ -82,7 +83,7 @@ export function findRecords(data: RankingData): RecordDay[] {
       });
     }
     if (records.length > 0) {
-      records.sort((a, b) => compareCodePoints(a.exercise, b.exercise));
+      records.sort((a, b) => compareFrench(a.exercise, b.exercise));
       days.push({ date, records });
     }
   }

@@ -52,6 +52,7 @@ import type { SetupCode } from "./auth/setup-code.ts";
 import type { LoginThrottle } from "./auth/throttle.ts";
 import { loadFonts } from "./fonts.ts";
 import { CLIENT_SCRIPTS, loadClientScript } from "./client-script.ts";
+import { compareFrench } from "./collate.ts";
 import {
   buildHistory,
   buildSessions,
@@ -506,7 +507,13 @@ export function createApp(deps: AppDeps): Hono {
             form: "workouts",
             ok: true,
             message: s.imported(report.added, report.updated, report.unchanged),
-            details: report.unmapped.map((u) => u.name),
+            details: [...report.unmapped]
+              .sort(
+                (a, b) =>
+                  compareFrench(a.source, b.source) ||
+                  compareFrench(a.name, b.name),
+              )
+              .map((u) => u.name),
             detailsTitle: s.unmapped,
           }}
         />,
