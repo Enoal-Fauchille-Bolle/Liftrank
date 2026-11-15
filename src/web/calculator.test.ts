@@ -13,6 +13,7 @@ import {
   calculate,
   EXACT_FIELDS,
   EXACT_KEYS,
+  effortAboveCap,
   formKey,
   loadHint,
   parseInputs,
@@ -160,6 +161,17 @@ describe("parseInputs", () => {
   });
 });
 
+describe("effortAboveCap", () => {
+  it("flags a valid effort that ranks as the cap: RIR above 4, RPE below 6", () => {
+    expect(
+      ["4", "4.5", "10", "", "11", "abc"].map((v) => effortAboveCap(v, "rir")),
+    ).toEqual([false, true, true, false, false, false]);
+    expect(
+      ["6", "5,5", "0", "", "-1"].map((v) => effortAboveCap(v, "rpe")),
+    ).toEqual([false, true, true, false, false]);
+  });
+});
+
 describe("buildCalculator", () => {
   it("opens a bodyweight exercise on its best set with its added load", () => {
     const d = data([
@@ -231,6 +243,21 @@ describe("buildCalculator", () => {
       ]);
       expect(view.errors.size).toBe(0);
       expect(view.result).toBeDefined();
+    });
+
+    it("keeps an effort above the cap, flagged, even while typing", () => {
+      for (const live of [{}, { live: "1" }]) {
+        const view = ready(
+          buildCalculator(
+            data(SETS),
+            { ...typed, load: "60", reps: "8", effort: "7", ...live },
+            "2026-03-05",
+          ),
+        );
+        expect(view.values.effort).toBe("7");
+        expect(view.effortCapped).toBe(true);
+        expect(view.errors.size).toBe(0);
+      }
     });
 
     it("stays as typed while typing, so the result dims", () => {

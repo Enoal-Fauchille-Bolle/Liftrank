@@ -352,6 +352,13 @@ export const strings = {
     /** Under a field whose out-of-range value was set back to a limit. */
     clamped: (value: string, bound: "min" | "max") =>
       `Ramené à ${value}, le ${bound === "max" ? "maximum" : "minimum"}.`,
+    /** Under the effort field, when the typed effort ranks as the cap (RIR 4, RPE 6). */
+    capped: {
+      rir: (cap: string) =>
+        `Compte comme RIR ${cap} : au-delà, le classement ne fait pas de différence.`,
+      rpe: (cap: string) =>
+        `Compte comme RPE ${cap} : en dessous, le classement ne fait pas de différence.`,
+    },
     eyebrow: "Rang de cette série",
     next: (rank: string, at: string, missing: string) => ({
       label: "Prochain palier : ",

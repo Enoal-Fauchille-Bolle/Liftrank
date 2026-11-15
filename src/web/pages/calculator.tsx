@@ -148,8 +148,11 @@ function NumberField({ view, field }: { view: Ready; field: Field }) {
   const limits = fieldLimits(field, view.unit);
   const clamp = view.clamped.get(field);
   const noteId = clamp === undefined ? undefined : `${id}-note`;
+  const capped = field === "effort" && view.effortCapped;
+  const capId = capped ? `${id}-cap` : undefined;
   const described =
-    [hintId, noteId].filter((i) => i !== undefined).join(" ") || undefined;
+    [hintId, noteId, capId].filter((i) => i !== undefined).join(" ") ||
+    undefined;
   return (
     <div class="calc-field">
       <label for={id}>
@@ -210,6 +213,13 @@ function NumberField({ view, field }: { view: Ready; field: Field }) {
       {clamp !== undefined && (
         <p class="hint field-note" id={noteId}>
           {s.clamped(format(clamp.to), clamp.bound)}
+        </p>
+      )}
+      {capped && (
+        <p class="hint field-note" id={capId}>
+          {s.capped[view.unit](
+            format(view.unit === "rir" ? MAX_RIR : 10 - MAX_RIR),
+          )}
         </p>
       )}
     </div>

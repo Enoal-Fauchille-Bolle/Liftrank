@@ -4,6 +4,7 @@ import {
   isoDate,
   latestSetDate,
   locate,
+  MAX_RIR,
   performance,
   rankAt,
   rankLabel,
@@ -556,6 +557,17 @@ function clampTyped(
   return { values: set, clamped };
 }
 
+/**
+ * A valid effort beyond the cap of the ranking (RIR above 4, RPE below 6): it is kept as
+ * typed, but ranks as the cap.
+ */
+export function effortAboveCap(raw: string, unit: EffortUnit): boolean {
+  const value = parseNumber(raw);
+  const { min, max } = EFFORT_LIMITS[unit];
+  if (value === undefined || value < min || value > max) return false;
+  return (unit === "rpe" ? 10 - value : value) > MAX_RIR;
+}
+
 /** Equal but for the error of a division undone by a product. */
 const same = (a: number, b: number) =>
   Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -672,6 +684,8 @@ export type CalculatorView =
       readonly errors: ReadonlyMap<Field, FieldError>;
       /** Fields whose out-of-range value was set back to a limit. */
       readonly clamped: ReadonlyMap<Field, Clamp>;
+      /** The effort field shows a value that ranks as the cap. */
+      readonly effortCapped: boolean;
       readonly hint: LoadHint;
       readonly result: Result | undefined;
       /** Set when the fields hold the best ranked set of the exercise. */
@@ -818,6 +832,8 @@ export function buildCalculator(
     errors:
       parsed !== undefined && "errors" in parsed ? parsed.errors : new Map(),
     clamped: new Map([...clamped].filter(([f]) => fields.includes(f))),
+    effortCapped:
+      fields.includes("effort") && effortAboveCap(values.effort, unit),
     hint: loadHint(data, exercise.name, today),
     result,
     best: holdsBest

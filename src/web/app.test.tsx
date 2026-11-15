@@ -2434,12 +2434,26 @@ describe("the calculator page", () => {
       "/calculator?exercise=Bench%20press&prev=Bench%20press%7Csets&prevUnit=rir&unit=rir&load=60&reps=8&effort=12&bodyweight=70";
     const page = await (await h.get(typed, cookie)).text();
     expect(page).toMatch(
-      /<input id="calc-effort" name="effort" value="10" [^>]*aria-describedby="calc-effort-hint calc-effort-note"\/>/,
+      /<input id="calc-effort" name="effort" value="10" [^>]*aria-describedby="calc-effort-hint calc-effort-note calc-effort-cap"\/>/,
     );
     expect(page).toContain(
       '<p class="hint field-note" id="calc-effort-note">Ramené à 10, le maximum.</p>',
     );
     expect(page).not.toContain('id="form-error"');
+    // RIR 10 is kept but ranks as 4, which the second note says.
+    expect(page).toContain(
+      '<p class="hint field-note" id="calc-effort-cap">Compte comme RIR 4 : au-delà, le classement ne fait pas de différence.</p>',
+    );
+    const rpe = await (
+      await h.get(
+        "/calculator?exercise=Bench%20press&prev=Bench%20press%7Csets&prevUnit=rpe&unit=rpe&load=60&reps=8&effort=5&bodyweight=70",
+        cookie,
+      )
+    ).text();
+    expect(rpe).toContain(
+      '<p class="hint field-note" id="calc-effort-cap">Compte comme RPE 6 : en dessous, le classement ne fait pas de différence.</p>',
+    );
+    expect(rpe).not.toContain("calc-effort-note");
     // While typing, the live script asks with live=1: the value stays and the result dims.
     const live = await (await h.get(`${typed}&live=1`, cookie)).text();
     expect(live).toMatch(/name="effort" value="12"/);
