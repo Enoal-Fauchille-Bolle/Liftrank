@@ -229,6 +229,8 @@ input, select { display: block; width: 100%; margin-bottom: 16px; padding: 11px 
 input.code { font: 600 1.25rem ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; }
 /* A back arrow beside the step label, its 44 px target reaching into the card padding. */
 .form-top { display: flex; align-items: center; gap: 2px; margin: -12px 0 6px -12px; }
+/* The back arrow beside the eyebrow of a page, its icon lined up with the text below. */
+.page-top { display: flex; align-items: center; gap: 2px; margin: -12px 0 0 -12px; }
 .form-body .form-top .step { margin: 0; }
 .back { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--muted); border-radius: 8px; }
 .back:hover { color: var(--text); }

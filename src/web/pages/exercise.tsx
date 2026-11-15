@@ -28,7 +28,7 @@ import {
   rangeOf,
   SingleSession,
 } from "./history.tsx";
-import { Layout } from "./layout.tsx";
+import { BackLink, Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 
 /** Sessions listed on the page; older ones stay in the history. */
@@ -413,7 +413,10 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
 
   return (
     <Layout title={`${exercise.name} · ${strings.appName}`} nav="ranking">
-      <p class="eyebrow">{exercise.muscle}</p>
+      <div class="page-top">
+        <BackLink href="/" label={s.back} history />
+        <p class="eyebrow">{exercise.muscle}</p>
+      </div>
       <h1>{exercise.name}</h1>
       {view.calculable && (
         <p class="calc-link">
@@ -510,6 +513,8 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
           </>
         )}
       </section>
+      {/* Turns the back arrow into the browser's Back when a page of this site came before. */}
+      <script type="module" src="/static/back.js"></script>
     </Layout>
   );
 }

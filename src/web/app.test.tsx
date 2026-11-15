@@ -1503,7 +1503,13 @@ describe("the exercise page", () => {
     expect(response.status).toBe(200);
     const page = await response.text();
     expect(page).toContain("<title>Bench press · Liftrank</title>");
-    expect(page).toContain('<p class="eyebrow">Chest</p><h1>Bench press</h1>');
+    // The back arrow: the browser's Back through the script, the ranking without it.
+    expect(page).toContain(
+      '<div class="page-top"><a class="back" href="/" title="Retour" data-back=""><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg><span class="visually-hidden">Retour</span></a><p class="eyebrow">Chest</p></div><h1>Bench press</h1>',
+    );
+    expect(page).toContain(
+      '<script type="module" src="/static/back.js"></script></main>',
+    );
     expect(page).toMatch(
       /<p class="panel-rank">Gold 1 <span>58 \/ 100 Points<\/span><\/p>/,
     );
@@ -2178,6 +2184,17 @@ describe("protection and errors", () => {
     const script = await response.text();
     expect(script).toContain("class PageSwap");
     expect(script).not.toContain("interface SwapState");
+  });
+
+  it("serves the back script as plain JavaScript", async () => {
+    const h = setup();
+    const response = await h.get("/static/back.js");
+    expect(response.headers.get("content-type")).toBe(
+      "text/javascript; charset=UTF-8",
+    );
+    const script = await response.text();
+    expect(script).toContain("window.history.back()");
+    expect(script).not.toContain("(): boolean");
   });
 
   it("serves the fonts from the instance, and only the listed files", async () => {

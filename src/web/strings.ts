@@ -262,6 +262,8 @@ export const strings = {
     rankAfter: ", après :",
   },
   exercise: {
+    /** The arrow back to the previous page, or to the ranking without one. */
+    back: "Retour",
     current: "Rang actuel",
     unranked: "Non classé",
     stronger: (percent: number) => `Plus fort que ~${String(percent)} %`,

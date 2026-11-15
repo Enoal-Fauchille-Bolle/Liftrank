@@ -248,6 +248,34 @@ export function Layout({
 }
 
 /**
+ * A left arrow to the previous page. With `history`, the back script returns there the
+ * way the browser's Back button does, and `href` is only the fallback.
+ */
+export function BackLink({
+  href,
+  label,
+  history = false,
+}: {
+  href: string;
+  label: string;
+  history?: boolean;
+}) {
+  return (
+    <a
+      class="back"
+      href={href}
+      title={label}
+      data-back={history ? "" : undefined}
+    >
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M19 12H5M11 6l-6 6 6 6" />
+      </svg>
+      <span class="visually-hidden">{label}</span>
+    </a>
+  );
+}
+
+/**
  * A plain card around a form; forms have no rank, so no coloured band. A form that
  * sends to `…#id` of its card comes back scrolled to it, its message in view.
  */
