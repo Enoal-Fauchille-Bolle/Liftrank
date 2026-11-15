@@ -2278,6 +2278,7 @@ describe("the calculator page", () => {
     const response = await h.get("/calculator?exercise=Bench%20press", cookie);
     expect(response.status).toBe(200);
     const page = await response.text();
+    expect(page).toContain("<title>Calculer un rang · Liftrank</title>");
     expect(page).toContain("<h1>Calculer un rang</h1>");
     expect(page).toMatch(
       /<a href="\/calculator" aria-current="page"><svg [^>]*><path [^>]*><\/path><\/svg><span>Calculer<\/span><\/a>/,

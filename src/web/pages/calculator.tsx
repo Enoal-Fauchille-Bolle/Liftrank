@@ -466,7 +466,7 @@ export function CalculatorPage({
 }) {
   const s = strings.calculator;
   return (
-    <Layout title={s.title} nav="calculator">
+    <Layout title={`${s.title} · ${strings.appName}`} nav="calculator">
       <h1>{s.title}</h1>
       {view.state === "no-reference" ? (
         <MissingData state="no-reference" />
