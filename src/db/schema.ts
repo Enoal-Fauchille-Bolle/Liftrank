@@ -208,7 +208,8 @@ export const scaleDivisions = sqliteTable(
   (t) => [primaryKey({ columns: [t.level, t.position] })],
 );
 
-// Single row: body weight applied to the whole history.
+// Single row: a weight stored before weights had dates. It ranks nothing and stays
+// until it is given a date, because any date chosen for it would be a guess.
 export const profile = sqliteTable(
   "profile",
   {
@@ -218,6 +219,19 @@ export const profile = sqliteTable(
   (t) => [
     check("profile_single_row", sql`${t.id} = 1`),
     check("profile_bodyweight_positive", sql`${t.bodyweight} > 0`),
+  ],
+);
+
+// One row per dated body weight: a date uses the latest one dated that day or before.
+export const bodyweights = sqliteTable(
+  "bodyweights",
+  {
+    date: text("date").primaryKey(),
+    bodyweight: real("bodyweight").notNull(),
+  },
+  (t) => [
+    check("bodyweights_date_is_date", sql`${t.date} GLOB ${sql.raw(ISO_DATE)}`),
+    check("bodyweights_positive", sql`${t.bodyweight} > 0`),
   ],
 );
 

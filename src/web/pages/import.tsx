@@ -1,6 +1,82 @@
+import type { ReplacedBodyweight } from "../../db/bodyweights.ts";
+import type { DatedBodyweight } from "../../ranking/index.ts";
 import { strings } from "../strings.ts";
 import { ERROR_ID } from "./fields.ts";
 import { FormCard, Layout } from "./layout.tsx";
+
+const numberFormat = new Intl.NumberFormat("fr-FR", {
+  maximumFractionDigits: 2,
+});
+const format = (n: number) => numberFormat.format(n);
+
+/** What the weights of `profile.json` change, and the sessions left without one. */
+export interface WeightMerge {
+  readonly added: readonly DatedBodyweight[];
+  readonly replaced: readonly ReplacedBodyweight[];
+  readonly warning?: string;
+}
+
+/** The modal of the live script asks only when the weights change or leave sessions out. */
+export const needsConfirmation = (merge: WeightMerge) =>
+  merge.added.length > 0 ||
+  merge.replaced.length > 0 ||
+  merge.warning !== undefined;
+
+function MergeLists({ merge }: { merge: WeightMerge }) {
+  const s = strings.import.bodyweights;
+  return (
+    <>
+      {merge.added.length > 0 && (
+        <>
+          <p>{s.added}</p>
+          <ul>
+            {merge.added.map((w) => (
+              <li>{s.line(w.date, format(w.bodyweight))}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {merge.replaced.length > 0 && (
+        <>
+          <p>{s.replaced}</p>
+          <ul>
+            {merge.replaced.map((w) => (
+              <li>
+                {s.replacedLine(w.date, format(w.stored), format(w.incoming))}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {merge.warning !== undefined && <p class="warning">{merge.warning}</p>}
+    </>
+  );
+}
+
+/** Read by the live script from the answer of a check, then shown over the page. */
+function CheckDialog({ merge }: { merge: WeightMerge }) {
+  const s = strings.import.bodyweights;
+  return (
+    <dialog
+      id={CHECK_DIALOG}
+      class="dialog"
+      aria-labelledby="import-check-title"
+    >
+      <h2 id="import-check-title">{s.title}</h2>
+      <MergeLists merge={merge} />
+      <div class="dialog-actions">
+        <button type="button" class="quiet" data-action="cancel">
+          {s.cancel}
+        </button>
+        <button type="button" data-action="confirm">
+          {s.confirm}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+export const CHECK_DIALOG = "import-check";
 
 /** What the last form sent did, shown in its own card. */
 export interface ImportResult {
@@ -11,6 +87,10 @@ export interface ImportResult {
   readonly details?: readonly string[];
   /** Introduces `details` when `message` does not. */
   readonly detailsTitle?: string;
+  /** Body weights of a reference load, merged or waiting for confirmation. */
+  readonly merge?: WeightMerge;
+  /** Weights would be replaced: the form shows the box that confirms it. */
+  readonly askReplace?: boolean;
 }
 
 function Outcome({ result }: { result: ImportResult }) {
@@ -31,6 +111,7 @@ function Outcome({ result }: { result: ImportResult }) {
           </ul>
         </>
       )}
+      {result.merge !== undefined && <MergeLists merge={result.merge} />}
       {result.ok && result.form === "workouts" && (
         <p>
           <a href="/">{strings.import.seeRanking}</a>
@@ -45,7 +126,14 @@ const WORKOUTS_CARD = "workouts-card";
 const REFERENCE_CARD = "reference-card";
 
 /** Two forms: the sessions exported by Hevy, and the reference files of the instance. */
-export function ImportPage({ result }: { result?: ImportResult }) {
+export function ImportPage({
+  result,
+  check,
+}: {
+  result?: ImportResult;
+  /** The answer of a check-only request: what the reference files would change. */
+  check?: WeightMerge;
+}) {
   const s = strings.import;
   const shown = (form: ImportResult["form"]) =>
     result?.form === form ? <Outcome result={result} /> : null;
@@ -84,6 +172,7 @@ export function ImportPage({ result }: { result?: ImportResult }) {
             action={`/import/reference#${REFERENCE_CARD}`}
             enctype="multipart/form-data"
             data-swap=""
+            data-check=""
           >
             <label for="reference">{s.reference.files}</label>
             <input
@@ -94,6 +183,12 @@ export function ImportPage({ result }: { result?: ImportResult }) {
               multiple
               required
             />
+            {result?.askReplace === true && (
+              <label class="check">
+                <input type="checkbox" name="confirm" value="1" />
+                {s.bodyweights.replace}
+              </label>
+            )}
             <button type="submit" data-busy={s.busy}>
               {s.reference.submit}
             </button>
@@ -101,6 +196,11 @@ export function ImportPage({ result }: { result?: ImportResult }) {
           {shown("reference")}
         </FormCard>
       </div>
+      {check !== undefined && needsConfirmation(check) && (
+        <CheckDialog merge={check} />
+      )}
+      {/* The check first, so it runs before the background sending of swap.js. */}
+      <script type="module" src="/static/import.js"></script>
       {/* Sends the forms in the background instead of reloading the page. */}
       <script type="module" src="/static/swap.js"></script>
     </Layout>

@@ -133,7 +133,9 @@ function hintOf(view: Ready, field: Field): string | undefined {
     case "e1rm":
       return h.e1rm;
     case "bodyweight":
-      return h.bodyweight(format(view.profileBodyweight));
+      return view.profileBodyweight === undefined
+        ? h.noBodyweight
+        : h.bodyweight(format(view.profileBodyweight));
     default:
       return undefined;
   }
@@ -403,7 +405,7 @@ function ResultCard({
                   )}
             </p>
           )}
-          {view.bodyweightChanged && (
+          {view.bodyweightChanged && view.profileBodyweight !== undefined && (
             <p>{s.bodyweightChanged(format(view.profileBodyweight))}</p>
           )}
         </div>

@@ -26,7 +26,6 @@ const reference = readReferenceFiles(EXAMPLES_DIR);
 // With the conversion of added load, as the site loads it.
 const data = (sets: readonly WorkoutSet[]): RankingData => ({
   ...reference,
-  bodyweights: [{ date: "0001-01-01", bodyweight: reference.bodyweight }],
   sets,
   convertAddedLoad: addedLoadToReps,
 });

@@ -10,7 +10,8 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
-import { importSets } from "../db/sets.ts";
+import { importSets, sessionDates } from "../db/sets.ts";
+import { loadBodyweights, planBodyweightMerge } from "../db/bodyweights.ts";
 import { parseWorkoutFile } from "../import/workouts.ts";
 import { ImportError } from "../import/types.ts";
 import {
@@ -19,7 +20,7 @@ import {
   parseReferenceFiles,
 } from "../reference/files.ts";
 import { ReferenceDataError } from "../reference/types.ts";
-import { profile, rankScale, user } from "../db/schema.ts";
+import { rankScale, user } from "../db/schema.ts";
 import {
   comparableLoad,
   latestSetDate,
@@ -93,6 +94,7 @@ import {
 } from "./pages/setup.tsx";
 import { loadIcons } from "./icons.ts";
 import { faviconSvg } from "./pages/favicon.ts";
+import { uncoveredSessions } from "./bodyweight-notice.ts";
 import { strings } from "./strings.ts";
 import { STYLE } from "./style.ts";
 import { PageContext, parseTheme, THEME_COOKIE } from "./theme.ts";
@@ -210,11 +212,8 @@ export function createApp(deps: AppDeps): Hono {
   const rankingData = ():
     | { readonly state: "ready"; readonly data: RankingData }
     | { readonly state: "no-reference" | "no-sets" } => {
-    // `loadRankingData` throws without these two rows; check instead of catching.
-    if (
-      db.select().from(rankScale).get() === undefined ||
-      db.select().from(profile).get() === undefined
-    ) {
+    // `loadRankingData` throws without the scale; check instead of catching.
+    if (db.select().from(rankScale).get() === undefined) {
       return { state: "no-reference" };
     }
     const data = loadRankingData(db);
@@ -446,10 +445,7 @@ export function createApp(deps: AppDeps): Hono {
 
   // Works without sets too: only the prefill needs them.
   app.get("/calculator", signedIn, (c) => {
-    if (
-      db.select().from(rankScale).get() === undefined ||
-      db.select().from(profile).get() === undefined
-    ) {
+    if (db.select().from(rankScale).get() === undefined) {
       return page(
         c,
         <CalculatorPage view={{ state: "no-reference" }} emblems={new Map()} />,
@@ -537,7 +533,12 @@ export function createApp(deps: AppDeps): Hono {
 
   // The files replace all the reference data at once, as from the command line.
   app.post("/import/reference", signedIn, importLimit, async (c) => {
-    const value = (await c.req.parseBody({ all: true }))["files"];
+    const body = await c.req.parseBody({ all: true });
+    const value = body["files"];
+    // The live script asks first with `check`, which stores nothing, then sends
+    // `confirm` once the person agreed; the box of the page without it sends `confirm` too.
+    const checking = body["check"] === "1";
+    const confirmed = body["confirm"] === "1";
     const files = (Array.isArray(value) ? value : [value]).filter(
       (f): f is File => f instanceof File && f.size > 0,
     );
@@ -569,6 +570,31 @@ export function createApp(deps: AppDeps): Hono {
     );
     try {
       const data = parseReferenceFiles(memorySource(texts));
+      const plan = planBodyweightMerge(loadBodyweights(db), data.bodyweights);
+      const uncovered = uncoveredSessions(sessionDates(db), plan.merged);
+      const merge = {
+        added: plan.added,
+        replaced: plan.replaced,
+        ...(uncovered === undefined
+          ? {}
+          : { warning: strings.bodyweight.uncovered(uncovered) }),
+      };
+      if (checking) return await page(c, <ImportPage check={merge} />);
+      if (plan.replaced.length > 0 && !confirmed) {
+        return await page(
+          c,
+          <ImportPage
+            result={{
+              form: "reference",
+              ok: false,
+              message: s.bodyweights.conflict,
+              merge: { added: [], replaced: plan.replaced },
+              askReplace: true,
+            }}
+          />,
+          409,
+        );
+      }
       saveReferenceData(db, data);
       return await page(
         c,
@@ -576,7 +602,10 @@ export function createApp(deps: AppDeps): Hono {
           result={{
             form: "reference",
             ok: true,
-            message: s.loaded(data.exercises.size, data.exerciseNames.length),
+            message: `${s.loaded(data.exercises.size, data.exerciseNames.length)} ${s.bodyweights.loaded(plan.added.length, plan.replaced.length)}`,
+            ...(merge.warning === undefined
+              ? {}
+              : { merge: { added: [], replaced: [], warning: merge.warning } }),
           }}
         />,
       );

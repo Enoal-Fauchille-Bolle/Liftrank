@@ -31,9 +31,7 @@ describe("loadRankingData", () => {
     importSets(db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
 
     const data = loadRankingData(db);
-    expect(data.bodyweights).toEqual([
-      { date: "0001-01-01", bodyweight: reference.bodyweight },
-    ]);
+    expect(data.bodyweights).toEqual(reference.bodyweights);
     expect(data.sets).toHaveLength(8);
     expect(data.convertAddedLoad).toBe(addedLoadToReps);
 

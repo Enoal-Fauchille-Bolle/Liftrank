@@ -91,7 +91,7 @@ describe("readReferenceFiles", () => {
     ]);
     expect(data.percentileAnchors).toEqual([0, 8, 25, 55, 85, 97]);
     expect(data.scale.basis).toBe("percentile");
-    expect(data.bodyweight).toBe(70);
+    expect(data.bodyweights).toEqual([{ date: "2026-01-01", bodyweight: 70 }]);
   });
 
   it("accepts a level scale", () => {
@@ -367,9 +367,47 @@ describe("readReferenceFiles", () => {
       "profile.json: not valid JSON",
     ]);
     expect(
-      problemsOf(variant({ "profile.json": '{ "bodyweight": 0 }' })),
+      problemsOf(
+        variant({
+          "profile.json":
+            '{ "bodyweights": [{ "date": "2026-01-01", "bodyweight": 0 }] }',
+        }),
+      ),
     ).toEqual([
-      "profile.json: bodyweight: Too small: expected number to be >0",
+      "profile.json: bodyweights.0.bodyweight: Too small: expected number to be >0",
     ]);
+  });
+
+  it("needs a date on every body weight, once per date", () => {
+    expect(
+      problemsOf(variant({ "profile.json": '{ "bodyweight": 70 }' })),
+    ).toEqual([
+      'profile.json: bodyweights: expected "bodyweights", a list of { "date": "YYYY-MM-DD", "bodyweight": kg }: every weight needs a date',
+      'profile.json: Unrecognized key: "bodyweight"',
+    ]);
+    expect(
+      problemsOf(
+        variant({
+          "profile.json":
+            '{ "bodyweights": [{ "date": "2026-01-01", "bodyweight": 70 }, { "date": "2026-01-01", "bodyweight": 71 }] }',
+        }),
+      ),
+    ).toEqual(["profile.json: bodyweights: date 2026-01-01 appears twice"]);
+  });
+
+  it("reads the body weights sorted by date, and none without the file", () => {
+    const data = readReferenceFiles(
+      variant({
+        "profile.json":
+          '{ "bodyweights": [{ "date": "2026-03-01", "bodyweight": 72 }, { "date": "2026-01-01", "bodyweight": 70 }] }',
+      }),
+    );
+    expect(data.bodyweights.map((w) => w.date)).toEqual([
+      "2026-01-01",
+      "2026-03-01",
+    ]);
+    expect(
+      readReferenceFiles(variant({ "profile.json": null })).bodyweights,
+    ).toEqual([]);
   });
 });

@@ -247,6 +247,18 @@ input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error);
 .notice p, .error p { margin: 0; }
 .notice ul, .error ul { margin: 8px 0 0; padding-left: 20px; font-weight: 400; }
 .notice p + p, .notice ul + p { margin-top: 8px; }
+.notice .warning, .error .warning { margin-top: 8px; }
+/* The check of an import: over the page, the merge of the weights and two choices. */
+.dialog { width: min(32rem, calc(100% - 32px)); padding: 20px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+.dialog h2 { margin-top: 0; }
+.dialog p { margin: 12px 0 0; }
+.dialog ul { margin: 8px 0 0; padding-left: 20px; }
+.dialog .warning { padding: 8px 10px; font-weight: 600; background: var(--surface-2); border-left: 4px solid var(--accent); border-radius: 4px; }
+.dialog-actions { display: flex; gap: 12px; margin-top: 20px; }
+.dialog-actions button { flex: 1; }
+button.quiet { color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); box-shadow: none; }
+.check { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-weight: 600; }
 /* Import and settings: one card per form, side by side on wide screens. */
 .import-grid, .settings-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
 @media (min-width: 800px) { .import-grid, .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

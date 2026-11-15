@@ -132,7 +132,9 @@ export function isCalculable(
 ): boolean {
   if (exercise.measure == null) return false;
   if ((data.standards.get(exercise.standard)?.length ?? 0) < 2) return false;
-  return !("reason" in performance(probe(exercise, today), exercise, data));
+  // The form supplies its own body weight, so the stored weights never decide this.
+  const weighed = { ...data, bodyweights: [{ date: today, bodyweight: 70 }] };
+  return !("reason" in performance(probe(exercise, today), exercise, weighed));
 }
 
 /**
@@ -355,15 +357,6 @@ export interface Result {
 
 /** Steps beyond which a rank counts as out of reach. */
 const MAX_STEPS = 2 ** 20;
-
-/** The profile body weight the form starts from. */
-function requiredBodyweight(data: RankingData): number {
-  const bodyweight = latestBodyweight(data.bodyweights);
-  if (bodyweight === undefined) {
-    throw new RangeError("No body weight recorded");
-  }
-  return bodyweight;
-}
 
 /** Ranks a value as `rankAt` would, then finds the minimum of every rank by bisection. */
 export function calculate(
@@ -710,7 +703,8 @@ export type CalculatorView =
               { readonly logged: number; readonly today: number } | undefined;
           }
         | undefined;
-      readonly profileBodyweight: number;
+      /** The latest recorded weight, `undefined` when none is recorded yet. */
+      readonly profileBodyweight: number | undefined;
       readonly bodyweightChanged: boolean;
       /**
        * Set when the form can go back to the best ranked set, with RIR and the
@@ -770,10 +764,10 @@ export function buildCalculator(
   const fresh =
     !switching && (restoring || query["prev"] !== formKey(exercise.name, mode));
   const best = bestSets(data, today).get(exercise.name);
-  const profileBodyweight = requiredBodyweight(data);
+  const profileBodyweight = latestBodyweight(data.bodyweights);
   const bodyweight =
     (restoring ? undefined : query["bodyweight"]) ??
-    fieldText(profileBodyweight);
+    (profileBodyweight === undefined ? "" : fieldText(profileBodyweight));
 
   let values: FormValues;
   let exact: Exact;
@@ -833,7 +827,9 @@ export function buildCalculator(
     result !== undefined &&
     fields.every((f) => f === "bodyweight" || values[f].trim() === fromBest[f]);
   const bodyweightChanged =
-    inputs !== undefined && inputs.bodyweight !== profileBodyweight;
+    inputs !== undefined &&
+    profileBodyweight !== undefined &&
+    inputs.bodyweight !== profileBodyweight;
   return {
     state: "ready",
     groups,

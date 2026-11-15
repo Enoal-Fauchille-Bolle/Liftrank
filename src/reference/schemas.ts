@@ -88,8 +88,33 @@ export const percentileAnchorsFile = z
   .array(z.number().min(0).max(100))
   .min(3, "needs at least 3 values: zero and two thresholds");
 
-export const profileFile = z.strictObject({
+const datedBodyweight = z.strictObject({
+  date: isoDate,
   bodyweight: z.number().positive(),
+});
+
+/** Every weight carries its date: an undated one would be a guess for the past. */
+export const profileFile = z.strictObject({
+  bodyweights: z
+    .array(datedBodyweight, {
+      error: (issue) =>
+        issue.input === undefined
+          ? 'expected "bodyweights", a list of { "date": "YYYY-MM-DD", "bodyweight": kg }: every weight needs a date'
+          : undefined,
+    })
+    .superRefine((weights, ctx) => {
+      const seen = new Set<string>();
+      for (const { date } of weights) {
+        if (seen.has(date)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `date ${date} appears twice`,
+            input: date,
+          });
+        }
+        seen.add(date);
+      }
+    }),
 });
 
 const hexColor = z

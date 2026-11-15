@@ -19,8 +19,7 @@ export function loadRankingData(db: Db): RankingData {
     standards: reference.standards,
     percentileAnchors: reference.percentileAnchors,
     scale: reference.scale,
-    // Until weights are stored with their date, the single weight counts for every date.
-    bodyweights: [{ date: "0001-01-01", bodyweight: reference.bodyweight }],
+    bodyweights: reference.bodyweights,
     sets: loadSets(db),
     convertAddedLoad: addedLoadToReps,
   };

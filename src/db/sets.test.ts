@@ -159,7 +159,6 @@ describe("loadSets", () => {
     const snapshot = rankAt(
       {
         ...reference,
-        bodyweights: [{ date: "0001-01-01", bodyweight: reference.bodyweight }],
         sets: loadSets(db),
       },
       "2026-03-04",

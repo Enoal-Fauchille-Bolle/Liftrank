@@ -3,7 +3,12 @@ import { join } from "node:path";
 import { z } from "zod";
 import { nonEmpty, notNegative, positive } from "../csv/cells.ts";
 import { readCsv, where } from "../csv/read.ts";
-import type { Exercise, RankScale, StandardRow } from "../ranking/index.ts";
+import {
+  compareCodePoints,
+  type Exercise,
+  type RankScale,
+  type StandardRow,
+} from "../ranking/index.ts";
 import {
   emptyWeightColumns,
   emptyWeightRow,
@@ -284,7 +289,10 @@ export function parseReferenceFiles(source: ReferenceSource): ReferenceData {
   const { scale, emblems } = scaleFile
     ? splitScaleFile(scaleFile, problems)
     : { scale: undefined, emblems: new Map<string, RankEmblem>() };
-  const profile = readJson(source, FILES.profile, profileFile, problems);
+  // Optional: weights can also be entered on the site.
+  const profile = fileExists(source, FILES.profile)
+    ? readJson(source, FILES.profile, profileFile, problems)
+    : { bodyweights: [] };
 
   const hasStandards = fileExists(source, FILES.standards);
   const hasAnchors = fileExists(source, FILES.percentileAnchors);
@@ -349,7 +357,9 @@ export function parseReferenceFiles(source: ReferenceSource): ReferenceData {
     standards: standardsFile?.standards ?? new Map(),
     percentileAnchors: anchors ?? [],
     scale,
-    bodyweight: profile.bodyweight,
+    bodyweights: [...profile.bodyweights].sort((a, b) =>
+      compareCodePoints(a.date, b.date),
+    ),
   };
 }
 

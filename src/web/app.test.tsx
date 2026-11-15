@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
+import { loadBodyweights } from "../db/bodyweights.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { session, sets, user } from "../db/schema.ts";
@@ -85,9 +86,12 @@ function setup() {
     field: string,
     files: readonly File[],
     headers: Record<string, string> = {},
+    fields: Record<string, string> = {},
   ) => {
     const body = new FormData();
     for (const file of files) body.append(field, file);
+    for (const [name, value] of Object.entries(fields))
+      body.append(name, value);
     return app.request(
       `${ORIGIN}${path}`,
       { method: "POST", headers: { origin: ORIGIN, ...headers }, body },
@@ -1936,6 +1940,131 @@ describe("the import page", () => {
     expect(await (await h.get("/", cookie)).text()).toContain("Rang global");
   });
 
+  it("merges the body weights by date, and asks before replacing one", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const first = await h.upload(
+      "/import/reference",
+      "files",
+      referenceFiles(),
+      {
+        cookie,
+      },
+    );
+    expect(await first.text()).toContain(
+      "Poids de corps : 1 ajouté, 0 remplacé.",
+    );
+    await h.upload("/import/workouts", "file", [hevy()], { cookie });
+
+    const profile = (weights: string) => [
+      ...referenceFiles().filter((f) => f.name !== "profile.json"),
+      new File([`{ "bodyweights": [${weights}] }`], "profile.json"),
+    ];
+    const changed = profile(
+      '{ "date": "2026-01-01", "bodyweight": 72 }, { "date": "2026-03-01", "bodyweight": 71 }',
+    );
+    const stored = () => loadBodyweights(h.db).map((w) => w.bodyweight);
+
+    const check = await h.upload(
+      "/import/reference",
+      "files",
+      changed,
+      { cookie },
+      {
+        check: "1",
+      },
+    );
+    expect(check.status).toBe(200);
+    const asked = await check.text();
+    expect(asked).toContain('<dialog id="import-check"');
+    expect(asked).toContain("<li>01/03/2026 : 71 kg</li>");
+    expect(asked).toContain("<li>01/01/2026 : 70 kg → 72 kg</li>");
+    expect(stored()).toEqual([70]);
+
+    const refused = await h.upload("/import/reference", "files", changed, {
+      cookie,
+    });
+    expect(refused.status).toBe(409);
+    const box = await refused.text();
+    expect(box).toContain(
+      "Ces poids remplaceraient des poids déjà enregistrés.",
+    );
+    expect(box).toContain('<input type="checkbox" name="confirm" value="1"/>');
+    expect(stored()).toEqual([70]);
+
+    const confirmed = await h.upload(
+      "/import/reference",
+      "files",
+      changed,
+      { cookie },
+      {
+        confirm: "1",
+      },
+    );
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.text()).toContain(
+      "Poids de corps : 1 ajouté, 1 remplacé.",
+    );
+    expect(stored()).toEqual([72, 71]);
+
+    const same = await h.upload(
+      "/import/reference",
+      "files",
+      changed,
+      { cookie },
+      {
+        check: "1",
+      },
+    );
+    expect(await same.text()).not.toContain("<dialog");
+  });
+
+  it("warns that sessions before the first body weight stay unranked", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const late = [
+      ...referenceFiles().filter((f) => f.name !== "profile.json"),
+      new File(
+        ['{ "bodyweights": [{ "date": "2026-03-03", "bodyweight": 70 }] }'],
+        "profile.json",
+      ),
+    ];
+    await h.upload("/import/reference", "files", late, { cookie });
+    await h.upload("/import/workouts", "file", [hevy()], { cookie });
+    const warning =
+      "Séance du 02/03/2026 non classée : aucun poids connu avant le 03/03/2026.";
+    const check = await h.upload(
+      "/import/reference",
+      "files",
+      late,
+      { cookie },
+      {
+        check: "1",
+      },
+    );
+    expect(await check.text()).toContain(warning);
+    const again = await h.upload("/import/reference", "files", late, {
+      cookie,
+    });
+    expect(await again.text()).toContain(warning);
+  });
+
+  it("loads the reference files without profile.json", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const response = await h.upload(
+      "/import/reference",
+      "files",
+      referenceFiles().filter((f) => f.name !== "profile.json"),
+      { cookie },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain(
+      "Poids de corps : 0 ajouté, 0 remplacé.",
+    );
+    expect(loadBodyweights(h.db)).toEqual([]);
+  });
+
   it("lists the exercise names that no mapping covers", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
@@ -2058,8 +2187,17 @@ describe("forms sent in the background", () => {
     );
     const page = await (await h.get("/import", cookie)).text();
     expect(
-      page.match(/enctype="multipart\/form-data" data-swap="">/g),
+      page.match(
+        /enctype="multipart\/form-data" data-swap=""( data-check="")?>/g,
+      ),
     ).toHaveLength(2);
+    // The reference form asks what its weights change before it is sent.
+    expect(page).toContain(
+      'action="/import/reference#reference-card" enctype="multipart/form-data" data-swap="" data-check="">',
+    );
+    expect(page).toContain(
+      '<script type="module" src="/static/import.js"></script><script type="module" src="/static/swap.js"></script>',
+    );
     // The button shows the import is running, since no page load shows it.
     expect(page).toContain(
       '<button type="submit" data-busy="Import en cours…">Importer les séances</button>',

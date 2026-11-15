@@ -1,6 +1,7 @@
 import { asc, sql } from "drizzle-orm";
 import type { RankScale } from "../ranking/index.ts";
 import type { RankEmblem, ReferenceData } from "../reference/types.ts";
+import { loadBodyweights, mergeBodyweights } from "./bodyweights.ts";
 import type { Db } from "./client.ts";
 import * as t from "./schema.ts";
 
@@ -17,7 +18,8 @@ function chunks<T>(items: readonly T[]) {
 
 /**
  * Replaces every reference table with `data`, all or nothing. The files are the
- * source of truth, so a reload never merges with what was stored before.
+ * source of truth, so a reload never merges with what was stored before, except for
+ * body weights: the site records them too, so the file's weights are merged by date.
  */
 export function saveReferenceData(db: Db, data: ReferenceData): void {
   db.transaction((tx) => {
@@ -33,7 +35,6 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
     tx.delete(t.scaleRanks).run();
     tx.delete(t.scaleDivisions).run();
     tx.delete(t.rankScale).run();
-    tx.delete(t.profile).run();
 
     for (const rows of chunks([...data.exercises.values()])) {
       tx.insert(t.exercises).values(rows).run();
@@ -113,7 +114,7 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
     const emblems = [...data.emblems].map(([name, e]) => ({ name, ...e }));
     if (emblems.length > 0) tx.insert(t.rankEmblems).values(emblems).run();
 
-    tx.insert(t.profile).values({ id: 1, bodyweight: data.bodyweight }).run();
+    mergeBodyweights(tx, data.bodyweights);
   });
 }
 
@@ -192,9 +193,8 @@ export function loadReferenceData(db: Db): ReferenceData {
     .map((a) => a.percentile);
 
   const scaleRow = db.select().from(t.rankScale).get();
-  const profileRow = db.select().from(t.profile).get();
-  if (!scaleRow || !profileRow) {
-    throw new Error("Reference data is not loaded: no rank scale or profile");
+  if (!scaleRow) {
+    throw new Error("Reference data is not loaded: no rank scale");
   }
   let scale: RankScale;
   if (scaleRow.basis === "percentile") {
@@ -230,7 +230,7 @@ export function loadReferenceData(db: Db): ReferenceData {
     standards,
     percentileAnchors,
     scale,
-    bodyweight: profileRow.bodyweight,
+    bodyweights: loadBodyweights(db),
   };
 }
 

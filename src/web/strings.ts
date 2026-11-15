@@ -1,6 +1,7 @@
 // Every text shown to the user. The interface is in French only.
 
 import type { MappingStatus, UnrankedReason } from "../ranking/index.ts";
+import type { UncoveredSessions } from "./bodyweight-notice.ts";
 
 const minutes = (seconds: number) => {
   const count = Math.max(1, Math.ceil(seconds / 60));
@@ -26,6 +27,9 @@ const plural = (n: number, one: string, many: string) =>
 /** "Étape 1 / 2", above the title of a form in several steps. */
 const step = (current: number, total: number) =>
   `Étape ${String(current)} / ${String(total)}`;
+
+/** `YYYY-MM-DD` written `DD/MM/YYYY`. */
+const day = (iso: string) => iso.split("-").reverse().join("/");
 
 export const strings = {
   appName: "Liftrank",
@@ -342,6 +346,7 @@ export const strings = {
       rpe: "De 0 à 10, RPE = 10 − RIR. Vide : jusqu'à l'échec (RPE 10).",
       e1rm: "Charge totale comparable, calculée par le site à partir d'une série : pas un max testé.",
       bodyweight: (kg: string) => `Celui du profil : ${kg} kg.`,
+      noBodyweight: "Aucun poids enregistré dans les paramètres.",
     },
     submit: "Calculer",
     errorTitle: "Vérifiez ces champs :",
@@ -415,7 +420,7 @@ export const strings = {
     },
     reference: {
       title: "Données de référence",
-      help: "Les fichiers de l'instance, tous ensemble : exercises.csv, load-rules.csv, empty-weights.csv, scale.json et profile.json, plus exercise-names.csv, thresholds.csv et percentile-anchors.json si vous les avez. Ils remplacent toutes les données de référence d'un coup.",
+      help: "Les fichiers de l'instance, tous ensemble : exercises.csv, load-rules.csv, empty-weights.csv et scale.json, plus exercise-names.csv, thresholds.csv, percentile-anchors.json et profile.json si vous les avez. Ils remplacent toutes les données de référence d'un coup, sauf les poids de corps de profile.json, ajoutés par date à ceux déjà enregistrés.",
       files: "Fichiers CSV et JSON",
       submit: "Charger les fichiers",
     },
@@ -435,6 +440,30 @@ export const strings = {
     noFile: "Choisissez au moins un fichier.",
     tooLarge: "Envoi trop volumineux : 32 Mo au maximum.",
     unexpected: (name: string) => `${name} : nom de fichier inattendu`,
+    bodyweights: {
+      title: "Poids de corps de profile.json",
+      added: "Ajoutés :",
+      replaced: "Remplacent un poids déjà enregistré :",
+      line: (date: string, kg: string) => `${day(date)} : ${kg} kg`,
+      replacedLine: (date: string, from: string, to: string) =>
+        `${day(date)} : ${from} kg → ${to} kg`,
+      confirm: "Confirmer l'import",
+      cancel: "Annuler",
+      conflict:
+        "Ces poids remplaceraient des poids déjà enregistrés. Rien n'a changé. Pour les remplacer, cochez « Remplacer ces poids » et choisissez de nouveau les fichiers :",
+      replace: "Remplacer ces poids",
+      loaded: (added: number, replaced: number) =>
+        `Poids de corps : ${plural(added, "ajouté", "ajoutés")}, ${plural(replaced, "remplacé", "remplacés")}.`,
+    },
+  },
+  bodyweight: {
+    /** Why the history ranks nothing on some sessions. */
+    uncovered: (u: UncoveredSessions) =>
+      u.kind === "no_weight"
+        ? "Aucun poids de corps enregistré : aucune séance n'est classée."
+        : u.from === u.to
+          ? `Séance du ${day(u.from)} non classée : aucun poids connu avant le ${day(u.firstWeight)}.`
+          : `Séances du ${day(u.from)} au ${day(u.to)} non classées : aucun poids connu avant le ${day(u.firstWeight)}.`,
   },
   notFound: {
     title: "Page introuvable",

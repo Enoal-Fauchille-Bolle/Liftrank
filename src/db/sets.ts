@@ -1,5 +1,9 @@
-import { and, asc, eq } from "drizzle-orm";
-import { compareCodePoints, type WorkoutSet } from "../ranking/index.ts";
+import { and, asc, eq, sql } from "drizzle-orm";
+import {
+  compareCodePoints,
+  type IsoDate,
+  type WorkoutSet,
+} from "../ranking/index.ts";
 import type { ImportedSet } from "../import/types.ts";
 import type { Db } from "./client.ts";
 import * as t from "./schema.ts";
@@ -149,4 +153,15 @@ export function loadSets(db: Db): WorkoutSet[] {
       duration: row.durationSeconds,
       warmup: row.warmup,
     }));
+}
+
+/** The days holding at least one set, oldest first. */
+export function sessionDates(db: Db): IsoDate[] {
+  const day = sql<string>`substr(${t.sets.startedAt}, 1, 10)`;
+  return db
+    .selectDistinct({ day })
+    .from(t.sets)
+    .orderBy(asc(day))
+    .all()
+    .map((r) => r.day);
 }
