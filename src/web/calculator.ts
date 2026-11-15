@@ -2,6 +2,7 @@ import {
   comparableLoad,
   estimateOneRepMax,
   isoDate,
+  latestBodyweight,
   latestSetDate,
   locate,
   MAX_RIR,
@@ -294,7 +295,10 @@ function axisOf(
   today: IsoDate,
 ): Axis {
   const set = blankSet(exercise.name, today);
-  const scoped = { ...data, bodyweight: inputs.bodyweight };
+  const scoped = {
+    ...data,
+    bodyweights: [{ date: today, bodyweight: inputs.bodyweight }],
+  };
   const run = (s: WorkoutSet) => {
     const outcome = performance(s, exercise, scoped);
     return "value" in outcome ? outcome.value : undefined;
@@ -351,6 +355,15 @@ export interface Result {
 
 /** Steps beyond which a rank counts as out of reach. */
 const MAX_STEPS = 2 ** 20;
+
+/** The profile body weight the form starts from. */
+function requiredBodyweight(data: RankingData): number {
+  const bodyweight = latestBodyweight(data.bodyweights);
+  if (bodyweight === undefined) {
+    throw new RangeError("No body weight recorded");
+  }
+  return bodyweight;
+}
 
 /** Ranks a value as `rankAt` would, then finds the minimum of every rank by bisection. */
 export function calculate(
@@ -757,8 +770,10 @@ export function buildCalculator(
   const fresh =
     !switching && (restoring || query["prev"] !== formKey(exercise.name, mode));
   const best = bestSets(data, today).get(exercise.name);
+  const profileBodyweight = requiredBodyweight(data);
   const bodyweight =
-    (restoring ? undefined : query["bodyweight"]) ?? fieldText(data.bodyweight);
+    (restoring ? undefined : query["bodyweight"]) ??
+    fieldText(profileBodyweight);
 
   let values: FormValues;
   let exact: Exact;
@@ -818,7 +833,7 @@ export function buildCalculator(
     result !== undefined &&
     fields.every((f) => f === "bodyweight" || values[f].trim() === fromBest[f]);
   const bodyweightChanged =
-    inputs !== undefined && inputs.bodyweight !== data.bodyweight;
+    inputs !== undefined && inputs.bodyweight !== profileBodyweight;
   return {
     state: "ready",
     groups,
@@ -848,7 +863,7 @@ export function buildCalculator(
               : undefined,
         }
       : undefined,
-    profileBodyweight: data.bodyweight,
+    profileBodyweight,
     bodyweightChanged,
     restore:
       best === undefined || (holdsBest && unit === "rir" && !bodyweightChanged)

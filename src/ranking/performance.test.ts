@@ -108,7 +108,7 @@ describe("performance", () => {
   const base = {
     loadRules: [],
     emptyWeights: new Map<string, number>(),
-    bodyweight: 70,
+    bodyweights: [{ date: "2000-01-01", bodyweight: 70 }],
   };
 
   test("1rm uses the comparable load", () => {
@@ -175,5 +175,50 @@ describe("performance", () => {
       addedLoad: 4,
       estimatedMax: 16,
     });
+  });
+
+  test("reps use the body weight of the set's day", () => {
+    const calls: number[] = [];
+    const dated = {
+      ...base,
+      bodyweights: [
+        { date: "2026-01-01", bodyweight: 68 },
+        { date: "2026-01-10", bodyweight: 72 },
+      ],
+      convertAddedLoad: (input: { bodyweight: number }) => {
+        calls.push(input.bodyweight);
+        return 1;
+      },
+    };
+    for (const date of [
+      "2026-01-01",
+      "2026-01-09",
+      "2026-01-10",
+      "2026-02-01",
+    ]) {
+      performance(set({ date, load: 4, reps: 10 }), exercise("reps"), dated);
+    }
+    expect(calls).toEqual([68, 68, 72, 72]);
+  });
+
+  test("reps before the first body weight stay unranked", () => {
+    const late = {
+      ...base,
+      bodyweights: [{ date: "2026-01-10", bodyweight: 70 }],
+    };
+    const early = set({ date: "2026-01-09", load: null, reps: 12 });
+    expect(performance(early, exercise("reps"), late)).toEqual({
+      reason: { code: "bodyweight_unknown_on_set_date" },
+    });
+    expect(
+      performance(set({ date: "2026-01-09" }), exercise("1rm"), late),
+    ).toEqual({ value: 40 });
+    expect(
+      performance(
+        set({ date: "2026-01-09", duration: 30 }),
+        exercise("time"),
+        late,
+      ),
+    ).toEqual({ value: 30 });
   });
 });

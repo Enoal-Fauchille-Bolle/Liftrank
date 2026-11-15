@@ -1,3 +1,4 @@
+import { bodyweightAt } from "./bodyweight.ts";
 import type {
   Exercise,
   LoadRule,
@@ -66,7 +67,7 @@ export function performance(
   exercise: Exercise,
   data: Pick<
     RankingData,
-    "loadRules" | "emptyWeights" | "bodyweight" | "convertAddedLoad"
+    "loadRules" | "emptyWeights" | "bodyweights" | "convertAddedLoad"
   >,
 ): Outcome {
   const measure = exercise.measure ?? "1rm";
@@ -89,11 +90,16 @@ export function performance(
     if ("reason" in added) {
       return added;
     }
+    // The body weight of the set's own day, even when the conversion does not run.
+    const bodyweight = bodyweightAt(data.bodyweights, set.date);
+    if (bodyweight === undefined) {
+      return { reason: { code: "bodyweight_unknown_on_set_date" } };
+    }
     const estimatedMax = set.reps + countedRir(set.rir);
     if (data.convertAddedLoad !== undefined) {
       return {
         value: data.convertAddedLoad({
-          bodyweight: data.bodyweight,
+          bodyweight,
           addedLoad: added.value,
           estimatedMax,
         }),

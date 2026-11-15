@@ -17,7 +17,12 @@ export interface RankEmblem {
 }
 
 /** Everything the ranking module needs except the sets and the optional conversion. */
-export type ReferenceData = Omit<RankingData, "sets" | "convertAddedLoad"> & {
+export type ReferenceData = Omit<
+  RankingData,
+  "sets" | "convertAddedLoad" | "bodyweights"
+> & {
+  /** Kilograms, from `profile.json`. */
+  readonly bodyweight: number;
   /** Names used by the sources; a name missing here leaves its sets unmapped. */
   readonly exerciseNames: readonly ExerciseName[];
   /** Emblems by rank name; display only, the ranking never reads them. */

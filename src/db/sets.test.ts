@@ -155,8 +155,13 @@ describe("loadSets", () => {
     const db = memoryDb();
     importSets(db, example());
 
+    const reference = loadReferenceData(db);
     const snapshot = rankAt(
-      { ...loadReferenceData(db), sets: loadSets(db) },
+      {
+        ...reference,
+        bodyweights: [{ date: "0001-01-01", bodyweight: reference.bodyweight }],
+        sets: loadSets(db),
+      },
       "2026-03-04",
     );
     expect(snapshot.unknownExercises).toEqual(["Lat Pulldown (Cable)"]);

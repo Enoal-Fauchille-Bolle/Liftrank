@@ -51,6 +51,13 @@ export interface StandardRow {
   readonly thresholds: readonly number[];
 }
 
+/** Body weight in force from a date until the next dated weight. */
+export interface DatedBodyweight {
+  readonly date: IsoDate;
+  /** Kilograms. */
+  readonly bodyweight: number;
+}
+
 /** Converts a set with added load into equivalent repetitions at body weight. */
 export type AddedLoadConversion = (input: {
   readonly bodyweight: number;
@@ -93,7 +100,8 @@ export interface RankingData {
   /** Percentile at zero and at each threshold, so one more entry than thresholds. */
   readonly percentileAnchors: readonly number[];
   readonly scale: RankScale;
-  readonly bodyweight: number;
+  /** Sorted by date, one per date. Before the first one, no body weight is known. */
+  readonly bodyweights: readonly DatedBodyweight[];
   /** Sets in recording order: on equal performance the first one wins. */
   readonly sets: readonly WorkoutSet[];
   /** Without it, a `reps` set with added load stays unranked. */
@@ -107,6 +115,8 @@ export type UnrankedReason =
   | { readonly code: "load_not_comparable"; readonly comment: string | null }
   | { readonly code: "unknown_empty_weight"; readonly equipment: string }
   | { readonly code: "added_load_unsupported" }
+  | { readonly code: "bodyweight_unknown_on_set_date" }
+  | { readonly code: "bodyweight_unknown_on_rank_date" }
   | { readonly code: "mapping_uncertain"; readonly mapping: MappingStatus }
   | { readonly code: "no_standard" };
 

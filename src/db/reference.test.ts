@@ -105,8 +105,22 @@ describe("reference data in the database", () => {
       set("2026-05-01", "Plank", { duration: 100 }),
       set("2026-05-01", "Mystery lift", { load: 50, reps: 5 }),
     ];
-    const a = rankAt({ ...fromFiles, sets }, "2026-05-01");
-    const b = rankAt({ ...fromDb, sets }, "2026-05-01");
+    const a = rankAt(
+      {
+        ...fromFiles,
+        bodyweights: [{ date: "0001-01-01", bodyweight: fromFiles.bodyweight }],
+        sets,
+      },
+      "2026-05-01",
+    );
+    const b = rankAt(
+      {
+        ...fromDb,
+        bodyweights: [{ date: "0001-01-01", bodyweight: fromDb.bodyweight }],
+        sets,
+      },
+      "2026-05-01",
+    );
 
     expect(b).toEqual(a);
     expect(b.unknownExercises).toEqual(["Mystery lift"]);

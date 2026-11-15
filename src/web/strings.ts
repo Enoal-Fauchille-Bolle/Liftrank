@@ -203,6 +203,10 @@ export const strings = {
           return `poids à vide inconnu pour ${reason.equipment}`;
         case "added_load_unsupported":
           return "charge additionnelle non convertible sur cette instance";
+        case "bodyweight_unknown_on_set_date":
+          return "aucun poids de corps connu ce jour-là";
+        case "bodyweight_unknown_on_rank_date":
+          return "aucun poids de corps connu à cette date";
         case "mapping_uncertain":
           return `correspondance avec le standard : ${mappingNames[reason.mapping]}`;
         case "no_standard":

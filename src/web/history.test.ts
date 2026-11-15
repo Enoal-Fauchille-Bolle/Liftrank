@@ -344,7 +344,7 @@ describe("performanceCurve", () => {
     standards: new Map(),
     percentileAnchors: [],
     scale: { basis: "percentile", ceiling: null, ranks: [] },
-    bodyweight: 70,
+    bodyweights: [{ date: "2000-01-01", bodyweight: 70 }],
     sets,
   });
 

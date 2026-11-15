@@ -24,6 +24,10 @@ function reasonText(reason: UnrankedReason): string {
       return `empty weight unknown for ${reason.equipment}`;
     case "added_load_unsupported":
       return "added load needs a conversion this instance does not provide";
+    case "bodyweight_unknown_on_set_date":
+      return "no body weight known on the day of the set";
+    case "bodyweight_unknown_on_rank_date":
+      return "no body weight known on this date";
     case "mapping_uncertain":
       return `standard mapping is ${reason.mapping.replace("_", " ")}`;
     case "no_standard":

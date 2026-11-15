@@ -57,7 +57,7 @@ const data: RankingData = {
       { name: "Gem", share: 25 },
     ],
   },
-  bodyweight: 70,
+  bodyweights: [{ date: "2000-01-01", bodyweight: 70 }],
   sets: [
     set("2026-01-01", "Curl", { load: 30, reps: 30 }),
     set("2026-02-10", "Curl", { load: 25, reps: 30 }),
@@ -152,6 +152,58 @@ describe("rankAt", () => {
 
   test("reports exercises missing from the catalog", () => {
     expect(snapshot.unknownExercises).toEqual(["Mystery"]);
+  });
+});
+
+describe("rankAt with dated body weights", () => {
+  const heavier = [
+    { bodyweight: 60, thresholds: [20, 40, 60, 80, 100] },
+    { bodyweight: 80, thresholds: [40, 80, 120, 160, 200] },
+  ];
+  const dated: RankingData = {
+    ...data,
+    standards: new Map([["curl", heavier]]),
+    bodyweights: [
+      { date: "2026-02-05", bodyweight: 60 },
+      { date: "2026-03-02", bodyweight: 80 },
+    ],
+    sets: [set("2026-02-10", "Curl", { load: 25, reps: 30 })],
+  };
+  const curl = (snapshot: ReturnType<typeof rankAt>) =>
+    snapshot.rows.find((r) => "exercise" in r && r.exercise === "Curl");
+
+  test("reads the thresholds at the body weight of the reference date", () => {
+    expect(curl(rankAt(dated, "2026-03-01"))).toMatchObject({
+      kind: "exercise",
+      level: 2.5,
+    });
+  });
+
+  test("reads them at a later date when asked, for the current ranks", () => {
+    expect(
+      curl(rankAt(dated, "2026-03-01", { bodyweightDate: "2026-03-02" })),
+    ).toMatchObject({ kind: "exercise", level: 1.25 });
+  });
+
+  test("ranks nothing before the first body weight, and says why", () => {
+    const snapshot = rankAt(
+      { ...dated, bodyweights: [{ date: "2026-03-02", bodyweight: 80 }] },
+      "2026-03-01",
+    );
+    expect(snapshot.rows).toEqual([
+      {
+        kind: "unranked_exercise",
+        exercise: "Curl",
+        muscle: "Arms",
+        measure: "1rm",
+        value: 50,
+        bestSetDate: "2026-02-10",
+        reason: { code: "bodyweight_unknown_on_rank_date" },
+      },
+    ]);
+    expect(snapshot.excluded.get("Curl")).toEqual({
+      code: "bodyweight_unknown_on_rank_date",
+    });
   });
 });
 

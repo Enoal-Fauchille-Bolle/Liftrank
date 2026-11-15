@@ -1,3 +1,4 @@
+import { bodyweightAt } from "./bodyweight.ts";
 import { compareCodePoints } from "./compare.ts";
 import { addDays } from "./dates.ts";
 import { performance } from "./performance.ts";
@@ -57,11 +58,24 @@ function missingStandardReason(exercise: Exercise): UnrankedReason {
     : { code: "no_standard" };
 }
 
+export interface RankOptions {
+  /**
+   * Date whose body weight sets the thresholds, the reference date by default. The
+   * current ranks pass a later date, so a weight entered since the last session counts.
+   */
+  readonly bodyweightDate?: IsoDate;
+}
+
 /** Ranks from the sets recorded up to the reference date, whatever the calculation date. */
 export function rankAt(
   data: RankingData,
   referenceDate: IsoDate,
+  options: RankOptions = {},
 ): RankingSnapshot {
+  const bodyweight = bodyweightAt(
+    data.bodyweights,
+    options.bodyweightDate ?? referenceDate,
+  );
   const windowStart = addDays(referenceDate, -(WINDOW_DAYS - 1));
   const best = new Map<string, Best>();
   const unranked = new Map<string, Candidate>();
@@ -109,17 +123,28 @@ export function rankAt(
   for (const name of best.keys()) {
     excluded.delete(name);
   }
+  // Without a body weight there are no thresholds: every best set stays unranked.
+  if (bodyweight === undefined) {
+    for (const [name, found] of best) {
+      unranked.set(name, found);
+      excluded.set(name, { code: "bodyweight_unknown_on_rank_date" });
+    }
+    best.clear();
+  }
 
   const order = byMuscleThenName(data);
   const exercises: RankedExercise[] = [];
   const byMuscle = new Map<string, Position[]>();
   for (const name of [...best.keys()].sort(order)) {
+    if (bodyweight === undefined) {
+      continue; // never reached: `best` is empty without a body weight
+    }
     const exercise = exerciseOf(data, name);
     const { value, date } = required(best, name);
     const rows = data.standards.get(exercise.standard) ?? [];
     const position = locate(
       value,
-      thresholdsAt(rows, data.bodyweight),
+      thresholdsAt(rows, bodyweight),
       data.percentileAnchors,
     );
     const muscle = byMuscle.get(exercise.muscle) ?? [];

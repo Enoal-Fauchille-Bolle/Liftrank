@@ -1,4 +1,5 @@
 export { addedLoadToReps } from "./added-load.ts";
+export { bodyweightAt, latestBodyweight } from "./bodyweight.ts";
 export { compareCodePoints } from "./compare.ts";
 export { addDays, isoDate, parseIsoDate } from "./dates.ts";
 export {
@@ -9,7 +10,13 @@ export {
   type Outcome,
 } from "./performance.ts";
 export { locate, PERCENTILE_CAP, thresholdsAt } from "./position.ts";
-export { latestSetDate, rankAt, rankHistory, WINDOW_DAYS } from "./rank.ts";
+export {
+  latestSetDate,
+  rankAt,
+  rankHistory,
+  WINDOW_DAYS,
+  type RankOptions,
+} from "./rank.ts";
 export { rankLabel } from "./scale.ts";
 export { compensatedSum, mean } from "./sum.ts";
 export type * from "./types.ts";
