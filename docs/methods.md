@@ -1,6 +1,6 @@
 # Ranking method
 
-Method version: 1.6
+Method version: 1.7
 
 ## Reproducibility
 
@@ -29,7 +29,7 @@ Epley formula: `1RM = load × (1 + (reps + RIR) / 30)`.
 ### Maximum repetitions
 
 1. Estimated maximum of a set: `reps + RIR`, with a missing RIR counted as 0 and a RIR above 4 counted as 4. A set taken to failure (RPE 10) counts as performed. This method is a project choice and has no published source.
-2. Added load, such as a kettlebell during a Russian twist, is converted into equivalent repetitions at body weight. The Epley formula is applied to body weight plus added load, `total = (body weight + added load) × (1 + (reps + RIR) / 30)`, then read back as repetitions at body weight, `30 × (total / body weight − 1)`. The whole body weight counts as lifted, which fits a pull-up better than a Russian twist; no published study validates this conversion for bodyweight exercises.
+2. Added load, such as a kettlebell during a Russian twist, is converted into equivalent repetitions at body weight. The Epley formula is applied to body weight plus added load, `total = (body weight + added load) × (1 + (reps + RIR) / 30)`, then read back as repetitions at body weight, `30 × (total / body weight − 1)`. The whole body weight counts as lifted, which fits a pull-up better than a Russian twist; no published study validates this conversion for bodyweight exercises. The body weight is the one of the set's day (see [Body weight](#body-weight)).
 3. Equivalent repetitions are compared to the thresholds in repetitions. Without added load, they equal the estimated maximum.
 
 ### Time
@@ -46,17 +46,26 @@ Dated load rules describe how a load was entered, following the Strength Level F
 - **Cables**: the stack on one side.
 - **Non-comparable periods**: sets are ignored for ranking, and the rule's comment becomes the reason.
 
+## Body weight
+
+Body weights are dated, and a date uses the latest weight dated that day or before. Before the first dated weight, no body weight is known.
+
+- **Thresholds** use the weight of the date being ranked, so the comparison is made with people of the current weight.
+- **The added-load conversion** uses the weight of the set's day, so a set keeps what was lifted that day.
+- **Before the first weight**: no exercise is ranked on such a date, and a `reps` set done before it stays unranked even later, because its conversion needs the weight of its day. Loads and holds done before it count once a weight is known, because their score does not use body weight.
+- **Current ranks** use the latest weight, so a weight entered since the last session counts at once. The history keeps the weight of each date, so its last point may differ from the current ranks until the next session.
+
 ## Ranking
 
 1. **Exercise score**: best performance over the 28 days ending at the last recorded session, regardless of the calculation date.
-2. **Thresholds**: the Strength Level thresholds for the user's body weight, interpolated linearly between two body-weight rows.
+2. **Thresholds**: the Strength Level thresholds for the body weight of the reference date (see [Body weight](#body-weight)), interpolated linearly between two body-weight rows.
 3. **Estimated percentile**: linear interpolation between the percentiles of the levels (Beginner, Novice, Intermediate, Advanced, Elite), which the reference data provides. Above Elite, the percentile keeps rising at the same slope as between Advanced and Elite, capped at 99.99 %.
 4. **Below Beginner**: Liftrank keeps a straight line, so every kilogram is worth the same and progress stays regular.
 5. **Age**: ignored, because its effect stayed small in calculator tests.
 6. **Rank**: derived from the rank scale described below, with points from 0 to 99 inside the division.
 7. **Muscle group**: mean of its ranked exercises.
 8. **Overall**: mean of the muscle groups trained so far.
-9. **Unranked exercises**: no matching standard, uncertain mapping, unknown total load or non-comparable entry. They stay tracked with their reason.
+9. **Unranked exercises**: no matching standard, uncertain mapping, unknown total load, non-comparable entry or no known body weight. They stay tracked with their reason.
 
 ## Rank scale
 
@@ -67,7 +76,7 @@ The scale is a data file, so changing it requires no code change. Two kinds are 
 
 ## Rank history
 
-History is recalculated from scratch, one snapshot per session date, using only the sets up to that date. A data correction therefore also corrects the past, and two runs on the same data give the same result.
+History is recalculated from scratch, one snapshot per session date, using only the sets up to that date and the body weight of that date. A data correction therefore also corrects the past, and two runs on the same data give the same result.
 
 ## Weekly volume per muscle
 

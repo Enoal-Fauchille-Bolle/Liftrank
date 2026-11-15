@@ -200,7 +200,7 @@ Percentile at zero and at each threshold, so one more value than thresholds.
 
 ## Body weight
 
-One value, applied to the whole history.
+Dated weights, each a `date` and a `bodyweight` in kilograms, sorted by date with one per date. A date uses the latest weight dated that day or before. Before the first one, no body weight is known: a snapshot of such a date ranks nothing (reason `bodyweight_unknown_on_rank_date`), and a `reps` set of such a day stays unranked (reason `bodyweight_unknown_on_set_date`). The site still stores the single value of `profile.json` and applies it from the earliest date.
 
 ## Rank scale
 
@@ -216,8 +216,8 @@ Both kinds accept two optional maps, read by the site only (the ranking never us
 
 ## Added-load conversion
 
-Optional function from body weight, added load and estimated maximum (repetitions plus RIR) to equivalent repetitions at body weight. Without it, a `reps` set with added load stays unranked with the reason `added_load_unsupported`. The site passes `addedLoadToReps`, the formula of `docs/methods.md`.
+Optional function from body weight (of the set's day), added load and estimated maximum (repetitions plus RIR) to equivalent repetitions at body weight. Without it, a `reps` set with added load stays unranked with the reason `added_load_unsupported`. The site passes `addedLoadToReps`, the formula of `docs/methods.md`.
 
 ## Output
 
-`rankAt` returns one snapshot for a reference date, and `rankHistory` one snapshot per session date. A snapshot lists ranked exercises, muscle groups, the overall rank and unranked exercises with their reason code. It also lists the exercises named by sets but missing from the catalog, so they can be mapped by hand.
+`rankAt` returns one snapshot for a reference date, and `rankHistory` one snapshot per session date. `rankAt` reads the thresholds at the body weight of the reference date, or of the date given as `bodyweightDate`, which the current ranks set to a later day. A snapshot lists ranked exercises, muscle groups, the overall rank and unranked exercises with their reason code. It also lists the exercises named by sets but missing from the catalog, so they can be mapped by hand.
