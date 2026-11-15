@@ -375,10 +375,7 @@ export function createApp(deps: AppDeps): Hono {
     const current = account();
     if (current === undefined) return c.redirect("/setup");
     if (!isLoggedIn(c)) return c.redirect("/login");
-    return page(
-      c,
-      <HomePage username={current.username} ranking={ranking()} />,
-    );
+    return page(c, <HomePage ranking={ranking()} />);
   });
 
   app.get("/history", (c) => {

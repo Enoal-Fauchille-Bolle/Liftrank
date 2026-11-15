@@ -427,18 +427,11 @@ function Review({
   );
 }
 
-export function HomePage({
-  username,
-  ranking,
-}: {
-  username: string;
-  ranking: HomeRanking;
-}) {
+export function HomePage({ ranking }: { ranking: HomeRanking }) {
   const s = strings.home;
   return (
     <Layout title={`${s.title} · ${strings.appName}`} nav="ranking">
       <h1 class="visually-hidden">{s.title}</h1>
-      <p class="welcome">{s.welcome(username)}</p>
       {ranking.state === "ready" && (
         <Ranking
           snapshot={ranking.snapshot}

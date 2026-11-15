@@ -256,7 +256,6 @@ describe("creating the account", () => {
 
     const home = await h.get("/", cookie);
     expect(home.status).toBe(200);
-    expect(await home.text()).toContain("Bienvenue, Enoal.");
   });
 
   it("accepts the code in lower case without dashes", async () => {
@@ -1060,7 +1059,6 @@ describe("the ranking on the home page", () => {
     );
     const page = String(
       await HomePage({
-        username: "Enoal",
         ranking: {
           state: "ready",
           snapshot: { ...snapshot, rows },

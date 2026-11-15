@@ -128,7 +128,6 @@ export const strings = {
   },
   home: {
     title: "Classement",
-    welcome: (username: string) => `Bienvenue, ${username}.`,
     // An empty state: a sentence, then a button to the import page.
     noReference: {
       text: "Les données de référence (exercices, standards de force et échelle des rangs) ne sont pas encore chargées.",

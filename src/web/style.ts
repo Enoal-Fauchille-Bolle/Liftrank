@@ -146,7 +146,6 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .band { height: 6px; background: var(--rank); }
 
 /* Overall rank */
-.welcome { color: var(--muted); }
 .hero { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .hero-body { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 32px; padding: 32px 40px 16px; }
 .rank-name { margin: 0; font-weight: 800; font-size: clamp(3rem, 7vw, 5.5rem); line-height: 0.95; letter-spacing: 0.01em; }
