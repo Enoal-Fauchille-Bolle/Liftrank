@@ -1,6 +1,8 @@
 import type { IsoDate } from "../../ranking/index.ts";
 import type { RankEmblem } from "../../reference/types.ts";
+import { kgText } from "../bodyweight-form.ts";
 import type { ChartData } from "../chart-data.ts";
+import type { WeightGap } from "../current-ranks.ts";
 import {
   dateOf,
   frenchDate,
@@ -22,6 +24,8 @@ export type HistoryView =
       readonly history: History;
       readonly sessions: Sessions;
       readonly emblems: ReadonlyMap<string, RankEmblem>;
+      /** Set when the current ranks use a later weight than the chart's last point. */
+      readonly gap?: WeightGap | undefined;
     }
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
@@ -280,6 +284,7 @@ export function HistoryPage({ view }: { view: HistoryView }) {
         ) : (
           <>
             <OverallPanel history={view.history} emblems={view.emblems} />
+            <GapNote gap={view.gap} />
             <MuscleCharts history={view.history} emblems={view.emblems} />
             <ChartScript
               data={chartData(view.history, view.sessions, view.emblems)}
@@ -287,6 +292,21 @@ export function HistoryPage({ view }: { view: HistoryView }) {
           </>
         ))}
     </Layout>
+  );
+}
+
+/** Under a chart: the weight of its last point, and the later one the current ranks use. */
+export function GapNote({ gap }: { gap: WeightGap | undefined }) {
+  if (gap === undefined) return null;
+  return (
+    <p class="hint gap-note">
+      {strings.history.weightGap(
+        kgText(gap.chartWeight),
+        frenchDate(gap.chartDate),
+        kgText(gap.latestWeight),
+        frenchDate(gap.latestDate),
+      )}
+    </p>
   );
 }
 

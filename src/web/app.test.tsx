@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
-import { loadBodyweights } from "../db/bodyweights.ts";
+import { loadBodyweights, mergeBodyweights } from "../db/bodyweights.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { profile, session, sets, user } from "../db/schema.ts";
@@ -2713,6 +2713,67 @@ describe("the calculator page", () => {
     const response = await h.get("/calculator");
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/login");
+  });
+});
+
+describe("a weight entered after the last session", () => {
+  // The example weighs 70 kg from 2026-01-01; its last session is on 2026-03-04.
+  const seed = (h: Harness, later?: number) => {
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    if (later !== undefined) {
+      mergeBodyweights(h.db, [{ date: "2026-10-01", bodyweight: later }]);
+    }
+  };
+  const note = (day: string) =>
+    `<p class="hint gap-note">Le graphique classe chaque séance avec le poids de ce jour-là (70 kg le ${day}). Les rangs actuels utilisent le dernier poids, 95 kg le 01/10/2026.</p>`;
+
+  it("ranks the home page and the exercise page with the latest weight", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, 95);
+    const current = rankAt(loadRankingData(h.db), "2026-03-04", {
+      bodyweightDate: "2026-10-01",
+    });
+    const overall = current.rows.find((r) => r.kind === "overall");
+    if (overall?.kind !== "overall")
+      throw new Error("Expected an overall rank");
+    expect(overall.rank).not.toBe("Gold 1");
+    const home = await (await h.get("/", cookie)).text();
+    expect(home).toContain(`<p class="rank-name">${overall.rank}</p>`);
+    const bench = current.rows.find(
+      (r) => r.kind === "exercise" && r.exercise === "Bench press",
+    );
+    if (bench?.kind !== "exercise") throw new Error("Expected a bench rank");
+    const exercise = await (
+      await h.get("/exercise/Bench%20press", cookie)
+    ).text();
+    expect(exercise).toContain(`<p class="panel-rank">${bench.rank} <span>`);
+  });
+
+  it("keeps each day's weight on the charts and explains the gap under them", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, 95);
+    const history = await (await h.get("/history", cookie)).text();
+    expect(history).toMatch(/puis Gold 1 - 55 Points après 2 séances\."/);
+    expect(history).toContain(note("04/03/2026"));
+    const exercise = await (
+      await h.get("/exercise/Bench%20press", cookie)
+    ).text();
+    // An exercise's chart ends on its own last session, the 2nd for Bench press.
+    expect(exercise).toContain(note("02/03/2026"));
+  });
+
+  it("says nothing when the latest weight is the one of the last session", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h, 70);
+    for (const path of ["/history", "/exercise/Bench%20press"]) {
+      expect(await (await h.get(path, cookie)).text()).not.toContain(
+        "gap-note",
+      );
+    }
   });
 });
 

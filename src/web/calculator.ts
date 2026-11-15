@@ -3,11 +3,9 @@ import {
   estimateOneRepMax,
   isoDate,
   latestBodyweight,
-  latestSetDate,
   locate,
   MAX_RIR,
   performance,
-  rankAt,
   rankLabel,
   thresholdsAt,
   type Exercise,
@@ -17,6 +15,7 @@ import {
   type WorkoutSet,
 } from "../ranking/index.ts";
 import { compareFrench } from "./collate.ts";
+import { currentRanks } from "./current-ranks.ts";
 import { rankLadder } from "./history.ts";
 
 /** How a load exercise is entered: a set as logged, or an e1RM typed directly. */
@@ -459,7 +458,7 @@ export function bestSets(
 ): ReadonlyMap<string, BestSet> {
   const found = new Map<string, BestSet>();
   if (data.sets.length === 0) return found;
-  for (const row of rankAt(data, latestSetDate(data)).rows) {
+  for (const row of currentRanks(data).rows) {
     if (row.kind !== "exercise") continue;
     const exercise = data.exercises.get(row.exercise);
     if (exercise === undefined) continue;

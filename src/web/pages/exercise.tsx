@@ -20,9 +20,11 @@ import { calculatorPath } from "../calculator.ts";
 import { strings } from "../strings.ts";
 import { Emblem, LockedPlate, rankStyle } from "./emblem.tsx";
 import type { ChartChange, ChartData } from "../chart-data.ts";
+import type { WeightGap } from "../current-ranks.ts";
 import {
   Chart,
   ChartScript,
+  GapNote,
   ladderColors,
   OVERALL_COPIES,
   rangeOf,
@@ -42,6 +44,8 @@ export type ExerciseView =
       /** Its row in the current ranking, absent without a set in the window. */
       readonly row: RankedExercise | UnrankedExercise | undefined;
       readonly curve: Curve;
+      /** Set when the current rank uses a later weight than the chart's last point. */
+      readonly gap?: WeightGap | undefined;
       /** Best set of each session, for the chart of an exercise without a rank curve. */
       readonly performance: readonly PerformancePoint[];
       /** Whether the calculator offers this exercise, which shows a link to it. */
@@ -486,6 +490,7 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
             </>
           ))}
       </section>
+      <GapNote gap={view.gap} />
       <section>
         <div class="section-head">
           <h2>{s.sessions}</h2>

@@ -253,6 +253,14 @@ export const strings = {
   },
   history: {
     title: "Évolution des rangs",
+    /** Under the charts, when the current ranks use a weight entered since. */
+    weightGap: (
+      chartKg: string,
+      chartDate: string,
+      latestKg: string,
+      latestDate: string,
+    ) =>
+      `Le graphique classe chaque séance avec le poids de ce jour-là (${chartKg} kg le ${chartDate}). Les rangs actuels utilisent le dernier poids, ${latestKg} kg le ${latestDate}.`,
     chartLabel: (name: string, count: number, from: string, to: string) =>
       `${name} : ${from}, puis ${to} après ${String(count)} séance${count > 1 ? "s" : ""}.`,
     singleLabel: (name: string, rank: string) =>

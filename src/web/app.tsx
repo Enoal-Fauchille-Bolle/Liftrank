@@ -33,7 +33,6 @@ import { rankScale, user } from "../db/schema.ts";
 import {
   comparableLoad,
   latestSetDate,
-  rankAt,
   rankHistory,
   type RankingData,
 } from "../ranking/index.ts";
@@ -72,6 +71,7 @@ import {
   rankLadder,
 } from "./history.ts";
 import { buildCalculator, isCalculable, localIsoDate } from "./calculator.ts";
+import { currentRanks, weightGap } from "./current-ranks.ts";
 import {
   SettingsPage,
   type SettingsError,
@@ -247,7 +247,7 @@ export function createApp(deps: AppDeps): Hono {
     if (loaded.state !== "ready") return loaded;
     return {
       state: "ready",
-      snapshot: rankAt(loaded.data, latestSetDate(loaded.data)),
+      snapshot: currentRanks(loaded.data),
       emblems: loadRankEmblems(db),
       ladder: rankLadder(loaded.data.scale),
     };
@@ -257,11 +257,16 @@ export function createApp(deps: AppDeps): Hono {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
     const built = buildHistory(rankHistory(loaded.data), loaded.data.scale);
+    const chartEnd = built?.overall.at(-1)?.date;
     return built === null
       ? { state: "no-sets" }
       : {
           state: "ready",
           history: built,
+          gap:
+            chartEnd === undefined
+              ? undefined
+              : weightGap(loaded.data.bodyweights, chartEnd),
           sessions: buildSessions(loaded.data.sets, loaded.data.exercises),
           emblems: loadRankEmblems(db),
         };
@@ -278,9 +283,7 @@ export function createApp(deps: AppDeps): Hono {
       by,
       days: rankRecords(findRecords(data), snapshots, ladder),
       latest: latestSetDate(data),
-      muscles: (snapshots.at(-1)?.rows ?? []).filter(
-        (r) => r.kind === "muscle",
-      ),
+      muscles: currentRanks(data).rows.filter((r) => r.kind === "muscle"),
       emblems: loadRankEmblems(db),
       ladder,
     };
@@ -293,7 +296,7 @@ export function createApp(deps: AppDeps): Hono {
     const exercise = data.exercises.get(name);
     if (exercise === undefined) return undefined;
     const ladder = rankLadder(data.scale);
-    const row = rankAt(data, latestSetDate(data)).rows.find(
+    const row = currentRanks(data).rows.find(
       (r) =>
         (r.kind === "exercise" || r.kind === "unranked_exercise") &&
         r.exercise === name,
@@ -311,6 +314,8 @@ export function createApp(deps: AppDeps): Hono {
     const snapshots = rankHistory(data).filter((s) =>
       done.has(s.referenceDate),
     );
+    const curve = exerciseCurve(snapshots, ladder, name);
+    const chartEnd = curve.at(-1)?.date;
     return {
       state: "ready",
       exercise,
@@ -318,7 +323,11 @@ export function createApp(deps: AppDeps): Hono {
         row?.kind === "exercise" || row?.kind === "unranked_exercise"
           ? row
           : undefined,
-      curve: exerciseCurve(snapshots, ladder, name),
+      curve,
+      gap:
+        chartEnd === undefined
+          ? undefined
+          : weightGap(data.bodyweights, chartEnd),
       performance: performanceCurve(data, name),
       calculable: isCalculable(exercise, data, localIsoDate(now())),
       ladder,

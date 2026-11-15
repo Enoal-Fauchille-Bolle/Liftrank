@@ -226,6 +226,8 @@ code.command { display: inline-block; padding: 6px 10px; background: var(--surfa
 form { margin-top: 20px; }
 label { display: block; margin-bottom: 4px; font-weight: 600; }
 .hint { margin: 0 0 4px; color: var(--muted); font-size: 0.875rem; }
+/* Under a panel, close to it; the next section keeps its own top margin. */
+.gap-note { margin: 8px 0 0; }
 input, select { display: block; width: 100%; margin-bottom: 16px; padding: 11px 12px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 8px; }
 input.code { font: 600 1.25rem ui-monospace, monospace; letter-spacing: 0.2em; text-transform: uppercase; }
 /* A back arrow beside the step label, its 44 px target reaching into the card padding. */
