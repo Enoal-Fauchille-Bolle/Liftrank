@@ -1,6 +1,6 @@
 # Ranking method
 
-Method version: 1.5
+Method version: 1.6
 
 ## Reproducibility
 
@@ -21,14 +21,14 @@ Each exercise has one measure, compared against Strength Level thresholds.
 
 Epley formula: `1RM = load × (1 + (reps + RIR) / 30)`.
 
-- **RIR**: repetitions in reserve, equal to `10 − RPE`. An RPE of 6 means "4 or more in reserve" and counts as 4, a lower bound. A missing RIR counts as 0, also a lower bound.
+- **RIR**: repetitions in reserve, equal to `10 − RPE`. An RPE of 6 means "4 or more in reserve" and counts as 4, a lower bound. A RIR above 4, which the Liftrank CSV format accepts, counts as 4 for the same reason. A missing RIR counts as 0, also a lower bound.
 - **Ignored sets**: warm-up sets and failed loads.
 - **Formula choice**: Liftrank uses Epley everywhere because the usual sets are around 10 repetitions.
 - **Accuracy**: the estimate overshoots more and more above about 10 repetitions (Mayhew et al., 1995), and RIR estimates are off by about one repetition on average (Halperin et al., 2022). The value serves comparison and does not claim to be a true maximum.
 
 ### Maximum repetitions
 
-1. Estimated maximum of a set: `reps + RIR`, with a missing RIR counted as 0. A set taken to failure (RPE 10) counts as performed. This method is a project choice and has no published source.
+1. Estimated maximum of a set: `reps + RIR`, with a missing RIR counted as 0 and a RIR above 4 counted as 4. A set taken to failure (RPE 10) counts as performed. This method is a project choice and has no published source.
 2. Added load, such as a kettlebell during a Russian twist, is converted into equivalent repetitions at body weight. The Epley formula is applied to body weight plus added load, `total = (body weight + added load) × (1 + (reps + RIR) / 30)`, then read back as repetitions at body weight, `30 × (total / body weight − 1)`. The whole body weight counts as lifted, which fits a pull-up better than a Russian twist; no published study validates this conversion for bodyweight exercises.
 3. Equivalent repetitions are compared to the thresholds in repetitions. Without added load, they equal the estimated maximum.
 
