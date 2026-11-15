@@ -5,7 +5,7 @@ import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
 import { loadBodyweights } from "../db/bodyweights.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { session, sets, user } from "../db/schema.ts";
+import { profile, session, sets, user } from "../db/schema.ts";
 import { importSets } from "../db/sets.ts";
 import { parseHevyExport, readHevyExportFile } from "../hevy/export.ts";
 import { FILES, readReferenceFiles } from "../reference/files.ts";
@@ -2713,5 +2713,199 @@ describe("the calculator page", () => {
     const response = await h.get("/calculator");
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/login");
+  });
+});
+
+describe("the body weights on the settings page", () => {
+  const add = (h: Harness, cookie: string, date: string, bodyweight: string) =>
+    h.form("/settings/bodyweights", { date, bodyweight }, { cookie });
+  const row = (
+    h: Harness,
+    cookie: string,
+    date: string,
+    fields: Record<string, string>,
+  ) => h.form(`/settings/bodyweights/${date}`, fields, { cookie });
+  const follow = async (h: Harness, cookie: string, response: Response) => {
+    expect(response.status).toBe(303);
+    return (await h.get(response.headers.get("location") ?? "", cookie)).text();
+  };
+
+  it("needs a login", async () => {
+    const h = setup();
+    await createAccount(h);
+    const response = await add(h, "", "2026-10-11", "68");
+    expect(response.headers.get("location")).toBe("/login");
+    expect(loadBodyweights(h.db)).toEqual([]);
+  });
+
+  it("starts empty, with today in the add form", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/settings", cookie)).text();
+    expect(page).toContain(
+      '<section id="bodyweight-card" class="form-card bodyweight-card">',
+    );
+    expect(page).toContain('action="/settings/bodyweights#bodyweight-card"');
+    expect(page).toMatch(
+      /id="bodyweight-date" name="date" type="date" max="2026-11-04" value="2026-11-04"/,
+    );
+    expect(page).toContain("Aucun poids enregistré.");
+    // No session yet: nothing is left unranked, so no alert.
+    expect(page).not.toContain('class="alert"');
+  });
+
+  it("adds, edits and deletes a weight, each saved with its date", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const added = await add(h, cookie, "2026-10-11", "68");
+    expect(added.headers.get("location")).toBe(
+      "/settings?weight=added&date=2026-10-11&kg=68",
+    );
+    let page = await follow(h, cookie, added);
+    expect(page).toContain("Poids du 11/10/2026 ajouté : 68 kg.");
+    expect(page).toContain(
+      'action="/settings/bodyweights/2026-10-11#bodyweight-card"',
+    );
+    expect(page).toMatch(
+      /id="bodyweight-2026-10-11" name="bodyweight"[^>]*value="68"/,
+    );
+
+    // A date already holding a weight is refused: the list changes it.
+    const taken = await add(h, cookie, "2026-10-11", "70");
+    expect(taken.status).toBe(409);
+    expect(await taken.text()).toContain(
+      html(
+        "Un poids existe déjà le 11/10/2026 (68 kg) : modifiez-le dans la liste.",
+      ),
+    );
+
+    await add(h, cookie, "2026-10-25", "69");
+    page = await (await h.get("/settings", cookie)).text();
+    // Newest first.
+    expect(page.indexOf("bodyweight-2026-10-25")).toBeLessThan(
+      page.indexOf("bodyweight-2026-10-11"),
+    );
+
+    page = await follow(
+      h,
+      cookie,
+      await row(h, cookie, "2026-10-11", {
+        intent: "save",
+        bodyweight: "68,5",
+      }),
+    );
+    expect(page).toContain("Poids du 11/10/2026 enregistré : 68,5 kg.");
+    page = await follow(
+      h,
+      cookie,
+      await row(h, cookie, "2026-10-11", { intent: "delete", bodyweight: "" }),
+    );
+    expect(page).toContain("Poids du 11/10/2026 supprimé (68,5 kg).");
+    expect(loadBodyweights(h.db)).toEqual([
+      { date: "2026-10-25", bodyweight: 69 },
+    ]);
+
+    const gone = await row(h, cookie, "2026-10-11", { intent: "delete" });
+    expect(gone.status).toBe(404);
+    expect(await gone.text()).toContain(
+      "Aucun poids enregistré le 11/10/2026.",
+    );
+    expect(
+      (await row(h, cookie, "2026-02-30", { intent: "delete" })).status,
+    ).toBe(404);
+  });
+
+  it("refuses a date in the future and a weight out of range, keeping what was typed", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const future = await add(h, cookie, "2026-11-05", "68");
+    expect(future.status).toBe(400);
+    let page = await future.text();
+    expect(page).toContain("La date ne peut pas être dans le futur.");
+    expect(page).toMatch(
+      /id="bodyweight-date" name="date" type="date" max="2026-11-04" value="2026-11-05" required="" aria-invalid="true"/,
+    );
+    const heavy = await add(h, cookie, "2026-11-01", "68.25");
+    expect(heavy.status).toBe(400);
+    page = await heavy.text();
+    expect(page).toContain(
+      "Le poids doit être compris entre 1 et 500 kg, au dixième près.",
+    );
+    expect(page).toMatch(/value="68.25" required="" aria-invalid="true"/);
+
+    await add(h, cookie, "2026-11-01", "68");
+    const edit = await row(h, cookie, "2026-11-01", {
+      intent: "save",
+      bodyweight: "0",
+    });
+    expect(edit.status).toBe(400);
+    expect(await edit.text()).toMatch(
+      /id="bodyweight-2026-11-01"[^>]*value="0" required="" aria-invalid="true"/,
+    );
+    expect(loadBodyweights(h.db)).toEqual([
+      { date: "2026-11-01", bodyweight: 68 },
+    ]);
+  });
+
+  it("says which sessions no weight covers, and fills the add form with the first", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    let page = await (await h.get("/settings", cookie)).text();
+    expect(page).toContain(
+      html("Aucun poids de corps enregistré : aucune séance n'est classée."),
+    );
+    expect(page).toContain(
+      '<a class="button quiet" href="/settings?fill=2026-03-02#bodyweight-card" data-swap="">Ajouter un poids à cette date</a>',
+    );
+    page = await (await h.get("/settings?fill=2026-03-02", cookie)).text();
+    expect(page).toMatch(
+      /id="bodyweight-date" name="date" type="date" max="2026-11-04" value="2026-03-02"/,
+    );
+
+    await add(h, cookie, "2026-03-03", "70");
+    page = await (await h.get("/settings", cookie)).text();
+    expect(page).toContain(
+      html(
+        "Séance du 02/03/2026 non classée : aucun poids connu avant le 03/03/2026.",
+      ),
+    );
+    await add(h, cookie, "2026-03-02", "70");
+    page = await (await h.get("/settings", cookie)).text();
+    expect(page).not.toContain('class="alert"');
+  });
+
+  it("dates the weight stored before weights had dates", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    h.db.insert(profile).values({ id: 1, bodyweight: 68 }).run();
+    let page = await (await h.get("/settings", cookie)).text();
+    expect(page).toContain(
+      "Un poids sans date (68 kg) ne compte pas : donnez-lui une date.",
+    );
+    // The first session the weight would cover is offered.
+    expect(page).toMatch(
+      /id="undated-date" name="date" type="date" max="2026-11-04" value="2026-03-02"/,
+    );
+
+    const dated = await h.form(
+      "/settings/undated-bodyweight",
+      { date: "2026-03-01" },
+      { cookie },
+    );
+    page = await follow(h, cookie, dated);
+    expect(page).toContain("Poids sans date daté du 01/03/2026 : 68 kg.");
+    expect(page).not.toContain("Un poids sans date");
+    expect(loadBodyweights(h.db)).toEqual([
+      { date: "2026-03-01", bodyweight: 68 },
+    ]);
+    const again = await h.form(
+      "/settings/undated-bodyweight",
+      { date: "2026-03-01" },
+      { cookie },
+    );
+    expect(again.status).toBe(409);
+    expect(await again.text()).toContain("Aucun poids sans date à dater.");
   });
 });

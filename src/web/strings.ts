@@ -129,6 +129,39 @@ export const strings = {
       savedOthers:
         "Mot de passe enregistré. Les autres appareils sont déconnectés.",
     },
+    /** The weights the ranking reads, each from its date to the next one. */
+    bodyweight: {
+      title: "Poids de corps",
+      date: "Date",
+      weight: "Poids (kg)",
+      add: "Ajouter",
+      save: "Enregistrer",
+      delete: "Supprimer",
+      list: "Poids enregistrés",
+      /** Name of a row's weight field, read by screen readers. */
+      rowWeight: (date: string) => `Poids du ${day(date)} (kg)`,
+      empty: "Aucun poids enregistré.",
+      fill: "Ajouter un poids à cette date",
+      undated: (kg: string) =>
+        `Un poids sans date (${kg} kg) ne compte pas : donnez-lui une date.`,
+      undatedSubmit: "Dater ce poids",
+      added: (date: string, kg: string) =>
+        `Poids du ${day(date)} ajouté : ${kg} kg.`,
+      edited: (date: string, kg: string) =>
+        `Poids du ${day(date)} enregistré : ${kg} kg.`,
+      deleted: (date: string, kg: string) =>
+        `Poids du ${day(date)} supprimé (${kg} kg).`,
+      dated: (date: string, kg: string) =>
+        `Poids sans date daté du ${day(date)} : ${kg} kg.`,
+      taken: (date: string, kg: string) =>
+        `Un poids existe déjà le ${day(date)} (${kg} kg) : modifiez-le dans la liste.`,
+      missing: (date: string) => `Aucun poids enregistré le ${day(date)}.`,
+      noUndated: "Aucun poids sans date à dater.",
+      dateInvalid: "Date invalide.",
+      dateFuture: "La date ne peut pas être dans le futur.",
+      weightInvalid:
+        "Le poids doit être compris entre 1 et 500 kg, au dixième près.",
+    },
   },
   home: {
     title: "Classement",

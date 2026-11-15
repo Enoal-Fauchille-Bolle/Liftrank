@@ -257,7 +257,7 @@ input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error);
 .dialog .warning { padding: 8px 10px; font-weight: 600; background: var(--surface-2); border-left: 4px solid var(--accent); border-radius: 4px; }
 .dialog-actions { display: flex; gap: 12px; margin-top: 20px; }
 .dialog-actions button { flex: 1; }
-button.quiet { color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); box-shadow: none; }
+button.quiet, .button.quiet { color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); box-shadow: none; }
 .check { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-weight: 600; }
 /* Import and settings: one card per form, side by side on wide screens. */
 .import-grid, .settings-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
@@ -265,6 +265,19 @@ button.quiet { color: var(--text); background: var(--surface-2); border: 1px sol
 /* The tall password card takes both rows, so the theme card fills the space under the username. */
 @media (min-width: 800px) { .settings-grid .password-card { grid-row: span 2; } }
 .import-grid h2, .settings-grid h2 { margin-bottom: 8px; }
+.alert { margin: 16px 0 0; padding: 10px 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); border-left: 4px solid var(--accent); border-radius: 4px; }
+.alert p { margin: 0 0 12px; font-weight: 600; }
+.alert input { background: var(--surface); }
+.alert + form { margin-top: 16px; }
+.weight-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8rem); gap: 0 12px; }
+.weights { margin: 24px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.weights li { border-bottom: 1px solid var(--line); }
+.weight-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; }
+.weight-row .weight-date { margin: 0; min-width: 6.5rem; font-variant-numeric: tabular-nums; }
+.weight-row input { width: 6rem; margin: 0; }
+.weight-row .weight-unit { margin-right: auto; color: var(--muted); }
+.weight-row button { width: auto; padding: 8px 12px; font-size: 1rem; }
+.weights-empty { margin-top: 16px; }
 .import-grid form button { margin-top: 16px; }
 /* A checkbox before its text, the whole line clickable. */
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 16px; }

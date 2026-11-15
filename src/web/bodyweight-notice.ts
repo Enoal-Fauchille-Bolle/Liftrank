@@ -2,7 +2,11 @@ import type { DatedBodyweight, IsoDate } from "../ranking/index.ts";
 
 /** Sessions that no known body weight covers, so the history ranks nothing on them. */
 export type UncoveredSessions =
-  | { readonly kind: "no_weight"; readonly count: number }
+  | {
+      readonly kind: "no_weight";
+      readonly from: IsoDate;
+      readonly count: number;
+    }
   | {
       readonly kind: "before_first";
       readonly from: IsoDate;
@@ -18,9 +22,10 @@ export function uncoveredSessions(
 ): UncoveredSessions | undefined {
   const first = weights[0]?.date;
   if (first === undefined) {
-    return sessions.length === 0
+    const from = sessions[0];
+    return from === undefined
       ? undefined
-      : { kind: "no_weight", count: sessions.length };
+      : { kind: "no_weight", from, count: sessions.length };
   }
   const before = sessions.filter((d) => d < first);
   const from = before[0];

@@ -1,4 +1,5 @@
 import { strings } from "../strings.ts";
+import { BodyweightCard, type BodyweightSection } from "./bodyweights.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FormCard, Layout, ThemeSwitch } from "./layout.tsx";
 
@@ -63,7 +64,7 @@ function Outcome({
 /**
  * Two forms, each confirmed by the current password: the username, and the password
  * with the choice to end the other sessions (ticked unless the visitor unticked it).
- * The theme switch sits here too, to keep the top bar on one row.
+ * The theme switch sits here too, to keep the top bar on one row, and the body weights.
  */
 export function SettingsPage({
   username,
@@ -72,6 +73,7 @@ export function SettingsPage({
   saved,
   typedUsername,
   logoutOthers = true,
+  bodyweights,
 }: {
   username: string;
   minLength: number;
@@ -80,6 +82,7 @@ export function SettingsPage({
   /** The name typed in a refused username form, shown again. */
   typedUsername?: string;
   logoutOthers?: boolean;
+  bodyweights: BodyweightSection;
 }) {
   const s = strings.settings;
   const marked = (form: SettingsForm, field: SettingsErrorField) =>
@@ -184,6 +187,7 @@ export function SettingsPage({
           <h2>{strings.theme.label}</h2>
           <ThemeSwitch anchor={THEME_CARD} />
         </FormCard>
+        <BodyweightCard section={bodyweights} />
       </div>
       {/* Sends the forms in the background instead of reloading the page. */}
       <script type="module" src="/static/swap.js"></script>

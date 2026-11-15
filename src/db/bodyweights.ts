@@ -1,4 +1,4 @@
-import { asc, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import type { DatedBodyweight, IsoDate } from "../ranking/index.ts";
 import type { Db } from "./client.ts";
 import * as t from "./schema.ts";
@@ -11,7 +11,7 @@ export function loadBodyweights(db: Db | Tx): DatedBodyweight[] {
 }
 
 /** The weight stored before weights had dates, waiting for one. */
-export function undatedBodyweight(db: Db): number | undefined {
+export function undatedBodyweight(db: Db | Tx): number | undefined {
   return db.select().from(t.profile).get()?.bodyweight;
 }
 
@@ -64,4 +64,61 @@ export function mergeBodyweights(
       set: { bodyweight: sql.raw(`excluded.${t.bodyweights.bodyweight.name}`) },
     })
     .run();
+}
+
+/** The weight stored on `date`, if any. */
+export function bodyweightOn(db: Db | Tx, date: IsoDate): number | undefined {
+  return db
+    .select()
+    .from(t.bodyweights)
+    .where(eq(t.bodyweights.date, date))
+    .get()?.bodyweight;
+}
+
+/** Adds a weight on a free date; false when the date already holds one. */
+export function addBodyweight(db: Db | Tx, weight: DatedBodyweight): boolean {
+  const result = db
+    .insert(t.bodyweights)
+    .values(weight)
+    .onConflictDoNothing()
+    .run();
+  return result.changes === 1;
+}
+
+/** Changes the weight of a stored date; false when the date holds none. */
+export function editBodyweight(db: Db, weight: DatedBodyweight): boolean {
+  const result = db
+    .update(t.bodyweights)
+    .set({ bodyweight: weight.bodyweight })
+    .where(eq(t.bodyweights.date, weight.date))
+    .run();
+  return result.changes === 1;
+}
+
+/** Deletes the weight of `date`, returning it, or undefined when there was none. */
+export function deleteBodyweight(db: Db, date: IsoDate): number | undefined {
+  return db
+    .delete(t.bodyweights)
+    .where(eq(t.bodyweights.date, date))
+    .returning()
+    .get()?.bodyweight;
+}
+
+/** What dating the undated weight did. */
+export type DatingResult =
+  | { readonly kind: "dated"; readonly bodyweight: number }
+  | { readonly kind: "none" }
+  | { readonly kind: "taken"; readonly stored: number };
+
+/** Gives the undated weight a date: it joins the dated ones and leaves `profile`. */
+export function dateUndatedBodyweight(db: Db, date: IsoDate): DatingResult {
+  return db.transaction((tx) => {
+    const bodyweight = undatedBodyweight(tx);
+    if (bodyweight === undefined) return { kind: "none" };
+    const stored = bodyweightOn(tx, date);
+    if (stored !== undefined) return { kind: "taken", stored };
+    addBodyweight(tx, { date, bodyweight });
+    tx.delete(t.profile).run();
+    return { kind: "dated", bodyweight };
+  });
 }

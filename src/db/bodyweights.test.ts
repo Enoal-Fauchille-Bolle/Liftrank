@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readReferenceFiles } from "../reference/files.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import {
+  addBodyweight,
+  bodyweightOn,
+  dateUndatedBodyweight,
+  deleteBodyweight,
+  editBodyweight,
   loadBodyweights,
   planBodyweightMerge,
   undatedBodyweight,
@@ -66,5 +71,46 @@ describe("body weights in the database", () => {
     saveReferenceData(db, reference);
     expect(undatedBodyweight(db)).toBe(68);
     expect(loadBodyweights(db)).toEqual(reference.bodyweights);
+  });
+
+  it("adds a weight on a free date only, edits and deletes a stored one", () => {
+    const db = emptyDb();
+    expect(addBodyweight(db, { date: "2026-01-01", bodyweight: 68 })).toBe(
+      true,
+    );
+    expect(addBodyweight(db, { date: "2026-01-01", bodyweight: 70 })).toBe(
+      false,
+    );
+    expect(bodyweightOn(db, "2026-01-01")).toBe(68);
+    expect(editBodyweight(db, { date: "2026-01-01", bodyweight: 69.5 })).toBe(
+      true,
+    );
+    expect(editBodyweight(db, { date: "2026-02-01", bodyweight: 70 })).toBe(
+      false,
+    );
+    expect(loadBodyweights(db)).toEqual(weights(["2026-01-01", 69.5]));
+    expect(deleteBodyweight(db, "2026-01-01")).toBe(69.5);
+    expect(deleteBodyweight(db, "2026-01-01")).toBeUndefined();
+    expect(loadBodyweights(db)).toEqual([]);
+  });
+
+  it("dates the undated weight once, unless the date already holds one", () => {
+    const db = emptyDb();
+    expect(dateUndatedBodyweight(db, "2026-01-01")).toEqual({ kind: "none" });
+    db.insert(t.profile).values({ id: 1, bodyweight: 68 }).run();
+    addBodyweight(db, { date: "2026-02-01", bodyweight: 70 });
+    expect(dateUndatedBodyweight(db, "2026-02-01")).toEqual({
+      kind: "taken",
+      stored: 70,
+    });
+    expect(undatedBodyweight(db)).toBe(68);
+    expect(dateUndatedBodyweight(db, "2026-01-01")).toEqual({
+      kind: "dated",
+      bodyweight: 68,
+    });
+    expect(undatedBodyweight(db)).toBeUndefined();
+    expect(loadBodyweights(db)).toEqual(
+      weights(["2026-01-01", 68], ["2026-02-01", 70]),
+    );
   });
 });

@@ -11,7 +11,16 @@ import type { Db } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
 import { importSets, sessionDates } from "../db/sets.ts";
-import { loadBodyweights, planBodyweightMerge } from "../db/bodyweights.ts";
+import {
+  addBodyweight,
+  bodyweightOn,
+  dateUndatedBodyweight,
+  deleteBodyweight,
+  editBodyweight,
+  loadBodyweights,
+  planBodyweightMerge,
+  undatedBodyweight,
+} from "../db/bodyweights.ts";
 import { parseWorkoutFile } from "../import/workouts.ts";
 import { ImportError } from "../import/types.ts";
 import {
@@ -95,6 +104,17 @@ import {
 import { loadIcons } from "./icons.ts";
 import { faviconSvg } from "./pages/favicon.ts";
 import { uncoveredSessions } from "./bodyweight-notice.ts";
+import {
+  isIsoDate,
+  kgText,
+  parseBodyweight,
+  parseBodyweightDate,
+  type BodyweightProblem,
+} from "./bodyweight-form.ts";
+import type {
+  BodyweightForm,
+  BodyweightOutcome,
+} from "./pages/bodyweights.tsx";
 import { strings } from "./strings.ts";
 import { STYLE } from "./style.ts";
 import { PageContext, parseTheme, THEME_COOKIE } from "./theme.ts";
@@ -850,18 +870,31 @@ export function createApp(deps: AppDeps): Hono {
       saved?: SettingsSaved | undefined;
       typedUsername?: string;
       logoutOthers?: boolean;
+      weightOutcome?: BodyweightOutcome | undefined;
+      fill?: string | undefined;
     } = {},
     status?: ContentfulStatusCode,
-  ) =>
-    page(
+  ) => {
+    const { weightOutcome, fill, ...rest } = props;
+    const weights = loadBodyweights(db);
+    return page(
       c,
       <SettingsPage
         username={account()?.username ?? ""}
         minLength={PASSWORD_MIN_LENGTH}
-        {...props}
+        bodyweights={{
+          weights,
+          undated: undatedBodyweight(db),
+          uncovered: uncoveredSessions(sessionDates(db), weights),
+          today: localIsoDate(now()),
+          fill: fill !== undefined && isIsoDate(fill) ? fill : undefined,
+          outcome: weightOutcome,
+        }}
+        {...rest}
       />,
       status,
     );
+  };
 
   /**
    * Checks the current password against this session's tries. A wrong one answers with
@@ -921,7 +954,173 @@ export function createApp(deps: AppDeps): Hono {
         saved !== undefined && SAVED.has(saved)
           ? (saved as SettingsSaved)
           : undefined,
+      weightOutcome: weightSaved(
+        c.req.query("weight"),
+        c.req.query("date"),
+        c.req.query("kg"),
+      ),
+      fill: c.req.query("fill"),
     });
+  });
+
+  // Body weights: each change is kept with its date, and ranks read them by date
+  // (docs/methods.md, "Body weight"). They need no password: they are no login detail.
+  const WEIGHT_SAVED = {
+    added: strings.settings.bodyweight.added,
+    edited: strings.settings.bodyweight.edited,
+    deleted: strings.settings.bodyweight.deleted,
+    dated: strings.settings.bodyweight.dated,
+  } as const;
+  type WeightSaved = keyof typeof WEIGHT_SAVED;
+
+  /** The message of a saved weight form, from the address it redirected to. */
+  const weightSaved = (
+    kind: string | undefined,
+    date: string | undefined,
+    kg: string | undefined,
+  ): BodyweightOutcome | undefined => {
+    if (kind === undefined || !Object.hasOwn(WEIGHT_SAVED, kind)) return;
+    const weight = parseBodyweight(kg ?? "");
+    if (date === undefined || !isIsoDate(date) || weight === "weight_invalid") {
+      return;
+    }
+    const message = WEIGHT_SAVED[kind as WeightSaved](date, kgText(weight));
+    return { kind: "saved", message };
+  };
+  const savedWeight = (
+    c: Context,
+    kind: WeightSaved,
+    date: string,
+    kg: number,
+  ) =>
+    c.redirect(
+      `/settings?${new URLSearchParams({ weight: kind, date, kg: String(kg) }).toString()}`,
+      303,
+    );
+
+  const PROBLEM_TEXT: Record<BodyweightProblem, string> = {
+    date_invalid: strings.settings.bodyweight.dateInvalid,
+    date_future: strings.settings.bodyweight.dateFuture,
+    weight_invalid: strings.settings.bodyweight.weightInvalid,
+  };
+  const refuseWeight = (
+    c: Context,
+    status: ContentfulStatusCode,
+    refusal: {
+      form: BodyweightForm;
+      field: "date" | "weight";
+      message: string;
+      row?: string;
+      typed?: { date: string; weight: string };
+    },
+  ) =>
+    settingsPage(c, { weightOutcome: { kind: "error", ...refusal } }, status);
+
+  app.post("/settings/bodyweights", signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed = {
+      date: field(body, "date"),
+      weight: field(body, "bodyweight"),
+    };
+    const parsed = parseBodyweightDate(typed.date, localIsoDate(now()));
+    if ("problem" in parsed) {
+      return refuseWeight(c, 400, {
+        form: "add",
+        field: "date",
+        message: PROBLEM_TEXT[parsed.problem],
+        typed,
+      });
+    }
+    const { date } = parsed;
+    const bodyweight = parseBodyweight(typed.weight);
+    if (bodyweight === "weight_invalid") {
+      return refuseWeight(c, 400, {
+        form: "add",
+        field: "weight",
+        message: PROBLEM_TEXT[bodyweight],
+        typed,
+      });
+    }
+    if (!addBodyweight(db, { date, bodyweight })) {
+      return refuseWeight(c, 409, {
+        form: "add",
+        field: "date",
+        message: strings.settings.bodyweight.taken(
+          date,
+          kgText(bodyweightOn(db, date) ?? bodyweight),
+        ),
+        typed,
+      });
+    }
+    return savedWeight(c, "added", date, bodyweight);
+  });
+
+  app.post("/settings/bodyweights/:date", signedIn, async (c) => {
+    const date = c.req.param("date");
+    const body = await c.req.parseBody();
+    if (!isIsoDate(date)) return c.notFound();
+    const missing = () =>
+      refuseWeight(c, 404, {
+        form: "row",
+        field: "weight",
+        message: strings.settings.bodyweight.missing(date),
+      });
+    if (field(body, "intent") === "delete") {
+      const deleted = deleteBodyweight(db, date);
+      return deleted === undefined
+        ? missing()
+        : savedWeight(c, "deleted", date, deleted);
+    }
+    const typed = { date, weight: field(body, "bodyweight") };
+    const bodyweight = parseBodyweight(typed.weight);
+    if (bodyweight === "weight_invalid") {
+      return refuseWeight(c, 400, {
+        form: "row",
+        field: "weight",
+        row: date,
+        message: PROBLEM_TEXT[bodyweight],
+        typed,
+      });
+    }
+    return editBodyweight(db, { date, bodyweight })
+      ? savedWeight(c, "edited", date, bodyweight)
+      : missing();
+  });
+
+  app.post("/settings/undated-bodyweight", signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed = { date: field(body, "date"), weight: "" };
+    const parsed = parseBodyweightDate(typed.date, localIsoDate(now()));
+    if ("problem" in parsed) {
+      return refuseWeight(c, 400, {
+        form: "undated",
+        field: "date",
+        message: PROBLEM_TEXT[parsed.problem],
+        typed,
+      });
+    }
+    const { date } = parsed;
+    const result = dateUndatedBodyweight(db, date);
+    switch (result.kind) {
+      case "dated":
+        return savedWeight(c, "dated", date, result.bodyweight);
+      case "none":
+        return refuseWeight(c, 409, {
+          form: "undated",
+          field: "date",
+          message: strings.settings.bodyweight.noUndated,
+        });
+      case "taken":
+        return refuseWeight(c, 409, {
+          form: "undated",
+          field: "date",
+          message: strings.settings.bodyweight.taken(
+            date,
+            kgText(result.stored),
+          ),
+          typed,
+        });
+    }
   });
 
   app.post("/settings/username", signedIn, async (c) => {

@@ -22,6 +22,7 @@ describe("uncoveredSessions", () => {
   it("says when no weight is known at all, and nothing when all are covered", () => {
     expect(uncoveredSessions(["2026-01-01"], [])).toEqual({
       kind: "no_weight",
+      from: "2026-01-01",
       count: 1,
     });
     expect(uncoveredSessions([], [])).toBeUndefined();
