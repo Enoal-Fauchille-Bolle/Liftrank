@@ -1,3 +1,4 @@
+import { MAX_RIR } from "../../ranking/index.ts";
 import type { RankEmblem } from "../../reference/types.ts";
 import {
   EFFORT_LIMITS,
@@ -445,8 +446,8 @@ function MethodNotes({ view }: { view: Ready }) {
     view.exercise.measure === "time"
       ? [n.time]
       : view.exercise.measure === "reps"
-        ? [n.reps, n.added]
-        : [n.epley, n.comparison];
+        ? [n.reps, n.rirCap(MAX_RIR), n.added]
+        : [n.epley, n.rirCap(MAX_RIR), n.comparison];
   return (
     <section class="method-notes">
       <h2>{n.title}</h2>

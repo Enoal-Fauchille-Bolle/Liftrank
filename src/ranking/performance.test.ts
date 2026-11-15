@@ -58,6 +58,12 @@ describe("estimateOneRepMax", () => {
     expect(estimateOneRepMax(60, 10, null)).toBe(80);
     expect(estimateOneRepMax(60, 8, 2)).toBe(80);
   });
+
+  test("a RIR above 4 counts as 4", () => {
+    expect(estimateOneRepMax(60, 6, 4)).toBe(80);
+    expect(estimateOneRepMax(60, 6, 7)).toBe(80);
+    expect(estimateOneRepMax(60, 6, 4.5)).toBe(80);
+  });
 });
 
 describe("comparableLoad", () => {
@@ -131,6 +137,15 @@ describe("performance", () => {
     ).toEqual({
       value: 15,
     });
+    expect(
+      performance(
+        set({ load: null, reps: 12, rir: 7 }),
+        exercise("reps"),
+        base,
+      ),
+    ).toEqual({
+      value: 16,
+    });
   });
 
   test("reps with added load needs a conversion", () => {
@@ -151,5 +166,14 @@ describe("performance", () => {
       performance(loaded, exercise("reps"), { ...base, convertAddedLoad }),
     ).toEqual({ value: 99 });
     expect(calls).toEqual([{ bodyweight: 70, addedLoad: 4, estimatedMax: 15 }]);
+    performance(set({ load: 4, reps: 12, rir: 6 }), exercise("reps"), {
+      ...base,
+      convertAddedLoad,
+    });
+    expect(calls[1]).toEqual({
+      bodyweight: 70,
+      addedLoad: 4,
+      estimatedMax: 16,
+    });
   });
 });

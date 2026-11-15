@@ -4,6 +4,7 @@ export { addDays, isoDate, parseIsoDate } from "./dates.ts";
 export {
   comparableLoad,
   estimateOneRepMax,
+  MAX_RIR,
   performance,
   type Outcome,
 } from "./performance.ts";

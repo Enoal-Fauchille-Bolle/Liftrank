@@ -9,13 +9,20 @@ import type {
 export type Outcome =
   { readonly value: number } | { readonly reason: UnrankedReason };
 
-/** Epley estimate; an unknown RIR counts as 0, a lower bound. */
+/** Highest RIR that counts: RPE 6, the lowest of Hevy, means "4 or more". */
+export const MAX_RIR = 4;
+
+/** RIR as the ranking counts it: unknown is 0 and above `MAX_RIR` is `MAX_RIR`, both lower bounds. */
+const countedRir = (rir: number | null): number =>
+  rir === null ? 0 : Math.min(rir, MAX_RIR);
+
+/** Epley estimate, with the RIR as the ranking counts it. */
 export function estimateOneRepMax(
   load: number,
   reps: number,
   rir: number | null,
 ): number {
-  return load * (1 + (reps + (rir ?? 0)) / 30);
+  return load * (1 + (reps + countedRir(rir)) / 30);
 }
 
 /** Total load comparable with the standards, following the first rule that covers the set's date. */
@@ -82,7 +89,7 @@ export function performance(
     if ("reason" in added) {
       return added;
     }
-    const estimatedMax = set.reps + (set.rir ?? 0);
+    const estimatedMax = set.reps + countedRir(set.rir);
     if (data.convertAddedLoad !== undefined) {
       return {
         value: data.convertAddedLoad({

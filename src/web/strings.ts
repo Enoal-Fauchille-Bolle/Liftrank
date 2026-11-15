@@ -369,6 +369,8 @@ export const strings = {
       comparison:
         "Il sert à se comparer, pas à connaître votre vrai max : au-delà d'environ 10 répétitions, il surestime de plus en plus.",
       reps: "Max estimé = répétitions + RIR. RIR vide : 0, jusqu'à l'échec.",
+      rirCap: (max: number) =>
+        `Un RIR au-delà de ${String(max)} compte comme ${String(max)}.`,
       added:
         "Avec un lest : la formule d'Epley est appliquée au poids de corps plus le lest, puis ramenée en répétitions au poids du corps.",
       time: "Secondes tenues jusqu'à ce que la position casse. Une durée fixe compte comme un minimum.",
