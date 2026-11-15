@@ -60,6 +60,7 @@ export function ImportPage({ result }: { result?: ImportResult }) {
             method="post"
             action={`/import/workouts#${WORKOUTS_CARD}`}
             enctype="multipart/form-data"
+            data-swap=""
           >
             <label for="workouts">{s.workouts.file}</label>
             <input
@@ -69,7 +70,9 @@ export function ImportPage({ result }: { result?: ImportResult }) {
               accept=".csv,text/csv"
               required
             />
-            <button type="submit">{s.workouts.submit}</button>
+            <button type="submit" data-busy={s.busy}>
+              {s.workouts.submit}
+            </button>
           </form>
           {shown("workouts")}
         </FormCard>
@@ -80,6 +83,7 @@ export function ImportPage({ result }: { result?: ImportResult }) {
             method="post"
             action={`/import/reference#${REFERENCE_CARD}`}
             enctype="multipart/form-data"
+            data-swap=""
           >
             <label for="reference">{s.reference.files}</label>
             <input
@@ -90,11 +94,15 @@ export function ImportPage({ result }: { result?: ImportResult }) {
               multiple
               required
             />
-            <button type="submit">{s.reference.submit}</button>
+            <button type="submit" data-busy={s.busy}>
+              {s.reference.submit}
+            </button>
           </form>
           {shown("reference")}
         </FormCard>
       </div>
+      {/* Sends the forms in the background instead of reloading the page. */}
+      <script type="module" src="/static/swap.js"></script>
     </Layout>
   );
 }

@@ -91,7 +91,11 @@ export function SettingsPage({
         <FormCard id={USERNAME_CARD}>
           <h2>{s.username.title}</h2>
           <Outcome form="username" error={error} saved={saved} />
-          <form method="post" action={`/settings/username#${USERNAME_CARD}`}>
+          <form
+            method="post"
+            action={`/settings/username#${USERNAME_CARD}`}
+            data-swap=""
+          >
             <label for="new-username">{s.username.field}</label>
             <input
               id="new-username"
@@ -117,7 +121,11 @@ export function SettingsPage({
         <FormCard className="password-card" id={PASSWORD_CARD}>
           <h2>{s.password.title}</h2>
           <Outcome form="password" error={error} saved={saved} />
-          <form method="post" action={`/settings/password#${PASSWORD_CARD}`}>
+          <form
+            method="post"
+            action={`/settings/password#${PASSWORD_CARD}`}
+            data-swap=""
+          >
             {/* Lets password managers file the new password under this account. */}
             <input
               type="hidden"
@@ -177,6 +185,8 @@ export function SettingsPage({
           <ThemeSwitch anchor={THEME_CARD} />
         </FormCard>
       </div>
+      {/* Sends the forms in the background instead of reloading the page. */}
+      <script type="module" src="/static/swap.js"></script>
     </Layout>
   );
 }

@@ -410,6 +410,8 @@ export const strings = {
     loaded: (exercises: number, names: number) =>
       `Données de référence chargées : ${plural(exercises, "exercice", "exercices")} et ${plural(names, "nom de source", "noms de source")}.`,
     seeRanking: "Voir le classement",
+    /** The label of a pressed import button until the answer comes. */
+    busy: "Import en cours…",
     workoutsFailed:
       "Le fichier n'a pas pu être importé. Rien n'a changé. Détails :",
     referenceFailed:

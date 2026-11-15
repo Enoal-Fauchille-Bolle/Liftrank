@@ -156,6 +156,7 @@ export function ThemeSwitch({ anchor }: { anchor?: string }) {
       method="post"
       action={anchor === undefined ? "/theme" : `/theme#${anchor}`}
       class="theme"
+      data-swap=""
     >
       <input type="hidden" name="back" value={path} />
       <div role="group" aria-label={strings.theme.label}>

@@ -2039,6 +2039,37 @@ describe("the import page", () => {
   });
 });
 
+describe("forms sent in the background", () => {
+  it("marks the settings and import forms for the swap script", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const settings = await (await h.get("/settings", cookie)).text();
+    for (const action of [
+      "/settings/username#username-card",
+      "/settings/password#password-card",
+      "/theme#theme-card",
+    ]) {
+      expect(settings).toMatch(
+        new RegExp(`<form method="post" action="${action}"[^>]* data-swap="">`),
+      );
+    }
+    expect(settings).toContain(
+      '<script type="module" src="/static/swap.js"></script></main>',
+    );
+    const page = await (await h.get("/import", cookie)).text();
+    expect(
+      page.match(/enctype="multipart\/form-data" data-swap="">/g),
+    ).toHaveLength(2);
+    // The button shows the import is running, since no page load shows it.
+    expect(page).toContain(
+      '<button type="submit" data-busy="Import en cours…">Importer les séances</button>',
+    );
+    expect(page).toContain(
+      '<script type="module" src="/static/swap.js"></script></main>',
+    );
+  });
+});
+
 describe("the theme switch", () => {
   it("follows the device until a theme is picked", async () => {
     const h = setup();
