@@ -2201,6 +2201,40 @@ describe("protection and errors", () => {
     }
   });
 
+  it("serves the icons to everyone, and links them from every page", async () => {
+    const h = setup();
+    const svg = await h.get("/favicon.svg");
+    expect(svg.status).toBe(200);
+    expect(svg.headers.get("content-type")).toBe(
+      "image/svg+xml; charset=UTF-8",
+    );
+    const text = await svg.text();
+    expect(text).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    expect(text).toContain('fill="#d4a017"');
+    for (const [path, size] of [
+      ["/favicon-32.png", 32],
+      ["/apple-touch-icon.png", 180],
+    ] as const) {
+      const png = await h.get(path);
+      expect(png.status).toBe(200);
+      expect(png.headers.get("content-type")).toBe("image/png");
+      // A PNG starts with an 8-byte signature, then the IHDR chunk: width and height at bytes 16 and 20.
+      const view = new DataView(await png.arrayBuffer());
+      expect(view.getUint32(0)).toBe(0x89504e47);
+      expect([view.getUint32(16), view.getUint32(20)]).toEqual([size, size]);
+    }
+    const login = await (await h.get("/setup")).text();
+    expect(login).toContain(
+      '<link rel="icon" href="/favicon.svg" type="image/svg+xml"/>',
+    );
+    expect(login).toContain(
+      '<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32"/>',
+    );
+    expect(login).toContain(
+      '<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>',
+    );
+  });
+
   it("answers an unknown path with a French 404 page", async () => {
     const h = setup();
     const response = await h.get("/nothing-here");

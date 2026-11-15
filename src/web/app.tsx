@@ -90,6 +90,8 @@ import {
   SetupCodePage,
   type AccountField,
 } from "./pages/setup.tsx";
+import { loadIcons } from "./icons.ts";
+import { faviconSvg } from "./pages/favicon.ts";
 import { strings } from "./strings.ts";
 import { STYLE } from "./style.ts";
 import { PageContext, parseTheme, THEME_COOKIE } from "./theme.ts";
@@ -332,6 +334,8 @@ export function createApp(deps: AppDeps): Hono {
   };
 
   const fonts = loadFonts();
+  const icons = loadIcons();
+  const favicon = faviconSvg();
   const app = new Hono();
 
   // Refuses form posts that do not come from this site.
@@ -346,6 +350,23 @@ export function createApp(deps: AppDeps): Hono {
     app.get(`/static/${name}.js`, (c) =>
       c.body(script, 200, {
         "Content-Type": "text/javascript; charset=UTF-8",
+      }),
+    );
+  }
+
+  // The icon of the tab and of a home-screen shortcut, open to everyone, as the login page needs it.
+  // Safari looks for /apple-touch-icon.png at the root when no link names it.
+  app.get("/favicon.svg", async (c) =>
+    c.body(await favicon, 200, {
+      "Content-Type": "image/svg+xml; charset=UTF-8",
+      "Cache-Control": "public, max-age=604800",
+    }),
+  );
+  for (const [path, png] of icons) {
+    app.get(path, (c) =>
+      c.body(new Uint8Array(png), 200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=604800",
       }),
     );
   }

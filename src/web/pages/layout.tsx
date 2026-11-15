@@ -2,7 +2,7 @@ import { raw } from "hono/html";
 import { useContext, type PropsWithChildren } from "hono/jsx";
 import { strings } from "../strings.ts";
 import { PageContext, THEMES, type Theme } from "../theme.ts";
-import { Emblem, PlateDefs } from "./emblem.tsx";
+import { BRAND_PLATE, Emblem, PlateDefs } from "./emblem.tsx";
 
 /** The signed-in pages reachable from the top bar: its links, and the settings icon. */
 export type NavPage =
@@ -51,9 +51,6 @@ const navLinks: readonly {
     icon: "M12 3v11M8 10l4 4 4-4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
   },
 ];
-
-/** The app's mark: a gold plate, fixed, so it does not follow the rank scale. */
-const BRAND_PLATE = { color: "#d4a017", dots: 3 };
 
 function Brand({ href }: { href?: string }) {
   const plate = <Emblem rank="" emblem={BRAND_PLATE} size={22} />;
@@ -231,6 +228,14 @@ export function Layout({
           <meta name="color-scheme" content={SCHEMES[theme]} />
           <title>{title}</title>
           <link rel="stylesheet" href="/static/style.css" />
+          <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+          <link
+            rel="icon"
+            href="/favicon-32.png"
+            type="image/png"
+            sizes="32x32"
+          />
+          <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         </head>
         <body>
           <PlateDefs />
