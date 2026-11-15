@@ -15,7 +15,8 @@ const LIGHT = `
   --muted: #575c63;
   /* At least 3:1 against the card and the field, for WCAG 1.4.11. */
   --input-border: #7d828a;
-  --accent: #c2410c;
+  /* At least 4.5:1 against the page background, for WCAG 1.4.3: links and gains are text. */
+  --accent: #b03a0a;
   --accent-text: #ffffff;
   --error: #b3261e;
   --rim: #3d424a;
