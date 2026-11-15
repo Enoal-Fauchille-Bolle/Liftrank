@@ -32,6 +32,12 @@ export type FieldError =
   | { readonly kind: "whole" }
   | { readonly kind: "half" };
 
+/** Where an out-of-range value was set back to, for the note under its field. */
+export interface Clamp {
+  readonly to: number;
+  readonly bound: "min" | "max";
+}
+
 /** The form as typed, so a page with errors shows the values back. */
 export type FormValues = Readonly<Record<Field, string>>;
 
@@ -522,6 +528,34 @@ function withExact(inputs: Inputs, values: FormValues, exact: Exact): Inputs {
   };
 }
 
+/**
+ * A typed number beyond a field's limits becomes the nearest limit, with a note saying so;
+ * other values, even wrong ones, stay as typed for `parseInputs` to report.
+ */
+function clampTyped(
+  values: FormValues,
+  fields: readonly Field[],
+  unit: EffortUnit,
+): { values: FormValues; clamped: Map<Field, Clamp> } {
+  const clamped = new Map<Field, Clamp>();
+  const set: Record<Field, string> = { ...values };
+  for (const field of fields) {
+    const value = parseNumber(values[field]);
+    if (value === undefined) continue;
+    const { min, max } = fieldLimits(field, unit);
+    const clamp: Clamp | undefined =
+      value < min
+        ? { to: min, bound: "min" }
+        : value > max
+          ? { to: max, bound: "max" }
+          : undefined;
+    if (clamp === undefined) continue;
+    set[field] = fieldText(clamp.to);
+    clamped.set(field, clamp);
+  }
+  return { values: set, clamped };
+}
+
 /** Equal but for the error of a division undone by a product. */
 const same = (a: number, b: number) =>
   Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -636,6 +670,8 @@ export type CalculatorView =
       /** Exact values the fields show rounded, sent back as hidden fields. */
       readonly exact: Exact;
       readonly errors: ReadonlyMap<Field, FieldError>;
+      /** Fields whose out-of-range value was set back to a limit. */
+      readonly clamped: ReadonlyMap<Field, Clamp>;
       readonly hint: LoadHint;
       readonly result: Result | undefined;
       /** Set when the fields hold the best ranked set of the exercise. */
@@ -678,6 +714,8 @@ const FIELDS: readonly Field[] = [
  * and a change of effort unit converts the typed effort.
  * `restore` starts from the best set again, in RIR with the profile body weight,
  * keeping the mode, so it gives the same form whatever was typed before.
+ * Out-of-range values are set back to the nearest limit, except in `live` requests,
+ * sent while the person types: there the range error dims the result instead.
  */
 export function buildCalculator(
   data: RankingData,
@@ -710,6 +748,7 @@ export function buildCalculator(
 
   let values: FormValues;
   let exact: Exact;
+  let clamped = new Map<Field, Clamp>();
   if (fresh) {
     values = valuesFromBest(best, unit, bodyweight);
     exact = best === undefined ? {} : { e1rm: best.value };
@@ -726,16 +765,21 @@ export function buildCalculator(
       typed.effort = convertEffort(typed.effort);
     }
     values = typed;
+    if (query["live"] === undefined) {
+      // The fields the person was looking at: before a change of mode, the other mode's.
+      const shown = switching ? fieldsFor(measure, other) : fields;
+      ({ values, clamped } = clampTyped(typed, shown, unit));
+    }
     exact = readExact(query);
     if (switching) {
       ({ values, exact } = switchMode(
         data,
         exercise,
         mode,
-        typed,
+        values,
         exact,
         unit,
-        valuesFromBest(best, unit, typed.bodyweight),
+        valuesFromBest(best, unit, values.bodyweight),
         today,
       ));
     }
@@ -773,6 +817,7 @@ export function buildCalculator(
     exact,
     errors:
       parsed !== undefined && "errors" in parsed ? parsed.errors : new Map(),
+    clamped: new Map([...clamped].filter(([f]) => fields.includes(f))),
     hint: loadHint(data, exercise.name, today),
     result,
     best: holdsBest

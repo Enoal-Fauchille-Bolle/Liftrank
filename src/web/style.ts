@@ -292,6 +292,7 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .steppers .stepper button { display: block; }
 .stepper button:hover:not(:disabled) { border-color: var(--text); }
 .stepper button:disabled { color: var(--muted); opacity: 0.45; cursor: default; }
+.field-note { margin: -12px 0 16px; }
 .tiers .section-head { margin-top: 24px; }
 .tiers ol { display: grid; gap: 2px; margin: 10px 0 0; padding: 8px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .tiers li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 4px 10px; border-radius: 10px; }

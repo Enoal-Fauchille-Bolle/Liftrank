@@ -15,7 +15,10 @@ const REPEAT_DELAY = 500;
 const REPEAT_INTERVAL = 100;
 const STEPPER = ".stepper";
 
-/** Live changes keep the last result while a value is half typed; commits show errors. */
+/**
+ * Live changes keep the last result while a value is half typed or out of range; commits
+ * show errors and have the server set an out-of-range value back to its limit.
+ */
 type Trigger = "live" | "commit";
 
 const currentForm = () => document.querySelector<HTMLFormElement>(FORM);
@@ -130,7 +133,8 @@ class LiveCalculator {
     this.request?.abort();
     const request = new AbortController();
     this.request = request;
-    const url = `${form.action}?${sent}${restore ? "&restore=1" : ""}`;
+    // A live request keeps an out-of-range value, so the result dims; a commit sets it back.
+    const url = `${form.action}?${sent}${trigger === "live" ? "&live=1" : ""}${restore ? "&restore=1" : ""}`;
     // form.submit() would leave out the pressed button, so a failed restore loads its address.
     const fallBack = () => {
       if (restore) window.location.assign(url);

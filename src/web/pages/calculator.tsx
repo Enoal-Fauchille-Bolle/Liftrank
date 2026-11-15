@@ -146,6 +146,10 @@ function NumberField({ view, field }: { view: Ready; field: Field }) {
   const hintId = hint === undefined ? undefined : `${id}-hint`;
   const effort = field === "effort" ? EFFORT_LIMITS[view.unit] : undefined;
   const limits = fieldLimits(field, view.unit);
+  const clamp = view.clamped.get(field);
+  const noteId = clamp === undefined ? undefined : `${id}-note`;
+  const described =
+    [hintId, noteId].filter((i) => i !== undefined).join(" ") || undefined;
   return (
     <div class="calc-field">
       <label for={id}>
@@ -191,7 +195,7 @@ function NumberField({ view, field }: { view: Ready; field: Field }) {
               ? undefined
               : `${format(effort.min)} – ${format(effort.max)}`
           }
-          {...fieldAria(view.errors.has(field), hintId)}
+          {...fieldAria(view.errors.has(field), described)}
         />
         <button
           type="button"
@@ -203,6 +207,11 @@ function NumberField({ view, field }: { view: Ready; field: Field }) {
           +
         </button>
       </div>
+      {clamp !== undefined && (
+        <p class="hint field-note" id={noteId}>
+          {s.clamped(format(clamp.to), clamp.bound)}
+        </p>
+      )}
     </div>
   );
 }

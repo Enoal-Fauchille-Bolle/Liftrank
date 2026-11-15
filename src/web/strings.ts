@@ -349,6 +349,9 @@ export const strings = {
       whole: (field: string) => `${field} : un nombre entier.`,
       half: (field: string) => `${field} : par pas de 0,5.`,
     },
+    /** Under a field whose out-of-range value was set back to a limit. */
+    clamped: (value: string, bound: "min" | "max") =>
+      `Ramené à ${value}, le ${bound === "max" ? "maximum" : "minimum"}.`,
     eyebrow: "Rang de cette série",
     next: (rank: string, at: string, missing: string) => ({
       label: "Prochain palier : ",

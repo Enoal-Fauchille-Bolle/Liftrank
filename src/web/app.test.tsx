@@ -2426,6 +2426,27 @@ describe("the calculator page", () => {
     expect(page).toContain("Répétitions minimales avec 8 kg de lest, à RIR 4.");
   });
 
+  it("sets an out-of-range value back to its limit, with a note under the field", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const typed =
+      "/calculator?exercise=Bench%20press&prev=Bench%20press%7Csets&prevUnit=rir&unit=rir&load=60&reps=8&effort=12&bodyweight=70";
+    const page = await (await h.get(typed, cookie)).text();
+    expect(page).toMatch(
+      /<input id="calc-effort" name="effort" value="10" [^>]*aria-describedby="calc-effort-hint calc-effort-note"\/>/,
+    );
+    expect(page).toContain(
+      '<p class="hint field-note" id="calc-effort-note">Ramené à 10, le maximum.</p>',
+    );
+    expect(page).not.toContain('id="form-error"');
+    // While typing, the live script asks with live=1: the value stays and the result dims.
+    const live = await (await h.get(`${typed}&live=1`, cookie)).text();
+    expect(live).toMatch(/name="effort" value="12"/);
+    expect(live).toContain('id="form-error"');
+    expect(live).not.toContain("field-note");
+  });
+
   it("says when the load gets the weight of an empty bar", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

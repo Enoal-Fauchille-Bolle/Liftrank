@@ -205,6 +205,80 @@ describe("buildCalculator", () => {
     expect(view.values).toMatchObject({ load: "60", reps: "8", effort: "8" });
   });
 
+  describe("a value out of its range", () => {
+    const typed = {
+      exercise: "Bench press",
+      prev: formKey("Bench press", "sets"),
+      prevUnit: "rir",
+      unit: "rir",
+      load: "1200",
+      reps: "0",
+      effort: "12",
+      bodyweight: "70",
+    };
+
+    it("is set back to the nearest limit, with a note, once committed", () => {
+      const view = ready(buildCalculator(data(SETS), typed, "2026-03-05"));
+      expect(view.values).toMatchObject({
+        load: "1000",
+        reps: "1",
+        effort: "10",
+      });
+      expect([...view.clamped]).toEqual([
+        ["load", { to: 1000, bound: "max" }],
+        ["reps", { to: 1, bound: "min" }],
+        ["effort", { to: 10, bound: "max" }],
+      ]);
+      expect(view.errors.size).toBe(0);
+      expect(view.result).toBeDefined();
+    });
+
+    it("stays as typed while typing, so the result dims", () => {
+      const view = ready(
+        buildCalculator(data(SETS), { ...typed, live: "1" }, "2026-03-05"),
+      );
+      expect(view.values).toMatchObject({
+        load: "1200",
+        reps: "0",
+        effort: "12",
+      });
+      expect(view.clamped.size).toBe(0);
+      expect(view.errors.get("load")).toEqual({
+        kind: "range",
+        min: 0,
+        max: 1000,
+      });
+    });
+
+    it("leaves the other errors as they were", () => {
+      const view = ready(
+        buildCalculator(
+          data(SETS),
+          { ...typed, load: "abc", reps: "2.5", effort: "" },
+          "2026-03-05",
+        ),
+      );
+      expect(view.clamped.size).toBe(0);
+      expect([...view.errors]).toEqual([
+        ["load", { kind: "number" }],
+        ["reps", { kind: "whole" }],
+      ]);
+    });
+
+    it("is set back before a change of mode converts it", () => {
+      const view = ready(
+        buildCalculator(
+          data(SETS),
+          { ...typed, load: "60", reps: "150", effort: "0", mode: "e1rm" },
+          "2026-03-05",
+        ),
+      );
+      // 60 × (1 + 100 / 30) = 260; the note stays with reps, now a hidden field.
+      expect(view.values).toMatchObject({ reps: "100", e1rm: "260" });
+      expect(view.clamped.size).toBe(0);
+    });
+  });
+
   it("opens without an error on a best set logged with a RIR above 4", () => {
     const view = ready(
       buildCalculator(
