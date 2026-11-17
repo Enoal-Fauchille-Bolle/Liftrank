@@ -1,11 +1,13 @@
 import {
   bodyweightAt,
   latestSetDate,
+  performance,
   rankAt,
   type DatedBodyweight,
   type IsoDate,
   type RankingData,
   type RankingSnapshot,
+  type UnrankedReason,
 } from "../ranking/index.ts";
 
 /**
@@ -26,6 +28,11 @@ export interface OutOfWindowExercise {
   readonly exercise: string;
   readonly muscle: string;
   readonly lastSetDate: IsoDate;
+  /**
+   * Why it could not rank even with a set in the window, as the ranking gives it
+   * (`snapshot.excluded`); `null` when a new set would rank it.
+   */
+  readonly reason: UnrankedReason | null;
 }
 
 /**
@@ -39,7 +46,8 @@ export function outOfWindow(
   const shown = new Set(
     snapshot.rows.flatMap((r) => ("exercise" in r ? [r.exercise] : [])),
   );
-  const last = new Map<string, OutOfWindowExercise>();
+  const last = new Map<string, IsoDate>();
+  const usable = new Set<string>();
   for (const set of data.sets) {
     // Skipped as the ranking skips them: such sets never give a row.
     const exercise = data.exercises.get(set.exercise);
@@ -52,15 +60,27 @@ export function outOfWindow(
     ) {
       continue;
     }
-    if (set.date > (last.get(exercise.name)?.lastSetDate ?? "")) {
-      last.set(exercise.name, {
-        exercise: exercise.name,
-        muscle: exercise.muscle,
-        lastSetDate: set.date,
-      });
+    if (set.date > (last.get(exercise.name) ?? "")) {
+      last.set(exercise.name, set.date);
+    }
+    if ("value" in performance(set, exercise, data)) {
+      usable.add(exercise.name);
     }
   }
-  return [...last.values()].filter((e) => e.lastSetDate < snapshot.windowStart);
+  const found: OutOfWindowExercise[] = [];
+  for (const [name, date] of last) {
+    const exercise = data.exercises.get(name);
+    if (exercise === undefined || date >= snapshot.windowStart) continue;
+    // Rankable once logged again: a standard and at least one usable set.
+    const rankable = usable.has(name) && data.standards.has(exercise.standard);
+    found.push({
+      exercise: name,
+      muscle: exercise.muscle,
+      lastSetDate: date,
+      reason: rankable ? null : (snapshot.excluded.get(name) ?? null),
+    });
+  }
+  return found;
 }
 
 /** The weight behind a chart's last point and the later one behind the current ranks. */

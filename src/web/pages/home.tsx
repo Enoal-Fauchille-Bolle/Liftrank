@@ -403,19 +403,25 @@ function Ranking({
   );
   const unknown = [...snapshot.unknownExercises].sort(compareFrench);
   // In its muscle's card when there is one, otherwise with the unranked exercises.
+  // Those a new set would not rank either keep the ranking's reason, in the list.
   const carded = new Set(muscles.map((m) => m.muscle));
-  const paused = [...outOfWindow].sort(byName);
+  const paused = outOfWindow
+    .filter((e) => e.reason === null && carded.has(e.muscle))
+    .sort(byName);
   const reference = snapshot.referenceDate;
   const reasons = [
     ...unranked.map((e) => ({ ...e, reason: s.reason(e.reason) })),
-    ...paused
-      .filter((e) => !carded.has(e.muscle))
+    ...outOfWindow
+      .filter((e) => !paused.includes(e))
       .map((e) => ({
         ...e,
-        reason: s.outOfWindowReason(
-          WINDOW_DAYS,
-          shortDate(e.lastSetDate, reference),
-        ),
+        reason:
+          e.reason === null
+            ? s.outOfWindowReason(
+                WINDOW_DAYS,
+                shortDate(e.lastSetDate, reference),
+              )
+            : s.reason(e.reason),
       })),
   ].sort((a, b) => compareFrench(a.muscle, b.muscle) || byName(a, b));
 

@@ -126,8 +126,36 @@ describe("outOfWindow", () => {
   it("lists the exercises whose last set is before the window, with that date", () => {
     const snapshot = rankAt(all, "2026-03-02");
     expect(outOfWindow(all, snapshot)).toEqual([
-      { exercise: "Push-up", muscle: "Chest", lastSetDate: "2026-01-10" },
+      {
+        exercise: "Push-up",
+        muscle: "Chest",
+        lastSetDate: "2026-01-10",
+        reason: null,
+      },
     ]);
+  });
+
+  it("keeps the ranking's reason when a new set would not rank it either", () => {
+    const withoutStandard: RankingData = {
+      ...all,
+      exercises: new Map(
+        [...all.exercises].map(([name, exercise]) => [
+          name,
+          name === "Push-up" ? { ...exercise, standard: "" } : exercise,
+        ]),
+      ),
+    };
+    const unusable: RankingData = {
+      ...all,
+      sets: [
+        set("2026-01-10", "Push-up", { rir: 2 }),
+        set("2026-03-02", "Bench press", { load: 60, reps: 8, rir: 2 }),
+      ],
+    };
+    const reasonOf = (d: RankingData) =>
+      outOfWindow(d, rankAt(d, "2026-03-02"))[0]?.reason;
+    expect(reasonOf(withoutStandard)).toEqual({ code: "no_standard" });
+    expect(reasonOf(unusable)).toEqual({ code: "reps_missing" });
   });
 
   it("leaves out ranked exercises, warm-ups, unknown names and later sets", () => {

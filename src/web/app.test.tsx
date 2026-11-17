@@ -1207,6 +1207,31 @@ describe("the ranking on the home page", () => {
     );
   });
 
+  it("lists an exercise that cannot rank with its reason, not in its card", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    // Push-up has no confirmed standard, so a new set would not rank it either.
+    seed(h, true);
+    const header = readFileSync(
+      `${EXAMPLES_DIR}/hevy-workouts.csv`,
+      "utf8",
+    ).split("\n")[0];
+    importSets(
+      h.db,
+      parseHevyExport(
+        "later.csv",
+        `${header ?? ""}\n"Push day","9 avr. 2026, 18:00","9 avr. 2026, 19:00","","Bench Press (Barbell)","","",0,"normal",70,8,"","",8\n`,
+      ),
+    );
+    const page = await (await h.get("/", cookie)).text();
+    const chest = /<h3>Chest<\/h3>.*?<\/details>/s.exec(page)?.[0] ?? "";
+    expect(chest).not.toContain("Push-up");
+    expect(page).toContain(
+      '<a href="/exercise/Push-up">Push-up</a> (Chest) : correspondance avec le standard : à confirmer',
+    );
+    expect(page).toContain("Non classés (3)");
+  });
+
   it("says what is missing when the reference data is not loaded", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
