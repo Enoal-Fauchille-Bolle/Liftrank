@@ -49,6 +49,7 @@ describe("readReferenceFiles", () => {
       "Push-up",
       "Plank",
       "Running",
+      "Assisted pull-up",
     ]);
     // An empty measure means cardio, and an empty standard means none applies.
     expect(data.exercises.get("Running")).toEqual({
@@ -81,6 +82,12 @@ describe("readReferenceFiles", () => {
         from: "2025-12-01",
         until: "2025-12-31",
         entry: { kind: "not_comparable", comment: "Machine not recorded" },
+      },
+      {
+        exercise: "Assisted pull-up",
+        from: "2026-01-01",
+        until: null,
+        entry: { kind: "not_comparable", comment: "Assisted exercise" },
       },
     ]);
     // A weight of 0 is a real value, not a missing one.
@@ -299,6 +306,7 @@ describe("readReferenceFiles", () => {
       'exercise-names.csv: exercise "Bench press" is not in exercises.csv',
       'exercise-names.csv: exercise "Push-up" is not in exercises.csv',
       'exercise-names.csv: exercise "Barbell curl" is not in exercises.csv',
+      'exercise-names.csv: exercise "Assisted pull-up" is not in exercises.csv',
     ]);
   });
 

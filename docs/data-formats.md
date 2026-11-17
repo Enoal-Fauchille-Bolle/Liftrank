@@ -192,6 +192,8 @@ Dated rules describe how the load of an exercise was entered. For each set, the 
 - `add_empty_weight` with `equipment`: plates only were entered, so the empty weight of that equipment is added.
 - `not_comparable` with an optional `comment`: sets are ignored, and the comment becomes the reason.
 
+An assisted exercise, such as an assisted pull-up, takes an open-ended `not_comparable` row, for example with the comment `Assisted exercise`, because Hevy exports the assistance as a positive load, the same as added load.
+
 ## Empty weights
 
 Empty weight per equipment name. An equipment without an entry has an unknown weight, and the sets that need it stay unranked.

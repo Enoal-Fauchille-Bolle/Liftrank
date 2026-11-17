@@ -24,7 +24,7 @@ const exportFile = `${EXAMPLES_DIR}/hevy-workouts.csv`;
 
 describe("runCli", () => {
   it("loads the reference, imports an export and shows the ranking", () => {
-    expect(run("reference", EXAMPLES_DIR)[0]).toMatch(/^Loaded 5 exercises/);
+    expect(run("reference", EXAMPLES_DIR)[0]).toMatch(/^Loaded 6 exercises/);
 
     expect(run("import", exportFile)).toEqual([
       "Added 8, updated 0, unchanged 0",

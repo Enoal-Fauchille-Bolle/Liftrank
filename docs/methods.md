@@ -45,6 +45,7 @@ Dated load rules describe how a load was entered, following the Strength Level F
 - **Dumbbells**: one dumbbell.
 - **Cables**: the stack on one side.
 - **Non-comparable periods**: sets are ignored for ranking, and the rule's comment becomes the reason.
+- **Assisted exercises**: a machine or band that takes off part of the body weight gives no comparable load. Hevy exports the assistance as a positive load, the same as added load, so an assisted exercise needs an open-ended non-comparable rule to stay unranked. Without one, the assistance counts as added load.
 
 ## Body weight
 
