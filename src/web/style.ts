@@ -367,6 +367,7 @@ main.center .button { display: inline-block; width: auto; margin-top: 8px; }
 .chart-card .card-rank span { font-size: 0.875rem; }
 .chart-card .chart { padding: 8px 8px 4px; }
 .single { margin: 0; padding: 32px 24px; color: var(--muted); text-align: center; }
+.last-rank { display: flex; align-items: center; justify-content: center; gap: 8px; margin: -16px 0 0; padding: 0 24px 16px; font-weight: 600; text-align: center; }
 /* One copy of the overall chart per range of widths, so its text keeps a steady size. */
 svg.chart { display: block; width: 100%; height: auto; }
 svg.only-medium, svg.only-large, svg.only-wide, svg.fit-row { display: none; }

@@ -329,6 +329,9 @@ export const strings = {
     estimated: "(1RM estimé)",
     notInWindow: (days: number) =>
       `Aucune série dans les ${String(days)} derniers jours, donc pas de rang pour l'instant.`,
+    /** Under it: the rank at the exercise's last session, as its chart gives it. */
+    lastRank: (date: string, rank: string) =>
+      `Dernier rang, au ${date} : ${rank}`,
     sessions: "Séances",
     latest: (shown: number) => `Les ${String(shown)} plus récentes.`,
     noSessions: "Aucune série enregistrée pour cet exercice.",

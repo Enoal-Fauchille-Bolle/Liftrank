@@ -1696,6 +1696,32 @@ describe("the exercise page", () => {
     expect(running).not.toContain('<svg class="chart');
   });
 
+  it("gives the last rank of an exercise with no set in the window", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const header = readFileSync(
+      `${EXAMPLES_DIR}/hevy-workouts.csv`,
+      "utf8",
+    ).split("\n")[0];
+    // A late bench session moves the window past the push-ups of 2 March.
+    importSets(
+      h.db,
+      parseHevyExport(
+        "later.csv",
+        `${header ?? ""}\n"Push day","9 avr. 2026, 18:00","9 avr. 2026, 19:00","","Bench Press (Barbell)","","",0,"normal",70,8,"","",8\n`,
+      ),
+    );
+    const push = await (await h.get("/exercise/Push-up", cookie)).text();
+    expect(push).toContain("Aucune série dans les 28 derniers jours");
+    expect(push).toMatch(
+      /<p class="last-rank"><svg.*?<\/svg><span>Dernier rang, au 02\/03\/2026 : Bronze \d · \d+ pts<\/span><\/p>/,
+    );
+    // Never ranked: nothing to recall.
+    const running = await (await h.get("/exercise/Running", cookie)).text();
+    expect(running).not.toContain("Dernier rang");
+  });
+
   it("charts the performance of an exercise that never had a rank", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

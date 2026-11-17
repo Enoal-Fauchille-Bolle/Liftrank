@@ -443,6 +443,24 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
         {row === undefined && (
           <p class="single">{s.notInWindow(WINDOW_DAYS)}</p>
         )}
+        {row === undefined && last !== undefined && (
+          <p class="last-rank">
+            <Emblem
+              rank={last.rank}
+              emblem={emblems.get(last.rank)}
+              size={22}
+            />
+            <span>
+              {s.lastRank(
+                frenchDate(last.date),
+                strings.home.sideRank(
+                  last.rank,
+                  ladder.at(-1) === last.rank ? undefined : last.points,
+                ),
+              )}
+            </span>
+          </p>
+        )}
         {row?.kind === "unranked_exercise" && (
           <p class="single">{strings.home.reason(row.reason)}</p>
         )}
