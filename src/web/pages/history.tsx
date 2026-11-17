@@ -83,6 +83,16 @@ export function rangeOf(curves: readonly Curve[], rungs: number): Range {
   return { low, high };
 }
 
+/** Exactly the whole ranks the curve passes through, each from 0 to 100 points. */
+export function wholeRanksOf(curve: Curve, rungs: number): Range {
+  const heights = curve.map((p) => p.height);
+  const low = Math.floor(Math.min(...heights));
+  return { low, high: Math.min(rungs, Math.floor(Math.max(...heights)) + 1) };
+}
+
+/** Points marked inside the band when a chart shows a single rank. */
+const MARKS = [25, 50, 75];
+
 const isTop = (history: History, rank: string) =>
   history.ladder.at(-1) === rank;
 
@@ -117,6 +127,8 @@ export function Chart({
   const plotWidth = width - LEFT - RIGHT;
   const plotHeight = height - TOP - BOTTOM;
   const bandHeight = plotHeight / (high - low);
+  // A single rank reads in points: marks on the axis, the rank name inside the band.
+  const single = high - low === 1;
   const step = Math.ceil(LABEL_SPACE / bandHeight);
   const span = Math.max(1, history.lastDay - history.firstDay);
   const x = (day: number) =>
@@ -182,16 +194,49 @@ export function Chart({
               y1={y(i)}
               y2={y(i)}
             />
-            {(i - low) % step === 0 && (
-              <text
-                class={i === current ? "rank-label is-current" : "rank-label"}
-                x={LEFT - 8}
-                y={y(i + 0.5)}
-                text-anchor="end"
-                dominant-baseline="middle"
-              >
-                {rank}
-              </text>
+            {single ? (
+              <>
+                <text
+                  class={i === current ? "rank-label is-current" : "rank-label"}
+                  x={LEFT + 6}
+                  y={y(i + 1) + 12}
+                  dominant-baseline="middle"
+                >
+                  {rank}
+                </text>
+                {MARKS.map((points) => (
+                  <>
+                    <line
+                      class="mark"
+                      x1={LEFT}
+                      x2={width - RIGHT}
+                      y1={y(i + points / 100)}
+                      y2={y(i + points / 100)}
+                    />
+                    <text
+                      class="value-label"
+                      x={LEFT - 8}
+                      y={y(i + points / 100)}
+                      text-anchor="end"
+                      dominant-baseline="middle"
+                    >
+                      {s.mark(points)}
+                    </text>
+                  </>
+                ))}
+              </>
+            ) : (
+              (i - low) % step === 0 && (
+                <text
+                  class={i === current ? "rank-label is-current" : "rank-label"}
+                  x={LEFT - 8}
+                  y={y(i + 0.5)}
+                  text-anchor="end"
+                  dominant-baseline="middle"
+                >
+                  {rank}
+                </text>
+              )
             )}
           </>
         );
@@ -380,7 +425,7 @@ function OverallPanel({
   );
 }
 
-/** One card per muscle, all charts on the same rungs so their slopes compare. */
+/** One card per muscle, each chart on the whole ranks its own curve passes through. */
 function MuscleCharts({
   history,
   emblems,
@@ -390,10 +435,6 @@ function MuscleCharts({
 }) {
   if (history.muscles.length === 0) return null;
   const home = strings.home;
-  const range = rangeOf(
-    history.muscles.map((m) => m.curve),
-    history.ladder.length,
-  );
   return (
     <section>
       <div class="section-head">
@@ -433,7 +474,7 @@ function MuscleCharts({
                     curve={m.curve}
                     history={history}
                     emblems={emblems}
-                    range={range}
+                    range={wholeRanksOf(m.curve, history.ladder.length)}
                     copy={copy}
                   />
                 ))

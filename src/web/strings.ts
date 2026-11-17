@@ -272,6 +272,8 @@ export const strings = {
       `${name} : ${from}, puis ${to} après ${String(count)} séance${count > 1 ? "s" : ""}.`,
     singleLabel: (name: string, rank: string) =>
       `${name} : ${rank}, une seule séance.`,
+    /** Points mark on the axis of a chart showing a single rank. */
+    mark: (n: number) => `${String(n)} pts`,
     since: (date: string) => `Depuis le ${date}`,
     sinceSession: (date: string) => `Depuis la séance du ${date}`,
     /** "+20 Points", "−5 Points" or "Stable". */

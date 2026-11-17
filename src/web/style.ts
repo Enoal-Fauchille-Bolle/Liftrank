@@ -390,6 +390,7 @@ svg.only-medium, svg.only-large, svg.only-wide, svg.fit-row { display: none; }
 .chart text { font-family: var(--condensed); }
 .chart .rank-label { fill: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; }
 .chart .rank-label.is-current { fill: var(--text); font-weight: 800; }
+.chart .mark { stroke: var(--line); stroke-dasharray: 2 4; }
 .chart .value-label { fill: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; }
 .chart .date { fill: var(--muted); font-size: 11px; letter-spacing: 0.04em; }
 .chart .line { fill: none; stroke: var(--text); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }

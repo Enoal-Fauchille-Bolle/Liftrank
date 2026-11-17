@@ -1377,19 +1377,31 @@ describe("the ranks over time page", () => {
     expect(page).toContain("\\u003c/script>\\u003cb>x");
   });
 
-  it("puts every muscle chart on the same rungs", async () => {
+  it("draws each muscle on the whole ranks it passes through", async () => {
     const h = setup();
     seed(h);
     const data = loadRankingData(h.db);
     const built = buildHistory(rankHistory(data), data.scale);
     if (built === null) throw new Error("no history");
-    // Each muscle gets two sessions, at different heights, so each draws a chart.
+    const { ladder } = built;
+    // Two sessions per muscle, at these heights: a rank index plus points / 100.
+    const at = (heights: readonly number[]) =>
+      built.overall.map((p, i) => {
+        const height = heights[i] ?? 0;
+        const index = Math.floor(height);
+        return {
+          ...p,
+          height,
+          rank: ladder[index] ?? "",
+          points: Math.round((height - index) * 100),
+        };
+      });
     const history = {
       ...built,
-      muscles: built.muscles.map((m, i) => ({
-        muscle: m.muscle,
-        curve: built.overall.map((p) => ({ ...p, height: p.height + i * 0.4 })),
-      })),
+      muscles: [
+        { muscle: "Abs", curve: at([5.2, 5.8]) },
+        { muscle: "Biceps", curve: at([5.9, 6.3]) },
+      ],
     };
     const page = String(
       await HistoryPage({
@@ -1401,18 +1413,28 @@ describe("the ranks over time page", () => {
         },
       }),
     );
-    const rungs = [
+    const [one, two] = [
       ...page.matchAll(
         /<h3>.*?<\/h3>.*?(<svg class="chart fit-column".*?<\/svg>)/g,
       ),
-    ].map((m) =>
-      [...(m[1] ?? "").matchAll(/>([^<>]+ \d)<\/text>/g)]
-        .map((t) => t[1])
-        .join(","),
-    );
-    expect(rungs).toHaveLength(3);
-    expect(rungs[0]).not.toBe("");
-    expect(new Set(rungs).size).toBe(1);
+    ].map((m) => m[1] ?? "");
+    const ranks = (svg: string) =>
+      [...svg.matchAll(/class="rank-label[^"]*"[^>]*>([^<]+)<\/text>/g)].map(
+        (t) => t[1],
+      );
+    // One rank: its name inside the band, marks every 25 points on the axis.
+    expect(ranks(one ?? "")).toEqual([ladder[5]]);
+    expect(one).toMatch(/class="rank-label is-current" x="84"/);
+    expect(one?.match(/<line class="mark"/g)).toHaveLength(3);
+    expect(
+      [...(one ?? "").matchAll(/class="value-label"[^>]*>([^<]+)</g)].map(
+        (t) => t[1],
+      ),
+    ).toEqual(["25 pts", "50 pts", "75 pts"]);
+    // Two ranks: both names on the axis, no marks, nothing above or below.
+    expect(ranks(two ?? "")).toEqual([ladder[5], ladder[6]]);
+    expect(two).not.toContain('class="mark"');
+    expect(two).toMatch(/class="rank-label" x="70"/);
   });
 
   it("sums up the overall progress and tints each band with its rank colour", async () => {
