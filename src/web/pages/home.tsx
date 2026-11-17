@@ -6,6 +6,7 @@ import {
   type RankingSnapshot,
 } from "../../ranking/index.ts";
 import { compareFrench } from "../collate.ts";
+import type { OutOfWindowExercise } from "../current-ranks.ts";
 import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
 import { Emblem, GaugePlate, rankColor, rankStyle } from "./emblem.tsx";
@@ -18,6 +19,8 @@ export type HomeRanking =
   | {
       readonly state: "ready";
       readonly snapshot: RankingSnapshot;
+      /** Exercises with no set in the window, listed only to link to their page. */
+      readonly outOfWindow: readonly OutOfWindowExercise[];
       readonly emblems: ReadonlyMap<string, RankEmblem>;
       /** Rank names from the lowest to the highest. */
       readonly ladder: readonly string[];
@@ -28,6 +31,25 @@ export type HomeRanking =
 const numberFormat = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 1,
 });
+
+const dayMonth = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const dayMonthYear = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "18 oct.", with the year when it differs from the reference date's. */
+function shortDate(iso: string, reference: string): string {
+  const format =
+    iso.slice(0, 4) === reference.slice(0, 4) ? dayMonth : dayMonthYear;
+  return format.format(new Date(`${iso}T00:00:00Z`));
+}
 
 type Emblems = ReadonlyMap<string, RankEmblem>;
 type Ladder = readonly string[];
@@ -269,14 +291,44 @@ function ExerciseLine({
   );
 }
 
+/** Greyed out, with no rank and no bar: it does not count for the muscle. */
+function OutOfWindowLine({
+  row,
+  reference,
+}: {
+  row: OutOfWindowExercise;
+  reference: string;
+}) {
+  const s = strings.home;
+  return (
+    <li class="paused">
+      <a class="ex-link" href={exercisePath(row.exercise)}>
+        <span class="ex">
+          <span>{row.exercise}</span>
+          <small>
+            {s.outOfWindow(WINDOW_DAYS, shortDate(row.lastSetDate, reference))}
+          </small>
+        </span>
+        <span class="ex-rank">
+          <span>{s.unrankedRow}</span>
+        </span>
+      </a>
+    </li>
+  );
+}
+
 function MuscleCard({
   muscle,
   exercises,
+  paused,
+  reference,
   emblems,
   ladder,
 }: {
   muscle: Extract<RankingRow, { kind: "muscle" }>;
   exercises: readonly RankedExercise[];
+  paused: readonly OutOfWindowExercise[];
+  reference: string;
   emblems: Emblems;
   ladder: Ladder;
 }) {
@@ -314,6 +366,9 @@ function MuscleCard({
         {exercises.map((e) => (
           <ExerciseLine row={e} emblems={emblems} ladder={ladder} />
         ))}
+        {paused.map((e) => (
+          <OutOfWindowLine row={e} reference={reference} />
+        ))}
       </ul>
     </details>
   );
@@ -321,10 +376,12 @@ function MuscleCard({
 
 function Ranking({
   snapshot,
+  outOfWindow,
   emblems,
   ladder,
 }: {
   snapshot: RankingSnapshot;
+  outOfWindow: readonly OutOfWindowExercise[];
   emblems: Emblems;
   ladder: Ladder;
 }) {
@@ -345,6 +402,22 @@ function Ranking({
     (a, b) => compareFrench(a.muscle, b.muscle) || byName(a, b),
   );
   const unknown = [...snapshot.unknownExercises].sort(compareFrench);
+  // In its muscle's card when there is one, otherwise with the unranked exercises.
+  const carded = new Set(muscles.map((m) => m.muscle));
+  const paused = [...outOfWindow].sort(byName);
+  const reference = snapshot.referenceDate;
+  const reasons = [
+    ...unranked.map((e) => ({ ...e, reason: s.reason(e.reason) })),
+    ...paused
+      .filter((e) => !carded.has(e.muscle))
+      .map((e) => ({
+        ...e,
+        reason: s.outOfWindowReason(
+          WINDOW_DAYS,
+          shortDate(e.lastSetDate, reference),
+        ),
+      })),
+  ].sort((a, b) => compareFrench(a.muscle, b.muscle) || byName(a, b));
 
   return (
     <>
@@ -377,6 +450,8 @@ function Ranking({
               <MuscleCard
                 muscle={muscle}
                 exercises={exercises.filter((e) => e.muscle === muscle.muscle)}
+                paused={paused.filter((e) => e.muscle === muscle.muscle)}
+                reference={reference}
                 emblems={emblems}
                 ladder={ladder}
               />
@@ -384,7 +459,7 @@ function Ranking({
           </div>
         </section>
       )}
-      <Review unranked={unranked} unknown={unknown} />
+      <Review unranked={reasons} unknown={unknown} />
     </>
   );
 }
@@ -394,7 +469,7 @@ function Review({
   unranked,
   unknown,
 }: {
-  unranked: readonly Extract<RankingRow, { kind: "unranked_exercise" }>[];
+  unranked: readonly { exercise: string; muscle: string; reason: string }[];
   unknown: readonly string[];
 }) {
   const s = strings.home;
@@ -411,7 +486,7 @@ function Review({
             {unranked.map((e) => (
               <li>
                 <a href={exercisePath(e.exercise)}>{e.exercise}</a> ({e.muscle})
-                : {s.reason(e.reason)}
+                : {e.reason}
               </li>
             ))}
           </ul>
@@ -444,6 +519,7 @@ export function HomePage({ ranking }: { ranking: HomeRanking }) {
       {ranking.state === "ready" && (
         <Ranking
           snapshot={ranking.snapshot}
+          outOfWindow={ranking.outOfWindow}
           emblems={ranking.emblems}
           ladder={ranking.ladder}
         />

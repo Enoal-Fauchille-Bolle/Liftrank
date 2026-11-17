@@ -216,6 +216,13 @@ export const strings = {
         : `${String(min)} min ${String(sec)} s`;
     },
     unranked: (count: number) => `Non classés (${String(count)})`,
+    /** In a muscle card, for an exercise with no set in the window. */
+    unrankedRow: "Non classé",
+    outOfWindow: (days: number, date: string) =>
+      `Aucune série depuis ${String(days)} jours · dernière le ${date}`,
+    /** The same, in the list of unranked exercises. */
+    outOfWindowReason: (days: number, date: string) =>
+      `aucune série depuis ${String(days)} jours (dernière le ${date})`,
     unknown: (count: number) => `Exercices inconnus (${String(count)})`,
     // The file name sits between the two parts, shown as code.
     unknownHint: {

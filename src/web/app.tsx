@@ -71,7 +71,7 @@ import {
   rankLadder,
 } from "./history.ts";
 import { buildCalculator, isCalculable, localIsoDate } from "./calculator.ts";
-import { currentRanks, weightGap } from "./current-ranks.ts";
+import { currentRanks, outOfWindow, weightGap } from "./current-ranks.ts";
 import {
   SettingsPage,
   type SettingsError,
@@ -245,9 +245,11 @@ export function createApp(deps: AppDeps): Hono {
   const ranking = (): HomeRanking => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
+    const snapshot = currentRanks(loaded.data);
     return {
       state: "ready",
-      snapshot: currentRanks(loaded.data),
+      snapshot,
+      outOfWindow: outOfWindow(loaded.data, snapshot),
       emblems: loadRankEmblems(db),
       ladder: rankLadder(loaded.data.scale),
     };

@@ -207,6 +207,7 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .ex small { color: var(--muted); font-size: 0.875rem; }
 .ex-rank { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 1.0625rem; white-space: nowrap; }
 .ex-rank b { min-width: 2ch; color: var(--muted); font-weight: 600; text-align: right; }
+.paused .ex > span, .paused .ex-rank { color: var(--muted); }
 .mini { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--rank) var(--fill), var(--track) var(--fill)); }
 
 /* Exercises to check: kept apart and muted. */

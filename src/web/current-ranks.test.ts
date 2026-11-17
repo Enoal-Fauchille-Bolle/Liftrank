@@ -8,7 +8,7 @@ import {
 } from "../ranking/index.ts";
 import { readReferenceFiles } from "../reference/files.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
-import { currentRanks, weightGap } from "./current-ranks.ts";
+import { currentRanks, outOfWindow, weightGap } from "./current-ranks.ts";
 
 const reference = readReferenceFiles(EXAMPLES_DIR);
 
@@ -106,5 +106,33 @@ describe("weightGap", () => {
   it("says nothing without a weight on the chart's last day", () => {
     expect(weightGap(weights, "2025-12-31")).toBeUndefined();
     expect(weightGap([], "2026-03-04")).toBeUndefined();
+  });
+});
+
+describe("outOfWindow", () => {
+  const sets = [
+    set("2026-01-05", "Push-up", { reps: 12, rir: 2 }),
+    set("2026-01-10", "Push-up", { reps: 14, rir: 2 }),
+    set("2026-01-12", "Plank", { duration: 60, warmup: true }),
+    set("2026-01-15", "Unknown lift", { load: 50, reps: 5 }),
+    set("2026-03-02", "Bench press", { load: 60, reps: 8, rir: 2 }),
+    set("2026-06-01", "Plank", { duration: 60 }),
+  ];
+  const all: RankingData = {
+    ...data([{ date: "2026-01-01", bodyweight: 70 }]),
+    sets,
+  };
+
+  it("lists the exercises whose last set is before the window, with that date", () => {
+    const snapshot = rankAt(all, "2026-03-02");
+    expect(outOfWindow(all, snapshot)).toEqual([
+      { exercise: "Push-up", muscle: "Chest", lastSetDate: "2026-01-10" },
+    ]);
+  });
+
+  it("leaves out ranked exercises, warm-ups, unknown names and later sets", () => {
+    const snapshot = rankAt(all, "2026-01-31");
+    // Push-up is in this window, the plank was only a warm-up, the bench came later.
+    expect(outOfWindow(all, snapshot)).toEqual([]);
   });
 });

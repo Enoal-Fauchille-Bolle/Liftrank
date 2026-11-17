@@ -21,6 +21,48 @@ export function currentRanks(data: RankingData): RankingSnapshot {
   );
 }
 
+/** An exercise with sets but none in the window, so the snapshot has no row for it. */
+export interface OutOfWindowExercise {
+  readonly exercise: string;
+  readonly muscle: string;
+  readonly lastSetDate: IsoDate;
+}
+
+/**
+ * Exercises left out of `snapshot` because their last set is older than its window. They
+ * count for nothing; the home page lists them only so their page stays reachable.
+ */
+export function outOfWindow(
+  data: RankingData,
+  snapshot: RankingSnapshot,
+): OutOfWindowExercise[] {
+  const shown = new Set(
+    snapshot.rows.flatMap((r) => ("exercise" in r ? [r.exercise] : [])),
+  );
+  const last = new Map<string, OutOfWindowExercise>();
+  for (const set of data.sets) {
+    // Skipped as the ranking skips them: such sets never give a row.
+    const exercise = data.exercises.get(set.exercise);
+    if (
+      exercise === undefined ||
+      exercise.measure === null ||
+      set.warmup ||
+      set.date > snapshot.referenceDate ||
+      shown.has(exercise.name)
+    ) {
+      continue;
+    }
+    if (set.date > (last.get(exercise.name)?.lastSetDate ?? "")) {
+      last.set(exercise.name, {
+        exercise: exercise.name,
+        muscle: exercise.muscle,
+        lastSetDate: set.date,
+      });
+    }
+  }
+  return [...last.values()].filter((e) => e.lastSetDate < snapshot.windowStart);
+}
+
 /** The weight behind a chart's last point and the later one behind the current ranks. */
 export interface WeightGap {
   readonly chartDate: IsoDate;

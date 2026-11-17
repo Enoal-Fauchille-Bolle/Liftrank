@@ -1066,6 +1066,7 @@ describe("the ranking on the home page", () => {
         ranking: {
           state: "ready",
           snapshot: { ...snapshot, rows },
+          outOfWindow: [],
           emblems: loadRankEmblems(h.db),
           ladder,
         },
@@ -1168,6 +1169,42 @@ describe("the ranking on the home page", () => {
     const page = await (await h.get("/", cookie)).text();
     expect(page).toContain("Non classés (1)");
     expect(page).toContain("correspondance avec le standard : à confirmer");
+  });
+
+  it("links the exercises with no set in the window, greyed out", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const header = readFileSync(
+      `${EXAMPLES_DIR}/hevy-workouts.csv`,
+      "utf8",
+    ).split("\n")[0];
+    // A late bench session moves the window past every other exercise.
+    importSets(
+      h.db,
+      parseHevyExport(
+        "later.csv",
+        `${header ?? ""}\n"Push day","9 avr. 2026, 18:00","9 avr. 2026, 19:00","","Bench Press (Barbell)","","",0,"normal",70,8,"","",8\n`,
+      ),
+    );
+    const page = await (await h.get("/", cookie)).text();
+    // Chest still has a card: Push-up sits at its bottom, with no rank or bar.
+    const chest = /<h3>Chest<\/h3>.*?<\/details>/s.exec(page)?.[0] ?? "";
+    expect(chest).toContain(
+      '<li class="paused"><a class="ex-link" href="/exercise/Push-up"><span class="ex"><span>Push-up</span><small>Aucune série depuis 28 jours · dernière le 2 mars</small></span><span class="ex-rank"><span>Non classé</span></span></a></li>',
+    );
+    expect(chest.indexOf("Push-up")).toBeGreaterThan(
+      chest.indexOf("Bench press"),
+    );
+    // Abs and Biceps have no card left: their exercises go to the unranked list.
+    expect(page).not.toContain("<h3>Abs</h3>");
+    expect(page).toContain("Non classés (2)");
+    expect(page).toContain(
+      '<a href="/exercise/Plank">Plank</a> (Abs) : aucune série depuis 28 jours (dernière le 4 mars)',
+    );
+    expect(page).toContain(
+      '<a href="/exercise/Barbell%20curl">Barbell curl</a>',
+    );
   });
 
   it("says what is missing when the reference data is not loaded", async () => {
