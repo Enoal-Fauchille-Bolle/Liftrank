@@ -24,6 +24,7 @@ import type { WeightGap } from "../current-ranks.ts";
 import {
   Chart,
   ChartScript,
+  endLabelY,
   GapNote,
   ladderColors,
   OVERALL_COPIES,
@@ -286,7 +287,13 @@ function PerformanceChart({
       <text
         class="end-label"
         x={left ? endX - 10 : endX + 10}
-        y={endY - 10 < TOP + 10 ? endY + 20 : endY - 10}
+        y={endLabelY(
+          endX,
+          endY,
+          left,
+          points.map((p) => ({ x: x(p.day), y: y(p.value) })),
+          height - BOTTOM,
+        )}
         text-anchor={left ? "end" : "start"}
       >
         {text(last)}

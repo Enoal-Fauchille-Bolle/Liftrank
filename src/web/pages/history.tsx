@@ -63,6 +63,8 @@ const BOTTOM = 24;
 const LABEL_SPACE = 14;
 /** Room the end label needs on the left of its point, else it goes on the right. */
 const END_LABEL_SPACE = 110;
+/** Highest baseline of the end label that keeps its letters inside the chart. */
+const LABEL_TOP = 12;
 
 const round = (n: number) => Math.round(n * 10) / 10;
 
@@ -271,6 +273,8 @@ export function Chart({
         <EndPoint
           x={x(last.day)}
           y={y(last.height)}
+          line={curve.map((p) => ({ x: x(p.day), y: y(p.height) }))}
+          bottom={height - BOTTOM}
           text={endText(history, last)}
           color={rankColor(emblems.get(last.rank))}
         />
@@ -279,21 +283,66 @@ export function Chart({
   );
 }
 
+/** Heights of the line within `from` to `to`, at its points and at both ends. */
+function lineHeights(
+  line: readonly { x: number; y: number }[],
+  from: number,
+  to: number,
+): number[] {
+  const heights: number[] = [];
+  line.forEach((b, i) => {
+    const a = line[i - 1];
+    if (a === undefined || b.x < from || a.x > to) return;
+    for (const at of [Math.max(a.x, from), Math.min(b.x, to)]) {
+      const t = b.x === a.x ? 1 : (at - a.x) / (b.x - a.x);
+      heights.push(a.y + t * (b.y - a.y));
+    }
+  });
+  return heights;
+}
+
+/**
+ * Baseline of the end label: above the point by default, below when the line takes the
+ * space above under the label and leaves the space below, on whichever side fits.
+ */
+export function endLabelY(
+  x: number,
+  y: number,
+  left: boolean,
+  line: readonly { x: number; y: number }[],
+  bottom: number,
+): number {
+  const under = left
+    ? lineHeights(line, x - END_LABEL_SPACE, x)
+    : lineHeights(line, x, x + END_LABEL_SPACE);
+  const lineAbove = under.some((h) => h < y - 4);
+  const lineBelow = under.some((h) => h > y + 4);
+  const fitsAbove = y - 10 >= LABEL_TOP;
+  const fitsBelow = y + 20 <= bottom;
+  const below = fitsBelow && (!fitsAbove || (lineAbove && !lineBelow));
+  return below ? y + 20 : y - 10;
+}
+
 /** The last point in its rank colour, with the rank and points beside it. */
 function EndPoint({
   x,
   y,
+  line,
+  bottom,
   text,
   color,
 }: {
   x: number;
   y: number;
+  /** The drawn line, so the label goes on the side it leaves free. */
+  line: readonly { x: number; y: number }[];
+  /** Bottom edge of the plot. */
+  bottom: number;
   text: string;
   color: string;
 }) {
   const left = x - LEFT >= END_LABEL_SPACE;
-  // Below the point when it sits too close to the top edge.
-  const labelY = y - 10 < TOP + 10 ? y + 20 : y - 10;
+  const labelY = endLabelY(x, y, left, line, bottom);
   return (
     <>
       <circle class="end" cx={x} cy={y} r="5.5" style={`fill:${color}`} />
