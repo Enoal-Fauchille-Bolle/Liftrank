@@ -1631,13 +1631,32 @@ describe("the exercise page", () => {
       ),
     );
     const page = await (await h.get("/exercise/Bench%20press", cookie)).text();
-    // One copy per range of widths, as on the history page.
-    expect(page.match(/<svg class="chart /g)).toHaveLength(4);
+    // One copy per range of widths, as on the history page, for the rank then the load.
+    expect(page.match(/<svg class="chart /g)).toHaveLength(8);
     expect(page).toContain("après 2 séances.");
     expect(page.match(/<svg class="chart [^>]*data-curve="0"/g)).toHaveLength(
-      4,
+      8,
     );
-    expect(page).toContain('<script type="module" src="/static/chart.js">');
+    expect(page.match(/data-chart="load-data"/g)).toHaveLength(4);
+    expect(page.indexOf('class="value-label"')).toBeGreaterThan(
+      page.indexOf('class="rank-label'),
+    );
+    // The page loads the script once for both charts.
+    expect(
+      page.match(/<script type="module" src="\/static\/chart.js">/g),
+    ).toHaveLength(1);
+    const load =
+      /<script type="application\/json" id="load-data">(.*?)<\/script>/s.exec(
+        page,
+      )?.[1];
+    const loadData = JSON.parse(load ?? "null") as ChartData;
+    expect(loadData.dates).toEqual(["02/03/2026", "06/03/2026"]);
+    expect(loadData.scores?.[0]).toMatch(/ kg$/);
+    expect(loadData.changes?.[0]).toEqual({
+      text: "Première séance",
+      trend: "same",
+    });
+    expect(loadData.sets?.[1]?.[0]).toMatch(/^70 kg × 8/);
     const json =
       /<script type="application\/json" id="chart-data">(.*?)<\/script>/s.exec(
         page,
@@ -1762,10 +1781,11 @@ describe("the exercise page", () => {
       { text: "+5 rép.", trend: "up" },
     ]);
     expect(data.sets).toEqual([["15 rép. · RIR 3"], ["20 rép. · RIR 3"]]);
-    // A ranked exercise keeps its rank chart only.
+    // A ranked exercise draws its performance under its rank chart.
     const bench = await (await h.get("/exercise/Bench%20press", cookie)).text();
     expect(bench).toContain("après 2 séances.");
-    expect(bench).not.toContain('class="value-label"');
+    expect(bench).toContain('class="value-label"');
+    expect(bench).toContain('id="load-data"');
   });
 
   it("writes one sentence for an exercise without a rank done once", async () => {

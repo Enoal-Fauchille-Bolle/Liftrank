@@ -166,16 +166,21 @@ const BOTTOM = 24;
 /** Room the end label needs on the left of its point, else it goes on the right. */
 const END_LABEL_SPACE = 110;
 const round = (n: number) => Math.round(n * 10) / 10;
+/** Id of the performance chart's data on a page that also has the rank chart. */
+const LOAD_DATA = "load-data";
 
-/** The best set of each session on a value axis fitted to them, for an exercise without a rank. */
+/** The best set of each session on a value axis fitted to them, alone or under the rank chart. */
 function PerformanceChart({
   name,
   measure,
   points,
+  data,
   copy,
 }: {
   name: string;
   measure: Measure;
+  /** Id of the chart data, when the page also holds the rank chart's. */
+  data?: string;
   points: readonly PerformancePoint[];
   copy: (typeof OVERALL_COPIES)[number];
 }) {
@@ -220,6 +225,7 @@ function PerformanceChart({
       class={`chart ${copy.className}`}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
       data-curve={0}
+      data-chart={data}
       role="img"
       aria-label={strings.exercise.performanceLabel(
         name,
@@ -400,6 +406,9 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
     curve.length === 0 && firstPerformance !== undefined
       ? exercise.measure
       : null;
+  // With one, the performance is drawn under it, with its own session box.
+  const load =
+    curve.length > 1 && performance.length > 1 ? exercise.measure : null;
   const first = curve[0];
   const last = curve.at(-1);
   // The chart spans this exercise's own sessions, on the rungs it reached.
@@ -484,6 +493,24 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
               <ChartScript
                 data={exerciseChartData(curve, ladder, sessions, emblems)}
               />
+              {load !== null && (
+                <>
+                  {OVERALL_COPIES.map((copy) => (
+                    <PerformanceChart
+                      name={exercise.name}
+                      measure={load}
+                      points={performance}
+                      data={LOAD_DATA}
+                      copy={copy}
+                    />
+                  ))}
+                  <ChartScript
+                    data={performanceChartData(performance, load, sessions)}
+                    id={LOAD_DATA}
+                    loader={false}
+                  />
+                </>
+              )}
             </>
           ))}
         {measure !== null &&

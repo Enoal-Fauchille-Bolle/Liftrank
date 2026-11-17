@@ -283,18 +283,31 @@ class SessionTip {
   }
 }
 
-const source = document.getElementById("chart-data")?.textContent;
-if (source != null) {
-  const data = JSON.parse(source) as ChartData;
+// Each chart reads the data block its `data-chart` names, the page's only block otherwise.
+const blocks = new Map<string, ChartData | null>();
+function dataOf(id: string): ChartData | null {
+  let data = blocks.get(id);
+  if (data === undefined) {
+    const source = document.getElementById(id)?.textContent;
+    data = source == null ? null : (JSON.parse(source) as ChartData);
+    blocks.set(id, data);
+  }
+  return data;
+}
+
+const charts = document.querySelectorAll<SVGSVGElement>(
+  "svg.chart[data-curve]",
+);
+if (charts.length > 0) {
   const tip = element("div", "tip");
   tip.setAttribute("role", "status");
   tip.hidden = true;
   document.body.append(tip);
-  for (const svg of document.querySelectorAll<SVGSVGElement>(
-    "svg.chart[data-curve]",
-  )) {
-    const curve = data.curves[Number(svg.dataset["curve"])];
-    if (curve !== undefined) new SessionTip(svg, curve, data, tip);
+  for (const svg of charts) {
+    const data = dataOf(svg.dataset["chart"] ?? "chart-data");
+    const curve = data?.curves[Number(svg.dataset["curve"])];
+    if (data != null && curve !== undefined)
+      new SessionTip(svg, curve, data, tip);
   }
   // The box stays where it was drawn, so it goes away once the page moves under it.
   for (const event of ["scroll", "resize"]) {

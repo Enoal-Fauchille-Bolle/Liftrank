@@ -93,6 +93,7 @@ const endText = (history: History, p: CurvePoint) =>
 export function Chart({
   name,
   index,
+  data,
   curve,
   history,
   emblems,
@@ -102,6 +103,8 @@ export function Chart({
   name: string;
   /** Position of the curve in the chart data that the script reads, if any. */
   index?: number;
+  /** Id of that chart data, when the page holds more than one. */
+  data?: string;
   curve: Curve;
   history: History;
   emblems: Emblems;
@@ -156,6 +159,7 @@ export function Chart({
       class={`chart ${copy.className}`}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
       data-curve={index}
+      data-chart={data}
       role="img"
       aria-label={label}
     >
@@ -442,19 +446,27 @@ function MuscleCharts({
   );
 }
 
-/** The data of the session box, then the script that draws it. */
-export function ChartScript({ data }: { data: ChartData }) {
+/** The data of the session box, then the script that draws it, which a page loads once. */
+export function ChartScript({
+  data,
+  id = "chart-data",
+  loader = true,
+}: {
+  data: ChartData;
+  id?: string;
+  loader?: boolean;
+}) {
   return (
     <>
       <script
         type="application/json"
-        id="chart-data"
+        id={id}
         // "<" escaped so that no "</script>" inside a name can end the block.
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(data).replaceAll("<", "\\u003c"),
         }}
       />
-      <script type="module" src="/static/chart.js"></script>
+      {loader && <script type="module" src="/static/chart.js"></script>}
     </>
   );
 }
