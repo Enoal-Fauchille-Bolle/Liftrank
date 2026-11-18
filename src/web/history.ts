@@ -1,11 +1,14 @@
 import {
   compareCodePoints,
+  performance,
+  rankAt,
   type Exercise,
   type IsoDate,
   type Measure,
   type RankingData,
   type RankingSnapshot,
   type RankScale,
+  type UnrankedReason,
   type WorkoutSet,
 } from "../ranking/index.ts";
 import { compareFrench } from "./collate.ts";
@@ -167,10 +170,23 @@ export interface LoggedSet extends WorkoutSet {
   readonly counted?: number;
 }
 
+/** What the best set of one session alone is worth, with the weight of that day. */
+export type SessionRank =
+  | {
+      readonly kind: "ranked";
+      readonly rank: string;
+      readonly points: number;
+      /** Index in the session's sets of the set that earned it. */
+      readonly best: number;
+    }
+  | { readonly kind: "unranked"; readonly reason: UnrankedReason };
+
 /** One session of one exercise: its working sets, in the order they were recorded. */
 export interface ExerciseSession {
   readonly date: IsoDate;
   readonly sets: readonly LoggedSet[];
+  /** Absent when the ranking ignores the exercise altogether (no measure). */
+  readonly rank?: SessionRank | undefined;
 }
 
 /**
@@ -192,6 +208,44 @@ export function exerciseSessions(
   return [...byDate]
     .sort(([a], [b]) => compareCodePoints(b, a))
     .map(([date, list]) => ({ date, sets: list }));
+}
+
+/**
+ * Ranks one session as `rankAt` would rank a window holding that session alone, so its
+ * best set, the weight of that day and every reason not to rank are the ranking's own.
+ */
+export function sessionRank(
+  data: RankingData,
+  exercise: Exercise,
+  session: ExerciseSession,
+): SessionRank | undefined {
+  const alone = rankAt(
+    {
+      ...data,
+      sets: data.sets.filter(
+        (s) => s.date === session.date && s.exercise === exercise.name,
+      ),
+    },
+    session.date,
+  );
+  const row = alone.rows.find(
+    (r) =>
+      (r.kind === "exercise" || r.kind === "unranked_exercise") &&
+      r.exercise === exercise.name,
+  );
+  if (row?.kind === "exercise") {
+    // The first set with that performance, as the ranking keeps the earliest on a tie.
+    const best = session.sets.findIndex((s) => {
+      const outcome = performance(s, exercise, data);
+      return "value" in outcome && outcome.value === row.value;
+    });
+    return { kind: "ranked", rank: row.rank, points: row.points, best };
+  }
+  const reason =
+    row?.kind === "unranked_exercise"
+      ? row.reason
+      : alone.excluded.get(exercise.name);
+  return reason === undefined ? undefined : { kind: "unranked", reason };
 }
 
 /** `2026-03-02` becomes `02/03/2026`. */

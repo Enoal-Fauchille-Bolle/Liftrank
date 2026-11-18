@@ -416,9 +416,12 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
 .tip-list { margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); }
 .tip-list .more { font-style: italic; }
 
-/* Exercise page: one line per session, its sets as chips. */
+/* Exercise page: one entry per session, its date and rank, then its sets as chips. */
 .sessions { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
-.sessions > li { display: grid; grid-template-columns: 7rem 1fr; align-items: baseline; gap: 8px 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.sessions > li { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.session-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.session-rank { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
+.session-rank.unranked { color: var(--muted); font-weight: 400; }
 .sessions > li:last-child { border-bottom: 0; }
 .gain { color: var(--accent); font: 700 1.125rem var(--condensed); letter-spacing: 0.04em; white-space: nowrap; }
 .session-date {color: var(--muted); font: 700 1rem var(--condensed); letter-spacing: 0.06em; }
@@ -461,6 +464,8 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
 .set-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .set-list li { padding: 2px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .set-list small { color: var(--muted); font-size: 0.8125rem; }
+/* The set that gives the session its rank, in the rank's colour. */
+.set-list li.best { border-color: var(--rank); box-shadow: inset 0 0 0 1px var(--rank); font-weight: 600; }
 
 /* Below 1100 px the settings and logout pills show their icon alone, so the bar keeps
    one row; the name stays for screen readers. */

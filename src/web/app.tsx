@@ -69,6 +69,7 @@ import {
   exerciseSessions,
   performanceCurve,
   rankLadder,
+  sessionRank,
 } from "./history.ts";
 import { buildCalculator, isCalculable, localIsoDate } from "./calculator.ts";
 import { currentRanks, outOfWindow, weightGap } from "./current-ranks.ts";
@@ -310,7 +311,10 @@ export function createApp(deps: AppDeps): Hono {
       return "value" in load && load.value !== set.load
         ? load.value
         : undefined;
-    });
+    }).map((session) => ({
+      ...session,
+      rank: sessionRank(data, exercise, session),
+    }));
     // One point per session of this exercise, not per session of any exercise.
     const done = new Set(sessions.map((s) => s.date));
     const snapshots = rankHistory(data).filter((s) =>

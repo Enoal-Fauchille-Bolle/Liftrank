@@ -335,6 +335,8 @@ export const strings = {
     lastRank: (date: string, rank: string) =>
       `Dernier rang, au ${date} : ${rank}`,
     sessions: "Séances",
+    /** Read by screen readers after the set that gives the session its rank. */
+    bestSet: "(meilleure série)",
     latest: (shown: number) => `Les ${String(shown)} plus récentes.`,
     noSessions: "Aucune série enregistrée pour cet exercice.",
     calculate: "Calculer pour cet exercice",

@@ -1609,9 +1609,13 @@ describe("the exercise page", () => {
       "Une seule séance pour l&#39;instant, au 02/03/2026.",
     );
     expect(page).not.toContain('<svg class="chart');
-    // Working sets only: the warm-up at 40 kg is left out.
+    // Working sets only: the warm-up at 40 kg is left out. The session's own rank comes
+    // from its best set, 60 kg × 8 at RIR 2 (80 kg), marked for screen readers too.
     expect(page).toContain(
-      '<span class="session-date">02/03/2026</span><ul class="set-list"><li>60 kg × 8 · RIR 2</li><li>60 kg × 7 · RIR 0,5</li></ul>',
+      '<span class="session-date">02/03/2026</span><p class="session-rank">',
+    );
+    expect(page).toContain(
+      '<span>Gold 1 · 58 pts</span></p></div><ul class="set-list"><li class="best">60 kg × 8 · RIR 2<span class="visually-hidden"> (meilleure série)</span></li><li>60 kg × 7 · RIR 0,5</li></ul>',
     );
     expect(page).not.toContain("40 kg");
   });
@@ -1708,7 +1712,7 @@ describe("the exercise page", () => {
     // Plates only were entered: the load rule adds the 8 kg EZ bar.
     const page = await (await h.get("/exercise/Barbell%20curl", cookie)).text();
     expect(page).toContain(
-      "<li>38 kg × 10 · RIR 4<small> (30 kg saisi)</small></li>",
+      '<li class="best">38 kg × 10 · RIR 4<small> (30 kg saisi)</small>',
     );
   });
 
@@ -1717,9 +1721,11 @@ describe("the exercise page", () => {
     const cookie = await loggedIn(h);
     seed(h);
     const push = await (await h.get("/exercise/Push-up", cookie)).text();
-    expect(push).toContain("<li>15 rép. · RIR 3</li>");
+    expect(push).toContain('<li class="best">15 rép. · RIR 3<span');
     const plank = await (await h.get("/exercise/Plank", cookie)).text();
-    expect(plank).toContain("<li>1 min 15 s</li><li>1 min</li>");
+    expect(plank).toContain(
+      '<li class="best">1 min 15 s<span class="visually-hidden"> (meilleure série)</span></li><li>1 min</li>',
+    );
   });
 
   it("explains an exercise without a rank", async () => {
@@ -1728,6 +1734,11 @@ describe("the exercise page", () => {
     seed(h, { uncertain: true });
     const push = await (await h.get("/exercise/Push-up", cookie)).text();
     expect(push).toContain('<p class="panel-rank">Non classé</p>');
+    // Each session gives the same reason, and no set is marked as the best.
+    expect(push).toContain(
+      '<p class="session-rank unranked">Non classé · correspondance avec le standard',
+    );
+    expect(push).not.toContain('class="best"');
     expect(push).toContain(
       '<p class="single">correspondance avec le standard : à confirmer</p>',
     );

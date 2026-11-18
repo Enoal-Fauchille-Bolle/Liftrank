@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rankAt } from "../ranking/index.ts";
 import type {
   LevelScale,
   PercentileScale,
@@ -17,6 +18,7 @@ import {
   performanceCurve,
   pointsChange,
   rankLadder,
+  sessionRank,
   valueAxis,
 } from "./history.ts";
 
@@ -394,5 +396,108 @@ describe("valueAxis", () => {
     expect(valueAxis([40, 45], "time").step).toBe(5);
     // Never below one repetition or one second.
     expect(valueAxis([3, 3.2], "reps").step).toBe(1);
+  });
+});
+
+describe("sessionRank", () => {
+  const set = (
+    date: string,
+    exercise: string,
+    load: number,
+    reps: number,
+  ): WorkoutSet => ({
+    date,
+    exercise,
+    load,
+    reps,
+    rir: null,
+    duration: null,
+    warmup: false,
+  });
+  // Invented values: Epley gives load × (1 + reps / 30), so 30 kg × 10 is 40 kg.
+  const curl = {
+    name: "Curl",
+    muscle: "Arms",
+    standard: "curl",
+    measure: "1rm",
+    mapping: "exact",
+  } as const;
+  const twist = { ...curl, name: "Twist", standard: "" };
+  const data = (sets: readonly WorkoutSet[]): RankingData => ({
+    exercises: new Map([
+      ["Curl", curl],
+      ["Twist", twist],
+    ]),
+    loadRules: [],
+    emptyWeights: new Map(),
+    standards: new Map([
+      [
+        "curl",
+        [
+          { bodyweight: 60, thresholds: [20, 40, 60, 80, 100] },
+          { bodyweight: 80, thresholds: [20, 40, 60, 80, 100] },
+        ],
+      ],
+    ]),
+    percentileAnchors: [0, 10, 30, 60, 85, 90],
+    scale: {
+      basis: "percentile",
+      ceiling: null,
+      ranks: [
+        { name: "Wood", share: 25 },
+        { name: "Stone", share: 50 },
+        { name: "Gem", share: 25 },
+      ],
+    },
+    bodyweights: [{ date: "2026-03-01", bodyweight: 70 }],
+    sets,
+  });
+  const sessionOf = (all: RankingData, date: string, exercise: string) => ({
+    date,
+    sets: all.sets.filter((s) => s.date === date && s.exercise === exercise),
+  });
+
+  it("ranks the session's best set alone, ignoring a stronger earlier session", () => {
+    const all = data([
+      set("2026-03-02", "Curl", 75, 10),
+      set("2026-03-09", "Curl", 15, 10),
+      set("2026-03-09", "Curl", 30, 10),
+      set("2026-03-09", "Curl", 30, 10),
+    ]);
+    const alone = data(all.sets.filter((s) => s.date === "2026-03-09"));
+    // Same rank as a history holding that session only; the tie keeps the first set.
+    const expected = rankAt(alone, "2026-03-09").rows[0];
+    expect(expected?.kind).toBe("exercise");
+    expect(
+      sessionRank(all, curl, sessionOf(all, "2026-03-09", "Curl")),
+    ).toEqual({
+      kind: "ranked",
+      rank: expected?.kind === "exercise" ? expected.rank : "",
+      points: expected?.kind === "exercise" ? expected.points : -1,
+      best: 1,
+    });
+    const window = rankAt(all, "2026-03-09").rows[0];
+    expect(window?.kind === "exercise" && window.bestSetDate).toBe(
+      "2026-03-02",
+    );
+  });
+
+  it("gives the ranking's reason when the session cannot rank", () => {
+    const all = data([
+      set("2026-02-20", "Curl", 30, 10),
+      set("2026-03-02", "Twist", 30, 10),
+    ]);
+    expect(
+      sessionRank(all, curl, sessionOf(all, "2026-02-20", "Curl")),
+    ).toEqual({
+      kind: "unranked",
+      reason: { code: "bodyweight_unknown_on_rank_date" },
+    });
+    expect(
+      sessionRank(all, twist, sessionOf(all, "2026-03-02", "Twist")),
+    ).toEqual({
+      kind: "unranked",
+      reason: { code: "no_standard" },
+    });
   });
 });

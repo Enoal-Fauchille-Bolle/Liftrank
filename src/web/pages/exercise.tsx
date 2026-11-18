@@ -15,6 +15,7 @@ import {
   type History,
   type LoggedSet,
   type PerformancePoint,
+  type SessionRank,
 } from "../history.ts";
 import { calculatorPath } from "../calculator.ts";
 import { strings } from "../strings.ts";
@@ -89,13 +90,46 @@ const enteredText = (set: LoggedSet) =>
     : undefined;
 
 /** A set, with the load entered beside the one counted when they differ. */
-function SetChip({ set }: { set: LoggedSet }) {
+function SetChip({ set, best = false }: { set: LoggedSet; best?: boolean }) {
   const entered = enteredText(set);
   return (
-    <li>
+    <li class={best ? "best" : undefined}>
       {setText(set)}
       {entered !== undefined && <small> {entered}</small>}
+      {best && <span class="visually-hidden"> {strings.exercise.bestSet}</span>}
     </li>
+  );
+}
+
+/** What the session's best set alone is worth, or why it ranks nothing. */
+function SessionRankLine({
+  rank,
+  ladder,
+  emblems,
+}: {
+  rank: SessionRank | undefined;
+  ladder: readonly string[];
+  emblems: ReadonlyMap<string, RankEmblem>;
+}) {
+  if (rank === undefined) return null;
+  const home = strings.home;
+  if (rank.kind === "unranked") {
+    return (
+      <p class="session-rank unranked">
+        {`${strings.exercise.unranked} · ${home.reason(rank.reason)}`}
+      </p>
+    );
+  }
+  return (
+    <p class="session-rank">
+      <Emblem rank={rank.rank} emblem={emblems.get(rank.rank)} size={22} />
+      <span>
+        {home.sideRank(
+          rank.rank,
+          ladder.at(-1) === rank.rank ? undefined : rank.points,
+        )}
+      </span>
+    </p>
   );
 }
 
@@ -556,16 +590,35 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
               <p class="muted">{s.latest(SESSION_LIMIT)}</p>
             )}
             <ol class="sessions">
-              {shown.map((session) => (
-                <li>
-                  <span class="session-date">{frenchDate(session.date)}</span>
-                  <ul class="set-list">
-                    {session.sets.map((set) => (
-                      <SetChip set={set} />
-                    ))}
-                  </ul>
-                </li>
-              ))}
+              {shown.map((session) => {
+                const best =
+                  session.rank?.kind === "ranked" ? session.rank.best : -1;
+                return (
+                  <li
+                    style={
+                      session.rank?.kind === "ranked"
+                        ? rankStyle(emblems.get(session.rank.rank))
+                        : undefined
+                    }
+                  >
+                    <div class="session-head">
+                      <span class="session-date">
+                        {frenchDate(session.date)}
+                      </span>
+                      <SessionRankLine
+                        rank={session.rank}
+                        ladder={ladder}
+                        emblems={emblems}
+                      />
+                    </div>
+                    <ul class="set-list">
+                      {session.sets.map((set, i) => (
+                        <SetChip set={set} best={i === best} />
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
             </ol>
           </>
         )}
