@@ -17,6 +17,13 @@ export interface NeededRank {
   readonly family: string | null;
   /** Performance at which the rank starts, `null` when none reaches it. */
   readonly value: number | null;
+  /** The first value written on the page that reaches the rank: `value` rounded up. */
+  readonly shown: number | null;
+  /**
+   * With a current performance: `null` for a rank it reaches, else what it lacks,
+   * rounded up the same way.
+   */
+  readonly toGo?: number | null;
 }
 
 /** Where a performance sits on the chart, counted in ranks from the bottom of the ladder. */
@@ -70,15 +77,28 @@ export function neededChart(
   const { scale } = data;
   const position = (value: number) => locate(value, thresholds, anchors);
   const indexAt = (value: number) =>
-    ranks.findIndex((r) => r.rank === rankLabel(scale, position(value)).rank);
+    ladder.findIndex((r) => r.rank === rankLabel(scale, position(value)).rank);
 
-  const ranks: NeededRank[] = rankStartValues(scale, thresholds, anchors).map(
+  // Rounded up, then checked, so a value shown always reaches its rank.
+  const per = STEPS_PER_UNIT[measure];
+  const shownFor = (index: number, value: number | null) => {
+    if (value === null) return null;
+    // Never below zero, which would also write a start of 0 as « -0 ».
+    let steps = Math.max(0, Math.ceil(value * per - 1e-9));
+    while (indexAt(steps / per) < index) steps++;
+    return steps / per;
+  };
+  const ladder = rankStartValues(scale, thresholds, anchors).map(
     ({ rank, value }) => ({
       rank,
       family: emblems.get(rank)?.family ?? null,
       value,
     }),
   );
+  const ranks: NeededRank[] = ladder.map((r, i) => ({
+    ...r,
+    shown: shownFor(i, r.value),
+  }));
   const top = ranks.length - 1;
   const starts = ranks.flatMap((r, x) =>
     r.value === null ? [] : [{ x, value: r.value }],
@@ -100,19 +120,21 @@ export function neededChart(
     points: label.points,
     index,
   };
-  const following = ranks[index + 1];
-  if (following === undefined || following.value === null) {
-    return { measure, ranks, points, current: spot };
-  }
-  // Rounded up, then checked, so the value shown always reaches the rank.
-  const per = STEPS_PER_UNIT[measure];
-  let steps = Math.ceil(following.value * per - 1e-9);
-  while (indexAt(steps / per) <= index) steps++;
+  const withGaps = ranks.map((r, i) => ({
+    ...r,
+    toGo:
+      i <= index || r.shown === null
+        ? null
+        : Math.ceil((r.shown - current) * per - 1e-9) / per,
+  }));
+  const following = withGaps[index + 1];
   return {
     measure,
-    ranks,
+    ranks: withGaps,
     points,
     current: spot,
-    next: { rank: following.rank, value: steps / per },
+    ...(following?.shown == null
+      ? {}
+      : { next: { rank: following.rank, value: following.shown } }),
   };
 }

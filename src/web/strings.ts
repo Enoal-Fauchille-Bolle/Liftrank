@@ -355,6 +355,10 @@ export const strings = {
     /** Under that chart: "Prochain rang : Silver 1 à 12,3 kg". */
     nextRank: (rank: string, value: string) =>
       `Prochain rang : ${rank} à ${value}`,
+    /** In the box of a column of that chart. */
+    neededFrom: (value: string) => `À partir de ${value}`,
+    reached: "Atteint",
+    toGo: (value: string) => `+${value}`,
     /** Name of that chart, read by screen readers. */
     neededLabel: (name: string, first: string, top: string, value: string) =>
       `${name} : performance nécessaire pour chaque rang, de ${first} à ${top}${value === "" ? "" : ` (${value})`}`,

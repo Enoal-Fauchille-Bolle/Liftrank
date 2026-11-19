@@ -63,6 +63,13 @@ describe("neededChart", () => {
     // A tenth of a kilogram less would fall short.
     expect(rankOf(next.value)).toBe("Gold 2");
     expect(rankOf(next.value - 0.1)).toBe("Gold 1");
+    // Every column: reached up to the current rank, then what is missing, rounded up.
+    for (const [i, r] of (chart?.ranks ?? []).entries()) {
+      if (r.shown === null) throw new Error(`${r.rank} is out of reach`);
+      expect(rankOf(r.shown)).toBe(r.rank);
+      if (i <= 9) expect(r.toGo).toBeNull();
+      else expect(80 + (r.toGo ?? 0)).toBeGreaterThanOrEqual(r.shown);
+    }
   });
 
   it("puts the top rank in the middle of its column, with no next rank", () => {

@@ -21,7 +21,7 @@ import { buildHistory, frenchDate, rankLadder } from "./history.ts";
 import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { MessagePage } from "./pages/message.tsx";
-import type { ChartData } from "./chart-data.ts";
+import type { ChartData, NeededTipData } from "./chart-data.ts";
 import { strings } from "./strings.ts";
 
 const open: OpenDatabase[] = [];
@@ -1635,6 +1635,34 @@ describe("the exercise page", () => {
     expect(needed).toContain(
       '<p class="next-rank">Prochain rang : Gold 2 à 81,9 kg</p>',
     );
+    // A dashed line from the axis, where the current value is written.
+    expect(needed).toContain('<line class="level" x1="78"');
+    expect(needed).toMatch(
+      /<text class="end-label" x="70" [^>]*>80 kg<\/text>/,
+    );
+    // The box of each column, written by the server for the chart script.
+    expect(needed).toContain('data-needed="needed-data"');
+    const json =
+      /<script type="application\/json" id="needed-data">(.*?)<\/script>/s.exec(
+        needed,
+      )?.[1];
+    const tips = JSON.parse(json ?? "null") as NeededTipData;
+    expect(tips.current).toBe(9);
+    expect(tips.columns[0]).toEqual({
+      rank: "Iron 1",
+      color: "#6b7076",
+      start: "À partir de 0 kg",
+      gap: { text: "Atteint", up: false },
+    });
+    expect(tips.columns[10]).toEqual({
+      rank: "Gold 2",
+      color: "#d4a017",
+      start: "À partir de 81,9 kg",
+      gap: { text: "+1,9 kg", up: true },
+    });
+    expect(
+      page.match(/<script type="module" src="\/static\/chart.js">/g),
+    ).toHaveLength(1);
   });
 
   it("says « Rang maximal » under the needed chart at the top rank", async () => {

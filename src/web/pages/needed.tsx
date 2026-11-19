@@ -1,5 +1,6 @@
 import type { RankEmblem } from "../../reference/types.ts";
 import { valueAxis } from "../history.ts";
+import type { NeededTipData } from "../chart-data.ts";
 import type { NeededChart as NeededData, NeededRank } from "../needed.ts";
 import { strings } from "../strings.ts";
 import { rankColor, rankStyle } from "./emblem.tsx";
@@ -15,6 +16,8 @@ const BOTTOM = 44;
 /** Width of one uppercase letter of a label, at the size the chart draws it. */
 const LETTER = 6.6;
 const round = (n: number) => Math.round(n * 10) / 10;
+/** Id of the data the chart script reads for the box of each column. */
+const NEEDED_DATA = "needed-data";
 
 /** A run of ranks under one label: a family, or a rank without one. */
 interface Group {
@@ -71,6 +74,8 @@ function Copy({
     .join(" ");
   const first = line[0];
   const end = line.at(-1);
+  // Height of the current performance, marked by a dashed line from the axis.
+  const level = current === undefined ? undefined : y(current.value);
 
   const groups = groupsOf(ranks);
   const halfOf = (g: Group) => (g.label.length * LETTER) / 2;
@@ -95,6 +100,8 @@ function Copy({
     <svg
       class={`chart needed-chart ${copy.className}`}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
+      data-needed={NEEDED_DATA}
+      data-plot={`${String(LEFT)} ${String(column)} ${String(TOP)} ${String(bottom)}`}
       role="img"
       aria-label={strings.exercise.neededLabel(
         name,
@@ -113,26 +120,31 @@ function Copy({
           style={rankStyle(emblems.get(current.rank))}
         />
       )}
-      {grid.map((value) => (
-        <>
-          <line
-            class="rung"
-            x1={LEFT}
-            x2={width - RIGHT}
-            y1={y(value)}
-            y2={y(value)}
-          />
-          <text
-            class="value-label"
-            x={LEFT - 8}
-            y={y(value)}
-            text-anchor="end"
-            dominant-baseline="middle"
-          >
-            {shortMeasureText(measure, value)}
-          </text>
-        </>
-      ))}
+      {/* An axis value too close to the current one would overlap it. */}
+      {grid
+        .filter(
+          (value) => level === undefined || Math.abs(y(value) - level) >= 14,
+        )
+        .map((value) => (
+          <>
+            <line
+              class="rung"
+              x1={LEFT}
+              x2={width - RIGHT}
+              y1={y(value)}
+              y2={y(value)}
+            />
+            <text
+              class="value-label"
+              x={LEFT - 8}
+              y={y(value)}
+              text-anchor="end"
+              dominant-baseline="middle"
+            >
+              {shortMeasureText(measure, value)}
+            </text>
+          </>
+        ))}
       {/* A short tick between divisions, a longer one between families. */}
       {Array.from({ length: ranks.length + 1 }, (_, i) => {
         const edge = groups.some((g) => g.from === i || g.to === i);
@@ -165,6 +177,27 @@ function Copy({
           <path class="line" d={path} />
         </>
       )}
+      {current !== undefined && level !== undefined && (
+        <>
+          <line
+            class="level"
+            x1={LEFT}
+            x2={x(current.x)}
+            y1={level}
+            y2={level}
+            style={`stroke:${rankColor(emblems.get(current.rank))}`}
+          />
+          <text
+            class="end-label"
+            x={LEFT - 8}
+            y={level}
+            text-anchor="end"
+            dominant-baseline="middle"
+          >
+            {shortMeasureText(measure, current.value)}
+          </text>
+        </>
+      )}
       {current !== undefined && (
         <EndPoint
           x={x(current.x)}
@@ -180,6 +213,31 @@ function Copy({
       )}
     </svg>
   );
+}
+
+/** The box of each column, written here so the script only places it. */
+function tipData(
+  chart: NeededData,
+  emblems: ReadonlyMap<string, RankEmblem>,
+): NeededTipData {
+  const s = strings.exercise;
+  const text = (value: number) => shortMeasureText(chart.measure, value);
+  return {
+    columns: chart.ranks.map((r) => ({
+      rank: r.rank,
+      color: rankColor(emblems.get(r.rank)),
+      ...(r.shown === null ? {} : { start: s.neededFrom(text(r.shown)) }),
+      ...(r.toGo === undefined
+        ? {}
+        : {
+            gap:
+              r.toGo === null
+                ? { text: s.reached, up: false }
+                : { text: s.toGo(text(r.toGo)), up: true },
+          }),
+    })),
+    current: chart.current?.index ?? 0,
+  };
 }
 
 /** The performance each rank needs, below the sessions of an exercise. */
@@ -212,6 +270,19 @@ export function NeededSection({
         )}
         {atTop && <p class="next-rank">{strings.home.topRank}</p>}
       </div>
+      <script
+        type="application/json"
+        id={NEEDED_DATA}
+        // "<" escaped so that no "</script>" inside a name can end the block.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(tipData(chart, emblems)).replaceAll(
+            "<",
+            "\\u003c",
+          ),
+        }}
+      />
+      {/* The charts above leave the script to this section. */}
+      <script type="module" src="/static/chart.js"></script>
     </section>
   );
 }

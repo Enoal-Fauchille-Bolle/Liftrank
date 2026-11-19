@@ -1,8 +1,10 @@
 // A box with the details of the session nearest the pointer or finger on each chart of
-// the history and exercise pages. The charts read fine without it.
+// the history and exercise pages, and of the rank column under it on the chart of what
+// each rank needs. The charts read fine without it.
 import type {
   ChartCurve,
   ChartData,
+  NeededTipData,
   ShareCause,
   TipLabels,
 } from "../chart-data.ts";
@@ -199,10 +201,31 @@ function setLines(labels: TipLabels, sets: readonly string[]) {
   };
 }
 
+/**
+ * Puts the box on the screen rather than in the chart, so the panel edges never cut it:
+ * above the point when there is room, else below, and never past the screen sides.
+ */
+function placeTip(tip: HTMLElement, svg: SVGSVGElement, x: number, y: number) {
+  const chart = svg.getBoundingClientRect();
+  const scale = chart.width / svg.viewBox.baseVal.width;
+  const px = chart.left + x * scale;
+  const py = chart.top + y * scale;
+  // Measured from the corner, so the old position cannot squeeze its width.
+  tip.style.left = "0";
+  tip.style.top = "0";
+  const width = tip.offsetWidth;
+  const height = tip.offsetHeight;
+  const right = document.documentElement.clientWidth - width - GAP;
+  const left = Math.max(GAP, Math.min(px - width / 2, right));
+  const above = py - height - GAP;
+  tip.style.left = `${String(left)}px`;
+  tip.style.top = `${String(above >= GAP ? above : py + GAP)}px`;
+}
+
 /** Follows the pointer, a finger or the arrow keys on one copy of one chart. */
 class SessionTip {
   /** The chart showing the box, if any: one box serves every chart of the page. */
-  static active: SessionTip | undefined;
+  static active: { hide(): void } | undefined;
   private index = -1;
   private readonly svg: SVGSVGElement;
   private readonly curve: ChartCurve;
@@ -313,25 +336,8 @@ class SessionTip {
     this.place(x, y);
   }
 
-  /**
-   * Placed on the screen rather than in the chart, so the panel edges never cut it:
-   * above the point when there is room, else below, and never past the screen sides.
-   */
   private place(x: number, y: number) {
-    const chart = this.svg.getBoundingClientRect();
-    const scale = chart.width / this.svg.viewBox.baseVal.width;
-    const px = chart.left + x * scale;
-    const py = chart.top + y * scale;
-    // Measured from the corner, so the old position cannot squeeze its width.
-    this.tip.style.left = "0";
-    this.tip.style.top = "0";
-    const width = this.tip.offsetWidth;
-    const height = this.tip.offsetHeight;
-    const right = document.documentElement.clientWidth - width - GAP;
-    const left = Math.max(GAP, Math.min(px - width / 2, right));
-    const above = py - height - GAP;
-    this.tip.style.left = `${String(left)}px`;
-    this.tip.style.top = `${String(above >= GAP ? above : py + GAP)}px`;
+    placeTip(this.tip, this.svg, x, y);
   }
 
   hide() {
@@ -357,14 +363,185 @@ function dataOf(id: string): ChartData | null {
   return data;
 }
 
+/**
+ * Follows the pointer, a finger or the arrow keys over the columns of the chart of what
+ * each rank needs, one copy of it, and gives the rank under them.
+ */
+class ColumnTip {
+  private index = -1;
+  private readonly svg: SVGSVGElement;
+  private readonly data: NeededTipData;
+  private readonly tip: HTMLElement;
+  private readonly line: { x: number; y: number }[];
+  private readonly left: number;
+  private readonly column: number;
+  private readonly top: number;
+  private readonly bottom: number;
+  private readonly shade = document.createElementNS(SVG_NS, "rect");
+  private readonly guide = document.createElementNS(SVG_NS, "line");
+  private readonly marker = document.createElementNS(SVG_NS, "circle");
+
+  constructor(svg: SVGSVGElement, data: NeededTipData, tip: HTMLElement) {
+    this.svg = svg;
+    this.data = data;
+    this.tip = tip;
+    this.line = linePoints(svg);
+    const [left = 0, column = 1, top = 0, bottom = 0] = (
+      svg.dataset["plot"] ?? ""
+    )
+      .split(" ")
+      .map(Number);
+    this.left = left;
+    this.column = column;
+    this.top = top;
+    this.bottom = bottom;
+    this.shade.setAttribute("class", "column-focus");
+    this.guide.setAttribute("class", "guide");
+    this.marker.setAttribute("class", "focus");
+    this.marker.setAttribute("r", "5");
+    this.marker.style.fill = "var(--surface)";
+    // The shade goes under the grid and the curve, the guide and ring over them.
+    svg.insertBefore(this.shade, svg.querySelector(".rung"));
+    svg.append(this.guide, this.marker);
+    this.hide();
+
+    svg.tabIndex = 0;
+    svg.addEventListener("pointermove", (e) => {
+      this.follow(e);
+    });
+    svg.addEventListener("pointerdown", (e) => {
+      this.follow(e);
+    });
+    svg.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "mouse" && document.activeElement !== svg) {
+        this.hide();
+      }
+    });
+    svg.addEventListener("focus", () => {
+      if (this.index < 0) this.show(this.data.current);
+    });
+    svg.addEventListener("blur", () => {
+      this.hide();
+    });
+    svg.addEventListener("keydown", (e) => {
+      this.key(e);
+    });
+  }
+
+  private follow(event: PointerEvent) {
+    const matrix = this.svg.getScreenCTM();
+    if (matrix === null) return;
+    const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+      matrix.inverse(),
+    );
+    const last = this.data.columns.length - 1;
+    const index = Math.floor((at.x - this.left) / this.column);
+    this.show(Math.max(0, Math.min(last, index)));
+  }
+
+  private key(event: KeyboardEvent) {
+    const last = this.data.columns.length - 1;
+    const moves: Record<string, number> = {
+      ArrowLeft: Math.max(0, this.index - 1),
+      ArrowRight: Math.min(last, this.index + 1),
+      Home: 0,
+      End: last,
+    };
+    const next = moves[event.key];
+    if (next !== undefined) {
+      event.preventDefault();
+      this.show(next);
+    } else if (event.key === "Escape") {
+      this.hide();
+    }
+  }
+
+  /** Height of the curve where a column starts; the curve has a corner there. */
+  private curveAt(x: number): number {
+    let best = this.line[0];
+    for (const p of this.line) {
+      if (best === undefined || Math.abs(p.x - x) < Math.abs(best.x - x)) {
+        best = p;
+      }
+    }
+    return best?.y ?? this.bottom;
+  }
+
+  private show(index: number) {
+    const column = this.data.columns[index];
+    if (column === undefined) return;
+    if (SessionTip.active !== this) SessionTip.active?.hide();
+    SessionTip.active = this;
+    if (index !== this.index) {
+      this.index = index;
+      const score = element("p", "tip-score");
+      const dot = element("span", "tip-dot");
+      dot.style.background = column.color;
+      score.append(dot, element("strong", "", column.rank));
+      const lines: Node[] = [score];
+      if (column.start !== undefined)
+        lines.push(element("p", "", column.start));
+      if (column.gap !== undefined) {
+        lines.push(
+          element(
+            "p",
+            column.gap.up ? "tip-delta up" : "tip-delta",
+            column.gap.text,
+          ),
+        );
+      }
+      this.tip.replaceChildren(...lines);
+    }
+    const x = this.left + index * this.column;
+    const y = this.curveAt(x);
+    this.shade.setAttribute("x", String(x));
+    this.shade.setAttribute("y", String(this.top));
+    this.shade.setAttribute("width", String(this.column));
+    this.shade.setAttribute("height", String(this.bottom - this.top));
+    this.guide.setAttribute("x1", String(x));
+    this.guide.setAttribute("x2", String(x));
+    this.guide.setAttribute("y1", String(this.top));
+    this.guide.setAttribute("y2", String(this.bottom));
+    this.marker.setAttribute("cx", String(x));
+    this.marker.setAttribute("cy", String(y));
+    for (const part of [this.shade, this.guide, this.marker]) {
+      part.removeAttribute("visibility");
+    }
+    this.tip.hidden = false;
+    placeTip(this.tip, this.svg, x, y);
+  }
+
+  hide() {
+    this.index = -1;
+    if (SessionTip.active === this) {
+      this.tip.hidden = true;
+      SessionTip.active = undefined;
+    }
+    for (const part of [this.shade, this.guide, this.marker]) {
+      part.setAttribute("visibility", "hidden");
+    }
+  }
+}
+
 const charts = document.querySelectorAll<SVGSVGElement>(
   "svg.chart[data-curve]",
 );
-if (charts.length > 0) {
+const columns = document.querySelectorAll<SVGSVGElement>(
+  "svg.chart[data-needed]",
+);
+if (charts.length + columns.length > 0) {
   const tip = element("div", "tip");
   tip.setAttribute("role", "status");
   tip.hidden = true;
   document.body.append(tip);
+  for (const svg of columns) {
+    const source = document.getElementById(
+      svg.dataset["needed"] ?? "",
+    )?.textContent;
+    if (source != null) {
+      new ColumnTip(svg, JSON.parse(source) as NeededTipData, tip);
+    }
+  }
   for (const svg of charts) {
     const data = dataOf(svg.dataset["chart"] ?? "chart-data");
     const curve = data?.curves[Number(svg.dataset["curve"])];

@@ -403,7 +403,9 @@ svg.only-medium, svg.only-large, svg.only-wide, svg.fit-row { display: none; }
 .next-rank { margin: 0; padding: 4px 24px 18px; font-weight: 600; }
 .chart .dots { fill: none; stroke: var(--text); stroke-width: 4.5; stroke-linecap: round; }
 /* The session box, drawn by the script: a finger sliding sideways moves along the line. */
-svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
+svg.chart[data-curve], svg.chart[data-needed] { touch-action: pan-y; cursor: crosshair; }
+.chart .level { stroke-width: 1.75; stroke-dasharray: 4 3; }
+.chart .column-focus { fill: var(--text); opacity: 0.08; }
 .chart .guide { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.5; }
 .chart .focus { stroke: var(--text); stroke-width: 2.5; }
 .tip { position: fixed; z-index: 10; width: max-content; max-width: min(17rem, calc(100vw - 24px)); padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); pointer-events: none; font-size: 0.875rem; line-height: 1.35; }

@@ -81,3 +81,20 @@ export interface TipLabels {
   /** Why an exercise not done that day still moved the rank. */
   readonly causes: Readonly<Record<Exclude<ShareCause, "new">, string>>;
 }
+
+/**
+ * What the chart of the performance each rank needs hands to the chart script: one
+ * entry per column, its texts already written by the server.
+ */
+export interface NeededTipData {
+  readonly columns: readonly {
+    readonly rank: string;
+    readonly color: string;
+    /** "À partir de 78,7 kg", absent for a rank no performance reaches. */
+    readonly start?: string;
+    /** "+42,8 kg" or "Atteint", absent without a current performance. */
+    readonly gap?: { readonly text: string; readonly up: boolean };
+  }[];
+  /** Column shown first from the keyboard: the current rank, else the first. */
+  readonly current: number;
+}

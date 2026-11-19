@@ -587,8 +587,10 @@ export function ExercisePage({
                   />
                 ))}
               </div>
+              {/* The section of what each rank needs loads the script when it is there. */}
               <ChartScript
                 data={exerciseChartData(curve, ladder, sessions, emblems)}
+                loader={view.needed === undefined}
               />
               {load !== null && (
                 <>
@@ -634,6 +636,7 @@ export function ExercisePage({
               ))}
               <ChartScript
                 data={performanceChartData(performance, measure, sessions)}
+                loader={view.needed === undefined}
               />
             </>
           ))}
