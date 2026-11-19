@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rankAt } from "../ranking/index.ts";
+import { rankAt, rankLabel } from "../ranking/index.ts";
 import type {
   LevelScale,
   PercentileScale,
@@ -19,6 +19,7 @@ import {
   pointsChange,
   rankLadder,
   sessionRank,
+  splitChange,
   valueAxis,
 } from "./history.ts";
 
@@ -309,6 +310,137 @@ describe("pointsChange", () => {
         { rank: "Silver 3", points: 85 },
       ),
     ).toBe(-25);
+  });
+});
+
+describe("splitChange", () => {
+  const ladder = rankLadder(percentile);
+  const at = (p: number) => ({
+    level: 0,
+    percentile: p,
+    ...rankLabel(percentile, { level: 0, percentile: p }),
+  });
+  const mean = (values: number[]) =>
+    values.reduce((a, b) => a + b, 0) / values.length;
+  /** Exercises as [name, muscle, percentile, best value]; muscle and overall rows follow. */
+  const snapshotOf = (
+    date: string,
+    exercises: [string, string, number, number?][],
+  ): RankingSnapshot => {
+    const muscles = [...new Set(exercises.map(([, m]) => m))].map((m) => {
+      const own = exercises.filter(([, muscle]) => muscle === m);
+      return {
+        kind: "muscle" as const,
+        muscle: m,
+        exerciseCount: own.length,
+        ...at(mean(own.map(([, , p]) => p))),
+      };
+    });
+    return snapshot(date, [
+      ...exercises.map(([exercise, muscle, p, value]): RankingRow => ({
+        kind: "exercise",
+        exercise,
+        muscle,
+        measure: "1rm",
+        value: value ?? p,
+        bestSetDate: date,
+        ...at(p),
+      })),
+      ...muscles,
+      { kind: "overall", ...at(mean(muscles.map((m) => m.percentile))) },
+    ]);
+  };
+  const split = (
+    a: [string, string, number, number?][],
+    b: [string, string, number, number?][],
+    muscle?: string,
+  ) =>
+    splitChange(
+      percentile,
+      ladder,
+      snapshotOf("2026-03-01", a),
+      snapshotOf("2026-03-08", b),
+      muscle,
+    ).map((s) => [s.exercise, s.points, s.cause]);
+
+  it("gives a better best set its own change, shared by the exercises of its muscle", () => {
+    // Legs 15 % then 20 %: Bronze 1 · 30 then · 40.
+    expect(
+      split(
+        [
+          ["Squat", "Legs", 20],
+          ["Press", "Legs", 10],
+        ],
+        [
+          ["Squat", "Legs", 30],
+          ["Press", "Legs", 10],
+        ],
+        "Legs",
+      ),
+    ).toEqual([["Squat", 10, "better"]]);
+  });
+
+  it("lets a weaker newcomer lower the rank and a weaker leaver raise it", () => {
+    const one: [string, string, number][] = [["Squat", "Legs", 20]];
+    const two: [string, string, number][] = [...one, ["Lunge", "Legs", 10]];
+    expect(split(one, two, "Legs")).toEqual([["Lunge", -10, "new"]]);
+    expect(split(two, one, "Legs")).toEqual([["Lunge", 10, "left"]]);
+  });
+
+  it("counts a muscle new to the overall rank by its gap with the previous overall", () => {
+    // Overall 20 % then 30 %: Bronze 1 · 40 then · 60.
+    expect(
+      split(
+        [["Squat", "Legs", 20]],
+        [
+          ["Squat", "Legs", 20],
+          ["Crunch", "Abs", 40],
+        ],
+      ),
+    ).toEqual([["Crunch", 20, "new"]]);
+  });
+
+  it("names a change of thresholds alone and a best set that left the window", () => {
+    expect(
+      split(
+        [
+          ["Squat", "Legs", 20, 100],
+          ["Press", "Legs", 20, 100],
+        ],
+        [
+          ["Squat", "Legs", 30, 100],
+          ["Press", "Legs", 10, 90],
+        ],
+        "Legs",
+      ),
+    ).toEqual([
+      ["Press", -10, "worse"],
+      ["Squat", 10, "weight"],
+    ]);
+  });
+
+  it("rounds to whole points that add up to the change shown", () => {
+    // Three gains of 1/3 point: the mean moves from 20 to 21 points.
+    const shares = split(
+      [
+        ["A", "Legs", 10],
+        ["B", "Legs", 10],
+        ["C", "Legs", 10],
+      ],
+      [
+        ["A", "Legs", 10.5],
+        ["B", "Legs", 10.5],
+        ["C", "Legs", 10.5],
+      ],
+      "Legs",
+    );
+    expect(shares).toEqual([["A", 1, "better"]]);
+  });
+
+  it("has nothing to split for a curve missing from one snapshot", () => {
+    expect(
+      split([["Squat", "Legs", 20]], [["Crunch", "Abs", 40]], "Legs"),
+    ).toEqual([]);
   });
 });
 

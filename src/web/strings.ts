@@ -1,6 +1,10 @@
 // Every text shown to the user. The interface is in French only.
 
-import type { MappingStatus, UnrankedReason } from "../ranking/index.ts";
+import {
+  WINDOW_DAYS,
+  type MappingStatus,
+  type UnrankedReason,
+} from "../ranking/index.ts";
 import type { UncoveredSessions } from "./bodyweight-notice.ts";
 
 const minutes = (seconds: number) => {
@@ -295,6 +299,14 @@ export const strings = {
       first: "Première séance",
       none: "Aucun exercice de ce muscle",
       more: "+ {n} autres",
+      withShare: "{line} · {share}",
+      fresh: "nouveau",
+      causes: {
+        left: `sorti des ${String(WINDOW_DAYS)} jours`,
+        worse: `meilleure série sortie des ${String(WINDOW_DAYS)} jours`,
+        weight: "nouveau poids de corps",
+        better: "meilleure série",
+      },
     },
   },
   records: {

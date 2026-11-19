@@ -1,6 +1,11 @@
 // A box with the details of the session nearest the pointer or finger on each chart of
 // the history and exercise pages. The charts read fine without it.
-import type { ChartCurve, ChartData, TipLabels } from "../chart-data.ts";
+import type {
+  ChartCurve,
+  ChartData,
+  ShareCause,
+  TipLabels,
+} from "../chart-data.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 /** Exercises listed in the box before "+ n autres". */
@@ -86,12 +91,12 @@ function details(data: ChartData, curve: ChartCurve, index: number): Node[] {
 
   const { summary, lines } =
     data.sets === undefined
-      ? sessionLines(data, curve, date)
+      ? sessionLines(data, curve, date, curve.shares?.[index] ?? [])
       : setLines(labels, data.sets[date] ?? []);
 
   const list = element("ul", "tip-list");
   for (const line of lines.slice(0, MAX_LINES)) {
-    list.append(element("li", "", line));
+    list.append(lineItem(labels, line));
   }
   if (lines.length > MAX_LINES) {
     list.append(
@@ -107,25 +112,82 @@ function details(data: ChartData, curve: ChartCurve, index: number): Node[] {
   ];
 }
 
-/** History page: the exercises of the session that count for the curve. */
-function sessionLines(data: ChartData, curve: ChartCurve, date: number) {
+/** A line of the box, and the points it brought to the curve, if any. */
+interface Line {
+  readonly text: string;
+  readonly share?: number | undefined;
+}
+
+function lineItem(labels: TipLabels, line: Line): HTMLLIElement {
+  const item = element("li", "");
+  const share = line.share;
+  if (share === undefined) {
+    item.textContent = line.text;
+    return item;
+  }
+  // "{line} · {share}": the share gets the colour of a gain or a loss.
+  const [head = "", tail = ""] = labels.withShare.split("{share}");
+  item.append(
+    fill(head, { line: line.text }),
+    element(
+      "span",
+      share > 0 ? "up" : "down",
+      fill(share > 0 ? labels.gain : labels.loss, { n: Math.abs(share) }),
+    ),
+    fill(tail, { line: line.text }),
+  );
+  return item;
+}
+
+/**
+ * History page: the exercises of the session that count for the curve and those not done
+ * that day that still moved it, the largest share first, so the line limit never hides
+ * where the points came from. Exercises that brought nothing follow in the logged order.
+ */
+function sessionLines(
+  data: ChartData,
+  curve: ChartCurve,
+  date: number,
+  shares: readonly (readonly [number, number, ShareCause])[],
+) {
   const labels = data.labels;
   const done = (data.sessions[date] ?? []).filter(
     ([exercise]) =>
       curve.muscle < 0 || data.exercises[exercise]?.[1] === curve.muscle,
   );
   const total = done.reduce((sum, [, sets]) => sum + sets, 0);
+  const byExercise = new Map(shares.map((s) => [s[0], s]));
+  const name = (exercise: number) => data.exercises[exercise]?.[0] ?? "";
+  const lines: Line[] = done.map(([exercise, sets]) => {
+    const share = byExercise.get(exercise);
+    const parts = [
+      fill(labels.exercise, {
+        name: name(exercise),
+        sets: plural(labels.sets, sets),
+      }),
+    ];
+    if (share?.[2] === "new") parts.push(labels.fresh);
+    return { text: parts.join(" · "), share: share?.[1] };
+  });
+  const doneSet = new Set(done.map(([exercise]) => exercise));
+  for (const [exercise, points, cause] of shares) {
+    if (doneSet.has(exercise)) continue;
+    const why = cause === "new" ? labels.fresh : labels.causes[cause];
+    lines.push({ text: `${name(exercise)} · ${why}`, share: points });
+  }
   return {
     summary:
       done.length === 0
         ? labels.none
         : `${plural(labels.exercises, done.length)} · ${plural(labels.sets, total)}`,
-    lines: done.map(([exercise, sets]) =>
-      fill(labels.exercise, {
-        name: data.exercises[exercise]?.[0] ?? "",
-        sets: plural(labels.sets, sets),
-      }),
-    ),
+    lines: lines
+      .map((line, i) => ({ line, i }))
+      .sort(
+        (a, b) =>
+          Math.abs(b.line.share ?? 0) - Math.abs(a.line.share ?? 0) ||
+          a.i - b.i,
+      )
+      .map(({ line }) => line),
   };
 }
 
@@ -133,7 +195,7 @@ function sessionLines(data: ChartData, curve: ChartCurve, date: number) {
 function setLines(labels: TipLabels, sets: readonly string[]) {
   return {
     summary: sets.length === 0 ? "" : plural(labels.sets, sets.length),
-    lines: sets,
+    lines: sets.map((text): Line => ({ text })),
   };
 }
 

@@ -579,13 +579,16 @@ function chartData(
 
   const exercises: [string, number][] = [];
   const exerciseIndex = new Map<string, number>();
-  const indexOf = (e: SessionExercise) => {
+  const indexOf = (e: Pick<SessionExercise, "exercise" | "muscle">) => {
     const known = exerciseIndex.get(e.exercise);
     if (known !== undefined) return known;
     exerciseIndex.set(e.exercise, exercises.length);
     exercises.push([e.exercise, muscles.indexOf(e.muscle)]);
     return exercises.length - 1;
   };
+  const sessionList = dates.map((date) =>
+    (sessions.get(date) ?? []).map((e) => [indexOf(e), e.sets] as const),
+  );
 
   return {
     labels: strings.history.tip,
@@ -594,9 +597,7 @@ function chartData(
     dates: dates.map(frenchDate),
     muscles,
     exercises,
-    sessions: dates.map((date) =>
-      (sessions.get(date) ?? []).map((e) => [indexOf(e), e.sets] as const),
-    ),
+    sessions: sessionList,
     curves: curves.map((curve, i) => ({
       muscle: i - 1,
       points: curve.map(
@@ -606,6 +607,9 @@ function chartData(
             rankIndex.get(p.rank) ?? 0,
             p.points,
           ] as const,
+      ),
+      shares: curve.map((p) =>
+        (p.split ?? []).map((s) => [indexOf(s), s.points, s.cause] as const),
       ),
     })),
   };

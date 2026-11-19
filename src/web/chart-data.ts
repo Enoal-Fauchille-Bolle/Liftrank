@@ -37,7 +37,22 @@ export interface ChartCurve {
   readonly muscle: number;
   /** One per session: index into `dates`, index into `ladder`, then the points. */
   readonly points: readonly (readonly [number, number, number])[];
+  /**
+   * History page: for each point, the points each exercise brought since the previous
+   * one, as an index into `exercises`, the points, then why it moved.
+   */
+  readonly shares?: readonly (readonly (readonly [
+    number,
+    number,
+    ShareCause,
+  ])[])[];
 }
+
+/**
+ * Why an exercise moved a rank between two sessions: it entered or left the window, its
+ * best set got better or worse, or only the body weight (so its thresholds) changed.
+ */
+export type ShareCause = "new" | "left" | "better" | "worse" | "weight";
 
 /** A change since the previous session: its text and its colour in the box. */
 export interface ChartChange {
@@ -59,4 +74,10 @@ export interface TipLabels {
   readonly first: string;
   readonly none: string;
   readonly more: string;
+  /** An exercise line followed by the points it brought: `{line}`, `{share}`. */
+  readonly withShare: string;
+  /** Said of an exercise that entered the ranking with this session. */
+  readonly fresh: string;
+  /** Why an exercise not done that day still moved the rank. */
+  readonly causes: Readonly<Record<Exclude<ShareCause, "new">, string>>;
 }

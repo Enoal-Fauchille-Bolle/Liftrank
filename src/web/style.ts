@@ -415,6 +415,8 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
 .tip-sum { font-weight: 600; }
 .tip-list { margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); }
 .tip-list .more { font-style: italic; }
+.tip-list .up { color: var(--accent); font-weight: 600; }
+.tip-list .down { color: var(--error); font-weight: 600; }
 
 /* Exercise page: one entry per session, its date and rank, then its sets as chips. */
 .sessions { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }

@@ -1,16 +1,20 @@
 import {
   compareCodePoints,
+  ladderPoints,
   performance,
   rankAt,
   type Exercise,
   type IsoDate,
   type Measure,
+  type Position,
   type RankingData,
+  type RankingRow,
   type RankingSnapshot,
   type RankScale,
   type UnrankedReason,
   type WorkoutSet,
 } from "../ranking/index.ts";
+import type { ShareCause } from "./chart-data.ts";
 import { compareFrench } from "./collate.ts";
 import { bestsByDate } from "./records.ts";
 
@@ -23,6 +27,16 @@ export interface CurvePoint {
   readonly points: number;
   /** Position of the rank on the ladder plus its points as a fraction of one rank. */
   readonly height: number;
+  /** Overall and muscle curves: what each exercise brought since the previous point. */
+  readonly split?: readonly Share[];
+}
+
+/** The points of a change that come from one exercise. */
+export interface Share {
+  readonly exercise: string;
+  readonly muscle: string;
+  readonly points: number;
+  readonly cause: ShareCause;
 }
 
 export type Curve = readonly CurvePoint[];
@@ -88,13 +102,23 @@ export function buildHistory(
 
   const overall: CurvePoint[] = [];
   const muscles = new Map<string, CurvePoint[]>();
+  // The snapshot of the previous point of each curve, "" for the overall one.
+  const previous = new Map<string, RankingSnapshot>();
   for (const snapshot of snapshots) {
     for (const row of snapshot.rows) {
       if (row.kind !== "overall" && row.kind !== "muscle") continue;
       const p = point(snapshot.referenceDate, row.rank, row.points);
       if (p === undefined) continue;
-      if (row.kind === "overall") overall.push(p);
-      else muscles.set(row.muscle, [...(muscles.get(row.muscle) ?? []), p]);
+      const key = row.kind === "overall" ? "" : row.muscle;
+      const before = previous.get(key);
+      previous.set(key, snapshot);
+      const split =
+        before === undefined
+          ? undefined
+          : splitChange(scale, ladder, before, snapshot, key || undefined);
+      const q = split === undefined ? p : { ...p, split };
+      if (row.kind === "overall") overall.push(q);
+      else muscles.set(row.muscle, [...(muscles.get(row.muscle) ?? []), q]);
     }
   }
   return {
@@ -106,6 +130,138 @@ export function buildHistory(
       .sort(([a], [b]) => compareFrench(a, b))
       .map(([muscle, curve]) => ({ muscle, curve })),
   };
+}
+
+type Ranked = Extract<RankingRow, { kind: "exercise" }>;
+type Group = Extract<RankingRow, { kind: "muscle" | "overall" }>;
+
+/**
+ * Splits the change of the overall rank, or of one muscle, between two snapshots into
+ * the part each exercise brought. A muscle is the mean of its exercises and the overall
+ * rank the mean of the muscles, so the change of the mean splits exactly: an exercise
+ * kept counts its own change, one that enters counts its gap with the previous mean (so a
+ * weak newcomer lowers the rank), one that leaves the opposite. The parts, on the scale's
+ * own measure, become points at the rate of the whole move, then whole points that add
+ * up to the change shown (largest remainders). Parts of 0 points are left out.
+ */
+export function splitChange(
+  scale: RankScale,
+  ladder: readonly string[],
+  before: RankingSnapshot,
+  after: RankingSnapshot,
+  muscle?: string,
+): Share[] {
+  const measure = (p: Position) =>
+    scale.basis === "percentile" ? p.percentile : p.level;
+  const groupOf = (s: RankingSnapshot) =>
+    s.rows.find((r): r is Group =>
+      muscle === undefined
+        ? r.kind === "overall"
+        : r.kind === "muscle" && r.muscle === muscle,
+    );
+  const from = groupOf(before);
+  const to = groupOf(after);
+  if (from === undefined || to === undefined) return [];
+  const musclesOf = (s: RankingSnapshot) =>
+    new Map(
+      s.rows.flatMap((r) => (r.kind === "muscle" ? [[r.muscle, r]] : [])),
+    );
+  const exercisesOf = (s: RankingSnapshot) =>
+    new Map(
+      s.rows.flatMap((r): [string, Ranked][] =>
+        r.kind === "exercise" && (muscle === undefined || r.muscle === muscle)
+          ? [[r.exercise, r]]
+          : [],
+      ),
+    );
+  const musclesBefore = musclesOf(before);
+  const musclesAfter = musclesOf(after);
+  // One muscle counts once in the overall mean; a muscle chart is its own mean.
+  const muscleWeight = muscle === undefined ? 1 / musclesAfter.size : 1;
+  const exercisesBefore = exercisesOf(before);
+  const exercisesAfter = exercisesOf(after);
+
+  const parts: { share: Omit<Share, "points">; part: number }[] = [];
+  for (const name of new Set([
+    ...exercisesBefore.keys(),
+    ...exercisesAfter.keys(),
+  ])) {
+    const was = exercisesBefore.get(name);
+    const is = exercisesAfter.get(name);
+    const own = is ?? was;
+    if (own === undefined) continue;
+    const m = {
+      before: musclesBefore.get(own.muscle),
+      after: musclesAfter.get(own.muscle),
+    };
+    let part: number;
+    let cause: ShareCause;
+    if (m.before !== undefined && m.after !== undefined) {
+      // A muscle in both: its mean moves, and with it the overall mean.
+      const inMuscle = muscleWeight / m.after.exerciseCount;
+      if (was !== undefined && is !== undefined) {
+        part = (measure(is) - measure(was)) * inMuscle;
+        cause =
+          is.value > was.value
+            ? "better"
+            : is.value < was.value
+              ? "worse"
+              : "weight";
+      } else if (is !== undefined) {
+        part = (measure(is) - measure(m.before)) * inMuscle;
+        cause = "new";
+      } else {
+        part = -(measure(own) - measure(m.before)) * inMuscle;
+        cause = "left";
+      }
+    } else if (m.after !== undefined) {
+      // A muscle new to the overall mean: its gap with the previous overall.
+      part =
+        ((measure(own) - measure(from)) * muscleWeight) / m.after.exerciseCount;
+      cause = "new";
+    } else if (m.before !== undefined) {
+      part =
+        (-(measure(own) - measure(from)) * muscleWeight) /
+        m.before.exerciseCount;
+      cause = "left";
+    } else continue;
+    if (part !== 0) {
+      parts.push({
+        share: { exercise: name, muscle: own.muscle, cause },
+        part,
+      });
+    }
+  }
+
+  // Points per unit of measure over the whole move, or where it stands when the parts
+  // cancel out exactly.
+  const moved = measure(to) - measure(from);
+  const step = moved === 0 ? 1e-6 : moved;
+  const end =
+    moved !== 0
+      ? to
+      : scale.basis === "percentile"
+        ? { ...from, percentile: from.percentile + step }
+        : { ...from, level: from.level + step };
+  const rate = (ladderPoints(scale, end) - ladderPoints(scale, from)) / step;
+  const raw = parts.map((p) => p.part * rate);
+  const whole = raw.map(Math.floor);
+  const short =
+    pointsChange(ladder, from, to) - whole.reduce((a, b) => a + b, 0);
+  const byRemainder = raw
+    .map((r, i) => ({ i, rest: r - Math.floor(r) }))
+    .sort((a, b) => b.rest - a.rest || a.i - b.i);
+  for (const { i } of byRemainder.slice(0, Math.max(0, short))) {
+    whole[i] = (whole[i] ?? 0) + 1;
+  }
+  return parts
+    .map((p, i) => ({ ...p.share, points: whole[i] ?? 0 }))
+    .filter((s) => s.points !== 0)
+    .sort(
+      (a, b) =>
+        Math.abs(b.points) - Math.abs(a.points) ||
+        compareFrench(a.exercise, b.exercise),
+    );
 }
 
 /** One exercise done during a session, with its working sets (warm-ups left out). */
