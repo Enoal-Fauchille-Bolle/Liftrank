@@ -378,3 +378,29 @@ if (charts.length > 0) {
     });
   }
 }
+
+// The switch above the two charts of an exercise shows one or the other in place, and
+// keeps the choice in the address without a new history entry, so Back still leaves.
+for (const link of document.querySelectorAll<HTMLAnchorElement>(
+  ".chart-switch a[data-pane]",
+)) {
+  link.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
+      return;
+    event.preventDefault();
+    SessionTip.active?.hide();
+    const pane = link.dataset["pane"];
+    for (const other of document.querySelectorAll<HTMLAnchorElement>(
+      ".chart-switch a[data-pane]",
+    )) {
+      if (other === link) other.setAttribute("aria-current", "true");
+      else other.removeAttribute("aria-current");
+    }
+    for (const div of document.querySelectorAll<HTMLElement>(
+      ".chart-pane[data-pane]",
+    )) {
+      div.hidden = div.dataset["pane"] !== pane;
+    }
+    history.replaceState(history.state, "", link.href);
+  });
+}

@@ -431,7 +431,49 @@ function Summary({
   );
 }
 
-export function ExercisePage({ view }: { view: ExerciseView }) {
+/** The chart shown first when an exercise has both, read from `?chart=`. */
+export type ChartChoice = "rank" | "performance";
+export const chartChoice = (query: string | undefined): ChartChoice =>
+  query === "performance" ? "performance" : "rank";
+
+/**
+ * Two links that show one chart or the other. The client script switches them in
+ * place; without it, each link loads the page with that chart shown.
+ */
+function ChartSwitch({ name, chart }: { name: string; chart: ChartChoice }) {
+  const s = strings.exercise.chartSwitch;
+  const options = [
+    { value: "rank", label: s.rank, href: exercisePath(name) },
+    {
+      value: "performance",
+      label: s.performance,
+      href: `${exercisePath(name)}?chart=performance`,
+    },
+  ] as const;
+  return (
+    <nav class="switch chart-switch" aria-label={s.label}>
+      <div>
+        {options.map((o) => (
+          <a
+            href={o.href}
+            aria-current={o.value === chart ? "true" : undefined}
+            data-pane={o.value}
+          >
+            <span>{o.label}</span>
+          </a>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+export function ExercisePage({
+  view,
+  chart = "rank",
+}: {
+  view: ExerciseView;
+  chart?: ChartChoice;
+}) {
   if (view.state !== "ready") {
     return (
       <Layout title={strings.appName} nav="ranking">
@@ -520,31 +562,47 @@ export function ExercisePage({ view }: { view: ExerciseView }) {
             <SingleSession point={last} />
           ) : (
             <>
-              {OVERALL_COPIES.map((copy) => (
-                <Chart
-                  name={exercise.name}
-                  index={0}
-                  curve={curve}
-                  history={history}
-                  emblems={emblems}
-                  range={rangeOf([curve], ladder.length)}
-                  copy={copy}
-                />
-              ))}
+              {load !== null && (
+                <ChartSwitch name={exercise.name} chart={chart} />
+              )}
+              {/* With both charts, only the chosen one shows. */}
+              <div
+                class="chart-pane"
+                data-pane="rank"
+                hidden={load !== null && chart !== "rank"}
+              >
+                {OVERALL_COPIES.map((copy) => (
+                  <Chart
+                    name={exercise.name}
+                    index={0}
+                    curve={curve}
+                    history={history}
+                    emblems={emblems}
+                    range={rangeOf([curve], ladder.length)}
+                    copy={copy}
+                  />
+                ))}
+              </div>
               <ChartScript
                 data={exerciseChartData(curve, ladder, sessions, emblems)}
               />
               {load !== null && (
                 <>
-                  {OVERALL_COPIES.map((copy) => (
-                    <PerformanceChart
-                      name={exercise.name}
-                      measure={load}
-                      points={performance}
-                      data={LOAD_DATA}
-                      copy={copy}
-                    />
-                  ))}
+                  <div
+                    class="chart-pane"
+                    data-pane="performance"
+                    hidden={chart !== "performance"}
+                  >
+                    {OVERALL_COPIES.map((copy) => (
+                      <PerformanceChart
+                        name={exercise.name}
+                        measure={load}
+                        points={performance}
+                        data={LOAD_DATA}
+                        copy={copy}
+                      />
+                    ))}
+                  </div>
                   <ChartScript
                     data={performanceChartData(performance, load, sessions)}
                     id={LOAD_DATA}

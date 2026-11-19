@@ -79,7 +79,11 @@ import {
   type SettingsSaved,
 } from "./pages/settings.tsx";
 import { CalculatorPage } from "./pages/calculator.tsx";
-import { ExercisePage, type ExerciseView } from "./pages/exercise.tsx";
+import {
+  chartChoice,
+  ExercisePage,
+  type ExerciseView,
+} from "./pages/exercise.tsx";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
 import {
   RecordsPage,
@@ -475,7 +479,13 @@ export function createApp(deps: AppDeps): Hono {
     const view = exerciseView(c.req.param("name"));
     return view === undefined
       ? c.notFound()
-      : page(c, <ExercisePage view={view} />);
+      : page(
+          c,
+          <ExercisePage
+            view={view}
+            chart={chartChoice(c.req.query("chart"))}
+          />,
+        );
   });
 
   // Works without sets too: only the prefill needs them.

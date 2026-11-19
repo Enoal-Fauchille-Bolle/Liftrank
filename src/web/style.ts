@@ -433,6 +433,9 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
 .switch a { color: inherit; text-decoration: none; font-weight: 700; }
 .switch a[aria-current] span { color: var(--accent-text); background: var(--accent); }
 .switch a:hover:not([aria-current]) span { color: var(--accent); }
+/* Exercise page: the selected chart takes the rank's colour, tinted so the text keeps its contrast. */
+.chart-switch { margin: 4px 24px 12px; }
+.chart-switch a[aria-current] span { color: var(--text); background: color-mix(in srgb, var(--rank, var(--accent)) 30%, var(--surface)); box-shadow: inset 0 0 0 2px var(--rank, var(--accent)); }
 .latest { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 /* Header on surface-2 and tiles on surface, as the home cards: the orange texts keep 4.5:1. */
 .latest-head { padding: 18px 20px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
@@ -508,6 +511,7 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .hero-side { flex-direction: row; flex-wrap: wrap; gap: 12px 24px; }
   .as-of { padding: 0 20px 16px; }
   .panel-head { padding: 16px 16px 4px; }
+  .chart-switch { margin: 4px 16px 12px; }
   .since { flex-basis: 100%; margin: 0; text-align: left; }
   .sessions > li { grid-template-columns: 1fr; padding: 12px 16px; }
   .latest-head { padding: 16px 16px 12px; }

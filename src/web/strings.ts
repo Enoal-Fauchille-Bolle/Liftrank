@@ -347,6 +347,12 @@ export const strings = {
     lastRank: (date: string, rank: string) =>
       `Dernier rang, au ${date} : ${rank}`,
     sessions: "Séances",
+    /** The two links above the charts of a ranked exercise. */
+    chartSwitch: {
+      label: "Graphique",
+      rank: "Rang",
+      performance: "Performance",
+    },
     /** Read by screen readers after the set that gives the session its rank. */
     bestSet: "(meilleure série)",
     latest: (shown: number) => `Les ${String(shown)} plus récentes.`,

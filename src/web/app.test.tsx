@@ -1664,6 +1664,29 @@ describe("the exercise page", () => {
       8,
     );
     expect(page.match(/data-chart="load-data"/g)).toHaveLength(4);
+    // A switch shows one chart at a time, the rank chart first.
+    expect(page).toContain(
+      '<nav class="switch chart-switch" aria-label="Graphique">',
+    );
+    expect(page).toContain(
+      '<a href="/exercise/Bench%20press" aria-current="true" data-pane="rank">',
+    );
+    expect(page).toContain('<div class="chart-pane" data-pane="rank">');
+    expect(page).toContain(
+      '<div class="chart-pane" data-pane="performance" hidden="">',
+    );
+    const chosen = await (
+      await h.get("/exercise/Bench%20press?chart=performance", cookie)
+    ).text();
+    expect(chosen).toContain(
+      '<a href="/exercise/Bench%20press?chart=performance" aria-current="true" data-pane="performance">',
+    );
+    expect(chosen).toContain(
+      '<div class="chart-pane" data-pane="rank" hidden="">',
+    );
+    expect(chosen).toContain(
+      '<div class="chart-pane" data-pane="performance">',
+    );
     expect(page.indexOf('class="value-label"')).toBeGreaterThan(
       page.indexOf('class="rank-label'),
     );
@@ -1819,6 +1842,9 @@ describe("the exercise page", () => {
     expect(bench).toContain("après 2 séances.");
     expect(bench).toContain('class="value-label"');
     expect(bench).toContain('id="load-data"');
+    // With one chart, no switch and nothing hidden.
+    expect(push).not.toContain("chart-switch");
+    expect(push).not.toContain("chart-pane");
   });
 
   it("writes one sentence for an exercise without a rank done once", async () => {
