@@ -347,6 +347,17 @@ export const strings = {
     lastRank: (date: string, rank: string) =>
       `Dernier rang, au ${date} : ${rank}`,
     sessions: "Séances",
+    /** Heading of the chart of the performance each rank needs. */
+    needed: "Ce qu'il faut pour chaque rang",
+    /** Beside the current performance on that chart: "Bronze 3 · 4", the rank alone at the top. */
+    neededRank: (rank: string, points?: number) =>
+      points === undefined ? rank : `${rank} · ${String(points)}`,
+    /** Under that chart: "Prochain rang : Silver 1 à 12,3 kg". */
+    nextRank: (rank: string, value: string) =>
+      `Prochain rang : ${rank} à ${value}`,
+    /** Name of that chart, read by screen readers. */
+    neededLabel: (name: string, first: string, top: string, value: string) =>
+      `${name} : performance nécessaire pour chaque rang, de ${first} à ${top}${value === "" ? "" : ` (${value})`}`,
     /** The two links above the charts of a ranked exercise. */
     chartSwitch: {
       label: "Graphique",

@@ -72,6 +72,7 @@ import {
   sessionRank,
 } from "./history.ts";
 import { buildCalculator, isCalculable, localIsoDate } from "./calculator.ts";
+import { neededChart } from "./needed.ts";
 import { currentRanks, outOfWindow, weightGap } from "./current-ranks.ts";
 import {
   SettingsPage,
@@ -326,6 +327,7 @@ export function createApp(deps: AppDeps): Hono {
     );
     const curve = exerciseCurve(snapshots, ladder, name);
     const chartEnd = curve.at(-1)?.date;
+    const emblems = loadRankEmblems(db);
     return {
       state: "ready",
       exercise,
@@ -342,7 +344,13 @@ export function createApp(deps: AppDeps): Hono {
       calculable: isCalculable(exercise, data, localIsoDate(now())),
       ladder,
       sessions,
-      emblems: loadRankEmblems(db),
+      emblems,
+      needed: neededChart(
+        data,
+        exercise,
+        emblems,
+        row?.kind === "exercise" ? row.value : undefined,
+      ),
     };
   };
 

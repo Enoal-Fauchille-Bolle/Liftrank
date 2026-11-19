@@ -1,0 +1,214 @@
+import type { RankEmblem } from "../../reference/types.ts";
+import { valueAxis } from "../history.ts";
+import type { NeededChart as NeededData, NeededRank } from "../needed.ts";
+import { strings } from "../strings.ts";
+import { rankColor, rankStyle } from "./emblem.tsx";
+import { shortMeasureText } from "./exercise.tsx";
+import { EndPoint, OVERALL_COPIES } from "./history.tsx";
+
+// Same left and right margins as the other charts of the page, so they line up.
+const LEFT = 78;
+const RIGHT = 14;
+const TOP = 10;
+/** Room for the ticks and up to two rows of labels. */
+const BOTTOM = 44;
+/** Width of one uppercase letter of a label, at the size the chart draws it. */
+const LETTER = 6.6;
+const round = (n: number) => Math.round(n * 10) / 10;
+
+/** A run of ranks under one label: a family, or a rank without one. */
+interface Group {
+  readonly label: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+function groupsOf(ranks: readonly NeededRank[]): Group[] {
+  const groups: Group[] = [];
+  for (const [i, r] of ranks.entries()) {
+    const last = groups.at(-1);
+    if (r.family !== null && last?.label === r.family && last.to === i) {
+      groups[groups.length - 1] = { ...last, to: i + 1 };
+    } else {
+      groups.push({ label: r.family ?? r.rank, from: i, to: i + 1 });
+    }
+  }
+  return groups;
+}
+
+function Copy({
+  name,
+  chart,
+  emblems,
+  copy,
+}: {
+  name: string;
+  chart: NeededData;
+  emblems: ReadonlyMap<string, RankEmblem>;
+  copy: (typeof OVERALL_COPIES)[number];
+}) {
+  const { measure, ranks, points, current } = chart;
+  const width = copy.width;
+  const height = copy.height + 20;
+  const plotWidth = width - LEFT - RIGHT;
+  const plotHeight = height - TOP - BOTTOM;
+  const bottom = TOP + plotHeight;
+  const column = plotWidth / ranks.length;
+  const { low, high, step } = valueAxis(
+    [...points.map((p) => p.value), ...(current ? [current.value] : [])],
+    measure,
+  );
+  const x = (at: number) => round(LEFT + at * column);
+  const y = (value: number) =>
+    round(TOP + ((high - value) / (high - low)) * plotHeight);
+  const grid = Array.from(
+    { length: Math.round((high - low) / step) + 1 },
+    (_, i) => low + i * step,
+  );
+  const line = points.map((p) => ({ x: x(p.x), y: y(p.value) }));
+  const path = line
+    .map((p, i) => `${i === 0 ? "M" : "L"}${String(p.x)} ${String(p.y)}`)
+    .join(" ");
+  const first = line[0];
+  const end = line.at(-1);
+
+  const groups = groupsOf(ranks);
+  const halfOf = (g: Group) => (g.label.length * LETTER) / 2;
+  // Centred under its ranks, moved in when it would cross an edge of the chart.
+  const labelX = (g: Group) => {
+    const centre = LEFT + ((g.from + g.to) / 2) * column;
+    const half = halfOf(g);
+    return round(Math.min(Math.max(centre, LEFT + half), width - 2 - half));
+  };
+  // Labels alternate between two rows when two neighbours would touch on one.
+  const staggered = groups.some((g, i) => {
+    const after = groups[i + 1];
+    return (
+      after !== undefined &&
+      labelX(g) + halfOf(g) + 6 > labelX(after) - halfOf(after)
+    );
+  });
+  const top = ranks.at(-1);
+  const highest = top?.value ?? points.at(-1)?.value;
+
+  return (
+    <svg
+      class={`chart needed-chart ${copy.className}`}
+      viewBox={`0 0 ${String(width)} ${String(height)}`}
+      role="img"
+      aria-label={strings.exercise.neededLabel(
+        name,
+        ranks[0]?.rank ?? "",
+        top?.rank ?? "",
+        highest === undefined ? "" : shortMeasureText(measure, highest),
+      )}
+    >
+      {current !== undefined && (
+        <rect
+          class="current"
+          x={x(current.index)}
+          y={TOP}
+          width={round(column)}
+          height={plotHeight}
+          style={rankStyle(emblems.get(current.rank))}
+        />
+      )}
+      {grid.map((value) => (
+        <>
+          <line
+            class="rung"
+            x1={LEFT}
+            x2={width - RIGHT}
+            y1={y(value)}
+            y2={y(value)}
+          />
+          <text
+            class="value-label"
+            x={LEFT - 8}
+            y={y(value)}
+            text-anchor="end"
+            dominant-baseline="middle"
+          >
+            {shortMeasureText(measure, value)}
+          </text>
+        </>
+      ))}
+      {/* A short tick between divisions, a longer one between families. */}
+      {Array.from({ length: ranks.length + 1 }, (_, i) => {
+        const edge = groups.some((g) => g.from === i || g.to === i);
+        return (
+          <line
+            class="tick"
+            x1={x(i)}
+            x2={x(i)}
+            y1={bottom}
+            y2={bottom + (edge ? 9 : 4)}
+          />
+        );
+      })}
+      {groups.map((g, i) => (
+        <text
+          class="family-label"
+          x={labelX(g)}
+          y={staggered && i % 2 === 1 ? height - 4 : bottom + 21}
+          text-anchor="middle"
+        >
+          {g.label}
+        </text>
+      ))}
+      {first !== undefined && end !== undefined && (
+        <>
+          <path
+            class="area"
+            d={`${path} L${String(end.x)} ${String(y(low))} L${String(first.x)} ${String(y(low))} Z`}
+          />
+          <path class="line" d={path} />
+        </>
+      )}
+      {current !== undefined && (
+        <EndPoint
+          x={x(current.x)}
+          y={y(current.value)}
+          line={line}
+          bottom={bottom}
+          text={strings.exercise.neededRank(
+            current.rank,
+            current.index === ranks.length - 1 ? undefined : current.points,
+          )}
+          color={rankColor(emblems.get(current.rank))}
+        />
+      )}
+    </svg>
+  );
+}
+
+/** The performance each rank needs, below the sessions of an exercise. */
+export function NeededSection({
+  name,
+  chart,
+  emblems,
+}: {
+  name: string;
+  chart: NeededData;
+  emblems: ReadonlyMap<string, RankEmblem>;
+}) {
+  const s = strings.exercise;
+  const { next } = chart;
+  return (
+    <section>
+      <div class="section-head">
+        <h2>{s.needed}</h2>
+      </div>
+      <div class="panel needed">
+        {OVERALL_COPIES.map((copy) => (
+          <Copy name={name} chart={chart} emblems={emblems} copy={copy} />
+        ))}
+        {next !== undefined && (
+          <p class="next-rank">
+            {s.nextRank(next.rank, shortMeasureText(chart.measure, next.value))}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

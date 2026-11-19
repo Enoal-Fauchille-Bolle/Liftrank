@@ -324,7 +324,7 @@ export function endLabelY(
 }
 
 /** The last point in its rank colour, with the rank and points beside it. */
-function EndPoint({
+export function EndPoint({
   x,
   y,
   line,

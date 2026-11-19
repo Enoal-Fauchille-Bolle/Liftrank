@@ -397,6 +397,10 @@ svg.only-medium, svg.only-large, svg.only-wide, svg.fit-row { display: none; }
 .chart .area { fill: var(--text); fill-opacity: 0.06; }
 .chart .end { stroke: var(--text); stroke-width: 2.5; }
 .chart .end-label { fill: var(--text); font-size: 13px; font-weight: 800; text-transform: uppercase; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.chart .tick { stroke: var(--muted); stroke-width: 1; }
+.chart .family-label { fill: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; }
+.needed .chart { padding: 12px 12px 0; }
+.next-rank { margin: 0; padding: 4px 24px 18px; font-weight: 600; }
 .chart .dots { fill: none; stroke: var(--text); stroke-width: 4.5; stroke-linecap: round; }
 /* The session box, drawn by the script: a finger sliding sideways moves along the line. */
 svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
@@ -512,6 +516,7 @@ svg.chart[data-curve] { touch-action: pan-y; cursor: crosshair; }
   .as-of { padding: 0 20px 16px; }
   .panel-head { padding: 16px 16px 4px; }
   .chart-switch { margin: 4px 16px 12px; }
+  .next-rank { padding: 4px 16px 16px; }
   .since { flex-basis: 100%; margin: 0; text-align: left; }
   .sessions > li { grid-template-columns: 1fr; padding: 12px 16px; }
   .latest-head { padding: 16px 16px 12px; }

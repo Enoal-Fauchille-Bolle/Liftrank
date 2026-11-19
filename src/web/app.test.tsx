@@ -1612,7 +1612,7 @@ describe("the exercise page", () => {
     expect(page).toContain(
       "Une seule séance pour l&#39;instant, au 02/03/2026.",
     );
-    expect(page).not.toContain('<svg class="chart');
+    expect(page).not.toMatch(/<svg class="chart (?!needed-chart)/);
     // Working sets only: the warm-up at 40 kg is left out. The session's own rank comes
     // from its best set, 60 kg × 8 at RIR 2 (80 kg), marked for screen readers too.
     expect(page).toContain(
@@ -1622,6 +1622,19 @@ describe("the exercise page", () => {
       '<span>Gold 1 · 58 pts</span></p></div><ul class="set-list"><li class="best">60 kg × 8 · RIR 2<span class="visually-hidden"> (meilleure série)</span></li><li>60 kg × 7 · RIR 0,5</li></ul>',
     );
     expect(page).not.toContain("40 kg");
+    // Below the sessions: what each rank needs at 70 kg, with the bench at Gold 1.
+    const needed = page.slice(page.indexOf("<h2>Séances</h2>"));
+    expect(needed).toContain("<h2>Ce qu&#39;il faut pour chaque rang</h2>");
+    expect(needed.match(/<svg class="chart needed-chart /g)).toHaveLength(4);
+    for (const family of ["Iron", "Bronze", "Champion", "Titan"]) {
+      expect(needed).toContain(`>${family}</text>`);
+    }
+    expect(needed).toContain('<text class="end-label"');
+    expect(needed).toContain(">Gold 1 · 58</text>");
+    expect(needed).toContain('<rect class="current"');
+    expect(needed).toContain(
+      '<p class="next-rank">Prochain rang : Gold 2 à 81,9 kg</p>',
+    );
   });
 
   it("shows the share of lifters beaten by a ranked exercise only", async () => {
@@ -1662,7 +1675,7 @@ describe("the exercise page", () => {
     );
     const page = await (await h.get("/exercise/Bench%20press", cookie)).text();
     // One copy per range of widths, as on the history page, for the rank then the load.
-    expect(page.match(/<svg class="chart /g)).toHaveLength(8);
+    expect(page.match(/<svg class="chart (?!needed-chart)/g)).toHaveLength(8);
     expect(page).toContain("après 2 séances.");
     expect(page.match(/<svg class="chart [^>]*data-curve="0"/g)).toHaveLength(
       8,
@@ -1796,6 +1809,10 @@ describe("the exercise page", () => {
     expect(push).toMatch(
       /<p class="last-rank"><svg.*?<\/svg><span>Dernier rang, au 02\/03\/2026 : Bronze \d · \d+ pts<\/span><\/p>/,
     );
+    // The chart of what each rank needs, without a current rank to mark.
+    expect(push).toContain('<svg class="chart needed-chart ');
+    expect(push).not.toContain('<rect class="current"');
+    expect(push).not.toContain('class="next-rank"');
     // Never ranked: nothing to recall.
     const running = await (await h.get("/exercise/Running", cookie)).text();
     expect(running).not.toContain("Dernier rang");
@@ -1849,6 +1866,8 @@ describe("the exercise page", () => {
     // With one chart, no switch and nothing hidden.
     expect(push).not.toContain("chart-switch");
     expect(push).not.toContain("chart-pane");
+    // Without a standard, nothing tells what each rank needs.
+    expect(push).not.toContain("needed-chart");
   });
 
   it("writes one sentence for an exercise without a rank done once", async () => {

@@ -34,6 +34,8 @@ import {
 } from "./history.tsx";
 import { BackLink, Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
+import type { NeededChart } from "../needed.ts";
+import { NeededSection } from "./needed.tsx";
 
 /** Sessions listed on the page; older ones stay in the history. */
 export const SESSION_LIMIT = 20;
@@ -55,6 +57,8 @@ export type ExerciseView =
       readonly ladder: readonly string[];
       readonly sessions: readonly ExerciseSession[];
       readonly emblems: ReadonlyMap<string, RankEmblem>;
+      /** The performance each rank needs, absent without a standard or a body weight. */
+      readonly needed?: NeededChart | undefined;
     }
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
@@ -681,6 +685,13 @@ export function ExercisePage({
           </>
         )}
       </section>
+      {view.needed !== undefined && (
+        <NeededSection
+          name={exercise.name}
+          chart={view.needed}
+          emblems={emblems}
+        />
+      )}
       {/* Turns the back arrow into the browser's Back when a page of this site came before. */}
       <script type="module" src="/static/back.js"></script>
     </Layout>
