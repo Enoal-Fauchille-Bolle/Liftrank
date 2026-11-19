@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { rankAt, type WorkoutSet } from "../ranking/index.ts";
 import { EXAMPLES_DIR as VALID_DIR } from "../test-support/paths.ts";
 import { readReferenceFiles } from "../reference/files.ts";
-import type { ReferenceData } from "../reference/types.ts";
+import type { RankEmblem, ReferenceData } from "../reference/types.ts";
 import { openDatabase, type OpenDatabase } from "./client.ts";
 import {
   loadRankEmblems,
@@ -65,8 +65,8 @@ describe("reference data in the database", () => {
     const data: ReferenceData = {
       ...base,
       emblems: new Map([
-        ["Bronze", { color: "#a8693a", dots: null }],
-        ["Gold", { color: null, dots: 8 }],
+        ["Bronze", { color: "#a8693a", dots: null, family: null }],
+        ["Gold", { color: null, dots: 8, family: "Gold" }],
       ]),
     };
     saveReferenceData(db, data);
@@ -77,18 +77,21 @@ describe("reference data in the database", () => {
     expect(loadRankEmblems(db).size).toBe(0);
   });
 
-  it("refuses a colour or a dot count the files would have refused", () => {
+  it("refuses an emblem the files would have refused", () => {
     const db = memoryDb();
-    const bad = (emblem: { color: string | null; dots: number | null }) => ({
+    const bad = (emblem: RankEmblem) => ({
       ...readReferenceFiles(VALID_DIR),
       emblems: new Map([["Bronze", emblem]]),
     });
     expect(() => {
-      saveReferenceData(db, bad({ color: "brown", dots: null }));
+      saveReferenceData(db, bad({ color: "brown", dots: null, family: null }));
     }).toThrow(/rank_emblems_color_valid/);
     expect(() => {
-      saveReferenceData(db, bad({ color: null, dots: 13 }));
+      saveReferenceData(db, bad({ color: null, dots: 13, family: null }));
     }).toThrow(/rank_emblems_dots_valid/);
+    expect(() => {
+      saveReferenceData(db, bad({ color: null, dots: null, family: "" }));
+    }).toThrow(/rank_emblems_family_named/);
   });
 
   it("gives the same ranks as the files it was loaded from", () => {

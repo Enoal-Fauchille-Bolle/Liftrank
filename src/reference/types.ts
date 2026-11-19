@@ -14,6 +14,8 @@ export interface RankEmblem {
   readonly color: string | null;
   /** Dots on the disc, or `null` to count them from the number ending the rank name. */
   readonly dots: number | null;
+  /** Group the rank belongs to on charts (`Iron` for `Iron 1`), or `null` to show its own name. */
+  readonly family: string | null;
 }
 
 /** Everything the ranking module needs except the sets and the optional conversion. */

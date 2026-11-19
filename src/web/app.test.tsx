@@ -1121,7 +1121,11 @@ describe("the ranking on the home page", () => {
   it("uses the dots of the scale file instead of the number in the name", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
-    seed(h, false, new Map([["Gold 1", { color: "#f5c400", dots: 8 }]]));
+    seed(
+      h,
+      false,
+      new Map([["Gold 1", { color: "#f5c400", dots: 8, family: null }]]),
+    );
     const page = await (await h.get("/", cookie)).text();
     expect(dotsIn(lineOf(page, "Bench press"))).toBe(8);
     expect(lineOf(page, "Bench press")).toContain('fill="#f5c400"');

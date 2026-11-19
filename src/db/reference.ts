@@ -241,6 +241,6 @@ export function loadRankEmblems(db: Db): ReadonlyMap<string, RankEmblem> {
       .select()
       .from(t.rankEmblems)
       .all()
-      .map(({ name, color, dots }) => [name, { color, dots }]),
+      .map(({ name, color, dots, family }) => [name, { color, dots, family }]),
   );
 }

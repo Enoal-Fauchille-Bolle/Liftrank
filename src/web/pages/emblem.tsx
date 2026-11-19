@@ -4,7 +4,11 @@ import { glowMixes } from "../glow.ts";
 export const NEUTRAL = "#8a9099";
 
 /** The app's mark: a gold plate, fixed, so it does not follow the rank scale. */
-export const BRAND_PLATE: RankEmblem = { color: "#d4a017", dots: 3 };
+export const BRAND_PLATE: RankEmblem = {
+  color: "#d4a017",
+  dots: 3,
+  family: null,
+};
 const MAX_DOTS = 12;
 /** Above this relative luminance a disc is light, so its dots are dark. */
 const LIGHT_DISC = 0.35;

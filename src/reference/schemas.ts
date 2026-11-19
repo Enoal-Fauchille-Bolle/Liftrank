@@ -125,6 +125,7 @@ const hexColor = z
 const emblemFields = {
   colors: z.record(nonEmpty, hexColor).optional(),
   dots: z.record(nonEmpty, z.number().int().min(1).max(12)).optional(),
+  families: z.record(nonEmpty, nonEmpty).optional(),
 };
 
 const percentileScale = z.strictObject({

@@ -372,26 +372,52 @@ function splitScaleFile(
     file.basis === "percentile"
       ? { basis: "percentile", ceiling: file.ceiling, ranks: file.ranks }
       : { basis: "level", levels: file.levels, top: file.top };
-  const names = new Set(
+  // Ladder order, from the lowest rank upwards.
+  const ladder =
     scale.basis === "percentile"
       ? scale.ranks.map((r) => r.name)
-      : [...scale.levels.flatMap((l) => l.divisions), scale.top],
-  );
+      : [...scale.levels.flatMap((l) => l.divisions), scale.top];
+  const names = new Set(ladder);
   const emblems = new Map<string, RankEmblem>();
-  const set = (field: "colors" | "dots", name: string) => {
-    if (names.has(name)) return true;
-    problems.push(
-      `${FILES.scale}: ${field}: "${name}" is not a rank of the scale`,
-    );
-    return false;
+  const set = (
+    field: "colors" | "dots" | "families",
+    name: string,
+    change: Partial<RankEmblem>,
+  ) => {
+    if (!names.has(name)) {
+      problems.push(
+        `${FILES.scale}: ${field}: "${name}" is not a rank of the scale`,
+      );
+      return;
+    }
+    const emblem = emblems.get(name) ?? {
+      color: null,
+      dots: null,
+      family: null,
+    };
+    emblems.set(name, { ...emblem, ...change });
   };
   for (const [name, color] of Object.entries(file.colors ?? {})) {
-    if (set("colors", name)) emblems.set(name, { color, dots: null });
+    set("colors", name, { color });
   }
   for (const [name, dots] of Object.entries(file.dots ?? {})) {
-    if (set("dots", name)) {
-      emblems.set(name, { color: emblems.get(name)?.color ?? null, dots });
+    set("dots", name, { dots });
+  }
+  for (const [name, family] of Object.entries(file.families ?? {})) {
+    set("families", name, { family });
+  }
+  // A chart labels each family once, under one run of ranks.
+  const seen = new Set<string>();
+  let previous: string | null = null;
+  for (const name of ladder) {
+    const family = emblems.get(name)?.family ?? null;
+    if (family !== null && family !== previous && seen.has(family)) {
+      problems.push(
+        `${FILES.scale}: families: the ranks of "${family}" are not next to each other`,
+      );
     }
+    if (family !== null) seen.add(family);
+    previous = family;
   }
   return { scale, emblems };
 }

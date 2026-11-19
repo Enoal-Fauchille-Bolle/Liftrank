@@ -55,5 +55,31 @@
     "Champion 3": "#c62828",
     "Titan": "#f5c400"
   },
-  "dots": { "Titan": 8 }
+  "dots": { "Titan": 8 },
+  "families": {
+    "Iron 1": "Iron",
+    "Iron 2": "Iron",
+    "Iron 3": "Iron",
+    "Bronze 1": "Bronze",
+    "Bronze 2": "Bronze",
+    "Bronze 3": "Bronze",
+    "Silver 1": "Silver",
+    "Silver 2": "Silver",
+    "Silver 3": "Silver",
+    "Gold 1": "Gold",
+    "Gold 2": "Gold",
+    "Gold 3": "Gold",
+    "Platinum 1": "Platinum",
+    "Platinum 2": "Platinum",
+    "Platinum 3": "Platinum",
+    "Diamond 1": "Diamond",
+    "Diamond 2": "Diamond",
+    "Diamond 3": "Diamond",
+    "Master 1": "Master",
+    "Master 2": "Master",
+    "Master 3": "Master",
+    "Champion 1": "Champion",
+    "Champion 2": "Champion",
+    "Champion 3": "Champion"
+  }
 }

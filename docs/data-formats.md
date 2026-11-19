@@ -222,10 +222,11 @@ Either a percentile scale or a level scale, as described in [methods.md](methods
 - **Percentile scale**: `ranks`, a list of `name` and `share`, from lowest to highest; `ceiling`, a percentile or `null`.
 - **Level scale**: `levels`, one list of division names per level, from below the first threshold upwards; `top`, the rank reached at the last threshold.
 
-Both kinds accept two optional maps, read by the site only (the ranking never uses them). Each key must be a rank name of the scale.
+Both kinds accept three optional maps, read by the site only (the ranking never uses them). Each key must be a rank name of the scale.
 
 - **`colors`**: rank name to a colour written `#rrggbb`. A rank without a colour gets a neutral disc.
 - **`dots`**: rank name to a number of dots from 1 to 12 drawn on the disc. Without it, the dots are counted from the number ending the name, so `Bronze 2` gets two. A name that does not end with a number gets none.
+- **`families`**: rank name to the name of its family, such as `Iron` for `Iron 1`. A chart with one column per rank labels each family once, under its ranks. The ranks of a family must follow each other on the ladder. A rank without a family is labelled with its own name.
 
 ## Added-load conversion
 

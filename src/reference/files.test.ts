@@ -127,6 +127,7 @@ describe("readReferenceFiles", () => {
           top: "Top",
           colors: { "I-1": "#a8693a", Top: "#F5C400" },
           dots: { Top: 8, "I-2": 2 },
+          families: { "I-1": "I", "I-2": "I" },
         }),
       }),
     );
@@ -137,9 +138,9 @@ describe("readReferenceFiles", () => {
       top: "Top",
     });
     expect([...data.emblems]).toEqual([
-      ["I-1", { color: "#a8693a", dots: null }],
-      ["Top", { color: "#F5C400", dots: 8 }],
-      ["I-2", { color: null, dots: 2 }],
+      ["I-1", { color: "#a8693a", dots: null, family: "I" }],
+      ["Top", { color: "#F5C400", dots: 8, family: null }],
+      ["I-2", { color: null, dots: 2, family: "I" }],
     ]);
   });
 
@@ -178,6 +179,34 @@ describe("readReferenceFiles", () => {
     ]);
     expect(scaleProblems({ dots: { Gold: 3 } })).toEqual([
       'scale.json: dots: "Gold" is not a rank of the scale',
+    ]);
+    expect(scaleProblems({ families: { Gold: "Gold" } })).toEqual([
+      'scale.json: families: "Gold" is not a rank of the scale',
+    ]);
+    expect(scaleProblems({ families: { Bronze: "" } })).not.toEqual([]);
+  });
+
+  it("refuses a family whose ranks are not next to each other", () => {
+    const scaleFile = (families: object) =>
+      variant({
+        "scale.json": JSON.stringify({
+          basis: "level",
+          levels: [{ divisions: ["I-1", "I-2"] }, { divisions: ["II-1"] }],
+          top: "Top",
+          families,
+        }),
+      });
+    expect(() =>
+      readReferenceFiles(scaleFile({ "I-1": "I", "I-2": "I", "II-1": "II" })),
+    ).not.toThrow();
+    // A rank left without a family also splits the run.
+    expect(problemsOf(scaleFile({ "I-1": "I", Top: "I" }))).toEqual([
+      'scale.json: families: the ranks of "I" are not next to each other',
+    ]);
+    expect(
+      problemsOf(scaleFile({ "I-1": "I", "I-2": "II", "II-1": "I" })),
+    ).toEqual([
+      'scale.json: families: the ranks of "I" are not next to each other',
     ]);
   });
 

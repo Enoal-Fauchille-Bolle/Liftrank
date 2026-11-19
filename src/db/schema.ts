@@ -184,6 +184,8 @@ export const rankEmblems = sqliteTable(
     color: text("color"),
     // Dots on the disc, or null to count them from the number ending the name.
     dots: integer("dots"),
+    // Group of the rank on charts, or null to show its own name.
+    family: text("family"),
   },
   (t) => [
     check(
@@ -193,6 +195,10 @@ export const rankEmblems = sqliteTable(
     check(
       "rank_emblems_dots_valid",
       sql`${t.dots} IS NULL OR (${t.dots} BETWEEN 1 AND 12)`,
+    ),
+    check(
+      "rank_emblems_family_named",
+      sql`${t.family} IS NULL OR ${t.family} <> ''`,
     ),
   ],
 );
