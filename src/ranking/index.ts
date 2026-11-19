@@ -17,6 +17,6 @@ export {
   WINDOW_DAYS,
   type RankOptions,
 } from "./rank.ts";
-export { rankLabel } from "./scale.ts";
+export { ladderPoints, rankLabel } from "./scale.ts";
 export { compensatedSum, mean } from "./sum.ts";
 export type * from "./types.ts";

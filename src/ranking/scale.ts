@@ -8,10 +8,14 @@ import type {
   RankScale,
 } from "./types.ts";
 
-function percentileLabel(
-  scale: PercentileScale,
-  percentile: number,
-): RankLabel {
+/** A rank of the ladder, and the points inside it before they are truncated. */
+interface Spot {
+  readonly rank: string;
+  readonly index: number;
+  readonly points: number;
+}
+
+function percentileSpot(scale: PercentileScale, percentile: number): Spot {
   if (scale.ranks.length === 0) {
     throw new RangeError("A percentile scale needs at least one rank");
   }
@@ -27,23 +31,21 @@ function percentileLabel(
     const part = (rank.share / total) * 100;
     if (position < cumulated + part || index === lastIndex) {
       const points =
-        index === lastIndex
-          ? 0
-          : Math.trunc(((position - cumulated) / part) * 100);
-      return { rank: rank.name, points };
+        index === lastIndex ? 0 : ((position - cumulated) / part) * 100;
+      return { rank: rank.name, index, points };
     }
     cumulated += part;
   }
   throw new RangeError("Unreachable: the last rank always matches");
 }
 
-function levelLabel(scale: LevelScale, level: number): RankLabel {
+function levelSpot(scale: LevelScale, level: number): Spot {
+  const divisions = scale.levels.flatMap((l) => l.divisions);
   if (level >= scale.levels.length) {
-    return { rank: scale.top, points: 0 };
+    return { rank: scale.top, index: divisions.length, points: 0 };
   }
   const zone = Math.trunc(level);
   const fraction = level - zone;
-  const divisions = scale.levels.flatMap((l) => l.divisions);
   const start = scale.levels
     .slice(0, zone)
     .reduce((n, l) => n + l.divisions.length, 0);
@@ -51,13 +53,28 @@ function levelLabel(scale: LevelScale, level: number): RankLabel {
   const index = Math.trunc(position);
   return {
     rank: pick(divisions, index),
-    points: Math.trunc((position - index) * 100),
+    index,
+    points: (position - index) * 100,
   };
 }
 
+const spotOf = (scale: RankScale, position: Position) =>
+  scale.basis === "percentile"
+    ? percentileSpot(scale, position.percentile)
+    : levelSpot(scale, position.level);
+
 /** Rank name and points for a position, on either kind of scale. */
 export function rankLabel(scale: RankScale, position: Position): RankLabel {
-  return scale.basis === "percentile"
-    ? percentileLabel(scale, position.percentile)
-    : levelLabel(scale, position.level);
+  const spot = spotOf(scale, position);
+  return { rank: spot.rank, points: Math.trunc(spot.points) };
+}
+
+/**
+ * The position counted in points from the bottom of the ladder, 100 per rank, with the
+ * decimals the rank label truncates: its whole part is the label's rank index × 100 plus
+ * its points.
+ */
+export function ladderPoints(scale: RankScale, position: Position): number {
+  const spot = spotOf(scale, position);
+  return spot.index * 100 + spot.points;
 }

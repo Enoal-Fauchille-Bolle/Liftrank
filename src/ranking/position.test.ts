@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { locate, PERCENTILE_CAP, thresholdsAt } from "./position.ts";
-import { rankLabel } from "./scale.ts";
+import { ladderPoints, rankLabel } from "./scale.ts";
 import type { LevelScale, PercentileScale } from "./types.ts";
 
 // Invented values: the real anchors and scales are supplied by each instance.
@@ -127,5 +127,24 @@ describe("rankLabel", () => {
       rank: "Crown",
       points: 0,
     });
+  });
+
+  test("ladder points keep the decimals the label truncates", () => {
+    // Stone starts at 25 % and owns 50 %: 40 % is 30 % of the way through it.
+    expect(
+      ladderPoints(percentileScale, { level: 0, percentile: 40 }),
+    ).toBeCloseTo(130, 10);
+    expect(rankLabel(percentileScale, { level: 0, percentile: 40 })).toEqual({
+      rank: "Stone",
+      points: 30,
+    });
+    expect(ladderPoints(percentileScale, { level: 0, percentile: 99 })).toBe(
+      200,
+    );
+    expect(ladderPoints(levelScale, { level: 1.4, percentile: 0 })).toBeCloseTo(
+      360,
+      10,
+    );
+    expect(ladderPoints(levelScale, { level: 2, percentile: 0 })).toBe(600);
   });
 });
