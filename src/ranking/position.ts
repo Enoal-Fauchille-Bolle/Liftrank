@@ -80,3 +80,53 @@ export function locate(
     ((value - last) / (last - previous)) * (top - pick(anchors, count - 1));
   return { level: count, percentile: Math.min(PERCENTILE_CAP, percentile) };
 }
+
+/**
+ * The performance whose estimated percentile is `percentile`: the inverse of `locate`,
+ * along the same straight lines. `null` above the cap, which no performance reaches.
+ */
+export function valueAtPercentile(
+  percentile: number,
+  thresholds: readonly number[],
+  anchors: readonly number[],
+): number | null {
+  const count = thresholds.length;
+  if (count < 2 || anchors.length !== count + 1) {
+    throw new RangeError(
+      "Expected at least two thresholds and one more anchor than thresholds",
+    );
+  }
+  if (percentile > PERCENTILE_CAP) return null;
+  if (percentile <= pick(anchors, 0)) return 0;
+  const bounds = [0, ...thresholds];
+  for (let i = 0; i < count; i++) {
+    const upper = pick(anchors, i + 1);
+    if (percentile < upper) {
+      const from = pick(anchors, i);
+      const f = (percentile - from) / (upper - from);
+      const lower = pick(bounds, i);
+      return lower + f * (pick(bounds, i + 1) - lower);
+    }
+  }
+  const last = pick(thresholds, count - 1);
+  const previous = pick(thresholds, count - 2);
+  const top = pick(anchors, count);
+  return (
+    last +
+    ((percentile - top) / (top - pick(anchors, count - 1))) * (last - previous)
+  );
+}
+
+/** The performance at a level index plus fraction; the last threshold from the top level on. */
+export function valueAtLevel(
+  level: number,
+  thresholds: readonly number[],
+): number {
+  const count = thresholds.length;
+  if (level >= count) return pick(thresholds, count - 1);
+  if (level <= 0) return 0;
+  const bounds = [0, ...thresholds];
+  const zone = Math.trunc(level);
+  const lower = pick(bounds, zone);
+  return lower + (level - zone) * (pick(bounds, zone + 1) - lower);
+}

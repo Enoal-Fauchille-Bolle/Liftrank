@@ -1,7 +1,18 @@
 import { describe, expect, test } from "vitest";
-import { locate, PERCENTILE_CAP, thresholdsAt } from "./position.ts";
-import { ladderPoints, rankLabel } from "./scale.ts";
-import type { LevelScale, PercentileScale } from "./types.ts";
+import {
+  locate,
+  PERCENTILE_CAP,
+  thresholdsAt,
+  valueAtLevel,
+  valueAtPercentile,
+} from "./position.ts";
+import {
+  ladderPoints,
+  rankLabel,
+  rankStarts,
+  rankStartValues,
+} from "./scale.ts";
+import type { LevelScale, PercentileScale, RankScale } from "./types.ts";
 
 // Invented values: the real anchors and scales are supplied by each instance.
 const anchors = [0, 10, 30, 60, 85, 90];
@@ -147,4 +158,100 @@ describe("rankLabel", () => {
     );
     expect(ladderPoints(levelScale, { level: 2, percentile: 0 })).toBe(600);
   });
+});
+
+describe("valueAtPercentile and valueAtLevel", () => {
+  const values = [0, 5, 10, 25, 40, 55, 79, 80, 100, 110, 130];
+
+  test("undo locate", () => {
+    for (const value of values) {
+      const position = locate(value, thresholds, anchors);
+      expect(
+        valueAtPercentile(position.percentile, thresholds, anchors),
+      ).toBeCloseTo(value, 9);
+      if (value < 100) {
+        expect(valueAtLevel(position.level, thresholds)).toBeCloseTo(value, 9);
+      }
+    }
+  });
+
+  test("stop at the cap and at the top level", () => {
+    expect(
+      valueAtPercentile(PERCENTILE_CAP, thresholds, anchors),
+    ).not.toBeNull();
+    expect(
+      valueAtPercentile(PERCENTILE_CAP + 0.001, thresholds, anchors),
+    ).toBeNull();
+    expect(valueAtLevel(5, thresholds)).toBe(100);
+    expect(valueAtLevel(7, thresholds)).toBe(100);
+  });
+});
+
+describe("rankStarts and rankStartValues", () => {
+  // Shares summing to 99, brought back to 100 as the forward reading does.
+  const ranks = [
+    { name: "A", share: 30 },
+    { name: "B", share: 30 },
+    { name: "C", share: 30 },
+    { name: "D", share: 9 },
+  ];
+  const level: LevelScale = {
+    basis: "level",
+    levels: [
+      { divisions: ["a1", "a2"] },
+      { divisions: ["b1"] },
+      { divisions: ["c1", "c2", "c3"] },
+      { divisions: ["d1"] },
+      { divisions: ["e1"] },
+    ],
+    top: "T",
+  };
+  const scales: [string, RankScale][] = [
+    ["a percentile scale", { basis: "percentile", ceiling: null, ranks }],
+    [
+      "a percentile scale with a ceiling",
+      { basis: "percentile", ceiling: 90, ranks },
+    ],
+    ["a level scale", level],
+  ];
+
+  test("start each rank where the forward reading enters it", () => {
+    const starts = rankStarts({ basis: "percentile", ceiling: 90, ranks });
+    const expected = [0, (30 / 99) * 90, (60 / 99) * 90, (90 / 99) * 90];
+    expect(starts).toHaveLength(expected.length);
+    for (const [i, x] of expected.entries()) {
+      expect(starts[i]?.start).toBeCloseTo(x, 9);
+    }
+    expect(rankStarts(level).map((r) => r.start)).toEqual([
+      0,
+      0.5,
+      1,
+      2,
+      2 + 1 / 3,
+      2 + 2 / 3,
+      3,
+      4,
+      5,
+    ]);
+  });
+
+  test.each(scales)(
+    "give values that rank back into each rank on %s",
+    (_, scale) => {
+      const starts = rankStartValues(scale, thresholds, anchors);
+      for (const [i, { rank, value }] of starts.entries()) {
+        if (value === null) throw new Error(`${rank} is out of reach`);
+        expect(
+          rankLabel(scale, locate(value + 1e-9, thresholds, anchors)).rank,
+        ).toBe(rank);
+        if (i > 0) {
+          const below = rankLabel(
+            scale,
+            locate(value - 1e-6, thresholds, anchors),
+          );
+          expect(below.rank).toBe(starts[i - 1]?.rank);
+        }
+      }
+    },
+  );
 });

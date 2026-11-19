@@ -9,7 +9,13 @@ export {
   performance,
   type Outcome,
 } from "./performance.ts";
-export { locate, PERCENTILE_CAP, thresholdsAt } from "./position.ts";
+export {
+  locate,
+  PERCENTILE_CAP,
+  thresholdsAt,
+  valueAtLevel,
+  valueAtPercentile,
+} from "./position.ts";
 export {
   latestSetDate,
   rankAt,
@@ -17,6 +23,11 @@ export {
   WINDOW_DAYS,
   type RankOptions,
 } from "./rank.ts";
-export { ladderPoints, rankLabel } from "./scale.ts";
+export {
+  ladderPoints,
+  rankLabel,
+  rankStarts,
+  rankStartValues,
+} from "./scale.ts";
 export { compensatedSum, mean } from "./sum.ts";
 export type * from "./types.ts";

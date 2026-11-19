@@ -1,4 +1,5 @@
 import { pick } from "./pick.ts";
+import { valueAtLevel, valueAtPercentile } from "./position.ts";
 import { compensatedSum } from "./sum.ts";
 import type {
   LevelScale,
@@ -77,4 +78,52 @@ export function rankLabel(scale: RankScale, position: Position): RankLabel {
 export function ladderPoints(scale: RankScale, position: Position): number {
   const spot = spotOf(scale, position);
   return spot.index * 100 + spot.points;
+}
+
+/**
+ * Where each rank of the ladder starts, lowest first: a percentile on a percentile
+ * scale, a level index plus fraction on a level scale. The sums repeat those of the
+ * forward reading, so a start falls in its own rank.
+ */
+export function rankStarts(
+  scale: RankScale,
+): { readonly rank: string; readonly start: number }[] {
+  if (scale.basis === "level") {
+    const starts = scale.levels.flatMap((l, zone) =>
+      l.divisions.map((rank, j) => ({
+        rank,
+        start: zone + j / l.divisions.length,
+      })),
+    );
+    return [...starts, { rank: scale.top, start: scale.levels.length }];
+  }
+  const total = compensatedSum(scale.ranks.map((r) => r.share));
+  let cumulated = 0;
+  return scale.ranks.map((rank) => {
+    const position = cumulated;
+    cumulated += (rank.share / total) * 100;
+    return {
+      rank: rank.name,
+      start:
+        scale.ceiling === null ? position : (position / 100) * scale.ceiling,
+    };
+  });
+}
+
+/**
+ * The performance at which each rank starts, lowest first, for one set of thresholds
+ * and anchors. `null` for a rank no performance reaches.
+ */
+export function rankStartValues(
+  scale: RankScale,
+  thresholds: readonly number[],
+  anchors: readonly number[],
+): { readonly rank: string; readonly value: number | null }[] {
+  return rankStarts(scale).map(({ rank, start }) => ({
+    rank,
+    value:
+      scale.basis === "level"
+        ? valueAtLevel(start, thresholds)
+        : valueAtPercentile(start, thresholds, anchors),
+  }));
 }
