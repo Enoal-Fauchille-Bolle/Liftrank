@@ -193,7 +193,9 @@ export function NeededSection({
   emblems: ReadonlyMap<string, RankEmblem>;
 }) {
   const s = strings.exercise;
-  const { next } = chart;
+  const { next, current } = chart;
+  const atTop =
+    current !== undefined && current.index === chart.ranks.length - 1;
   return (
     <section>
       <div class="section-head">
@@ -208,6 +210,7 @@ export function NeededSection({
             {s.nextRank(next.rank, shortMeasureText(chart.measure, next.value))}
           </p>
         )}
+        {atTop && <p class="next-rank">{strings.home.topRank}</p>}
       </div>
     </section>
   );

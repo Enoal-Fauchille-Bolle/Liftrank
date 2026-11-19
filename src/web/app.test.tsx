@@ -1637,6 +1637,28 @@ describe("the exercise page", () => {
     );
   });
 
+  it("says « Rang maximal » under the needed chart at the top rank", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const header = readFileSync(
+      `${EXAMPLES_DIR}/hevy-workouts.csv`,
+      "utf8",
+    ).split("\n")[0];
+    importSets(
+      h.db,
+      parseHevyExport(
+        "later.csv",
+        `${header ?? ""}\n"Push day","6 mars 2026, 18:00","6 mars 2026, 19:00","","Bench Press (Barbell)","","",0,"normal",300,8,"","",8\n`,
+      ),
+    );
+    const page = await (await h.get("/exercise/Bench%20press", cookie)).text();
+    const needed = page.slice(page.indexOf("<h2>Ce qu&#39;il faut"));
+    expect(needed).toContain(">Titan</text>");
+    expect(needed).toContain('<p class="next-rank">Rang maximal</p>');
+    expect(needed).not.toContain("Prochain rang");
+  });
+
   it("shows the share of lifters beaten by a ranked exercise only", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
