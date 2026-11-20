@@ -404,6 +404,8 @@ svg.only-medium, svg.only-large, svg.only-wide, svg.fit-row { display: none; }
 .chart .dots { fill: none; stroke: var(--text); stroke-width: 4.5; stroke-linecap: round; }
 /* The session box, drawn by the script: a finger sliding sideways moves along the line. */
 svg.chart[data-curve], svg.chart[data-needed] { touch-action: pan-y; cursor: crosshair; }
+/* A chart whose sessions open their page on a click. */
+svg.chart[data-curve].opens { cursor: pointer; }
 .chart .level { stroke-width: 1.75; stroke-dasharray: 4 3; }
 .chart .column-focus { fill: var(--text); opacity: 0.08; }
 .chart .guide { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.5; }
@@ -419,6 +421,7 @@ svg.chart[data-curve], svg.chart[data-needed] { touch-action: pan-y; cursor: cro
 .tip-delta.up { color: var(--accent); }
 .tip-delta.down { color: var(--error); }
 .tip-sum { font-weight: 600; }
+.tip .tip-hint { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); font: 600 0.75rem var(--condensed); letter-spacing: 0.04em; text-transform: uppercase; }
 .tip-list { margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); }
 .tip-list .more { font-style: italic; }
 .tip-list .up { color: var(--accent); font-weight: 600; }

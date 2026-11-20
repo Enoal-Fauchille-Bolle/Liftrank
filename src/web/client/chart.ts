@@ -1,6 +1,7 @@
 // A box with the details of the session nearest the pointer or finger on each chart of
 // the history and exercise pages, and of the rank column under it on the chart of what
-// each rank needs. The charts read fine without it.
+// each rank needs. On the history page, a click, a second tap or Enter opens the page of
+// that session. The charts read fine without it.
 import type {
   ChartCurve,
   ChartData,
@@ -65,8 +66,13 @@ function delta(
   return { text: labels.same, trend: "same" };
 }
 
-/** The content of the box for one point of one curve. */
-function details(data: ChartData, curve: ChartCurve, index: number): Node[] {
+/** The content of the box for one point of one curve, `hint` as its last line. */
+function details(
+  data: ChartData,
+  curve: ChartCurve,
+  index: number,
+  hint: string | undefined,
+): Node[] {
   const point = curve.points[index];
   if (point === undefined) return [];
   const [date, rank, points] = point;
@@ -111,8 +117,12 @@ function details(data: ChartData, curve: ChartCurve, index: number): Node[] {
     score,
     ...(summary === "" ? [] : [element("p", "tip-sum", summary)]),
     list,
+    ...(hint === undefined ? [] : [element("p", "tip-hint", hint)]),
   ];
 }
+
+/** How the box was last moved, which decides how its session page opens. */
+type Input = "mouse" | "touch" | "key";
 
 /** A line of the box, and the points it brought to the curve, if any. */
 interface Line {
@@ -227,6 +237,11 @@ class SessionTip {
   /** The chart showing the box, if any: one box serves every chart of the page. */
   static active: { hide(): void } | undefined;
   private index = -1;
+  private input: Input = "mouse";
+  /** The input the box was drawn for, since its last line depends on it. */
+  private drawnFor: Input = "mouse";
+  /** A finger touched the session the box already showed: its click opens the page. */
+  private again = false;
   private readonly svg: SVGSVGElement;
   private readonly curve: ChartCurve;
   private readonly data: ChartData;
@@ -257,7 +272,10 @@ class SessionTip {
       this.follow(e);
     });
     svg.addEventListener("pointerdown", (e) => {
+      const shown = this.index;
       this.follow(e);
+      this.again =
+        e.pointerType === "touch" && shown >= 0 && shown === this.index;
     });
     svg.addEventListener("pointerleave", (e) => {
       if (e.pointerType === "mouse" && document.activeElement !== svg) {
@@ -265,7 +283,11 @@ class SessionTip {
       }
     });
     svg.addEventListener("focus", () => {
-      if (this.index < 0) this.show(this.points.length - 1);
+      // Reached with Tab: a pointer would already have chosen a session.
+      if (this.index < 0) {
+        this.input = "key";
+        this.show(this.points.length - 1);
+      }
     });
     svg.addEventListener("blur", () => {
       this.hide();
@@ -273,9 +295,32 @@ class SessionTip {
     svg.addEventListener("keydown", (e) => {
       this.key(e);
     });
+    // A browser sends a click for a tap but not for a finger that scrolls the page.
+    if (data.links !== undefined) {
+      svg.classList.add("opens");
+      svg.addEventListener("click", () => {
+        if (this.input !== "touch" || this.again) this.open();
+      });
+    }
+  }
+
+  /** The session page of a point, on the muscle's line for a muscle chart. */
+  private address(index: number): string | undefined {
+    const date = this.curve.points[index]?.[0];
+    const page = date === undefined ? undefined : this.data.links?.[date];
+    if (page === undefined) return;
+    return this.curve.anchor === undefined
+      ? page
+      : `${page}#${this.curve.anchor}`;
+  }
+
+  private open() {
+    const address = this.address(this.index);
+    if (address !== undefined) window.location.assign(address);
   }
 
   private follow(event: PointerEvent) {
+    this.input = event.pointerType === "touch" ? "touch" : "mouse";
     const matrix = this.svg.getScreenCTM();
     if (matrix === null) return;
     const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(
@@ -305,7 +350,11 @@ class SessionTip {
     const next = moves[event.key];
     if (next !== undefined) {
       event.preventDefault();
+      this.input = "key";
       this.show(next);
+    } else if (event.key === "Enter" && this.index >= 0) {
+      event.preventDefault();
+      this.open();
     } else if (event.key === "Escape") {
       this.hide();
     }
@@ -317,9 +366,14 @@ class SessionTip {
     if (point === undefined || rank === undefined) return;
     if (SessionTip.active !== this) SessionTip.active?.hide();
     SessionTip.active = this;
-    if (index !== this.index) {
+    if (index !== this.index || this.input !== this.drawnFor) {
       this.index = index;
-      this.tip.replaceChildren(...details(this.data, this.curve, index));
+      this.drawnFor = this.input;
+      const hint =
+        this.address(index) === undefined
+          ? undefined
+          : this.data.labels.open[this.input];
+      this.tip.replaceChildren(...details(this.data, this.curve, index, hint));
     }
     const { x, y } = point;
     this.marker.setAttribute("cx", String(x));

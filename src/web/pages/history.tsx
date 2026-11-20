@@ -12,6 +12,7 @@ import {
   type History,
   type SessionExercise,
 } from "../history.ts";
+import { muscleAnchor, sessionPath } from "../sessions.ts";
 import { strings } from "../strings.ts";
 import { Emblem, GaugePlate, rankColor, rankStyle } from "./emblem.tsx";
 import { Layout } from "./layout.tsx";
@@ -598,8 +599,10 @@ function chartData(
     muscles,
     exercises,
     sessions: sessionList,
+    links: dates.map(sessionPath),
     curves: curves.map((curve, i) => ({
       muscle: i - 1,
+      ...(i === 0 ? {} : { anchor: muscleAnchor(muscles[i - 1] ?? "") }),
       points: curve.map(
         (p) =>
           [

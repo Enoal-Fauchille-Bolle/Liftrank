@@ -28,6 +28,8 @@ export interface ChartData {
    */
   readonly scores?: readonly string[];
   readonly changes?: readonly ChartChange[];
+  /** History page only: for each date of `dates`, the address of its session page. */
+  readonly links?: readonly string[];
   /** The overall curve first, then one per muscle, in the order of the page. */
   readonly curves: readonly ChartCurve[];
 }
@@ -35,6 +37,8 @@ export interface ChartData {
 export interface ChartCurve {
   /** Index into `muscles`, or -1 for the overall rank. */
   readonly muscle: number;
+  /** History page, muscle curves: the id of the muscle's line on the session page. */
+  readonly anchor?: string;
   /** One per session: index into `dates`, index into `ladder`, then the points. */
   readonly points: readonly (readonly [number, number, number])[];
   /**
@@ -80,6 +84,12 @@ export interface TipLabels {
   readonly fresh: string;
   /** Why an exercise not done that day still moved the rank. */
   readonly causes: Readonly<Record<Exclude<ShareCause, "new">, string>>;
+  /** Last line of the box when its session page can be opened, by the input in use. */
+  readonly open: {
+    readonly mouse: string;
+    readonly touch: string;
+    readonly key: string;
+  };
 }
 
 /**

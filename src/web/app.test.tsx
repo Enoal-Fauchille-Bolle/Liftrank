@@ -1349,6 +1349,17 @@ describe("the ranks over time page", () => {
     expect(data.ladder[last?.[1] ?? -1]).toBe("Gold 1");
     expect(last?.[2]).toBe(55);
     expect(data.colors[last?.[1] ?? -1]).toBe("#d4a017");
+    // Each session opens its page; a muscle chart opens it on that muscle's line.
+    expect(data.links).toEqual([
+      "/sessions/2026-03-02",
+      "/sessions/2026-03-04",
+    ]);
+    expect(data.curves[0]?.anchor).toBeUndefined();
+    expect(data.curves.slice(1).map((c) => c.anchor)).toEqual([
+      "muscle-abs",
+      "muscle-biceps",
+      "muscle-chest",
+    ]);
     // Each session lists its exercises with their working sets.
     for (const session of data.sessions) {
       expect(session.length).toBeGreaterThan(0);
@@ -1782,6 +1793,8 @@ describe("the exercise page", () => {
     expect(data.dates).toEqual(["02/03/2026", "06/03/2026"]);
     expect(data.curves).toHaveLength(1);
     expect(data.curves[0]?.points.map(([date]) => date)).toEqual([0, 1]);
+    // Only the Évolution charts open a session page.
+    expect(data.links).toBeUndefined();
     // The box lists the working sets of each day, written as on the page.
     expect(data.sets?.[0]).toEqual([
       "60 kg × 8 · RIR 2",

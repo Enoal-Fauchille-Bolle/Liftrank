@@ -308,6 +308,11 @@ export const strings = {
         weight: "nouveau poids de corps",
         better: "meilleure série",
       },
+      open: {
+        mouse: "Cliquer pour ouvrir la séance",
+        touch: "Toucher à nouveau pour ouvrir la séance",
+        key: "Entrée pour ouvrir la séance",
+      },
     },
   },
   sessions: {
