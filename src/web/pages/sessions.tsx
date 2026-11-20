@@ -284,6 +284,8 @@ export function SessionsPage({ view }: { view: SessionsView }) {
               ))}
             </ol>
           )}
+          {/* Changes the month in place instead of reloading the page. */}
+          <script type="module" src="/static/swap.js"></script>
         </>
       )}
     </Layout>

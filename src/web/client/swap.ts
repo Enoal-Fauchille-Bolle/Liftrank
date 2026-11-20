@@ -104,7 +104,7 @@ class PageSwap {
     event.preventDefault();
     // The current option: nothing to load.
     if (link.href === window.location.href) return;
-    void this.load(link.href, true);
+    void this.load(link.href, true, link.getAttribute("aria-label"));
   }
 
   private onSubmit(event: SubmitEvent) {
@@ -126,8 +126,11 @@ class PageSwap {
     void this.send({ form, submitter });
   }
 
-  /** `push`: a pressed link adds a history entry; Back and Forward do not. */
-  private async load(url: string, push: boolean) {
+  /**
+   * `push`: a pressed link adds a history entry; Back and Forward do not. `label` is the
+   * pressed link's `aria-label`, for links such as month arrows whose copy points elsewhere.
+   */
+  private async load(url: string, push: boolean, label?: string | null) {
     const answer = await this.fetchPage(url, {}, () => {
       window.location.assign(url);
     });
@@ -151,14 +154,16 @@ class PageSwap {
       return;
     }
     if (push) window.history.pushState({ swap: true }, "", url);
+    if (!push) return;
     // The pressed link is gone with the old block: its copy in the new one takes the focus.
     const path = new URL(url).pathname + new URL(url).search;
-    for (const link of fresh.querySelectorAll<HTMLAnchorElement>(LINK)) {
-      if (link.getAttribute("href") === path) {
-        if (push) link.focus({ preventScroll: true });
-        break;
-      }
-    }
+    const links = [...fresh.querySelectorAll<HTMLAnchorElement>(LINK)];
+    const copy =
+      links.find((link) => link.getAttribute("href") === path) ??
+      links.find(
+        (link) => label != null && link.getAttribute("aria-label") === label,
+      );
+    copy?.focus({ preventScroll: true });
   }
 
   /**

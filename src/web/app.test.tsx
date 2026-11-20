@@ -3265,6 +3265,10 @@ describe("the sessions page", () => {
     const february = await (
       await h.get("/sessions?month=2026-02", cookie)
     ).text();
+    // The swap script changes the month without reloading the page.
+    expect(march).toContain(
+      '<script type="module" src="/static/swap.js"></script></main>',
+    );
     expect(february).toContain("Février 2026");
     expect(february).toContain('<p class="hint">Aucune séance ce mois-ci.</p>');
     // Before the first session, the first month; the file gave no time.
