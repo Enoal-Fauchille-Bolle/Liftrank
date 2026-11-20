@@ -352,6 +352,15 @@ export const strings = {
     /** Read aloud for a calendar day with a session. */
     dayLabel: (rank: string | undefined, change: string) =>
       rank === undefined ? `séance, non classée` : `séance, ${rank}, ${change}`,
+    back: "Retour aux séances",
+    muscles: "Muscles",
+    exercisesTitle: "Exercices",
+    others: "Autres changements",
+    /** Heading of each workout, on a day with several. */
+    workout: (time: string | undefined) =>
+      time === undefined ? "Séance sans heure" : `Séance de ${time}`,
+    record: (value: string, previous: string) =>
+      `Record : ${value} (avant ${previous})`,
   },
   records: {
     title: "Records",

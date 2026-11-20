@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { dayOf, type CurvePoint } from "./history.ts";
-import { chooseMonth, monthGrid, sessionDays, shiftMonth } from "./sessions.ts";
+import {
+  chooseMonth,
+  monthGrid,
+  muscleAnchor,
+  sessionDays,
+  sessionDetail,
+  shiftMonth,
+} from "./sessions.ts";
 
 const LADDER = ["Bronze 1", "Bronze 2", "Silver 1"];
 const point = (date: string, rank: string, points: number): CurvePoint => ({
@@ -145,5 +152,139 @@ describe("months", () => {
     // February 2027 starts on a Monday and fills exactly four weeks.
     expect(monthGrid("2027-02")).toHaveLength(4);
     expect(monthGrid("2028-02").flat().filter(Boolean)).toHaveLength(29);
+  });
+});
+
+describe("sessionDetail", () => {
+  const set = (exercise: string, load: number, warmup = false) => ({
+    date: "2026-11-20",
+    exercise,
+    load,
+    reps: 8,
+    rir: 2,
+    duration: null,
+    warmup,
+  });
+  const day = {
+    date: "2026-11-20",
+    times: ["10:12", "18:30"],
+    workouts: 2,
+    overall: undefined,
+    muscles: ["Pecs"],
+    exercises: 2,
+    sets: 4,
+    records: 1,
+  };
+  const history = {
+    ladder: LADDER,
+    firstDay: dayOf("2026-11-17"),
+    lastDay: dayOf("2026-11-20"),
+    overall: [
+      point("2026-11-17", "Bronze 1", 50),
+      {
+        ...point("2026-11-20", "Bronze 1", 60),
+        split: [
+          {
+            exercise: "Bench",
+            muscle: "Pecs",
+            points: 12,
+            cause: "better" as const,
+          },
+          {
+            exercise: "Fly",
+            muscle: "Pecs",
+            points: -2,
+            cause: "left" as const,
+          },
+        ],
+      },
+    ],
+    muscles: [
+      {
+        muscle: "Pecs",
+        curve: [
+          point("2026-11-17", "Bronze 1", 50),
+          point("2026-11-20", "Bronze 2", 5),
+        ],
+      },
+    ],
+  };
+  const ranked: string[] = [];
+  const detail = sessionDetail({
+    day,
+    timed: [
+      { startedAt: "2026-11-20T10:12", set: set("Bench", 40, true) },
+      { startedAt: "2026-11-20T10:12", set: set("Bench", 60) },
+      { startedAt: "2026-11-20T10:12", set: set("Curl", 12) },
+      { startedAt: "2026-11-20T18:30", set: set("Bench", 70) },
+    ],
+    history,
+    records: [
+      {
+        exercise: "Bench",
+        muscle: "Pecs",
+        measure: "1rm",
+        value: 88,
+        previous: 80,
+        previousDate: "2026-11-17",
+      },
+    ],
+    count: (s) =>
+      s.exercise === "Bench" && s.load !== null ? s.load + 20 : undefined,
+    rankOf: (exercise, sets) => {
+      ranked.push(`${exercise}:${sets.map((s) => s.load).join(",")}`);
+      return exercise === "Bench"
+        ? { kind: "ranked", rank: "Bronze 1", points: 70, best: 1 }
+        : undefined;
+    },
+  });
+
+  it("splits the day by workout, warm-ups left out, loads as counted", () => {
+    expect(detail.workouts.map((w) => w.time)).toEqual(["10:12", "18:30"]);
+    expect(
+      detail.workouts.map((w) => w.exercises.map((e) => e.exercise)),
+    ).toEqual([["Bench", "Curl"], ["Bench"]]);
+    expect(detail.workouts[0]?.exercises[0]?.sets).toEqual([
+      { ...set("Bench", 60), counted: 80 },
+    ]);
+  });
+
+  it("ranks an exercise on its sets of the whole day and gives the rest once", () => {
+    expect(ranked).toEqual(["Bench:60,70", "Curl:12"]);
+    const [first, curl] = detail.workouts[0]?.exercises ?? [];
+    const again = detail.workouts[1]?.exercises[0];
+    expect(first?.first).toBe(true);
+    expect(first?.share?.points).toBe(12);
+    expect(first?.record?.value).toBe(88);
+    // The best set is the second of the day, in the evening workout.
+    expect(first?.rank).toEqual({
+      kind: "ranked",
+      rank: "Bronze 1",
+      points: 70,
+      best: -1,
+    });
+    expect(curl?.share).toBeUndefined();
+    expect(again).toEqual({
+      exercise: "Bench",
+      sets: [{ ...set("Bench", 70), counted: 90 }],
+      first: false,
+    });
+  });
+
+  it("gives each muscle its rank that day, and the other changes", () => {
+    expect(detail.muscles).toEqual([
+      {
+        muscle: "Pecs",
+        rank: { rank: "Bronze 2", points: 5, change: 55, move: "up" },
+      },
+    ]);
+    expect(detail.others.map((s) => s.exercise)).toEqual(["Fly"]);
+  });
+});
+
+describe("muscleAnchor", () => {
+  it("writes plain letters", () => {
+    expect(muscleAnchor("Épaules")).toBe("muscle-epaules");
+    expect(muscleAnchor("Bas du dos")).toBe("muscle-bas-du-dos");
   });
 });

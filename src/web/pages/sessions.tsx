@@ -1,9 +1,22 @@
 import type { IsoDate } from "../../ranking/index.ts";
 import type { RankEmblem } from "../../reference/types.ts";
-import { monthGrid, type Month, type SessionDay } from "../sessions.ts";
+import type { Measure } from "../../ranking/index.ts";
+import type { Share } from "../history.ts";
+import {
+  monthGrid,
+  monthOf,
+  muscleAnchor,
+  sessionPath,
+  type DayExercise,
+  type DayRank,
+  type Month,
+  type SessionDay,
+  type SessionDetail,
+} from "../sessions.ts";
 import { strings } from "../strings.ts";
 import { Emblem, rankStyle } from "./emblem.tsx";
-import { Layout } from "./layout.tsx";
+import { exercisePath, SessionRankLine, SetChip } from "./exercise.tsx";
+import { BackLink, Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 
 /** What the sessions page can show: a month of sessions, or why there are none. */
@@ -120,16 +133,18 @@ function DayCell({
         overall === undefined ? undefined : rankStyle(emblems.get(overall.rank))
       }
     >
-      <span class="cal-num">{number}</span>
-      <span class="cal-change" aria-hidden="true">
-        {change}
-      </span>
-      <span class="visually-hidden">
-        {s.dayLabel(
-          overall?.rank,
-          overall === undefined ? "" : s.change(overall.change, overall.move),
-        )}
-      </span>
+      <a class="cal-link" href={sessionPath(day.date)}>
+        <span class="cal-num">{number}</span>
+        <span class="cal-change" aria-hidden="true">
+          {change}
+        </span>
+        <span class="visually-hidden">
+          {s.dayLabel(
+            overall?.rank,
+            overall === undefined ? "" : s.change(overall.change, overall.move),
+          )}
+        </span>
+      </a>
     </td>
   );
 }
@@ -225,10 +240,10 @@ function Entry({
       </div>
       <div class="entry-body">
         <p class="entry-head">
-          <span class="entry-date">
+          <a class="entry-date" href={sessionPath(day.date)}>
             {dayTitle(day.date)}
             {when !== "" && <span class="entry-time"> · {when}</span>}
-          </span>
+          </a>
           {overall !== undefined && (
             <span class={`entry-change ${trend}`}>
               {s.change(overall.change, overall.move)}
@@ -271,6 +286,279 @@ export function SessionsPage({ view }: { view: SessionsView }) {
           )}
         </>
       )}
+    </Layout>
+  );
+}
+
+/** What the page of one session day shows. */
+export type SessionDayView =
+  | {
+      readonly state: "ready";
+      readonly detail: SessionDetail;
+      /** Exercises of the catalog, with their measure: the others get no link. */
+      readonly measures: ReadonlyMap<string, Measure | null>;
+      readonly ladder: readonly string[];
+      readonly emblems: ReadonlyMap<string, RankEmblem>;
+    }
+  | { readonly state: "no-reference" }
+  | { readonly state: "no-sets" };
+
+const longDay = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "Mardi 17 novembre 2026". */
+function longTitle(date: IsoDate): string {
+  const text = longDay.format(new Date(`${date}T00:00:00Z`));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const numberFormat = new Intl.NumberFormat("fr-FR", {
+  maximumFractionDigits: 1,
+});
+
+/** "93,3 kg", "17 rép.", "1 min 15 s". */
+function valueText(measure: Measure, value: number): string {
+  const home = strings.home;
+  switch (measure) {
+    case "1rm":
+      return `${numberFormat.format(value)} ${home.units["1rm"]}`;
+    case "reps":
+      return `${numberFormat.format(value)} ${home.units.reps}`;
+    case "time":
+      return home.duration(value);
+  }
+}
+
+/** "+25 pts" or "−4 pts", coloured like a gain or a loss. */
+function ShareValue({ points }: { points: number }) {
+  const tip = strings.history.tip;
+  return points > 0 ? (
+    <span class="delta up">{tip.gain.replace("{n}", String(points))}</span>
+  ) : (
+    <span class="delta down">{tip.loss.replace("{n}", String(-points))}</span>
+  );
+}
+
+/** A rank and its change, or « Non classé ». */
+function RankAndChange({
+  rank,
+  ladder,
+}: {
+  rank: DayRank | undefined;
+  ladder: readonly string[];
+}) {
+  const s = strings.sessions;
+  if (rank === undefined) return <span class="muted">{s.unranked}</span>;
+  const trend =
+    rank.change === undefined || rank.change === 0
+      ? "same"
+      : rank.change > 0
+        ? "up"
+        : "down";
+  return (
+    <>
+      <span>
+        {strings.home.sideRank(
+          rank.rank,
+          ladder.at(-1) === rank.rank ? undefined : rank.points,
+        )}
+      </span>
+      <span class={`entry-change ${trend}`}>
+        {s.change(rank.change, rank.move)}
+      </span>
+    </>
+  );
+}
+
+function ExerciseItem({
+  item,
+  view,
+}: {
+  item: DayExercise;
+  view: Extract<SessionDayView, { state: "ready" }>;
+}) {
+  const tip = strings.history.tip;
+  const known = view.measures.has(item.exercise);
+  const measure = view.measures.get(item.exercise) ?? null;
+  const best = item.rank?.kind === "ranked" ? item.rank.best : -1;
+  const record = item.record;
+  return (
+    <li
+      style={
+        item.rank?.kind === "ranked"
+          ? rankStyle(view.emblems.get(item.rank.rank))
+          : undefined
+      }
+    >
+      <div class="session-head">
+        {known ? (
+          <a class="day-exercise" href={exercisePath(item.exercise)}>
+            {item.exercise}
+          </a>
+        ) : (
+          <span class="day-exercise">{item.exercise}</span>
+        )}
+        {item.share?.cause === "new" && <span class="muted">{tip.fresh}</span>}
+        {item.share !== undefined && <ShareValue points={item.share.points} />}
+      </div>
+      {item.first && (
+        <SessionRankLine
+          rank={item.rank}
+          ladder={view.ladder}
+          emblems={view.emblems}
+        />
+      )}
+      {record !== undefined && measure !== null && (
+        <p class="day-record">
+          {strings.sessions.record(
+            valueText(measure, record.value),
+            valueText(measure, record.previous),
+          )}
+        </p>
+      )}
+      <ul class="set-list">
+        {item.sets.map((set, i) => (
+          <SetChip set={set} best={i === best} />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+function OtherChange({ share }: { share: Share }) {
+  const tip = strings.history.tip;
+  const why = share.cause === "new" ? tip.fresh : tip.causes[share.cause];
+  return (
+    <li>
+      <span>{`${share.exercise} · ${why}`}</span>
+      <ShareValue points={share.points} />
+    </li>
+  );
+}
+
+export function SessionDayPage({ view }: { view: SessionDayView }) {
+  const s = strings.sessions;
+  if (view.state !== "ready") {
+    return (
+      <Layout title={`${s.title} · ${strings.appName}`} nav="sessions">
+        <MissingData state={view.state} />
+      </Layout>
+    );
+  }
+  const { detail, ladder, emblems } = view;
+  const { day } = detail;
+  const overall = day.overall;
+  const when =
+    day.workouts > 1
+      ? s.workouts(day.workouts, day.times)
+      : (day.times[0] ?? "");
+  const facts = [`${s.exercises(day.exercises)} · ${s.sets(day.sets)}`];
+  if (day.records > 0) facts.push(s.records(day.records));
+  const several = detail.workouts.length > 1;
+  return (
+    <Layout
+      title={`${longTitle(day.date)} · ${strings.appName}`}
+      nav="sessions"
+    >
+      <div class="page-top">
+        <BackLink
+          href={`/sessions?month=${monthOf(day.date)}`}
+          label={s.back}
+          history
+        />
+        {when !== "" && <p class="eyebrow">{when}</p>}
+      </div>
+      <h1>{longTitle(day.date)}</h1>
+      <section
+        class="card day-hero"
+        style={
+          overall === undefined
+            ? undefined
+            : rankStyle(emblems.get(overall.rank))
+        }
+      >
+        <div class="entry-plate">
+          {overall !== undefined && (
+            <Emblem
+              rank={overall.rank}
+              emblem={emblems.get(overall.rank)}
+              size={64}
+            />
+          )}
+        </div>
+        <div class="entry-body">
+          <p class="entry-rank">
+            <RankAndChange rank={overall} ladder={ladder} />
+          </p>
+          <p class="entry-count">{facts.join(" · ")}</p>
+          {day.muscles.length > 0 && (
+            <ul class="entry-muscles">
+              {day.muscles.map((m) => (
+                <li>{m}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {detail.muscles.length > 0 && (
+        <section class="day-section">
+          <h2>{s.muscles}</h2>
+          <ul class="day-muscles">
+            {detail.muscles.map(({ muscle, rank }) => (
+              <li
+                id={muscleAnchor(muscle)}
+                style={
+                  rank === undefined
+                    ? undefined
+                    : rankStyle(emblems.get(rank.rank))
+                }
+              >
+                {rank !== undefined && (
+                  <Emblem
+                    rank={rank.rank}
+                    emblem={emblems.get(rank.rank)}
+                    size={28}
+                  />
+                )}
+                <strong>{muscle}</strong>
+                <RankAndChange rank={rank} ladder={ladder} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section class="day-section">
+        <h2>{s.exercisesTitle}</h2>
+        {detail.workouts.map((workout) => (
+          <>
+            {several && <h3>{s.workout(workout.time)}</h3>}
+            <ol class="sessions">
+              {workout.exercises.map((item) => (
+                <ExerciseItem item={item} view={view} />
+              ))}
+            </ol>
+          </>
+        ))}
+      </section>
+
+      {detail.others.length > 0 && (
+        <section class="day-section">
+          <h2>{s.others}</h2>
+          <ul class="day-others">
+            {detail.others.map((share) => (
+              <OtherChange share={share} />
+            ))}
+          </ul>
+        </section>
+      )}
+      <script type="module" src="/static/back.js"></script>
     </Layout>
   );
 }

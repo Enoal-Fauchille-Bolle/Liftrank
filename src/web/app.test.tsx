@@ -3234,10 +3234,10 @@ describe("the sessions page", () => {
       '<span class="month-link" aria-hidden="true">‹</span><h2 id="calendar-title">Mars 2026</h2><span class="month-link" aria-hidden="true">›</span>',
     );
     expect(page).toContain(
-      '<td class="session" style="--rank:#d4a017;--glow-l:43;--glow-d:26"><span class="cal-num">4</span><span class="cal-change" aria-hidden="true">+244</span><span class="visually-hidden">séance, Gold 1, Rang supérieur · +244 pts</span></td>',
+      '<td class="session" style="--rank:#d4a017;--glow-l:43;--glow-d:26"><a class="cal-link" href="/sessions/2026-03-04"><span class="cal-num">4</span><span class="cal-change" aria-hidden="true">+244</span><span class="visually-hidden">séance, Gold 1, Rang supérieur · +244 pts</span></a></td>',
     );
     expect(page).toContain(
-      '<span class="entry-date">mer. 4 mars<span class="entry-time"> · 07:30</span></span><span class="entry-change up">Rang supérieur · +244 pts</span></p><p class="entry-rank">Gold 1 · 55 pts</p><p class="entry-count">2 exercices · 3 séries</p><ul class="entry-muscles"><li>Abs</li><li>Biceps</li></ul>',
+      '<a class="entry-date" href="/sessions/2026-03-04">mer. 4 mars<span class="entry-time"> · 07:30</span></a><span class="entry-change up">Rang supérieur · +244 pts</span></p><p class="entry-rank">Gold 1 · 55 pts</p><p class="entry-count">2 exercices · 3 séries</p><ul class="entry-muscles"><li>Abs</li><li>Biceps</li></ul>',
     );
     expect(page).toContain(
       '<span class="entry-change same">Première séance</span></p><p class="entry-rank">Silver 2 · 11 pts</p>',
@@ -3274,7 +3274,64 @@ describe("the sessions page", () => {
     expect(january).toContain(
       '<span class="month-link" aria-hidden="true">‹</span><h2 id="calendar-title">Janvier 2026</h2>',
     );
-    expect(january).toContain('<span class="entry-date">jeu. 15 janv.</span>');
+    expect(january).toContain(
+      '<a class="entry-date" href="/sessions/2026-01-15">jeu. 15 janv.</a>',
+    );
+  });
+
+  it("opens each session day on a page of its own, its workouts apart", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    importSets(
+      h.db,
+      parseWorkoutFile(
+        "evening.csv",
+        "date,exercise,set,load_kg,reps,rir,duration_s,warmup\n2026-03-04 18:30,Bench press,1,70,5,1,,\n",
+      ),
+    );
+    const list = await (await h.get("/sessions", cookie)).text();
+    expect(list).toContain(
+      '<a class="cal-link" href="/sessions/2026-03-04"><span class="cal-num">4</span>',
+    );
+    expect(list).toContain(
+      '<a class="entry-date" href="/sessions/2026-03-04">mer. 4 mars<span class="entry-time"> · 2 séances · 07:30 et 18:30</span></a>',
+    );
+
+    const response = await h.get("/sessions/2026-03-04", cookie);
+    expect(response.status).toBe(200);
+    const page = (await response.text()).replace(/<svg.*?<\/svg>/gs, "");
+    expect(page).toContain("<title>Mercredi 4 mars 2026 · Liftrank</title>");
+    expect(page).toContain(
+      '<a class="back" href="/sessions?month=2026-03" title="Retour aux séances" data-back="">',
+    );
+    expect(page).toContain(
+      '<p class="eyebrow">2 séances · 07:30 et 18:30</p></div><h1>Mercredi 4 mars 2026</h1>',
+    );
+    expect(page).toContain(
+      '<p class="entry-rank"><span>Gold 1 · 70 pts</span><span class="entry-change up">Rang supérieur · +259 pts</span></p><p class="entry-count">3 exercices · 4 séries · 1 record</p>',
+    );
+    // Each muscle worked, with an id the Évolution charts link to.
+    expect(page).toContain(
+      '<li id="muscle-chest" style="--rank:#a9b1ba;--glow-l:61;--glow-d:26"><strong>Chest</strong><span>Silver 2 · 51 pts</span><span class="entry-change up">+40 pts</span></li>',
+    );
+    // Exercises under their workout, with their share, session rank, record and sets.
+    expect(page).toContain(
+      '<h3>Séance de 07:30</h3><ol class="sessions"><li style="--rank:#a9b1ba;--glow-l:61;--glow-d:26"><div class="session-head"><a class="day-exercise" href="/exercise/Plank">Plank</a><span class="muted">nouveau</span><span class="delta up">+3 pts</span></div>',
+    );
+    expect(page).toContain(
+      '<h3>Séance de 18:30</h3><ol class="sessions"><li style="--rank:#d4a017;--glow-l:43;--glow-d:26"><div class="session-head"><a class="day-exercise" href="/exercise/Bench%20press">Bench press</a><span class="delta up">+14 pts</span></div><p class="session-rank"><span>Gold 2 · 50 pts</span></p><p class="day-record">Record : 84 kg (avant 80 kg)</p><ul class="set-list"><li class="best">70 kg × 5 · RIR 1',
+    );
+    expect(page).toContain("(30 kg saisi)");
+  });
+
+  it("answers 404 for a day without sets or an address that is not a date", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    for (const path of ["/sessions/2026-03-05", "/sessions/4-mars"]) {
+      expect((await h.get(path, cookie)).status).toBe(404);
+    }
   });
 
   it("asks for the reference files first", async () => {

@@ -94,7 +94,13 @@ const enteredText = (set: LoggedSet) =>
     : undefined;
 
 /** A set, with the load entered beside the one counted when they differ. */
-function SetChip({ set, best = false }: { set: LoggedSet; best?: boolean }) {
+export function SetChip({
+  set,
+  best = false,
+}: {
+  set: LoggedSet;
+  best?: boolean;
+}) {
   const entered = enteredText(set);
   return (
     <li class={best ? "best" : undefined}>
@@ -106,7 +112,7 @@ function SetChip({ set, best = false }: { set: LoggedSet; best?: boolean }) {
 }
 
 /** What the session's best set alone is worth, or why it ranks nothing. */
-function SessionRankLine({
+export function SessionRankLine({
   rank,
   ladder,
   emblems,

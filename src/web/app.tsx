@@ -10,7 +10,12 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
-import { importSets, loadWorkoutStarts, sessionDates } from "../db/sets.ts";
+import {
+  importSets,
+  loadDaySets,
+  loadWorkoutStarts,
+  sessionDates,
+} from "../db/sets.ts";
 import {
   addBodyweight,
   bodyweightOn,
@@ -86,8 +91,19 @@ import {
   type ExerciseView,
 } from "./pages/exercise.tsx";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
-import { SessionsPage, type SessionsView } from "./pages/sessions.tsx";
-import { chooseMonth, monthOf, sessionDays, shiftMonth } from "./sessions.ts";
+import {
+  SessionDayPage,
+  SessionsPage,
+  type SessionDayView,
+  type SessionsView,
+} from "./pages/sessions.tsx";
+import {
+  chooseMonth,
+  monthOf,
+  sessionDays,
+  sessionDetail,
+  shiftMonth,
+} from "./sessions.ts";
 import {
   RecordsPage,
   type RecordGrouping,
@@ -310,6 +326,58 @@ export function createApp(deps: AppDeps): Hono {
     };
   };
 
+  // The page of one session day; `undefined` when the address names no such day.
+  const sessionDayView = (date: string): SessionDayView | undefined => {
+    const loaded = rankingData();
+    if (loaded.state !== "ready") return loaded;
+    const { data } = loaded;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+    const timed = loadDaySets(db, date);
+    if (timed.length === 0) return undefined;
+    const ladder = rankLadder(data.scale);
+    const history = buildHistory(rankHistory(data), data.scale);
+    const records = findRecords(data);
+    const [day] = sessionDays(
+      new Map([[date, [...new Set(timed.map((t) => t.startedAt))]]]),
+      buildSessions(data.sets, data.exercises),
+      history?.overall ?? [],
+      ladder,
+      records,
+    );
+    if (day === undefined) return undefined;
+    return {
+      state: "ready",
+      detail: sessionDetail({
+        day,
+        timed,
+        history,
+        records: records.find((d) => d.date === date)?.records ?? [],
+        // Loads are shown as the ranking counts them, as on the exercise page.
+        count: (set) => {
+          const exercise = data.exercises.get(set.exercise);
+          if (exercise?.measure !== "1rm" || set.load === null) {
+            return undefined;
+          }
+          const load = comparableLoad(set, data.loadRules, data.emptyWeights);
+          return "value" in load && load.value !== set.load
+            ? load.value
+            : undefined;
+        },
+        rankOf: (name, sets) => {
+          const exercise = data.exercises.get(name);
+          return exercise === undefined
+            ? undefined
+            : sessionRank(data, exercise, { date, sets });
+        },
+      }),
+      measures: new Map(
+        [...data.exercises].map(([name, e]) => [name, e.measure]),
+      ),
+      ladder,
+      emblems: loadRankEmblems(db),
+    };
+  };
+
   const records = (by: RecordGrouping): RecordsView => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
@@ -506,6 +574,12 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/sessions", signedIn, (c) =>
     page(c, <SessionsPage view={sessionsView(c.req.query("month"))} />),
   );
+  app.get("/sessions/:date", signedIn, (c) => {
+    const view = sessionDayView(c.req.param("date"));
+    return view === undefined
+      ? c.notFound()
+      : page(c, <SessionDayPage view={view} />);
+  });
   app.get("/records", signedIn, (c) =>
     page(
       c,

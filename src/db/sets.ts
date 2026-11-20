@@ -172,6 +172,50 @@ export function loadWorkoutStarts(db: Db): Map<IsoDate, string[]> {
   return starts;
 }
 
+/** A set as `loadSets` gives it, with the start of its workout. */
+export interface TimedSet {
+  readonly startedAt: string;
+  readonly set: WorkoutSet;
+}
+
+/** The sets of one day, by workout start, then in file order, names mapped as in `loadSets`. */
+export function loadDaySets(db: Db, date: IsoDate): TimedSet[] {
+  return db
+    .select({
+      startedAt: t.sets.startedAt,
+      exercise: t.sets.exercise,
+      mapped: t.exerciseNames.exercise,
+      warmup: t.sets.warmup,
+      loadKg: t.sets.loadKg,
+      reps: t.sets.reps,
+      rir: t.sets.rir,
+      durationSeconds: t.sets.durationSeconds,
+    })
+    .from(t.sets)
+    .leftJoin(
+      t.exerciseNames,
+      and(
+        eq(t.exerciseNames.source, t.sets.source),
+        eq(t.exerciseNames.name, t.sets.exercise),
+      ),
+    )
+    .where(sql`substr(${t.sets.startedAt}, 1, 10) = ${date}`)
+    .orderBy(asc(t.sets.startedAt), asc(t.sets.position), asc(t.sets.id))
+    .all()
+    .map((row) => ({
+      startedAt: row.startedAt,
+      set: {
+        date,
+        exercise: row.mapped ?? row.exercise,
+        load: row.loadKg,
+        reps: row.reps,
+        rir: row.rir,
+        duration: row.durationSeconds,
+        warmup: row.warmup,
+      },
+    }));
+}
+
 /** The days holding at least one set, oldest first. */
 export function sessionDates(db: Db): IsoDate[] {
   const day = sql<string>`substr(${t.sets.startedAt}, 1, 10)`;

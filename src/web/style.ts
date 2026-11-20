@@ -473,6 +473,28 @@ span.month-link { color: var(--muted); opacity: 0.4; }
 .entry-count { color: var(--muted); font-size: 0.875rem; }
 .entry-muscles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
 .entry-muscles li { padding: 2px 10px; font-size: 0.8125rem; font-weight: 600; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; }
+.cal-link { display: block; height: 100%; margin: -4px -5px; padding: 4px 5px; color: inherit; text-decoration: none; border-radius: 8px; }
+.cal-link:hover .cal-change { color: var(--accent); }
+/* The whole entry opens its day, through the date link stretched over it. */
+.session-entry { position: relative; }
+a.entry-date { color: inherit; text-decoration: none; }
+a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.session-entry:hover .entry-date { color: var(--accent); }
+.day-hero .entry-muscles { margin: 8px 0 0; padding: 0; }
+.day-hero { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; margin: 0 0 24px; padding: 16px; border-top: 4px solid var(--rank, var(--line)); }
+.day-hero .entry-rank { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font: 800 1.5rem var(--condensed); letter-spacing: 0.03em; text-transform: uppercase; }
+.day-section { margin: 0 0 24px; }
+.day-section h2 { margin: 0 0 10px; font-size: 1.375rem; }
+.day-section h3 { margin: 16px 0 8px; font-size: 1.125rem; }
+.day-muscles, .day-others { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.day-muscles li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); scroll-margin-top: 16px; }
+.day-muscles li:target { background: color-mix(in srgb, var(--rank, var(--accent)) 18%, var(--surface)); }
+.day-muscles strong { flex: 1; min-width: 6rem; }
+.day-others li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.day-muscles li:last-child, .day-others li:last-child { border-bottom: 0; }
+.day-exercise { font-weight: 700; }
+.day-record { margin: 0; color: var(--accent); font-size: 0.875rem; font-weight: 600; }
+.delta.down { color: var(--error); }
 .latest { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 /* Header on surface-2 and tiles on surface, as the home cards: the orange texts keep 4.5:1. */
 .latest-head { padding: 18px 20px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }

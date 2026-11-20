@@ -1,7 +1,19 @@
-import { compareCodePoints, type IsoDate } from "../ranking/index.ts";
+import {
+  compareCodePoints,
+  type IsoDate,
+  type WorkoutSet,
+} from "../ranking/index.ts";
 import { compareFrench } from "./collate.ts";
-import { pointsChange, type Curve, type SessionExercise } from "./history.ts";
-import type { RecordDay } from "./records.ts";
+import {
+  pointsChange,
+  type Curve,
+  type History,
+  type LoggedSet,
+  type SessionExercise,
+  type SessionRank,
+  type Share,
+} from "./history.ts";
+import type { PersonalRecord, RecordDay } from "./records.ts";
 
 /** A calendar month, `YYYY-MM`. */
 export type Month = string;
@@ -44,26 +56,7 @@ export function sessionDays(
   ladder: readonly string[],
   records: readonly RecordDay[],
 ): SessionDay[] {
-  const ranks = new Map<IsoDate, DayRank>();
-  overall.forEach((point, i) => {
-    const previous = overall[i - 1];
-    const from = ladder.indexOf(previous?.rank ?? "");
-    const to = ladder.indexOf(point.rank);
-    ranks.set(point.date, {
-      rank: point.rank,
-      points: point.points,
-      change:
-        previous === undefined
-          ? undefined
-          : pointsChange(ladder, previous, point),
-      move:
-        previous === undefined || from === to
-          ? "same"
-          : to > from
-            ? "up"
-            : "down",
-    });
-  });
+  const ranks = dayRanks(overall, ladder);
   const recordCounts = new Map(records.map((d) => [d.date, d.records.length]));
   return [...starts]
     .sort(([a], [b]) => compareCodePoints(b, a))
@@ -83,6 +76,158 @@ export function sessionDays(
       };
     });
 }
+
+/** The rank of each point of a curve, with its change since the previous point. */
+function dayRanks(curve: Curve, ladder: readonly string[]) {
+  const ranks = new Map<IsoDate, DayRank>();
+  curve.forEach((point, i) => {
+    const previous = curve[i - 1];
+    const from = ladder.indexOf(previous?.rank ?? "");
+    const to = ladder.indexOf(point.rank);
+    ranks.set(point.date, {
+      rank: point.rank,
+      points: point.points,
+      change:
+        previous === undefined
+          ? undefined
+          : pointsChange(ladder, previous, point),
+      move:
+        previous === undefined || from === to
+          ? "same"
+          : to > from
+            ? "up"
+            : "down",
+    });
+  });
+  return ranks;
+}
+
+/** One exercise of one workout, as the day page shows it. */
+export interface DayExercise {
+  readonly exercise: string;
+  /** Working sets of this workout, warm-ups left out. */
+  readonly sets: readonly LoggedSet[];
+  /**
+   * The rest is given once a day, at the exercise's first workout, because the ranking
+   * counts the day as a whole: its share of the overall change, the rank of its best set
+   * of the day (with `best` pointing into `sets` only when that set is here), its record.
+   */
+  readonly first: boolean;
+  readonly share?: Share | undefined;
+  readonly rank?: SessionRank | undefined;
+  readonly record?: PersonalRecord | undefined;
+}
+
+export interface DayWorkout {
+  /** `HH:MM`, absent for a workout imported without a time. */
+  readonly time: string | undefined;
+  readonly exercises: readonly DayExercise[];
+}
+
+/** Everything the page of one session day shows. */
+export interface SessionDetail {
+  readonly day: SessionDay;
+  readonly muscles: readonly {
+    readonly muscle: string;
+    readonly rank: DayRank | undefined;
+  }[];
+  readonly workouts: readonly DayWorkout[];
+  /** Exercises not done that day that still moved the overall rank, largest first. */
+  readonly others: readonly Share[];
+}
+
+/**
+ * The page of one session day. `timed` holds the day's sets with their workout start;
+ * `count` gives the load the ranking counts for a set, and `rankOf` ranks the working sets
+ * of one exercise over the whole day.
+ */
+export function sessionDetail(input: {
+  readonly day: SessionDay;
+  readonly timed: readonly { startedAt: string; set: WorkoutSet }[];
+  readonly history: History | null;
+  readonly records: readonly PersonalRecord[];
+  readonly count: (set: WorkoutSet) => number | undefined;
+  readonly rankOf: (
+    exercise: string,
+    sets: readonly LoggedSet[],
+  ) => SessionRank | undefined;
+}): SessionDetail {
+  const { day, history } = input;
+  const ladder = history?.ladder ?? [];
+  const logged = (set: WorkoutSet): LoggedSet => {
+    const counted = input.count(set);
+    return counted === undefined ? set : { ...set, counted };
+  };
+
+  // Working sets by workout, then by exercise, both in the order they were recorded.
+  const workouts = new Map<string, Map<string, LoggedSet[]>>();
+  const wholeDay = new Map<string, LoggedSet[]>();
+  for (const { startedAt, set } of input.timed) {
+    if (set.warmup) continue;
+    const workout = workouts.get(startedAt) ?? new Map<string, LoggedSet[]>();
+    const kept = logged(set);
+    workout.set(set.exercise, [...(workout.get(set.exercise) ?? []), kept]);
+    workouts.set(startedAt, workout);
+    wholeDay.set(set.exercise, [...(wholeDay.get(set.exercise) ?? []), kept]);
+  }
+
+  const split = history?.overall.find((p) => p.date === day.date)?.split ?? [];
+  const shares = new Map(split.map((s) => [s.exercise, s]));
+  const records = new Map(input.records.map((r) => [r.exercise, r]));
+  const seen = new Set<string>();
+  const detailed: DayWorkout[] = [...workouts].map(([startedAt, exercises]) => {
+    const time = startedAt.slice(11);
+    return {
+      time: time === UNTIMED ? undefined : time,
+      exercises: [...exercises].map(([exercise, sets]): DayExercise => {
+        if (seen.has(exercise)) return { exercise, sets, first: false };
+        seen.add(exercise);
+        const rank = input.rankOf(exercise, wholeDay.get(exercise) ?? sets);
+        return {
+          exercise,
+          sets,
+          first: true,
+          share: shares.get(exercise),
+          // The best set of the day sits here only when its index falls in these sets.
+          rank:
+            rank?.kind === "ranked" && rank.best >= sets.length
+              ? { ...rank, best: -1 }
+              : rank,
+          record: records.get(exercise),
+        };
+      }),
+    };
+  });
+
+  const muscleRanks = new Map(
+    (history?.muscles ?? []).map((m) => [
+      m.muscle,
+      dayRanks(m.curve, ladder).get(day.date),
+    ]),
+  );
+  return {
+    day,
+    muscles: day.muscles.map((muscle) => ({
+      muscle,
+      rank: muscleRanks.get(muscle),
+    })),
+    workouts: detailed,
+    others: split
+      .filter((s) => !wholeDay.has(s.exercise))
+      .sort((a, b) => Math.abs(b.points) - Math.abs(a.points)),
+  };
+}
+
+/** The id of a muscle's line on the day page, which the Évolution charts link to. */
+export const muscleAnchor = (muscle: string) =>
+  `muscle-${muscle
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")}`;
+
+/** The address of a session day's page. */
+export const sessionPath = (date: IsoDate) => `/sessions/${date}`;
 
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
