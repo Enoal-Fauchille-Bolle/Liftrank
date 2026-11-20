@@ -442,6 +442,37 @@ svg.chart[data-curve], svg.chart[data-needed] { touch-action: pan-y; cursor: cro
 /* Exercise page: the selected chart takes the rank's colour, tinted so the text keeps its contrast. */
 .chart-switch { margin: 4px 24px 12px; }
 .chart-switch a[aria-current] span { color: var(--text); background: color-mix(in srgb, var(--rank, var(--accent)) 30%, var(--surface)); box-shadow: inset 0 0 0 2px var(--rank, var(--accent)); }
+/* Sessions page: a month calendar, each session day tinted with the overall rank's colour
+   as the chart switch, so its texts keep the text colour. */
+.calendar { margin: 0 0 20px; padding: 12px 12px 16px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.cal-head h2 { margin: 0; font-size: 1.5rem; }
+.month-link { display: grid; place-items: center; width: 44px; height: 44px; color: var(--text); font: 700 1.75rem/1 var(--condensed); text-decoration: none; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; }
+a.month-link:hover { color: var(--accent); border-color: var(--accent); }
+span.month-link { color: var(--muted); opacity: 0.4; }
+.cal { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
+.cal th { padding: 4px 0; color: var(--muted); font: 700 0.875rem var(--condensed); letter-spacing: 0.06em; }
+.cal abbr { text-decoration: none; }
+.cal td { height: 52px; padding: 4px 5px; vertical-align: top; border-radius: 8px; }
+.cal-num { display: block; color: var(--muted); font-size: 0.8125rem; }
+.cal td.session { background: color-mix(in srgb, var(--rank) 30%, var(--surface)); box-shadow: inset 0 0 0 2px var(--rank); }
+.cal td.session .cal-num { color: var(--text); font-weight: 600; }
+.cal td.unranked { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.cal-change { display: block; color: var(--text); font: 700 1rem var(--condensed); text-align: center; }
+.session-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.session-entry { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--rank, var(--line)); border-radius: 12px; }
+.entry-plate { min-width: 44px; }
+.entry-body p { margin: 0; }
+.entry-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.entry-date { font: 800 1.1875rem/1.15 var(--condensed); letter-spacing: 0.03em; text-transform: uppercase; }
+.entry-time { color: var(--muted); font-weight: 700; }
+.entry-change { color: var(--muted); font: 700 0.9375rem var(--condensed); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.entry-change.up { color: var(--accent); }
+.entry-change.down { color: var(--error); }
+.entry-rank { font-weight: 600; }
+.entry-count { color: var(--muted); font-size: 0.875rem; }
+.entry-muscles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.entry-muscles li { padding: 2px 10px; font-size: 0.8125rem; font-weight: 600; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; }
 .latest { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 /* Header on surface-2 and tiles on surface, as the home cards: the orange texts keep 4.5:1. */
 .latest-head { padding: 18px 20px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
@@ -525,9 +556,13 @@ svg.chart[data-curve], svg.chart[data-needed] { touch-action: pan-y; cursor: cro
   .record-tiles { grid-template-columns: 1fr; padding: 12px 16px 16px; }
   .record-list, .card .record-list { padding-left: 16px; padding-right: 16px; }
 }
-/* Five tab labels fit side by side down to 320 px, and the top bar stays on one row. */
+/* Six tab labels fit side by side: without letter spacing from 360 px, and down to 320 px
+   with smaller letters and no side padding. The top bar stays on one row. */
+@media (max-width: 399.98px) {
+  .bar nav a { letter-spacing: 0; }
+}
 @media (max-width: 359.98px) {
-  .bar nav a { font-size: 0.6875rem; letter-spacing: 0.02em; }
+  .bar nav a { padding: 0; font-size: 0.6875rem; }
   .bar-inner { gap: 0 12px; }
   .bar-tools { gap: 6px; }
   .theme [role="group"] { gap: 8px; }

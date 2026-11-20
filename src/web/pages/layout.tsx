@@ -6,7 +6,13 @@ import { BRAND_PLATE, Emblem, PlateDefs } from "./emblem.tsx";
 
 /** The signed-in pages reachable from the top bar: its links, and the settings icon. */
 export type NavPage =
-  "ranking" | "history" | "records" | "calculator" | "import" | "settings";
+  | "ranking"
+  | "history"
+  | "sessions"
+  | "records"
+  | "calculator"
+  | "import"
+  | "settings";
 
 /** Each link carries a line icon, shown above its label in the phone tab bar. */
 const navLinks: readonly {
@@ -28,6 +34,13 @@ const navLinks: readonly {
     label: strings.nav.history,
     // A rising line chart.
     icon: "M4 4v16h16M7 15l4-4 3 3 5-6M15 8h4v4",
+  },
+  {
+    page: "sessions",
+    href: "/sessions",
+    label: strings.nav.sessions,
+    // A wall calendar with its two rings.
+    icon: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
   },
   {
     page: "records",

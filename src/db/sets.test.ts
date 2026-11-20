@@ -6,7 +6,7 @@ import { readReferenceFiles } from "../reference/files.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { openDatabase, type OpenDatabase } from "./client.ts";
 import { loadReferenceData, saveReferenceData } from "./reference.ts";
-import { importSets, loadSets } from "./sets.ts";
+import { importSets, loadSets, loadWorkoutStarts } from "./sets.ts";
 
 const open: OpenDatabase[] = [];
 afterEach(() => {
@@ -105,6 +105,22 @@ describe("importSets", () => {
   it("does not report a name the catalog already has", () => {
     const db = memoryDb();
     expect(importSets(db, [lift({ exercise: "Plank" })]).unmapped).toEqual([]);
+  });
+});
+
+describe("loadWorkoutStarts", () => {
+  it("groups the workout starts of each day, oldest first, once each", () => {
+    const db = memoryDb();
+    importSets(db, [
+      lift({ startedAt: "2026-03-04T18:30" }),
+      lift({ startedAt: "2026-03-04T07:30" }),
+      lift({ startedAt: "2026-03-04T07:30", setNumber: 1, position: 1 }),
+      lift({ source: "liftrank", startedAt: "2026-03-02T00:00" }),
+    ]);
+    expect([...loadWorkoutStarts(db)]).toEqual([
+      ["2026-03-02", ["2026-03-02T00:00"]],
+      ["2026-03-04", ["2026-03-04T07:30", "2026-03-04T18:30"]],
+    ]);
   });
 });
 

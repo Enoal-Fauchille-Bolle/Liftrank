@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { profile, session, sets, user } from "../db/schema.ts";
 import { importSets } from "../db/sets.ts";
 import { parseHevyExport, readHevyExportFile } from "../hevy/export.ts";
+import { parseWorkoutFile } from "../import/workouts.ts";
 import { FILES, readReferenceFiles } from "../reference/files.ts";
 import { latestSetDate, rankAt, rankHistory } from "../ranking/index.ts";
 import type { ReferenceData } from "../reference/types.ts";
@@ -3208,5 +3209,78 @@ describe("the body weights on the settings page", () => {
     );
     expect(again.status).toBe(409);
     expect(await again.text()).toContain("Aucun poids sans date à dater.");
+  });
+});
+
+describe("the sessions page", () => {
+  const seed = (h: Harness) => {
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+  };
+
+  it("shows the month of the latest session in a calendar, then its sessions", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const response = await h.get("/sessions", cookie);
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain("<title>Séances · Liftrank</title>");
+    expect(page).toMatch(
+      /<a href="\/sessions" aria-current="page">.*?<span>Séances<\/span>/,
+    );
+    // One month of sessions: neither arrow leads anywhere.
+    expect(page).toContain(
+      '<span class="month-link" aria-hidden="true">‹</span><h2 id="calendar-title">Mars 2026</h2><span class="month-link" aria-hidden="true">›</span>',
+    );
+    expect(page).toContain(
+      '<td class="session" style="--rank:#d4a017;--glow-l:43;--glow-d:26"><span class="cal-num">4</span><span class="cal-change" aria-hidden="true">+244</span><span class="visually-hidden">séance, Gold 1, Rang supérieur · +244 pts</span></td>',
+    );
+    expect(page).toContain(
+      '<span class="entry-date">mer. 4 mars<span class="entry-time"> · 07:30</span></span><span class="entry-change up">Rang supérieur · +244 pts</span></p><p class="entry-rank">Gold 1 · 55 pts</p><p class="entry-count">2 exercices · 3 séries</p><ul class="entry-muscles"><li>Abs</li><li>Biceps</li></ul>',
+    );
+    expect(page).toContain(
+      '<span class="entry-change same">Première séance</span></p><p class="entry-rank">Silver 2 · 11 pts</p>',
+    );
+    expect(page.indexOf("mer. 4 mars")).toBeLessThan(
+      page.indexOf("lun. 2 mars"),
+    );
+  });
+
+  it("moves between months in place and keeps within the sessions", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    importSets(
+      h.db,
+      parseWorkoutFile(
+        "earlier.csv",
+        "date,exercise,set,load_kg,reps,rir,duration_s,warmup\n2026-01-15,Bench press,1,60,8,2,,\n",
+      ),
+    );
+    const march = await (await h.get("/sessions", cookie)).text();
+    expect(march).toContain(
+      '<a class="month-link" href="/sessions?month=2026-02" data-swap="" aria-label="Mois précédent">‹</a><h2 id="calendar-title">Mars 2026</h2><span class="month-link" aria-hidden="true">›</span>',
+    );
+    const february = await (
+      await h.get("/sessions?month=2026-02", cookie)
+    ).text();
+    expect(february).toContain("Février 2026");
+    expect(february).toContain('<p class="hint">Aucune séance ce mois-ci.</p>');
+    // Before the first session, the first month; the file gave no time.
+    const january = await (
+      await h.get("/sessions?month=2025-06", cookie)
+    ).text();
+    expect(january).toContain(
+      '<span class="month-link" aria-hidden="true">‹</span><h2 id="calendar-title">Janvier 2026</h2>',
+    );
+    expect(january).toContain('<span class="entry-date">jeu. 15 janv.</span>');
+  });
+
+  it("asks for the reference files first", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/sessions", cookie)).text();
+    expect(page).not.toContain("calendar-title");
   });
 });

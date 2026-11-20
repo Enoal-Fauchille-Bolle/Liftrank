@@ -155,6 +155,23 @@ export function loadSets(db: Db): WorkoutSet[] {
     }));
 }
 
+/**
+ * The start of each workout, `YYYY-MM-DDTHH:MM`, grouped by day, oldest first. The
+ * ranking counts a day as one session; the pages still tell its workouts apart.
+ */
+export function loadWorkoutStarts(db: Db): Map<IsoDate, string[]> {
+  const starts = new Map<IsoDate, string[]>();
+  for (const { startedAt } of db
+    .selectDistinct({ startedAt: t.sets.startedAt })
+    .from(t.sets)
+    .orderBy(asc(t.sets.startedAt))
+    .all()) {
+    const day = startedAt.slice(0, 10);
+    starts.set(day, [...(starts.get(day) ?? []), startedAt]);
+  }
+  return starts;
+}
+
 /** The days holding at least one set, oldest first. */
 export function sessionDates(db: Db): IsoDate[] {
   const day = sql<string>`substr(${t.sets.startedAt}, 1, 10)`;

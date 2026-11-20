@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { loadRankingData } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
-import { importSets, sessionDates } from "../db/sets.ts";
+import { importSets, loadWorkoutStarts, sessionDates } from "../db/sets.ts";
 import {
   addBodyweight,
   bodyweightOn,
@@ -86,6 +86,8 @@ import {
   type ExerciseView,
 } from "./pages/exercise.tsx";
 import { HistoryPage, type HistoryView } from "./pages/history.tsx";
+import { SessionsPage, type SessionsView } from "./pages/sessions.tsx";
+import { chooseMonth, monthOf, sessionDays, shiftMonth } from "./sessions.ts";
 import {
   RecordsPage,
   type RecordGrouping,
@@ -278,6 +280,34 @@ export function createApp(deps: AppDeps): Hono {
           sessions: buildSessions(loaded.data.sets, loaded.data.exercises),
           emblems: loadRankEmblems(db),
         };
+  };
+
+  const sessionsView = (asked: string | undefined): SessionsView => {
+    const loaded = rankingData();
+    if (loaded.state !== "ready") return loaded;
+    const { data } = loaded;
+    const ladder = rankLadder(data.scale);
+    const days = sessionDays(
+      loadWorkoutStarts(db),
+      buildSessions(data.sets, data.exercises),
+      buildHistory(rankHistory(data), data.scale)?.overall ?? [],
+      ladder,
+      findRecords(data),
+    );
+    const first = monthOf(days.at(-1)?.date ?? "");
+    const last = monthOf(days[0]?.date ?? "");
+    const month = chooseMonth(asked, first, last);
+    return {
+      state: "ready",
+      month,
+      first,
+      last,
+      previous: shiftMonth(month, -1),
+      next: shiftMonth(month, 1),
+      days: days.filter((d) => monthOf(d.date) === month),
+      ladder,
+      emblems: loadRankEmblems(db),
+    };
   };
 
   const records = (by: RecordGrouping): RecordsView => {
@@ -473,6 +503,9 @@ export function createApp(deps: AppDeps): Hono {
         413,
       ),
   });
+  app.get("/sessions", signedIn, (c) =>
+    page(c, <SessionsPage view={sessionsView(c.req.query("month"))} />),
+  );
   app.get("/records", signedIn, (c) =>
     page(
       c,

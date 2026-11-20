@@ -41,6 +41,7 @@ export const strings = {
     label: "Navigation principale",
     ranking: "Classement",
     history: "Évolution",
+    sessions: "Séances",
     records: "Records",
     calculator: "Calculer",
     import: "Importer",
@@ -308,6 +309,49 @@ export const strings = {
         better: "meilleure série",
       },
     },
+  },
+  sessions: {
+    title: "Séances",
+    previous: "Mois précédent",
+    next: "Mois suivant",
+    empty: "Aucune séance ce mois-ci.",
+    /** Column heads of the calendar, Monday first: letter and full name. */
+    weekdays: [
+      ["L", "lundi"],
+      ["M", "mardi"],
+      ["M", "mercredi"],
+      ["J", "jeudi"],
+      ["V", "vendredi"],
+      ["S", "samedi"],
+      ["D", "dimanche"],
+    ] as const,
+    /** "2 séances · 10:12 et 18:30", for a day with several workouts. */
+    workouts: (count: number, times: readonly string[]) =>
+      times.length === 0
+        ? `${String(count)} séances`
+        : `${String(count)} séances · ${times.slice(0, -1).join(", ")}${times.length > 1 ? " et " : ""}${times.at(-1) ?? ""}`,
+    records: (count: number) => plural(count, "record", "records"),
+    exercises: (count: number) => plural(count, "exercice", "exercices"),
+    sets: (count: number) => plural(count, "série", "séries"),
+    /** The overall change since the previous session, worded as in the chart box. */
+    change: (points: number | undefined, move: "up" | "down" | "same") => {
+      if (points === undefined) return "Première séance";
+      const text = `${points < 0 ? "−" : "+"}${String(Math.abs(points))} pts`;
+      if (move === "up") return `Rang supérieur · ${text}`;
+      if (move === "down") return `Rang inférieur · ${text}`;
+      return points === 0 ? "Stable" : text;
+    },
+    /** The change written in a calendar day: "+12", "−5", "0". */
+    dayChange: (points: number) =>
+      points === 0
+        ? "0"
+        : `${points < 0 ? "−" : "+"}${String(Math.abs(points))}`,
+    /** In a calendar day without an overall rank. */
+    noRank: "–",
+    unranked: "Non classé",
+    /** Read aloud for a calendar day with a session. */
+    dayLabel: (rank: string | undefined, change: string) =>
+      rank === undefined ? `séance, non classée` : `séance, ${rank}, ${change}`,
   },
   records: {
     title: "Records",

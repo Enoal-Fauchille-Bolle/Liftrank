@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import { dayOf, type CurvePoint } from "./history.ts";
+import { chooseMonth, monthGrid, sessionDays, shiftMonth } from "./sessions.ts";
+
+const LADDER = ["Bronze 1", "Bronze 2", "Silver 1"];
+const point = (date: string, rank: string, points: number): CurvePoint => ({
+  date,
+  day: dayOf(date),
+  rank,
+  points,
+  height: LADDER.indexOf(rank) + points / 100,
+});
+
+describe("sessionDays", () => {
+  const starts = new Map([
+    ["2026-11-03", ["2026-11-03T00:00"]],
+    ["2026-11-10", ["2026-11-10T11:57"]],
+    ["2026-11-17", ["2026-11-17T10:12", "2026-11-17T18:30"]],
+    ["2026-11-20", ["2026-11-20T09:00"]],
+  ]);
+  const sessions = new Map([
+    ["2026-11-03", [{ exercise: "Curl", muscle: "Biceps", sets: 3 }]],
+    [
+      "2026-11-10",
+      [
+        { exercise: "Squat", muscle: "Jambes", sets: 4 },
+        { exercise: "Rowing", muscle: "Dos", sets: 3 },
+        { exercise: "Écarté", muscle: "Épaules", sets: 2 },
+        { exercise: "Tirage", muscle: "Dos", sets: 3 },
+        { exercise: "Inconnu", muscle: "", sets: 1 },
+      ],
+    ],
+    ["2026-11-17", [{ exercise: "Squat", muscle: "Jambes", sets: 5 }]],
+  ]);
+  const overall = [
+    point("2026-11-03", "Bronze 1", 80),
+    point("2026-11-10", "Bronze 2", 10),
+    point("2026-11-17", "Bronze 2", 4),
+  ];
+  const records = [
+    { date: "2026-11-10", records: [] },
+    {
+      date: "2026-11-17",
+      records: [
+        {
+          exercise: "Squat",
+          muscle: "Jambes",
+          measure: "1rm" as const,
+          value: 100,
+          previous: 90,
+          previousDate: "2026-11-10",
+        },
+      ],
+    },
+  ];
+  const days = sessionDays(starts, sessions, overall, LADDER, records);
+
+  it("lists the days newest first", () => {
+    expect(days.map((d) => d.date)).toEqual([
+      "2026-11-20",
+      "2026-11-17",
+      "2026-11-10",
+      "2026-11-03",
+    ]);
+  });
+
+  it("counts points across ranks and says when the rank itself moved", () => {
+    const [, later, rankUp, first] = days;
+    expect(first?.overall).toEqual({
+      rank: "Bronze 1",
+      points: 80,
+      change: undefined,
+      move: "same",
+    });
+    expect(rankUp?.overall).toEqual({
+      rank: "Bronze 2",
+      points: 10,
+      change: 30,
+      move: "up",
+    });
+    expect(later?.overall?.change).toBe(-6);
+    expect(later?.overall?.move).toBe("same");
+  });
+
+  it("leaves the rank out of a day the overall curve skips", () => {
+    expect(days[0]?.overall).toBeUndefined();
+    expect(days[0]?.exercises).toBe(0);
+  });
+
+  it("gives the muscles once each in French order, and the counts", () => {
+    const day = days[2];
+    expect(day?.muscles).toEqual(["Dos", "Épaules", "Jambes"]);
+    expect(day?.exercises).toBe(5);
+    expect(day?.sets).toBe(13);
+    expect(day?.records).toBe(0);
+    expect(days[1]?.records).toBe(1);
+  });
+
+  it("keeps each workout and drops the midnight of a file without times", () => {
+    expect(days[1]?.workouts).toBe(2);
+    expect(days[1]?.times).toEqual(["10:12", "18:30"]);
+    expect(days[3]?.workouts).toBe(1);
+    expect(days[3]?.times).toEqual([]);
+  });
+});
+
+describe("months", () => {
+  it("moves across years", () => {
+    expect(shiftMonth("2026-11", 2)).toBe("2027-01");
+    expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+    expect(shiftMonth("2026-10", 0)).toBe("2026-10");
+  });
+
+  it("keeps the asked month within the sessions, else shows the latest", () => {
+    expect(chooseMonth("2026-10", "2026-10", "2026-11")).toBe("2026-10");
+    expect(chooseMonth("2026-01", "2026-10", "2026-11")).toBe("2026-10");
+    expect(chooseMonth("2027-03", "2026-10", "2026-11")).toBe("2026-11");
+    expect(chooseMonth("2026-13", "2026-10", "2026-11")).toBe("2026-11");
+    expect(chooseMonth("november", "2026-10", "2026-11")).toBe("2026-11");
+    expect(chooseMonth(undefined, "2026-10", "2026-11")).toBe("2026-11");
+  });
+
+  it("lays a month out in weeks starting on Monday", () => {
+    // 1 November 2026 is a Sunday.
+    const weeks = monthGrid("2026-11");
+    expect(weeks).toHaveLength(6);
+    expect(weeks[0]).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "2026-11-01",
+    ]);
+    expect(weeks[5]).toEqual([
+      "2026-11-30",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    // February 2027 starts on a Monday and fills exactly four weeks.
+    expect(monthGrid("2027-02")).toHaveLength(4);
+    expect(monthGrid("2028-02").flat().filter(Boolean)).toHaveLength(29);
+  });
+});
