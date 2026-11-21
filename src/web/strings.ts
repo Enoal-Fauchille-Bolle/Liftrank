@@ -488,6 +488,9 @@ export const strings = {
     muscleByExercises: "Exercices retirés",
     /** Beside a workout taken out. */
     workoutOut: "Retirée du classement",
+    /** The button of an exercise page. */
+    takeOut: "Retirer du classement",
+    putBack: "Remettre dans le classement",
     /** The confirmation shown before a change of marks is saved. */
     preview: {
       title: "Confirmer le changement",

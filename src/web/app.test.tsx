@@ -1615,7 +1615,7 @@ describe("the exercise page", () => {
       '<div class="page-top"><a class="back" href="/" title="Retour" data-back=""><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg><span class="visually-hidden">Retour</span></a><p class="eyebrow">Chest</p></div><h1>Bench press</h1>',
     );
     expect(page).toContain(
-      '<script type="module" src="/static/back.js"></script></main>',
+      '<script type="module" src="/static/back.js"></script><script type="module" src="/static/marks.js"></script></main>',
     );
     expect(page).toMatch(
       /<p class="panel-rank">Gold 1 <span>58 \/ 100 Points<\/span><\/p>/,
@@ -3564,6 +3564,38 @@ describe("changing ranking marks", () => {
     const views = loadRankingViews(h.db);
     expect(views.marks.workouts).toEqual(new Set(["2026-03-02T18:00"]));
     expect(views.sets.every((s) => s.own === null)).toBe(true);
+  });
+
+  it("offers to take an exercise out on its page, then to put it back", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const button = (to: string, text: string) =>
+      `<button type="submit" class="button quiet" name="to" value="${to}">${text}</button>`;
+    const before = await (
+      await h.get("/exercise/Bench%20press", cookie)
+    ).text();
+    expect(before).toContain(button("out", "Retirer du classement"));
+    saveMarks(h.db, [
+      { kind: "exercise", name: "Bench press", counted: false },
+    ]);
+    const after = await (await h.get("/exercise/Bench%20press", cookie)).text();
+    expect(after).toContain(button("follow", "Remettre dans le classement"));
+    // Under its muscle taken out, putting it back is a mark of its own.
+    saveMarks(h.db, [
+      { kind: "exercise", name: "Bench press", counted: null },
+      { kind: "muscle", name: "Chest", counted: false },
+    ]);
+    const under = await (await h.get("/exercise/Bench%20press", cookie)).text();
+    expect(under).toContain(button("back", "Remettre dans le classement"));
+  });
+
+  it("offers no button on an exercise that can never be ranked", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/exercise/Running", cookie)).text();
+    expect(page).not.toContain('class="mark-form"');
   });
 
   it("says when nothing would change", async () => {

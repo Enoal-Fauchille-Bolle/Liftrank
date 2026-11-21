@@ -39,6 +39,7 @@ import {
   comparableLoad,
   latestSetDate,
   rankHistory,
+  type Exercise,
   type RankingData,
 } from "../ranking/index.ts";
 import {
@@ -85,7 +86,12 @@ import {
   markedSessionRank,
   retired,
 } from "./marks.ts";
-import { canSwitch, markChanges, parseMarkRequest } from "./mark-form.ts";
+import {
+  canSwitch,
+  canSwitchExercise,
+  markChanges,
+  parseMarkRequest,
+} from "./mark-form.ts";
 import { previewMarks } from "./mark-preview.ts";
 import { MarkConfirmPage } from "./pages/mark-confirm.tsx";
 import type { NavPage } from "./pages/layout.tsx";
@@ -238,6 +244,23 @@ function page(
     status,
     headers,
   );
+}
+
+/**
+ * The button of an exercise page: put back when a mark takes it out, take out otherwise.
+ * None for an exercise the ranking can never rank.
+ */
+function exerciseMark(
+  exercise: Exercise,
+  views: RankingViews,
+): { to: "out" | "back" | "follow"; out: boolean } | undefined {
+  if (!canSwitchExercise(exercise.name, views.all)) return undefined;
+  const own = views.marks.exercises.get(exercise.name);
+  const muscleOut = views.marks.muscles.has(exercise.muscle);
+  const out = own === false || (muscleOut && own !== true);
+  if (out) return { to: muscleOut ? "back" : "follow", out };
+  // Put back under its muscle: following the muscle again takes it out.
+  return { to: own === true ? "follow" : "out", out };
 }
 
 /** The page a marks form came from: a path of this site, the ranking otherwise. */
@@ -523,6 +546,7 @@ export function createApp(deps: AppDeps): Hono {
         row?.kind === "exercise" || row?.kind === "unranked_exercise"
           ? row
           : undefined,
+      mark: exerciseMark(exercise, views),
       retired:
         would?.kind === "exercise"
           ? {

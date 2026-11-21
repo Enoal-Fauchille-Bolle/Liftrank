@@ -49,6 +49,10 @@ export type ExerciseView =
       readonly exercise: Exercise;
       /** Its row in the current ranking, absent without a set in the window. */
       readonly row: RankedExercise | UnrankedExercise | undefined;
+      /** The button that takes it out of the ranking or puts it back; none when it cannot rank. */
+      readonly mark?:
+        | { readonly to: "out" | "back" | "follow"; readonly out: boolean }
+        | undefined;
       /** Taken out by the marks: the rank it would have with every set, and why. */
       readonly retired?:
         { readonly would: RankedExercise; readonly label: string } | undefined;
@@ -608,6 +612,25 @@ export function ExercisePage({
           <a href={calculatorPath(exercise.name)}>{s.calculate}</a>
         </p>
       )}
+      {view.mark !== undefined && (
+        <form method="post" action="/marks" data-marks class="mark-form">
+          <input type="hidden" name="kind" value="exercise" />
+          <input type="hidden" name="name" value={exercise.name} />
+          <input
+            type="hidden"
+            name="back"
+            value={exercisePath(exercise.name)}
+          />
+          <button
+            type="submit"
+            class="button quiet"
+            name="to"
+            value={view.mark.to}
+          >
+            {view.mark.out ? strings.marks.putBack : strings.marks.takeOut}
+          </button>
+        </form>
+      )}
       {/* Band and glow only when the exercise has a rank to colour them. */}
       <section
         class={row?.kind === "exercise" ? "panel ranked" : "panel"}
@@ -789,6 +812,7 @@ export function ExercisePage({
       )}
       {/* Turns the back arrow into the browser's Back when a page of this site came before. */}
       <script type="module" src="/static/back.js"></script>
+      <script type="module" src="/static/marks.js"></script>
     </Layout>
   );
 }

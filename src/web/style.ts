@@ -543,6 +543,8 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .mark-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 20px 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; }
 .mark-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .mark-dialog h1 { margin-top: 0; font-size: 1.75rem; }
+.mark-form { margin: 0 0 16px; }
+.mark-form .button { display: inline-block; width: auto; padding: 8px 14px; font-size: 1rem; }
 .day-edit-link { margin: -4px 0 12px; }
 .set-list li.set-switch { padding: 0; }
 .set-switch label { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 10px 2px 8px; cursor: pointer; }
