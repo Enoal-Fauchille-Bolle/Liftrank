@@ -14,7 +14,7 @@ import {
   type SessionDetail,
 } from "../sessions.ts";
 import { strings } from "../strings.ts";
-import { Emblem, rankStyle } from "./emblem.tsx";
+import { Emblem, LockedPlate, rankStyle } from "./emblem.tsx";
 import { exercisePath, SessionRankLine, SetChip } from "./exercise.tsx";
 import { BackLink, Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
@@ -521,7 +521,9 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
                     : rankStyle(emblems.get(rank.rank))
                 }
               >
-                {rank !== undefined && (
+                {rank === undefined ? (
+                  <LockedPlate size={28} />
+                ) : (
                   <Emblem
                     rank={rank.rank}
                     emblem={emblems.get(rank.rank)}
