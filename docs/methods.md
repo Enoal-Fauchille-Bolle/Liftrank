@@ -68,6 +68,8 @@ Body weights are dated, and a date uses the latest weight dated that day or befo
 8. **Overall**: mean of the muscle groups trained so far.
 9. **Unranked exercises**: no matching standard, uncertain mapping, unknown total load, non-comparable entry or no known body weight. They stay tracked with their reason.
 
+Sets taken out of the ranking by hand (a set, a workout, an exercise or a muscle, see `docs/decisions.md`, 2026-11-22) are left out before step 1, as if they had never been logged. The steps themselves do not change.
+
 ## Rank scale
 
 The scale is a data file, so changing it requires no code change. Two kinds are supported.

@@ -136,9 +136,11 @@ Every importer hands over sets in one shape, whatever the source application, an
 | `position`                        | Order in the source file, which breaks ties when ranking.        |
 | `warmup`                          | Warm-up sets are ignored for ranking.                            |
 | `load`, `reps`, `rir`, `duration` | As in the table above, `null` when not entered.                  |
+| `counted`                         | Ranking mark of the set itself: see below.                       |
 
 - **Identity**: a set is identified by its source, session start, exercise and set number. An export that overlaps an earlier one adds only the sets it brings. When a stored set comes back with other values, the newest import replaces it.
-- **Report**: an import returns how many sets were added, updated and unchanged, and the names that no row of `exercise-names.csv` maps and the catalog does not contain.
+- **Report**: an import returns how many sets were added, updated and unchanged, the names that no row of `exercise-names.csv` maps and the catalog does not contain, and the sets with a mark of their own whose values changed.
+- **Ranking marks**: `counted` is `false` for a set taken out of the ranking by hand, `true` for a set put back under a workout, exercise or muscle taken out, and `null` when the set follows them. The table `ranking_marks` holds the workouts (by start), exercises and muscles (by catalog name) taken out, and the exercises put back under their muscle. The first mark that applies decides: the set's own, its workout, its exercise's own, its muscle. An import never changes a mark; a mark stays on the set found again by its identity.
 - **Mapping**: names are mapped to the catalog when the sets are read, so editing `exercise-names.csv` applies to sets already imported. A name without a mapping passes through unchanged, and the ranking lists it among the unknown exercises.
 
 ## Hevy export
