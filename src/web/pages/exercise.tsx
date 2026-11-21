@@ -126,6 +126,44 @@ export function SetChip({
   );
 }
 
+/**
+ * A set with its switch, in the edit mode of the day page: checked when it counts. The
+ * hidden field carries the state shown, so the server tells a set switched by hand from
+ * one left as it was.
+ */
+export function SetSwitch({
+  set,
+  id,
+  followOn,
+}: {
+  set: LoggedSet;
+  id: number;
+  followOn: boolean;
+}) {
+  const on = isCounted(set);
+  const label = setLabel(set.mark, { workout: true, exercise: true });
+  return (
+    <li class={on ? "set-switch" : "set-switch off"}>
+      <label>
+        <input
+          type="hidden"
+          name="set"
+          value={`${String(id)}:${on ? "1" : "0"}`}
+        />
+        <input
+          type="checkbox"
+          name="set-on"
+          value={String(id)}
+          checked={on}
+          data-follow-on={followOn ? "1" : "0"}
+        />
+        {setText(set)}
+        {label !== undefined && <small> · {label}</small>}
+      </label>
+    </li>
+  );
+}
+
 /** What the session's best set alone is worth, or why it ranks nothing. */
 export function SessionRankLine({
   rank,

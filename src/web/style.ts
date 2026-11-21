@@ -543,6 +543,10 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .mark-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 20px 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; }
 .mark-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .mark-dialog h1 { margin-top: 0; font-size: 1.75rem; }
+.day-edit-link { margin: -4px 0 12px; }
+.set-list li.set-switch { padding: 0; }
+.set-switch label { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 10px 2px 8px; cursor: pointer; }
+.set-switch input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .set-list li.off { opacity: 0.55; border-style: dashed; }
 .mark-label, .card-why { margin: 4px 0 0; color: var(--muted); font-size: 0.875rem; }
 .card.retired .card-rank { color: var(--muted); }

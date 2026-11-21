@@ -366,6 +366,15 @@ export const strings = {
       time === undefined ? "Séance sans heure" : `Séance de ${time}`,
     record: (value: string, previous: string) =>
       `Record : ${value} (avant ${previous})`,
+    /** Taking sets and workouts out of the ranking, or putting them back. */
+    edit: {
+      start: "Modifier le classement",
+      hint: "Décochez une série ou une séance pour la retirer du classement, cochez-la pour l'y remettre. Rien n'est supprimé.",
+      workout: "Compter cette séance",
+      set: "Compter cette série",
+      cancel: "Annuler",
+      save: "Enregistrer",
+    },
   },
   records: {
     title: "Records",

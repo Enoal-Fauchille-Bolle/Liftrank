@@ -327,6 +327,12 @@ export interface LoggedSet extends WorkoutSet {
   readonly counted?: number;
   /** The ranking mark that applies to it, when one does. */
   readonly mark?: SetMark | undefined;
+  /**
+   * On the day page in edit mode, for a set that can be switched: its row, and whether it
+   * counts when its workout counts, which the switch of the workout gives it back.
+   */
+  readonly edit?:
+    { readonly id: number; readonly followOn: boolean } | undefined;
 }
 
 /** Whether a logged set counts towards the ranking once its marks are applied. */

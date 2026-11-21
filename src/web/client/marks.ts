@@ -126,4 +126,37 @@ class MarksWindow {
   }
 }
 
+/**
+ * On the day page, switching a workout switches its sets: off with it, or back to what
+ * they get when it counts. The hidden field of each set follows, so the server reads
+ * these as following the workout, not as sets switched by hand.
+ */
+function followWorkout(event: Event) {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.name !== "workout-on") {
+    return;
+  }
+  const workout = input.closest("[data-workout]");
+  if (workout === null) return;
+  for (const set of workout.querySelectorAll<HTMLInputElement>(
+    'input[name="set-on"]',
+  )) {
+    const on = input.checked && set.dataset["followOn"] === "1";
+    set.checked = on;
+    const shown =
+      set.parentElement?.querySelector<HTMLInputElement>('input[name="set"]');
+    if (shown) shown.value = `${set.value}:${on ? "1" : "0"}`;
+    set.closest("li")?.classList.toggle("off", !on);
+  }
+}
+
+/** A set switched by hand is dimmed at once, as it will be once saved. */
+function dimSet(event: Event) {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.name !== "set-on") return;
+  input.closest("li")?.classList.toggle("off", !input.checked);
+}
+
 new MarksWindow();
+document.addEventListener("change", followWorkout);
+document.addEventListener("change", dimSet);

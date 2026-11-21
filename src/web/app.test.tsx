@@ -3501,6 +3501,71 @@ describe("changing ranking marks", () => {
     expect(response.headers.get("location")).toBe("/");
   });
 
+  it("offers switches on the day page only in edit mode", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const plain = await (await h.get("/sessions/2026-03-02", cookie)).text();
+    expect(plain).toContain(
+      '<a href="/sessions/2026-03-02?modifier=1" data-swap="true">Modifier le classement</a>',
+    );
+    expect(plain).not.toContain('name="set-on"');
+    const page = await (
+      await h.get("/sessions/2026-03-02?modifier=1", cookie)
+    ).text();
+    expect(page).toContain(
+      '<form method="post" action="/marks" data-marks="true" class="day-edit">',
+    );
+    expect(page).toContain(
+      '<input type="checkbox" name="workout-on" value="2026-03-02T18:00" checked=""/>Compter cette séance',
+    );
+    // Two working sets of Bench press and one of Push-up; the warm-up and the
+    // exercise nobody mapped get no switch.
+    expect(page.match(/name="set-on"/g)).toHaveLength(3);
+    expect(page).toContain('<script type="module" src="/static/marks.js">');
+  });
+
+  it("takes a workout out from the day page form", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const ids = loadRankingViews(h.db)
+      .sets.filter(
+        (s) =>
+          s.startedAt === "2026-03-02T18:00" &&
+          !s.set.warmup &&
+          s.set.exercise !== "Lat Pulldown (Cable)",
+      )
+      .map((s) => String(s.id));
+    const body = new URLSearchParams({
+      back: "/sessions/2026-03-02",
+      workout: "2026-03-02T18:00",
+      confirm: "1",
+    });
+    // Without the script, the sets stay checked as shown: they follow the workout.
+    for (const id of ids) {
+      body.append("set", `${id}:1`);
+      body.append("set-on", id);
+    }
+    const response = await h.app.request(
+      `${ORIGIN}/marks`,
+      {
+        method: "POST",
+        headers: {
+          cookie,
+          origin: ORIGIN,
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: body.toString(),
+      },
+      CONNECTION,
+    );
+    expect(response.headers.get("location")).toBe("/sessions/2026-03-02");
+    const views = loadRankingViews(h.db);
+    expect(views.marks.workouts).toEqual(new Set(["2026-03-02T18:00"]));
+    expect(views.sets.every((s) => s.own === null)).toBe(true);
+  });
+
   it("says when nothing would change", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

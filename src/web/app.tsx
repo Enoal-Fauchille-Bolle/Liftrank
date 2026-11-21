@@ -15,7 +15,7 @@ import {
 } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
 import { importSets, loadWorkoutStarts, sessionDates } from "../db/sets.ts";
-import { saveMarks } from "../db/marks.ts";
+import { counts, markOf, saveMarks } from "../db/marks.ts";
 import {
   addBodyweight,
   bodyweightOn,
@@ -85,7 +85,7 @@ import {
   markedSessionRank,
   retired,
 } from "./marks.ts";
-import { markChanges, parseMarkRequest } from "./mark-form.ts";
+import { canSwitch, markChanges, parseMarkRequest } from "./mark-form.ts";
 import { previewMarks } from "./mark-preview.ts";
 import { MarkConfirmPage } from "./pages/mark-confirm.tsx";
 import type { NavPage } from "./pages/layout.tsx";
@@ -363,19 +363,45 @@ export function createApp(deps: AppDeps): Hono {
   };
 
   // The page of one session day; `undefined` when the address names no such day.
-  const sessionDayView = (date: string): SessionDayView | undefined => {
+  const sessionDayView = (
+    date: string,
+    edit = false,
+  ): SessionDayView | undefined => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
     const { data, views } = loaded;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+    const { marks } = views;
     const timed = views.sets
       .filter((s) => s.set.date === date)
-      .map((s) => ({ startedAt: s.startedAt, set: loggedSet(s) }));
+      .map((s) => {
+        const set = loggedSet(s);
+        if (!edit || !canSwitch(s.set, views.all)) {
+          return { startedAt: s.startedAt, set };
+        }
+        // What the set gets back when its workout counts: its own removal, or its wholes.
+        const workouts = new Set(marks.workouts);
+        workouts.delete(s.startedAt);
+        const followOn = counts(
+          markOf(
+            {
+              own: s.own === false ? false : null,
+              startedAt: s.startedAt,
+              exercise: s.set.exercise,
+              muscle: data.exercises.get(s.set.exercise)?.muscle,
+            },
+            { ...marks, workouts },
+          ),
+        );
+        return {
+          startedAt: s.startedAt,
+          set: { ...set, edit: { id: s.id, followOn } },
+        };
+      });
     if (timed.length === 0) return undefined;
     const ladder = rankLadder(data.scale);
     const history = buildHistory(rankHistory(data), data.scale);
     const records = findRecords(data);
-    const { marks } = views;
     const [day] = sessionDays(
       new Map([[date, [...new Set(timed.map((t) => t.startedAt))]]]),
       buildSessions(views.all.sets, data.exercises),
@@ -427,6 +453,7 @@ export function createApp(deps: AppDeps): Hono {
       ),
       ladder,
       emblems: loadRankEmblems(db),
+      edit,
     };
   };
 
@@ -645,7 +672,10 @@ export function createApp(deps: AppDeps): Hono {
     page(c, <SessionsPage view={sessionsView(c.req.query("month"))} />),
   );
   app.get("/sessions/:date", signedIn, (c) => {
-    const view = sessionDayView(c.req.param("date"));
+    const view = sessionDayView(
+      c.req.param("date"),
+      c.req.query("modifier") === "1",
+    );
     return view === undefined
       ? c.notFound()
       : page(c, <SessionDayPage view={view} />);

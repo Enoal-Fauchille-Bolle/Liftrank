@@ -15,7 +15,12 @@ import {
 } from "../sessions.ts";
 import { strings } from "../strings.ts";
 import { Emblem, LockedPlate, rankStyle } from "./emblem.tsx";
-import { exercisePath, SessionRankLine, SetChip } from "./exercise.tsx";
+import {
+  exercisePath,
+  SessionRankLine,
+  SetChip,
+  SetSwitch,
+} from "./exercise.tsx";
 import { BackLink, Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 
@@ -301,6 +306,8 @@ export type SessionDayView =
       readonly measures: ReadonlyMap<string, Measure | null>;
       readonly ladder: readonly string[];
       readonly emblems: ReadonlyMap<string, RankEmblem>;
+      /** The edit mode: switches on the sets and workouts that can be ranked. */
+      readonly edit: boolean;
     }
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
@@ -440,15 +447,80 @@ function ExerciseItem({
         </p>
       )}
       <ul class="set-list">
-        {item.sets.map((set, i) => (
-          <SetChip
-            set={set}
-            best={i === best}
-            shown={{ workout: true, exercise: true }}
-          />
-        ))}
+        {item.sets.map((set, i) =>
+          view.edit && set.edit !== undefined ? (
+            <SetSwitch
+              set={set}
+              id={set.edit.id}
+              followOn={set.edit.followOn}
+            />
+          ) : (
+            <SetChip
+              set={set}
+              best={i === best}
+              shown={{ workout: true, exercise: true }}
+            />
+          ),
+        )}
       </ul>
     </li>
+  );
+}
+
+/** The workouts of the day, each with its exercises; with their switches in edit mode. */
+function Workouts({
+  view,
+  several,
+}: {
+  view: Extract<SessionDayView, { state: "ready" }>;
+  several: boolean;
+}) {
+  const s = strings.sessions;
+  return (
+    <>
+      {view.detail.workouts.map((workout) => {
+        // A workout gets a switch only when one of its sets can be ranked.
+        const switchable =
+          view.edit &&
+          workout.exercises.some((e) => e.sets.some((set) => set.edit));
+        return (
+          <div data-workout={workout.startedAt}>
+            {/* A workout taken out always gets its heading, which says so. */}
+            {(several || workout.out || switchable) && (
+              <h3>
+                {s.workout(workout.time)}
+                {workout.out && (
+                  <span class="muted">
+                    {" · "}
+                    {strings.marks.unrankedWorkout}
+                  </span>
+                )}
+              </h3>
+            )}
+            {switchable && (
+              <label class="check">
+                <input type="hidden" name="workout" value={workout.startedAt} />
+                <input
+                  type="checkbox"
+                  name="workout-on"
+                  value={workout.startedAt}
+                  checked={!workout.out}
+                />
+                {s.edit.workout}
+              </label>
+            )}
+            {workout.out && !switchable && (
+              <p class="mark-label">{strings.marks.workoutOut}</p>
+            )}
+            <ol class="sessions">
+              {workout.exercises.map((item) => (
+                <ExerciseItem item={item} view={view} />
+              ))}
+            </ol>
+          </div>
+        );
+      })}
+    </>
   );
 }
 
@@ -564,30 +636,30 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
 
       <section class="day-section">
         <h2>{s.exercisesTitle}</h2>
-        {detail.workouts.map((workout) => (
+        {view.edit ? (
+          <form method="post" action="/marks" data-marks class="day-edit">
+            <input type="hidden" name="back" value={sessionPath(day.date)} />
+            <p class="muted">{s.edit.hint}</p>
+            <Workouts view={view} several={several} />
+            <div class="mark-actions">
+              <a class="button quiet" href={sessionPath(day.date)} data-swap>
+                {s.edit.cancel}
+              </a>
+              <button type="submit" class="button">
+                {s.edit.save}
+              </button>
+            </div>
+          </form>
+        ) : (
           <>
-            {/* A workout taken out always gets its heading, which says so. */}
-            {(several || workout.out) && (
-              <h3>
-                {s.workout(workout.time)}
-                {workout.out && (
-                  <span class="muted">
-                    {" · "}
-                    {strings.marks.unrankedWorkout}
-                  </span>
-                )}
-              </h3>
-            )}
-            {workout.out && (
-              <p class="mark-label">{strings.marks.workoutOut}</p>
-            )}
-            <ol class="sessions">
-              {workout.exercises.map((item) => (
-                <ExerciseItem item={item} view={view} />
-              ))}
-            </ol>
+            <p class="day-edit-link">
+              <a href={`${sessionPath(day.date)}?modifier=1`} data-swap>
+                {s.edit.start}
+              </a>
+            </p>
+            <Workouts view={view} several={several} />
           </>
-        ))}
+        )}
       </section>
 
       {detail.others.length > 0 && (
@@ -601,6 +673,8 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
         </section>
       )}
       <script type="module" src="/static/back.js"></script>
+      <script type="module" src="/static/swap.js"></script>
+      <script type="module" src="/static/marks.js"></script>
     </Layout>
   );
 }
