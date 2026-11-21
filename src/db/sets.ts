@@ -199,17 +199,6 @@ export function loadWorkoutStarts(db: Db): Map<IsoDate, string[]> {
   return starts;
 }
 
-/** A set as `loadSets` gives it, with the start of its workout. */
-export interface TimedSet {
-  readonly startedAt: string;
-  readonly set: WorkoutSet;
-}
-
-/** The sets of one day, by workout start, then in file order, names mapped as in `loadSets`. */
-export function loadDaySets(db: Db, date: IsoDate): StoredSet[] {
-  return loadStoredSets(db, date);
-}
-
 /** The days holding at least one set, oldest first. */
 export function sessionDates(db: Db): IsoDate[] {
   const day = sql<string>`substr(${t.sets.startedAt}, 1, 10)`;

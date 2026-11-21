@@ -532,6 +532,9 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .set-list li { padding: 2px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .set-list small { color: var(--muted); font-size: 0.8125rem; }
 /* The set that gives the session its rank, in the rank's colour. */
+.set-list li.off { opacity: 0.55; border-style: dashed; }
+.mark-label, .card-why { margin: 4px 0 0; color: var(--muted); font-size: 0.875rem; }
+.card.retired .card-rank { color: var(--muted); }
 .set-list li.best { border-color: var(--rank); box-shadow: inset 0 0 0 1px var(--rank); font-weight: 600; }
 
 /* Below 1100 px the settings and logout pills show their icon alone, so the bar keeps

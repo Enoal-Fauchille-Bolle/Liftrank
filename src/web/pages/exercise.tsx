@@ -13,11 +13,13 @@ import {
   type Curve,
   type ExerciseSession,
   type History,
+  isCounted,
   type LoggedSet,
   type PerformancePoint,
   type SessionRank,
 } from "../history.ts";
 import { calculatorPath } from "../calculator.ts";
+import { setLabel } from "../marks.ts";
 import { strings } from "../strings.ts";
 import { Emblem, LockedPlate, rankStyle } from "./emblem.tsx";
 import type { ChartChange, ChartData } from "../chart-data.ts";
@@ -47,6 +49,9 @@ export type ExerciseView =
       readonly exercise: Exercise;
       /** Its row in the current ranking, absent without a set in the window. */
       readonly row: RankedExercise | UnrankedExercise | undefined;
+      /** Taken out by the marks: the rank it would have with every set, and why. */
+      readonly retired?:
+        { readonly would: RankedExercise; readonly label: string } | undefined;
       readonly curve: Curve;
       /** Set when the current rank uses a later weight than the chart's last point. */
       readonly gap?: WeightGap | undefined;
@@ -93,20 +98,30 @@ const enteredText = (set: LoggedSet) =>
     ? strings.exercise.entered(format(set.load))
     : undefined;
 
-/** A set, with the load entered beside the one counted when they differ. */
+/**
+ * A set, with the load entered beside the one counted when they differ. A set taken out
+ * of the ranking is dimmed, with the reason unless `shown` says the page gives it already.
+ */
 export function SetChip({
   set,
   best = false,
+  shown = { workout: false, exercise: true },
 }: {
   set: LoggedSet;
   best?: boolean;
+  shown?: { readonly workout: boolean; readonly exercise: boolean };
 }) {
   const entered = enteredText(set);
+  const out = !isCounted(set);
+  const label = setLabel(set.mark, shown);
   return (
-    <li class={best ? "best" : undefined}>
+    <li class={out ? "off" : best ? "best" : undefined}>
       {setText(set)}
       {entered !== undefined && <small> {entered}</small>}
-      {best && <span class="visually-hidden"> {strings.exercise.bestSet}</span>}
+      {label !== undefined && <small> · {label}</small>}
+      {best && !out && (
+        <span class="visually-hidden"> {strings.exercise.bestSet}</span>
+      )}
     </li>
   );
 }
@@ -127,6 +142,16 @@ export function SessionRankLine({
     return (
       <p class="session-rank unranked">
         {`${strings.exercise.unranked} · ${home.reason(rank.reason)}`}
+      </p>
+    );
+  }
+  if (rank.kind === "removed") {
+    return (
+      <p class="session-rank unranked">
+        {strings.marks.unrankedIfCounted(
+          rank.rank,
+          ladder.at(-1) === rank.rank ? undefined : rank.points,
+        )}
       </p>
     );
   }
@@ -388,10 +413,13 @@ export function performanceChartData(
 
 function Summary({
   row,
+  retired,
   ladder,
   emblems,
 }: {
   row: RankedExercise | UnrankedExercise | undefined;
+  retired:
+    { readonly would: RankedExercise; readonly label: string } | undefined;
   ladder: readonly string[];
   emblems: ReadonlyMap<string, RankEmblem>;
 }) {
@@ -430,8 +458,21 @@ function Summary({
         {ranked !== undefined && (
           <p class="stronger">{strongerText(ranked.percentile)}</p>
         )}
+        {retired !== undefined && (
+          <>
+            <p class="stronger">
+              {strings.marks.ifCounted(
+                retired.would.rank,
+                ladder.at(-1) === retired.would.rank
+                  ? undefined
+                  : retired.would.points,
+              )}
+            </p>
+            <p class="stronger">{retired.label}</p>
+          </>
+        )}
       </div>
-      {row !== undefined && row.value !== null && (
+      {retired === undefined && row !== undefined && row.value !== null && (
         <p class="since">
           {s.best} <strong>{measureText(row.measure, row.value)}</strong>
           {s.on(frenchDate(row.bestSetDate))}
@@ -541,29 +582,36 @@ export function ExercisePage({
         {row?.kind === "exercise" && (
           <div class="band" aria-hidden="true"></div>
         )}
-        <Summary row={row} ladder={ladder} emblems={emblems} />
-        {row === undefined && (
+        <Summary
+          row={row}
+          retired={view.retired}
+          ladder={ladder}
+          emblems={emblems}
+        />
+        {row === undefined && view.retired === undefined && (
           <p class="single">{s.notInWindow(WINDOW_DAYS)}</p>
         )}
-        {row === undefined && last !== undefined && (
-          <p class="last-rank">
-            <Emblem
-              rank={last.rank}
-              emblem={emblems.get(last.rank)}
-              size={22}
-            />
-            <span>
-              {s.lastRank(
-                frenchDate(last.date),
-                strings.home.sideRank(
-                  last.rank,
-                  ladder.at(-1) === last.rank ? undefined : last.points,
-                ),
-              )}
-            </span>
-          </p>
-        )}
-        {row?.kind === "unranked_exercise" && (
+        {row === undefined &&
+          view.retired === undefined &&
+          last !== undefined && (
+            <p class="last-rank">
+              <Emblem
+                rank={last.rank}
+                emblem={emblems.get(last.rank)}
+                size={22}
+              />
+              <span>
+                {s.lastRank(
+                  frenchDate(last.date),
+                  strings.home.sideRank(
+                    last.rank,
+                    ladder.at(-1) === last.rank ? undefined : last.points,
+                  ),
+                )}
+              </span>
+            </p>
+          )}
+        {row?.kind === "unranked_exercise" && view.retired === undefined && (
           <p class="single">{strings.home.reason(row.reason)}</p>
         )}
         {history !== undefined &&

@@ -1,3 +1,4 @@
+import type { Marks } from "../../db/marks.ts";
 import type { RankEmblem } from "../../reference/types.ts";
 import {
   WINDOW_DAYS,
@@ -8,8 +9,15 @@ import {
 import { compareFrench } from "../collate.ts";
 import type { OutOfWindowExercise } from "../current-ranks.ts";
 import { frenchDate } from "../history.ts";
+import { exerciseLabel, muscleLabel, type Retired } from "../marks.ts";
 import { strings } from "../strings.ts";
-import { Emblem, GaugePlate, rankColor, rankStyle } from "./emblem.tsx";
+import {
+  Emblem,
+  GaugePlate,
+  LockedPlate,
+  rankColor,
+  rankStyle,
+} from "./emblem.tsx";
 import { exercisePath } from "./exercise.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
@@ -19,6 +27,9 @@ export type HomeRanking =
   | {
       readonly state: "ready";
       readonly snapshot: RankingSnapshot;
+      /** What the marks take out, with the ranks it would have with every set. */
+      readonly retired: Retired;
+      readonly marks: Marks;
       /** Exercises with no set in the window, listed only to link to their page. */
       readonly outOfWindow: readonly OutOfWindowExercise[];
       readonly emblems: ReadonlyMap<string, RankEmblem>;
@@ -317,9 +328,86 @@ function OutOfWindowLine({
   );
 }
 
+/** Taken out by a mark: muted, with the rank it would have with every set. */
+function RetiredLine({
+  row,
+  label,
+  ladder,
+}: {
+  row: RankedExercise;
+  label: string;
+  ladder: Ladder;
+}) {
+  return (
+    <li class="paused retired">
+      <a class="ex-link" href={exercisePath(row.exercise)}>
+        <span class="ex">
+          <span>{row.exercise}</span>
+          <small>
+            {strings.marks.ifCounted(
+              row.rank,
+              isTop(ladder, row.rank) ? undefined : row.points,
+            )}
+          </small>
+          <small>{label}</small>
+        </span>
+        <span class="ex-rank">
+          <span>{strings.marks.unranked}</span>
+        </span>
+      </a>
+    </li>
+  );
+}
+
+/** A muscle taken out: the padlock, « Non classé » and the rank it would have. */
+function RetiredMuscleCard({
+  muscle,
+  label,
+  exercises,
+  marks,
+  ladder,
+}: {
+  muscle: MuscleRow;
+  label: string;
+  exercises: readonly RankedExercise[];
+  marks: Marks;
+  ladder: Ladder;
+}) {
+  const m = strings.marks;
+  return (
+    <details class="card retired">
+      <summary>
+        <LockedPlate size={72} />
+        <div>
+          <h3>{muscle.muscle}</h3>
+          <p class="card-rank">{m.unranked}</p>
+          <p class="card-pts">
+            {m.ifCounted(
+              muscle.rank,
+              isTop(ladder, muscle.rank) ? undefined : muscle.points,
+            )}
+          </p>
+          <p class="card-why">{label}</p>
+        </div>
+      </summary>
+      <ul>
+        {exercises.map((e) => (
+          <RetiredLine
+            row={e}
+            label={exerciseLabel(e.exercise, e.muscle, marks)}
+            ladder={ladder}
+          />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function MuscleCard({
   muscle,
   exercises,
+  retired,
+  marks,
   paused,
   reference,
   emblems,
@@ -327,6 +415,8 @@ function MuscleCard({
 }: {
   muscle: Extract<RankingRow, { kind: "muscle" }>;
   exercises: readonly RankedExercise[];
+  retired: readonly RankedExercise[];
+  marks: Marks;
   paused: readonly OutOfWindowExercise[];
   reference: string;
   emblems: Emblems;
@@ -366,6 +456,13 @@ function MuscleCard({
         {exercises.map((e) => (
           <ExerciseLine row={e} emblems={emblems} ladder={ladder} />
         ))}
+        {retired.map((e) => (
+          <RetiredLine
+            row={e}
+            label={exerciseLabel(e.exercise, e.muscle, marks)}
+            ladder={ladder}
+          />
+        ))}
         {paused.map((e) => (
           <OutOfWindowLine row={e} reference={reference} />
         ))}
@@ -376,11 +473,15 @@ function MuscleCard({
 
 function Ranking({
   snapshot,
-  outOfWindow,
+  retired,
+  marks,
+  outOfWindow: allOutOfWindow,
   emblems,
   ladder,
 }: {
   snapshot: RankingSnapshot;
+  retired: Retired;
+  marks: Marks;
   outOfWindow: readonly OutOfWindowExercise[];
   emblems: Emblems;
   ladder: Ladder;
@@ -398,19 +499,31 @@ function Ranking({
     compareFrench(a.muscle, b.muscle),
   );
   const exercises = pick("exercise").sort(byName);
-  const unranked = pick("unranked_exercise").sort(
-    (a, b) => compareFrench(a.muscle, b.muscle) || byName(a, b),
+  // An exercise the marks take out shows as such, not by what its other sets give.
+  const removed = new Set(retired.exercises.map((e) => e.exercise));
+  const retiredExercises = [...retired.exercises].sort(byName);
+  const retiredMuscles = [...retired.muscles].sort((a, b) =>
+    compareFrench(a.muscle, b.muscle),
   );
+  const outOfWindow = allOutOfWindow.filter((e) => !removed.has(e.exercise));
+  const unranked = pick("unranked_exercise")
+    .filter((e) => !removed.has(e.exercise))
+    .sort((a, b) => compareFrench(a.muscle, b.muscle) || byName(a, b));
   const unknown = [...snapshot.unknownExercises].sort(compareFrench);
   // In its muscle's card when there is one, otherwise with the unranked exercises.
   // Those a new set would not rank either keep the ranking's reason, in the list.
   const carded = new Set(muscles.map((m) => m.muscle));
+  const cards = [
+    ...muscles.map((m) => ({ row: m, retired: false })),
+    ...retiredMuscles.map((m) => ({ row: m, retired: true })),
+  ].sort((a, b) => compareFrench(a.row.muscle, b.row.muscle));
   const paused = outOfWindow
     .filter((e) => e.reason === null && carded.has(e.muscle))
     .sort(byName);
   const reference = snapshot.referenceDate;
   const reasons = [
     ...unranked.map((e) => ({ ...e, reason: s.reason(e.reason) })),
+    ...retiredExercises.map((e) => ({ ...e, reason: strings.marks.removed })),
     ...outOfWindow
       .filter((e) => !paused.includes(e))
       .map((e) => ({
@@ -445,23 +558,40 @@ function Ranking({
           />
         </>
       )}
-      {muscles.length > 0 && (
+      {cards.length > 0 && (
         <section>
           <div class="section-head">
             <h2>{s.muscles}</h2>
-            <span class="count">{muscles.length}</span>
+            <span class="count">{cards.length}</span>
           </div>
           <div class="cards">
-            {muscles.map((muscle) => (
-              <MuscleCard
-                muscle={muscle}
-                exercises={exercises.filter((e) => e.muscle === muscle.muscle)}
-                paused={paused.filter((e) => e.muscle === muscle.muscle)}
-                reference={reference}
-                emblems={emblems}
-                ladder={ladder}
-              />
-            ))}
+            {cards.map(({ row: muscle, retired: out }) => {
+              const own = retiredExercises.filter(
+                (e) => e.muscle === muscle.muscle,
+              );
+              return out ? (
+                <RetiredMuscleCard
+                  muscle={muscle}
+                  label={muscleLabel(muscle.muscle, marks)}
+                  exercises={own}
+                  marks={marks}
+                  ladder={ladder}
+                />
+              ) : (
+                <MuscleCard
+                  muscle={muscle}
+                  exercises={exercises.filter(
+                    (e) => e.muscle === muscle.muscle,
+                  )}
+                  retired={own}
+                  marks={marks}
+                  paused={paused.filter((e) => e.muscle === muscle.muscle)}
+                  reference={reference}
+                  emblems={emblems}
+                  ladder={ladder}
+                />
+              );
+            })}
           </div>
         </section>
       )}
@@ -525,6 +655,8 @@ export function HomePage({ ranking }: { ranking: HomeRanking }) {
       {ranking.state === "ready" && (
         <Ranking
           snapshot={ranking.snapshot}
+          retired={ranking.retired}
+          marks={ranking.marks}
           outOfWindow={ranking.outOfWindow}
           emblems={ranking.emblems}
           ladder={ranking.ladder}

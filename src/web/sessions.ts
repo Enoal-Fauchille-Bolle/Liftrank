@@ -113,14 +113,19 @@ export interface DayExercise {
    * of the day (with `best` pointing into `sets` only when that set is here), its record.
    */
   readonly first: boolean;
+  /** Why the exercise is taken out of the ranking or put back, when a mark says so. */
+  readonly label?: string | undefined;
   readonly share?: Share | undefined;
   readonly rank?: SessionRank | undefined;
   readonly record?: PersonalRecord | undefined;
 }
 
 export interface DayWorkout {
+  readonly startedAt: string;
   /** `HH:MM`, absent for a workout imported without a time. */
   readonly time: string | undefined;
+  /** Taken out of the ranking. */
+  readonly out: boolean;
   readonly exercises: readonly DayExercise[];
 }
 
@@ -130,7 +135,11 @@ export interface SessionDetail {
   readonly muscles: readonly {
     readonly muscle: string;
     readonly rank: DayRank | undefined;
+    /** Without a rank because of the marks: the rank it would have with every set. */
+    readonly would?: DayRank | undefined;
   }[];
+  /** Without an overall rank because of the marks: the one it would have. */
+  readonly wouldOverall?: DayRank | undefined;
   readonly workouts: readonly DayWorkout[];
   /** Exercises not done that day that still moved the overall rank, largest first. */
   readonly others: readonly Share[];
@@ -143,8 +152,12 @@ export interface SessionDetail {
  */
 export function sessionDetail(input: {
   readonly day: SessionDay;
-  readonly timed: readonly { startedAt: string; set: WorkoutSet }[];
+  readonly timed: readonly { startedAt: string; set: LoggedSet }[];
   readonly history: History | null;
+  /** The history with every set, when marks take some out. */
+  readonly would?: History | null | undefined;
+  readonly workoutOut?: (startedAt: string) => boolean;
+  readonly exerciseLabel?: (exercise: string) => string | undefined;
   readonly records: readonly PersonalRecord[];
   readonly count: (set: WorkoutSet) => number | undefined;
   readonly rankOf: (
@@ -154,7 +167,7 @@ export function sessionDetail(input: {
 }): SessionDetail {
   const { day, history } = input;
   const ladder = history?.ladder ?? [];
-  const logged = (set: WorkoutSet): LoggedSet => {
+  const logged = (set: LoggedSet): LoggedSet => {
     const counted = input.count(set);
     return counted === undefined ? set : { ...set, counted };
   };
@@ -178,15 +191,22 @@ export function sessionDetail(input: {
   const detailed: DayWorkout[] = [...workouts].map(([startedAt, exercises]) => {
     const time = startedAt.slice(11);
     return {
+      startedAt,
       time: time === UNTIMED ? undefined : time,
+      out: input.workoutOut?.(startedAt) ?? false,
       exercises: [...exercises].map(([exercise, sets]): DayExercise => {
-        if (seen.has(exercise)) return { exercise, sets, first: false };
+        // A workout taken out decides for every set in it: its heading says so.
+        const label = input.workoutOut?.(startedAt)
+          ? undefined
+          : input.exerciseLabel?.(exercise);
+        if (seen.has(exercise)) return { exercise, sets, first: false, label };
         seen.add(exercise);
         const rank = input.rankOf(exercise, wholeDay.get(exercise) ?? sets);
         return {
           exercise,
           sets,
           first: true,
+          label,
           share: shares.get(exercise),
           // The best set of the day sits here only when its index falls in these sets.
           rank:
@@ -205,12 +225,27 @@ export function sessionDetail(input: {
       dayRanks(m.curve, ladder).get(day.date),
     ]),
   );
+  const would = input.would ?? null;
+  const wouldMuscles = new Map(
+    (would?.muscles ?? []).map((m) => [
+      m.muscle,
+      dayRanks(m.curve, ladder).get(day.date),
+    ]),
+  );
   return {
     day,
-    muscles: day.muscles.map((muscle) => ({
-      muscle,
-      rank: muscleRanks.get(muscle),
-    })),
+    muscles: day.muscles.map((muscle) => {
+      const rank = muscleRanks.get(muscle);
+      return {
+        muscle,
+        rank,
+        would: rank === undefined ? wouldMuscles.get(muscle) : undefined,
+      };
+    }),
+    wouldOverall:
+      day.overall === undefined && would !== null
+        ? dayRanks(would.overall, ladder).get(day.date)
+        : undefined,
     workouts: detailed,
     others: split
       .filter((s) => !wholeDay.has(s.exercise))

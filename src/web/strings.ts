@@ -447,6 +447,39 @@ export const strings = {
     gain: (value: string) => `+${value}`,
     loss: (value: string) => `−${value}`,
   },
+  /** Sets, workouts, exercises and muscles taken out of the ranking, or put back. */
+  marks: {
+    unranked: "Non classé",
+    /** A workout taken out. */
+    unrankedWorkout: "Non classée",
+    /** What a thing taken out would be worth: "Silver 1 · 40 pts si compté". */
+    ifCounted: (rank: string, points?: number) =>
+      `${points === undefined ? rank : `${rank} · ${String(points)} pts`} si compté`,
+    /** The same, after « Non classé » on one line. */
+    unrankedIfCounted: (rank: string, points?: number) =>
+      `Non classé · ${points === undefined ? rank : `${rank} · ${String(points)} pts`} si compté`,
+    /** The reason in the list of unranked exercises. */
+    removed: "retiré du classement",
+    /** Beside a set. */
+    setOut: "Retirée à la main",
+    setBack: "Remise à la main",
+    setByWorkout: (time: string | undefined) =>
+      time === undefined
+        ? "Retirée avec la séance"
+        : `Retirée avec la séance de ${time}`,
+    setByExercise: "Retirée avec l'exercice",
+    setByMuscle: (muscle: string) => `Retirée avec le muscle ${muscle}`,
+    /** Beside an exercise. */
+    exerciseOut: "Retiré à la main",
+    exerciseBack: "Remis à la main",
+    exerciseByMuscle: (muscle: string) => `Retiré avec le muscle ${muscle}`,
+    exerciseBySets: "Séries retirées",
+    /** Beside a muscle. */
+    muscleOut: "Retiré à la main",
+    muscleByExercises: "Exercices retirés",
+    /** Beside a workout taken out. */
+    workoutOut: "Retirée du classement",
+  },
   calculator: {
     title: "Calculer un rang",
     intro:

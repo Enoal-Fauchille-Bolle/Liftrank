@@ -14,6 +14,7 @@ import {
   type UnrankedReason,
   type WorkoutSet,
 } from "../ranking/index.ts";
+import type { SetMark } from "../db/marks.ts";
 import type { ShareCause } from "./chart-data.ts";
 import { compareFrench } from "./collate.ts";
 import { bestsByDate } from "./records.ts";
@@ -324,7 +325,12 @@ export function exerciseCurve(
 /** A set as recorded, with the load the ranking counts when the load rules change it. */
 export interface LoggedSet extends WorkoutSet {
   readonly counted?: number;
+  /** The ranking mark that applies to it, when one does. */
+  readonly mark?: SetMark | undefined;
 }
+
+/** Whether a logged set counts towards the ranking once its marks are applied. */
+export const isCounted = (set: LoggedSet) => set.mark?.counted !== false;
 
 /** What the best set of one session alone is worth, with the weight of that day. */
 export type SessionRank =
@@ -335,7 +341,13 @@ export type SessionRank =
       /** Index in the session's sets of the set that earned it. */
       readonly best: number;
     }
-  | { readonly kind: "unranked"; readonly reason: UnrankedReason };
+  | { readonly kind: "unranked"; readonly reason: UnrankedReason }
+  /** Every set taken out of the ranking: what the session would be worth with them. */
+  | {
+      readonly kind: "removed";
+      readonly rank: string;
+      readonly points: number;
+    };
 
 /** One session of one exercise: its working sets, in the order they were recorded. */
 export interface ExerciseSession {
@@ -350,7 +362,7 @@ export interface ExerciseSession {
  * ranking counts for a set, or `undefined` to keep the one entered.
  */
 export function exerciseSessions(
-  sets: readonly WorkoutSet[],
+  sets: readonly LoggedSet[],
   exercise: string,
   count: (set: WorkoutSet) => number | undefined = () => undefined,
 ): ExerciseSession[] {
@@ -392,6 +404,8 @@ export function sessionRank(
   if (row?.kind === "exercise") {
     // The first set with that performance, as the ranking keeps the earliest on a tie.
     const best = session.sets.findIndex((s) => {
+      // A set taken out cannot have earned the rank of the sets that count.
+      if (!isCounted(s)) return false;
       const outcome = performance(s, exercise, data);
       return "value" in outcome && outcome.value === row.value;
     });

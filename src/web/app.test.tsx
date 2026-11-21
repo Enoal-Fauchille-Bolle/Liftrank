@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
-import { loadRankingData } from "../db/ranking-data.ts";
+import { NO_MARKS, saveMarks } from "../db/marks.ts";
+import { loadRankingData, loadRankingViews } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
 import { loadBodyweights, mergeBodyweights } from "../db/bodyweights.ts";
 import { readFileSync } from "node:fs";
@@ -1067,6 +1068,8 @@ describe("the ranking on the home page", () => {
         ranking: {
           state: "ready",
           snapshot: { ...snapshot, rows },
+          retired: { muscles: [], exercises: [] },
+          marks: NO_MARKS,
           outOfWindow: [],
           emblems: loadRankEmblems(h.db),
           ladder,
@@ -3356,5 +3359,80 @@ describe("the sessions page", () => {
     const cookie = await loggedIn(h);
     const page = await (await h.get("/sessions", cookie)).text();
     expect(page).not.toContain("calendar-title");
+  });
+});
+
+describe("ranking marks on the pages", () => {
+  const seed = (h: Harness) => {
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+  };
+
+  it("shows a muscle taken out with the padlock and the rank it would have", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    saveMarks(h.db, [{ kind: "muscle", name: "Chest", counted: false }]);
+    const page = await (await h.get("/", cookie)).text();
+    expect(page).toMatch(
+      /<details class="card retired"><summary><svg[^>]*class="plate locked"/,
+    );
+    expect(page).toMatch(
+      /<h3>Chest<\/h3><p class="card-rank">Non classé<\/p><p class="card-pts">[A-Za-z]+ \d( · \d+ pts)? si compté<\/p><p class="card-why">Retiré à la main<\/p>/,
+    );
+    expect(page).toContain("Retiré avec le muscle Chest");
+    expect(page).toMatch(
+      /<a href="\/exercise\/Bench%20press">Bench press<\/a> \(Chest\)\s*: retiré du classement/,
+    );
+  });
+
+  it("marks a workout taken out on its day page and its sets as dimmed", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    saveMarks(h.db, [
+      { kind: "workout", name: "2026-03-02T18:00", counted: false },
+    ]);
+    const page = await (await h.get("/sessions/2026-03-02", cookie)).text();
+    expect(page).toContain(
+      'Séance de 18:00<span class="muted"> · Non classée</span>',
+    );
+    expect(page).toContain('<p class="mark-label">Retirée du classement</p>');
+    expect(page).toContain('<li class="off">60 kg × 8 · RIR 2</li>');
+    expect(page).toMatch(
+      /<p class="session-rank unranked">Non classé · [A-Za-z]+ \d · \d+ pts si compté<\/p>/,
+    );
+  });
+
+  it("shows an exercise taken out as unranked on its page, with the reason", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    saveMarks(h.db, [
+      { kind: "exercise", name: "Bench press", counted: false },
+    ]);
+    const page = await (await h.get("/exercise/Bench%20press", cookie)).text();
+    expect(page).toContain('<p class="panel-rank">Non classé</p>');
+    expect(page).toMatch(
+      /<p class="stronger">[A-Za-z]+ \d · \d+ pts si compté<\/p><p class="stronger">Retiré à la main<\/p>/,
+    );
+  });
+
+  it("ranks a set put back under its workout taken out", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const [bench] = loadRankingViews(h.db).sets.filter(
+      (s) => s.set.exercise === "Bench press" && !s.set.warmup,
+    );
+    if (bench === undefined) throw new Error("fixture");
+    saveMarks(h.db, [
+      { kind: "workout", name: "2026-03-02T18:00", counted: false },
+      { kind: "set", id: bench.id, counted: true },
+    ]);
+    const page = await (await h.get("/sessions/2026-03-02", cookie)).text();
+    expect(page).toContain(
+      '<li class="best">60 kg × 8 · RIR 2<small> · Remise à la main</small>',
+    );
   });
 });

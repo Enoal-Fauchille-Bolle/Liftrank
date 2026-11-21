@@ -8,14 +8,13 @@ import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { loadRankingData } from "../db/ranking-data.ts";
-import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
 import {
-  importSets,
-  loadDaySets,
-  loadWorkoutStarts,
-  sessionDates,
-} from "../db/sets.ts";
+  loadRankingData,
+  loadRankingViews,
+  type RankingViews,
+} from "../db/ranking-data.ts";
+import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
+import { importSets, loadWorkoutStarts, sessionDates } from "../db/sets.ts";
 import {
   addBodyweight,
   bodyweightOn,
@@ -74,11 +73,17 @@ import {
   exerciseSessions,
   performanceCurve,
   rankLadder,
-  sessionRank,
 } from "./history.ts";
 import { buildCalculator, isCalculable, localIsoDate } from "./calculator.ts";
 import { neededChart } from "./needed.ts";
 import { currentRanks, outOfWindow, weightGap } from "./current-ranks.ts";
+import {
+  exerciseLabel,
+  hasMarks,
+  loggedSet,
+  markedSessionRank,
+  retired,
+} from "./marks.ts";
 import {
   SettingsPage,
   type SettingsError,
@@ -253,26 +258,37 @@ export function createApp(deps: AppDeps): Hono {
   const account = () => db.select().from(user).get();
 
   // Ranks are computed on each visit, never stored (docs/decisions.md, 2026-11-03).
+  // `data` has the marks applied; `views` also holds the ranking with every set.
   const rankingData = ():
-    | { readonly state: "ready"; readonly data: RankingData }
+    | {
+        readonly state: "ready";
+        readonly data: RankingData;
+        readonly views: RankingViews;
+      }
     | { readonly state: "no-reference" | "no-sets" } => {
-    // `loadRankingData` throws without the scale; check instead of catching.
+    // `loadRankingViews` throws without the scale; check instead of catching.
     if (db.select().from(rankScale).get() === undefined) {
       return { state: "no-reference" };
     }
-    const data = loadRankingData(db);
-    return data.sets.length === 0
+    const views = loadRankingViews(db);
+    return views.all.sets.length === 0
       ? { state: "no-sets" }
-      : { state: "ready", data };
+      : { state: "ready", data: views.counted, views };
   };
 
   const ranking = (): HomeRanking => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
+    const { views } = loaded;
     const snapshot = currentRanks(loaded.data);
+    const marked = hasMarks(views);
     return {
       state: "ready",
       snapshot,
+      retired: marked
+        ? retired(snapshot, currentRanks(views.all))
+        : { muscles: [], exercises: [] },
+      marks: views.marks,
       outOfWindow: outOfWindow(loaded.data, snapshot),
       emblems: loadRankEmblems(db),
       ladder: rankLadder(loaded.data.scale),
@@ -301,11 +317,12 @@ export function createApp(deps: AppDeps): Hono {
   const sessionsView = (asked: string | undefined): SessionsView => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
-    const { data } = loaded;
+    const { data, views } = loaded;
     const ladder = rankLadder(data.scale);
     const days = sessionDays(
       loadWorkoutStarts(db),
-      buildSessions(data.sets, data.exercises),
+      // Every set, so a workout taken out still lists its exercises and sets.
+      buildSessions(views.all.sets, data.exercises),
       buildHistory(rankHistory(data), data.scale)?.overall ?? [],
       ladder,
       findRecords(data),
@@ -330,16 +347,19 @@ export function createApp(deps: AppDeps): Hono {
   const sessionDayView = (date: string): SessionDayView | undefined => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
-    const { data } = loaded;
+    const { data, views } = loaded;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
-    const timed = loadDaySets(db, date);
+    const timed = views.sets
+      .filter((s) => s.set.date === date)
+      .map((s) => ({ startedAt: s.startedAt, set: loggedSet(s) }));
     if (timed.length === 0) return undefined;
     const ladder = rankLadder(data.scale);
     const history = buildHistory(rankHistory(data), data.scale);
     const records = findRecords(data);
+    const { marks } = views;
     const [day] = sessionDays(
       new Map([[date, [...new Set(timed.map((t) => t.startedAt))]]]),
-      buildSessions(data.sets, data.exercises),
+      buildSessions(views.all.sets, data.exercises),
       history?.overall ?? [],
       ladder,
       records,
@@ -352,6 +372,19 @@ export function createApp(deps: AppDeps): Hono {
         timed,
         history,
         records: records.find((d) => d.date === date)?.records ?? [],
+        would: hasMarks(views)
+          ? buildHistory(rankHistory(views.all), data.scale)
+          : undefined,
+        workoutOut: (startedAt) => marks.workouts.has(startedAt),
+        // Said beside the exercise only when a mark of the exercise or its muscle applies.
+        exerciseLabel: (name) => {
+          const muscle = data.exercises.get(name)?.muscle;
+          if (muscle === undefined) return undefined;
+          return marks.exercises.get(name) === false ||
+            marks.muscles.has(muscle)
+            ? exerciseLabel(name, muscle, marks)
+            : undefined;
+        },
         // Loads are shown as the ranking counts them, as on the exercise page.
         count: (set) => {
           const exercise = data.exercises.get(set.exercise);
@@ -367,7 +400,7 @@ export function createApp(deps: AppDeps): Hono {
           const exercise = data.exercises.get(name);
           return exercise === undefined
             ? undefined
-            : sessionRank(data, exercise, { date, sets });
+            : markedSessionRank(views, exercise, { date, sets });
         },
       }),
       measures: new Map(
@@ -381,14 +414,14 @@ export function createApp(deps: AppDeps): Hono {
   const records = (by: RecordGrouping): RecordsView => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
-    const { data } = loaded;
+    const { data, views } = loaded;
     const snapshots = rankHistory(data);
     const ladder = rankLadder(data.scale);
     return {
       state: "ready",
       by,
       days: rankRecords(findRecords(data), snapshots, ladder),
-      latest: latestSetDate(data),
+      latest: latestSetDate(data.sets.length === 0 ? views.all : data),
       muscles: currentRanks(data).rows.filter((r) => r.kind === "muscle"),
       emblems: loadRankEmblems(db),
       ladder,
@@ -398,7 +431,7 @@ export function createApp(deps: AppDeps): Hono {
   const exerciseView = (name: string): ExerciseView | undefined => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
-    const { data } = loaded;
+    const { data, views } = loaded;
     const exercise = data.exercises.get(name);
     if (exercise === undefined) return undefined;
     const ladder = rankLadder(data.scale);
@@ -407,16 +440,27 @@ export function createApp(deps: AppDeps): Hono {
         (r.kind === "exercise" || r.kind === "unranked_exercise") &&
         r.exercise === name,
     );
+    // Ranked with every set but not with the marks: what it would be worth.
+    const would =
+      row?.kind === "exercise" || !hasMarks(views)
+        ? undefined
+        : currentRanks(views.all).rows.find(
+            (r) => r.kind === "exercise" && r.exercise === name,
+          );
     // Loads are shown as the ranking counts them, such as plates plus the bar.
-    const sessions = exerciseSessions(data.sets, name, (set) => {
-      if (exercise.measure !== "1rm" || set.load === null) return undefined;
-      const load = comparableLoad(set, data.loadRules, data.emptyWeights);
-      return "value" in load && load.value !== set.load
-        ? load.value
-        : undefined;
-    }).map((session) => ({
+    const sessions = exerciseSessions(
+      views.sets.map(loggedSet),
+      name,
+      (set) => {
+        if (exercise.measure !== "1rm" || set.load === null) return undefined;
+        const load = comparableLoad(set, data.loadRules, data.emptyWeights);
+        return "value" in load && load.value !== set.load
+          ? load.value
+          : undefined;
+      },
+    ).map((session) => ({
       ...session,
-      rank: sessionRank(data, exercise, session),
+      rank: markedSessionRank(views, exercise, session),
     }));
     // One point per session of this exercise, not per session of any exercise.
     const done = new Set(sessions.map((s) => s.date));
@@ -432,6 +476,13 @@ export function createApp(deps: AppDeps): Hono {
       row:
         row?.kind === "exercise" || row?.kind === "unranked_exercise"
           ? row
+          : undefined,
+      retired:
+        would?.kind === "exercise"
+          ? {
+              would,
+              label: exerciseLabel(name, exercise.muscle, views.marks),
+            }
           : undefined,
       curve,
       gap:

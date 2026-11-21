@@ -10,6 +10,8 @@ import {
   type UnrankedReason,
 } from "../ranking/index.ts";
 
+const EMPTY_DATE: IsoDate = "1970-01-01";
+
 /**
  * The ranks at the last session, with the latest body weight rather than that day's,
  * so a weight entered since counts (docs/decisions.md, 2026-11-15).
@@ -18,7 +20,8 @@ export function currentRanks(data: RankingData): RankingSnapshot {
   const latest = data.bodyweights.at(-1);
   return rankAt(
     data,
-    latestSetDate(data),
+    // Every set taken out of the ranking leaves no date: any date ranks nothing then.
+    data.sets.length === 0 ? EMPTY_DATE : latestSetDate(data),
     latest === undefined ? {} : { bodyweightDate: latest.date },
   );
 }

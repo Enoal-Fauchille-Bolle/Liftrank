@@ -346,15 +346,30 @@ function ShareValue({ points }: { points: number }) {
   );
 }
 
-/** A rank and its change, or « Non classé ». */
+/**
+ * A rank and its change, or « Non classé », followed by the rank it would have with every
+ * set when the marks take it away.
+ */
 function RankAndChange({
   rank,
+  would,
   ladder,
 }: {
   rank: DayRank | undefined;
+  would?: DayRank | undefined;
   ladder: readonly string[];
 }) {
   const s = strings.sessions;
+  if (rank === undefined && would !== undefined) {
+    return (
+      <span class="muted">
+        {strings.marks.unrankedIfCounted(
+          would.rank,
+          ladder.at(-1) === would.rank ? undefined : would.points,
+        )}
+      </span>
+    );
+  }
   if (rank === undefined) return <span class="muted">{s.unranked}</span>;
   const trend =
     rank.change === undefined || rank.change === 0
@@ -408,6 +423,7 @@ function ExerciseItem({
         {item.share?.cause === "new" && <span class="muted">{tip.fresh}</span>}
         {item.share !== undefined && <ShareValue points={item.share.points} />}
       </div>
+      {item.label !== undefined && <p class="mark-label">{item.label}</p>}
       {item.first && (
         <SessionRankLine
           rank={item.rank}
@@ -425,7 +441,11 @@ function ExerciseItem({
       )}
       <ul class="set-list">
         {item.sets.map((set, i) => (
-          <SetChip set={set} best={i === best} />
+          <SetChip
+            set={set}
+            best={i === best}
+            shown={{ workout: true, exercise: true }}
+          />
         ))}
       </ul>
     </li>
@@ -495,7 +515,11 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
         </div>
         <div class="entry-body">
           <p class="entry-rank">
-            <RankAndChange rank={overall} ladder={ladder} />
+            <RankAndChange
+              rank={overall}
+              would={detail.wouldOverall}
+              ladder={ladder}
+            />
           </p>
           <p class="entry-count">{facts.join(" · ")}</p>
           {day.muscles.length > 0 && (
@@ -512,7 +536,7 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
         <section class="day-section">
           <h2>{s.muscles}</h2>
           <ul class="day-muscles">
-            {detail.muscles.map(({ muscle, rank }) => (
+            {detail.muscles.map(({ muscle, rank, would }) => (
               <li
                 id={muscleAnchor(muscle)}
                 style={
@@ -531,7 +555,7 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
                   />
                 )}
                 <strong>{muscle}</strong>
-                <RankAndChange rank={rank} ladder={ladder} />
+                <RankAndChange rank={rank} would={would} ladder={ladder} />
               </li>
             ))}
           </ul>
@@ -542,7 +566,21 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
         <h2>{s.exercisesTitle}</h2>
         {detail.workouts.map((workout) => (
           <>
-            {several && <h3>{s.workout(workout.time)}</h3>}
+            {/* A workout taken out always gets its heading, which says so. */}
+            {(several || workout.out) && (
+              <h3>
+                {s.workout(workout.time)}
+                {workout.out && (
+                  <span class="muted">
+                    {" · "}
+                    {strings.marks.unrankedWorkout}
+                  </span>
+                )}
+              </h3>
+            )}
+            {workout.out && (
+              <p class="mark-label">{strings.marks.workoutOut}</p>
+            )}
             <ol class="sessions">
               {workout.exercises.map((item) => (
                 <ExerciseItem item={item} view={view} />
