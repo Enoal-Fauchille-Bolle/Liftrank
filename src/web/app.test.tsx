@@ -3507,7 +3507,7 @@ describe("changing ranking marks", () => {
     seed(h);
     const plain = await (await h.get("/sessions/2026-03-02", cookie)).text();
     expect(plain).toContain(
-      '<a href="/sessions/2026-03-02?modifier=1" data-swap="">Modifier le classement</a>',
+      '<a class="button quiet" href="/sessions/2026-03-02?modifier=1" data-swap="">Modifier le classement</a>',
     );
     expect(plain).not.toContain('name="set-on"');
     const page = await (

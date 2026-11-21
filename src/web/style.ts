@@ -553,8 +553,8 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .toggle[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
 .toggle[aria-checked="true"]::after { transform: translateX(20px); }
 .mark-form { margin: 0 0 16px; }
-.mark-form .button { display: inline-block; width: auto; padding: 8px 14px; font-size: 1rem; }
-.day-edit-link { margin: -4px 0 12px; }
+.mark-form .button, .day-edit-link .button { display: inline-block; width: auto; padding: 8px 14px; font-size: 1rem; }
+.day-edit-link { margin: 0 0 16px; }
 .set-list li.set-switch { padding: 0; }
 .set-switch label { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 10px 2px 8px; cursor: pointer; }
 .set-switch input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
