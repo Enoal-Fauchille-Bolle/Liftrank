@@ -260,6 +260,9 @@ export const sets = sqliteTable(
     // Repetitions in reserve.
     rir: real("rir"),
     durationSeconds: real("duration_seconds"),
+    // Its own ranking mark: false when taken out by hand, true when put back under a
+    // workout, exercise or muscle taken out, null when it follows them.
+    counted: integer("counted", { mode: "boolean" }),
   },
   (t) => [
     // The same set seen again, in a later export, is the same row.
@@ -282,6 +285,35 @@ export const sets = sqliteTable(
     check(
       "sets_duration_valid",
       sql`${t.durationSeconds} IS NULL OR ${t.durationSeconds} >= 0`,
+    ),
+  ],
+);
+
+export const MARK_KINDS = ["workout", "exercise", "muscle"] as const;
+
+/**
+ * Wholes taken out of the ranking, or an exercise put back under its muscle. A workout is
+ * named by its start, `YYYY-MM-DDTHH:MM`; an exercise and a muscle by their catalog name.
+ * The marks of single sets live on `sets.counted`.
+ */
+export const rankingMarks = sqliteTable(
+  "ranking_marks",
+  {
+    kind: text("kind", { enum: MARK_KINDS }).notNull(),
+    name: text("name").notNull(),
+    counted: integer("counted", { mode: "boolean" }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kind, t.name] }),
+    check(
+      "ranking_marks_kind_valid",
+      sql`${t.kind} IN (${quoted(MARK_KINDS)})`,
+    ),
+    check("ranking_marks_name_named", sql`${t.name} <> ''`),
+    // Only an exercise can be put back: a workout or a muscle has nothing above it.
+    check(
+      "ranking_marks_counted_valid",
+      sql`${t.kind} = 'exercise' OR ${t.counted} = 0`,
     ),
   ],
 );

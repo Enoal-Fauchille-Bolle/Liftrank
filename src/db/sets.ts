@@ -116,14 +116,25 @@ export function importSets(
   });
 }
 
+/** A stored set with its workout start, its row and its own ranking mark. */
+export interface StoredSet {
+  readonly id: number;
+  readonly startedAt: string;
+  /** `sets.counted`: false taken out by hand, true put back, null following its wholes. */
+  readonly own: boolean | null;
+  readonly set: WorkoutSet;
+}
+
 /**
- * The stored sets as the ranking module reads them, oldest session first and in file
- * order within a session. A name the exercise names do not map is passed through
- * unchanged, which the ranking reports as an unknown exercise.
+ * The stored sets, oldest session first and in file order within a session, every one
+ * of them whatever its marks; only those of `date` when given. A name the exercise names
+ * do not map is passed through unchanged, which the ranking reports as an unknown
+ * exercise.
  */
-export function loadSets(db: Db): WorkoutSet[] {
+export function loadStoredSets(db: Db, date?: IsoDate): StoredSet[] {
   return db
     .select({
+      id: t.sets.id,
       startedAt: t.sets.startedAt,
       exercise: t.sets.exercise,
       mapped: t.exerciseNames.exercise,
@@ -132,6 +143,7 @@ export function loadSets(db: Db): WorkoutSet[] {
       reps: t.sets.reps,
       rir: t.sets.rir,
       durationSeconds: t.sets.durationSeconds,
+      counted: t.sets.counted,
     })
     .from(t.sets)
     .leftJoin(
@@ -141,18 +153,33 @@ export function loadSets(db: Db): WorkoutSet[] {
         eq(t.exerciseNames.name, t.sets.exercise),
       ),
     )
+    .where(
+      date === undefined
+        ? undefined
+        : sql`substr(${t.sets.startedAt}, 1, 10) = ${date}`,
+    )
     .orderBy(asc(t.sets.startedAt), asc(t.sets.position), asc(t.sets.id))
     .all()
     .map((row) => ({
-      // `YYYY-MM-DDTHH:MM`: the date is the part before the `T`.
-      date: row.startedAt.slice(0, 10),
-      exercise: row.mapped ?? row.exercise,
-      load: row.loadKg,
-      reps: row.reps,
-      rir: row.rir,
-      duration: row.durationSeconds,
-      warmup: row.warmup,
+      id: row.id,
+      startedAt: row.startedAt,
+      own: row.counted,
+      set: {
+        // `YYYY-MM-DDTHH:MM`: the date is the part before the `T`.
+        date: row.startedAt.slice(0, 10),
+        exercise: row.mapped ?? row.exercise,
+        load: row.loadKg,
+        reps: row.reps,
+        rir: row.rir,
+        duration: row.durationSeconds,
+        warmup: row.warmup,
+      },
     }));
+}
+
+/** Every stored set as the ranking module reads them, marks ignored. */
+export function loadSets(db: Db): WorkoutSet[] {
+  return loadStoredSets(db).map((s) => s.set);
 }
 
 /**
@@ -179,41 +206,8 @@ export interface TimedSet {
 }
 
 /** The sets of one day, by workout start, then in file order, names mapped as in `loadSets`. */
-export function loadDaySets(db: Db, date: IsoDate): TimedSet[] {
-  return db
-    .select({
-      startedAt: t.sets.startedAt,
-      exercise: t.sets.exercise,
-      mapped: t.exerciseNames.exercise,
-      warmup: t.sets.warmup,
-      loadKg: t.sets.loadKg,
-      reps: t.sets.reps,
-      rir: t.sets.rir,
-      durationSeconds: t.sets.durationSeconds,
-    })
-    .from(t.sets)
-    .leftJoin(
-      t.exerciseNames,
-      and(
-        eq(t.exerciseNames.source, t.sets.source),
-        eq(t.exerciseNames.name, t.sets.exercise),
-      ),
-    )
-    .where(sql`substr(${t.sets.startedAt}, 1, 10) = ${date}`)
-    .orderBy(asc(t.sets.startedAt), asc(t.sets.position), asc(t.sets.id))
-    .all()
-    .map((row) => ({
-      startedAt: row.startedAt,
-      set: {
-        date,
-        exercise: row.mapped ?? row.exercise,
-        load: row.loadKg,
-        reps: row.reps,
-        rir: row.rir,
-        duration: row.durationSeconds,
-        warmup: row.warmup,
-      },
-    }));
+export function loadDaySets(db: Db, date: IsoDate): StoredSet[] {
+  return loadStoredSets(db, date);
 }
 
 /** The days holding at least one set, oldest first. */
