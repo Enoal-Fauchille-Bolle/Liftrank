@@ -488,6 +488,15 @@ export const strings = {
     muscleByExercises: "Exercices retirés",
     /** Beside a workout taken out. */
     workoutOut: "Retirée du classement",
+    /** The card of the settings with one switch per muscle. */
+    settings: {
+      title: "Classement",
+      hint: "Retirer un muscle le retire du classement avec tous ses exercices, sans rien supprimer. Les séries et les exercices se retirent depuis leur page.",
+      counted: "Compté",
+      out: "Retiré",
+      /** Read by screen readers on the switch. */
+      label: (muscle: string) => `Compter le muscle ${muscle}`,
+    },
     /** The button of an exercise page. */
     takeOut: "Retirer du classement",
     putBack: "Remettre dans le classement",

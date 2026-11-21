@@ -637,12 +637,12 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
       <section class="day-section">
         <h2>{s.exercisesTitle}</h2>
         {view.edit ? (
-          <form method="post" action="/marks" data-marks class="day-edit">
+          <form method="post" action="/marks" data-marks="" class="day-edit">
             <input type="hidden" name="back" value={sessionPath(day.date)} />
             <p class="muted">{s.edit.hint}</p>
             <Workouts view={view} several={several} />
             <div class="mark-actions">
-              <a class="button quiet" href={sessionPath(day.date)} data-swap>
+              <a class="button quiet" href={sessionPath(day.date)} data-swap="">
                 {s.edit.cancel}
               </a>
               <button type="submit" class="button">
@@ -653,7 +653,7 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
         ) : (
           <>
             <p class="day-edit-link">
-              <a href={`${sessionPath(day.date)}?modifier=1`} data-swap>
+              <a href={`${sessionPath(day.date)}?modifier=1`} data-swap="">
                 {s.edit.start}
               </a>
             </p>

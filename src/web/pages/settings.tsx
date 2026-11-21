@@ -26,6 +26,50 @@ const PASSWORD_HINT_ID = "new-password-hint";
 const USERNAME_CARD = "username-card";
 const PASSWORD_CARD = "password-card";
 const THEME_CARD = "theme-card";
+const RANKING_CARD = "ranking-card";
+
+/** One switch per muscle that can be ranked; each sends its own form. */
+function RankingCard({
+  muscles,
+}: {
+  muscles: readonly { readonly muscle: string; readonly out: boolean }[];
+}) {
+  const m = strings.marks.settings;
+  return (
+    <FormCard id={RANKING_CARD}>
+      <h2>{m.title}</h2>
+      <p class="hint">{m.hint}</p>
+      <ul class="muscle-switches">
+        {muscles.map(({ muscle, out }) => (
+          <li>
+            <form method="post" action="/marks" data-marks="">
+              <input type="hidden" name="kind" value="muscle" />
+              <input type="hidden" name="name" value={muscle} />
+              <input
+                type="hidden"
+                name="back"
+                value={`/settings#${RANKING_CARD}`}
+              />
+              <span class={out ? "muscle-name muted" : "muscle-name"}>
+                {muscle}
+              </span>
+              <span class="muted">{out ? m.out : m.counted}</span>
+              <button
+                type="submit"
+                class="toggle"
+                name="to"
+                value={out ? "follow" : "out"}
+                role="switch"
+                aria-checked={out ? "false" : "true"}
+                aria-label={m.label(muscle)}
+              ></button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </FormCard>
+  );
+}
 
 function Outcome({
   form,
@@ -74,6 +118,7 @@ export function SettingsPage({
   typedUsername,
   logoutOthers = true,
   bodyweights,
+  muscles,
 }: {
   username: string;
   minLength: number;
@@ -83,6 +128,9 @@ export function SettingsPage({
   typedUsername?: string;
   logoutOthers?: boolean;
   bodyweights: BodyweightSection;
+  /** Muscles that can be ranked, absent before the reference data and the sets. */
+  muscles?:
+    readonly { readonly muscle: string; readonly out: boolean }[] | undefined;
 }) {
   const s = strings.settings;
   const marked = (form: SettingsForm, field: SettingsErrorField) =>
@@ -188,9 +236,13 @@ export function SettingsPage({
           <ThemeSwitch anchor={THEME_CARD} />
         </FormCard>
         <BodyweightCard section={bodyweights} />
+        {muscles !== undefined && muscles.length > 0 && (
+          <RankingCard muscles={muscles} />
+        )}
       </div>
       {/* Sends the forms in the background instead of reloading the page. */}
       <script type="module" src="/static/swap.js"></script>
+      <script type="module" src="/static/marks.js"></script>
     </Layout>
   );
 }

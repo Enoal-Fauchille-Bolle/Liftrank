@@ -91,6 +91,7 @@ import {
   canSwitchExercise,
   markChanges,
   parseMarkRequest,
+  switchableMuscles,
 } from "./mark-form.ts";
 import { previewMarks } from "./mark-preview.ts";
 import { MarkConfirmPage } from "./pages/mark-confirm.tsx";
@@ -1174,6 +1175,16 @@ export function createApp(deps: AppDeps): Hono {
   ) => {
     const { weightOutcome, fill, ...rest } = props;
     const weights = loadBodyweights(db);
+    const loaded = rankingData();
+    const muscles =
+      loaded.state === "ready"
+        ? switchableMuscles(loaded.views.all)
+            .sort(compareFrench)
+            .map((muscle) => ({
+              muscle,
+              out: loaded.views.marks.muscles.has(muscle),
+            }))
+        : undefined;
     return page(
       c,
       <SettingsPage
@@ -1187,6 +1198,7 @@ export function createApp(deps: AppDeps): Hono {
           fill: fill !== undefined && isIsoDate(fill) ? fill : undefined,
           outcome: weightOutcome,
         }}
+        muscles={muscles}
         {...rest}
       />,
       status,

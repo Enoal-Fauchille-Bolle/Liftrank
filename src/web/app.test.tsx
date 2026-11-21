@@ -2440,7 +2440,7 @@ describe("forms sent in the background", () => {
       );
     }
     expect(settings).toContain(
-      '<script type="module" src="/static/swap.js"></script></main>',
+      '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script></main>',
     );
     const page = await (await h.get("/import", cookie)).text();
     expect(
@@ -3507,14 +3507,14 @@ describe("changing ranking marks", () => {
     seed(h);
     const plain = await (await h.get("/sessions/2026-03-02", cookie)).text();
     expect(plain).toContain(
-      '<a href="/sessions/2026-03-02?modifier=1" data-swap="true">Modifier le classement</a>',
+      '<a href="/sessions/2026-03-02?modifier=1" data-swap="">Modifier le classement</a>',
     );
     expect(plain).not.toContain('name="set-on"');
     const page = await (
       await h.get("/sessions/2026-03-02?modifier=1", cookie)
     ).text();
     expect(page).toContain(
-      '<form method="post" action="/marks" data-marks="true" class="day-edit">',
+      '<form method="post" action="/marks" data-marks="" class="day-edit">',
     );
     expect(page).toContain(
       '<input type="checkbox" name="workout-on" value="2026-03-02T18:00" checked=""/>Compter cette séance',
@@ -3596,6 +3596,26 @@ describe("changing ranking marks", () => {
     seed(h);
     const page = await (await h.get("/exercise/Running", cookie)).text();
     expect(page).not.toContain('class="mark-form"');
+  });
+
+  it("lists a switch per muscle that can be ranked in the settings", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    saveMarks(h.db, [{ kind: "muscle", name: "Chest", counted: false }]);
+    const page = await (await h.get("/settings", cookie)).text();
+    expect(page).toContain('<section id="ranking-card" class="form-card">');
+    const muscles = [...page.matchAll(/name="name" value="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+    // Cardio and Back hold no exercise the ranking can rank.
+    expect(muscles).toEqual(["Abs", "Biceps", "Chest"]);
+    expect(page).toContain(
+      '<button type="submit" class="toggle" name="to" value="follow" role="switch" aria-checked="false" aria-label="Compter le muscle Chest"></button>',
+    );
+    expect(page).toContain(
+      '<button type="submit" class="toggle" name="to" value="out" role="switch" aria-checked="true" aria-label="Compter le muscle Abs"></button>',
+    );
   });
 
   it("says when nothing would change", async () => {

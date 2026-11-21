@@ -543,6 +543,15 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .mark-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 20px 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; }
 .mark-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .mark-dialog h1 { margin-top: 0; font-size: 1.75rem; }
+.muscle-switches { margin: 0; padding: 0; list-style: none; }
+.muscle-switches li { border-bottom: 1px solid var(--line); }
+.muscle-switches li:last-child { border-bottom: 0; }
+.muscle-switches form { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.muscle-switches .muscle-name { flex: 1; font-weight: 600; }
+.toggle { position: relative; flex: none; width: 48px; height: 28px; padding: 0; background: var(--track); border: 1px solid var(--line); border-radius: 999px; box-shadow: none; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: #fff; border-radius: 50%; box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); transition: transform 0.15s; }
+.toggle[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.toggle[aria-checked="true"]::after { transform: translateX(20px); }
 .mark-form { margin: 0 0 16px; }
 .mark-form .button { display: inline-block; width: auto; padding: 8px 14px; font-size: 1rem; }
 .day-edit-link { margin: -4px 0 12px; }

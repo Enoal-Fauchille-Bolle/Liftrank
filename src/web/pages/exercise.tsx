@@ -613,7 +613,7 @@ export function ExercisePage({
         </p>
       )}
       {view.mark !== undefined && (
-        <form method="post" action="/marks" data-marks class="mark-form">
+        <form method="post" action="/marks" data-marks="" class="mark-form">
           <input type="hidden" name="kind" value="exercise" />
           <input type="hidden" name="name" value={exercise.name} />
           <input
