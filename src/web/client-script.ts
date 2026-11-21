@@ -8,6 +8,7 @@ export const CLIENT_SCRIPTS = [
   "swap",
   "back",
   "import",
+  "marks",
 ] as const;
 export type ClientScript = (typeof CLIENT_SCRIPTS)[number];
 

@@ -3436,3 +3436,83 @@ describe("ranking marks on the pages", () => {
     );
   });
 });
+
+describe("changing ranking marks", () => {
+  const seed = (h: Harness) => {
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+  };
+
+  it("shows what a change would do before saving it", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const response = await h.form(
+      "/marks",
+      {
+        kind: "exercise",
+        name: "Bench press",
+        to: "out",
+        back: "/exercise/Bench%20press",
+      },
+      { cookie },
+    );
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain("<h1>Confirmer le changement</h1>");
+    expect(page).toContain("Exercice Bench press : retiré du classement");
+    expect(page).toContain("Bench press : 2 séries (02/03/2026)");
+    expect(page).toContain('<input type="hidden" name="confirm" value="1"/>');
+    expect(page).toContain(
+      '<a class="button quiet" href="/exercise/Bench%20press">Annuler</a>',
+    );
+    expect(loadRankingViews(h.db).marks.exercises.size).toBe(0);
+  });
+
+  it("saves the change once confirmed and goes back to the page", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const response = await h.form(
+      "/marks",
+      {
+        kind: "muscle",
+        name: "Chest",
+        to: "out",
+        back: "/settings",
+        confirm: "1",
+      },
+      { cookie },
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/settings");
+    expect(loadRankingViews(h.db).marks.muscles).toEqual(new Set(["Chest"]));
+  });
+
+  it("goes back to the ranking from an address of another site", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const response = await h.form(
+      "/marks",
+      { back: "//example.com/", confirm: "1" },
+      { cookie },
+    );
+    expect(response.headers.get("location")).toBe("/");
+  });
+
+  it("says when nothing would change", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (
+      await h.form(
+        "/marks",
+        { kind: "muscle", name: "Chest", to: "follow", back: "/settings" },
+        { cookie },
+      )
+    ).text();
+    expect(page).toContain("Rien ne change : tout est déjà dans cet état.");
+    expect(page).not.toContain("Confirmer</button>");
+  });
+});

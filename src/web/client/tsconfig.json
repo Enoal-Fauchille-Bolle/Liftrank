@@ -8,6 +8,13 @@
     "moduleDetection": "force",
     "jsx": "preserve"
   },
-  "include": ["chart.ts", "calculator.ts", "swap.ts", "back.ts", "import.ts"],
+  "include": [
+    "chart.ts",
+    "calculator.ts",
+    "swap.ts",
+    "back.ts",
+    "import.ts",
+    "marks.ts"
+  ],
   "exclude": []
 }

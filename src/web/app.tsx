@@ -15,6 +15,7 @@ import {
 } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
 import { importSets, loadWorkoutStarts, sessionDates } from "../db/sets.ts";
+import { saveMarks } from "../db/marks.ts";
 import {
   addBodyweight,
   bodyweightOn,
@@ -84,6 +85,10 @@ import {
   markedSessionRank,
   retired,
 } from "./marks.ts";
+import { markChanges, parseMarkRequest } from "./mark-form.ts";
+import { previewMarks } from "./mark-preview.ts";
+import { MarkConfirmPage } from "./pages/mark-confirm.tsx";
+import type { NavPage } from "./pages/layout.tsx";
 import {
   SettingsPage,
   type SettingsError,
@@ -233,6 +238,20 @@ function page(
     status,
     headers,
   );
+}
+
+/** The page a marks form came from: a path of this site, the ranking otherwise. */
+function markBack(path: string): string {
+  return path.startsWith("/") && !path.startsWith("//") && !path.includes("\\")
+    ? path
+    : "/";
+}
+
+/** The tab a marks form belongs to, for the confirmation page. */
+function markNav(back: string): NavPage {
+  if (back.startsWith("/sessions")) return "sessions";
+  if (back.startsWith("/settings")) return "settings";
+  return "ranking";
 }
 
 /** Secure cookie only when the visitor used HTTPS, as the proxy or the address says. */
@@ -630,6 +649,39 @@ export function createApp(deps: AppDeps): Hono {
     return view === undefined
       ? c.notFound()
       : page(c, <SessionDayPage view={view} />);
+  });
+  // A change of marks: without `confirm`, the page that says what it would change; with
+  // it, the change saved and the page it came from.
+  app.post("/marks", signedIn, async (c) => {
+    const body = await c.req.parseBody({ all: true });
+    const back = markBack(field(body, "back"));
+    const loaded = rankingData();
+    if (loaded.state !== "ready") return c.redirect(back, 303);
+    const changes = markChanges(loaded.views, parseMarkRequest(body));
+    if (field(body, "confirm") === "1") {
+      saveMarks(db, changes);
+      return c.redirect(back, 303);
+    }
+    const fields = Object.entries(body).flatMap(([name, value]) =>
+      name === "confirm"
+        ? []
+        : (Array.isArray(value) ? value : [value]).flatMap((v) =>
+            typeof v === "string" ? [[name, v] as const] : [],
+          ),
+    );
+    return page(
+      c,
+      <MarkConfirmPage
+        preview={
+          changes.length === 0
+            ? undefined
+            : previewMarks(db, loaded.views, changes)
+        }
+        fields={fields}
+        back={back}
+        nav={markNav(back)}
+      />,
+    );
   });
   app.get("/records", signedIn, (c) =>
     page(

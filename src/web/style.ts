@@ -532,6 +532,17 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .set-list li { padding: 2px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .set-list small { color: var(--muted); font-size: 0.8125rem; }
 /* The set that gives the session its rank, in the rank's colour. */
+.mark-preview h2 { margin: 20px 0 8px; font-size: 1.25rem; }
+.mark-preview h3 { margin: 12px 0 4px; font-size: 1rem; }
+.mark-preview ul { margin: 0; padding-left: 20px; }
+.mark-preview p { margin: 8px 0; }
+.mark-moves { padding: 0 !important; list-style: none; }
+.mark-moves li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.mark-actions { display: flex; gap: 12px; margin-top: 20px; }
+.mark-actions > * { flex: 1; }
+.mark-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 20px 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; }
+.mark-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+.mark-dialog h1 { margin-top: 0; font-size: 1.75rem; }
 .set-list li.off { opacity: 0.55; border-style: dashed; }
 .mark-label, .card-why { margin: 4px 0 0; color: var(--muted); font-size: 0.875rem; }
 .card.retired .card-rank { color: var(--muted); }

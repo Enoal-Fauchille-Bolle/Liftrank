@@ -479,6 +479,49 @@ export const strings = {
     muscleByExercises: "Exercices retirés",
     /** Beside a workout taken out. */
     workoutOut: "Retirée du classement",
+    /** The confirmation shown before a change of marks is saved. */
+    preview: {
+      title: "Confirmer le changement",
+      asked: "Ce que vous changez",
+      workout: (date: string, time: string | undefined, back: boolean) =>
+        `Séance du ${date}${time === undefined ? "" : ` à ${time}`} : ${back ? "remise dans le classement" : "retirée du classement"}`,
+      exercise: (name: string, effect: "out" | "back" | "withMuscle") =>
+        `Exercice ${name} : ${effect === "out" ? "retiré du classement" : effect === "back" ? "remis dans le classement" : "retiré avec son muscle"}`,
+      muscle: (name: string, back: boolean) =>
+        `Muscle ${name} : ${back ? "remis dans le classement" : "retiré du classement"}, avec tous ses exercices`,
+      set: (
+        exercise: string,
+        date: string,
+        text: string,
+        effect: "out" | "back",
+      ) =>
+        `${exercise}, série ${text} du ${date} : ${effect === "out" ? "retirée du classement" : "remise dans le classement"}`,
+      out: "Séries qui ne compteront plus",
+      back: "Séries qui compteront à nouveau",
+      group: (exercise: string, count: number, dates: readonly string[]) =>
+        `${exercise} : ${plural(count, "série", "séries")} (${dates.length > 3 ? `${dates.slice(0, 3).join(", ")} et ${plural(dates.length - 3, "autre date", "autres dates")}` : dates.join(", ")})`,
+      noSet:
+        "Aucune série ne change d'état : ce qu'elles suivaient donne déjà ce résultat.",
+      why: "Une série retirée ne compte plus pour aucun rang, comme si elle n'avait jamais été enregistrée. Elle reste visible, grisée, et peut être remise à tout moment.",
+      cleared: (count: number) =>
+        `${plural(count, "élément remis", "éléments remis")} à la main en dessous ${count < 2 ? "suivra" : "suivront"} de nouveau ce changement : retirer ou remettre une séance, un exercice ou un muscle annule ce qui avait été remis à la main dedans. Ce qui avait été retiré à la main reste retiré.`,
+      current: "Rangs actuels",
+      currentSame: "Les rangs actuels ne changent pas.",
+      onlyOld: (days: number) =>
+        `Les séries concernées ont plus de ${String(days)} jours : seuls les ${String(days)} derniers jours comptent pour les rangs actuels. Seul l'historique change.`,
+      othersSame: "Les autres rangs actuels ne changent pas.",
+      history: "Historique du rang global",
+      historySame: "L'historique ne change pas.",
+      historyWhy: (days: number) =>
+        `Le rang de chaque date est calculé avec les séries des ${String(days)} jours qui la précèdent, donc une série peut changer plusieurs dates.`,
+      historyMore: (count: number) =>
+        `Et ${plural(count, "autre date", "autres dates")}.`,
+      noPoint: "pas de point ce jour-là",
+      overall: "Rang global",
+      nothing: "Rien ne change : tout est déjà dans cet état.",
+      confirm: "Confirmer",
+      cancel: "Annuler",
+    },
   },
   calculator: {
     title: "Calculer un rang",
