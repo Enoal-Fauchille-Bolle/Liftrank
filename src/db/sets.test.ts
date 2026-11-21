@@ -6,7 +6,13 @@ import { readReferenceFiles } from "../reference/files.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { openDatabase, type OpenDatabase } from "./client.ts";
 import { loadReferenceData, saveReferenceData } from "./reference.ts";
-import { importSets, loadSets, loadWorkoutStarts } from "./sets.ts";
+import { saveMarks } from "./marks.ts";
+import {
+  importSets,
+  loadSets,
+  loadStoredSets,
+  loadWorkoutStarts,
+} from "./sets.ts";
 
 const open: OpenDatabase[] = [];
 afterEach(() => {
@@ -45,7 +51,30 @@ describe("importSets", () => {
       updated: 0,
       unchanged: 0,
       unmapped: [{ source: "hevy", name: "Lat Pulldown (Cable)" }],
+      marked: [],
     });
+  });
+
+  it("keeps a set's own mark when an import changes its values, and reports it", () => {
+    const db = memoryDb();
+    importSets(db, [lift(), lift({ setNumber: 1, load: 70 })]);
+    const [first] = loadStoredSets(db);
+    if (first === undefined) throw new Error("fixture");
+    saveMarks(db, [{ kind: "set", id: first.id, counted: false }]);
+    const report = importSets(db, [
+      lift({ load: 100, reps: 5 }),
+      lift({ setNumber: 1, load: 75 }),
+    ]);
+    expect(report.marked).toEqual([
+      {
+        startedAt: "2026-03-02T18:00",
+        exercise: "Bench Press (Barbell)",
+        counted: false,
+        before: { load: 60, reps: 8, duration: null },
+        after: { load: 100, reps: 5, duration: null },
+      },
+    ]);
+    expect(loadStoredSets(db).find((s) => s.id === first.id)?.own).toBe(false);
   });
 
   it("changes nothing when the same export comes again", () => {

@@ -91,6 +91,11 @@ export interface ImportResult {
   readonly merge?: WeightMerge;
   /** Weights would be replaced: the form shows the box that confirms it. */
   readonly askReplace?: boolean;
+  /** Sets with a ranking mark whose values changed, each with its day page. */
+  readonly toCheck?: readonly {
+    readonly text: string;
+    readonly href: string;
+  }[];
 }
 
 function Outcome({ result }: { result: ImportResult }) {
@@ -112,6 +117,18 @@ function Outcome({ result }: { result: ImportResult }) {
         </>
       )}
       {result.merge !== undefined && <MergeLists merge={result.merge} />}
+      {result.toCheck !== undefined && result.toCheck.length > 0 && (
+        <>
+          <p>{strings.import.toCheck}</p>
+          <ul>
+            {result.toCheck.map((line) => (
+              <li>
+                <a href={line.href}>{line.text}</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {result.ok && result.form === "workouts" && (
         <p>
           <a href="/">{strings.import.seeRanking}</a>

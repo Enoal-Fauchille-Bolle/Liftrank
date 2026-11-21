@@ -3618,6 +3618,32 @@ describe("changing ranking marks", () => {
     );
   });
 
+  it("lists after an import the marked sets whose values changed", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const bench = loadRankingViews(h.db).sets.find(
+      (s) => s.set.exercise === "Bench press" && !s.set.warmup,
+    );
+    if (bench === undefined) throw new Error("fixture");
+    saveMarks(h.db, [{ kind: "set", id: bench.id, counted: false }]);
+    const csv = readFileSync(
+      join(EXAMPLES_DIR, "hevy-workouts.csv"),
+      "utf8",
+    ).replace('1,"normal",60,8', '1,"normal",62.5,8');
+    const page = await (
+      await h.upload(
+        "/import/workouts",
+        "file",
+        [new File([csv], "hevy-workouts.csv")],
+        { cookie },
+      )
+    ).text();
+    expect(page).toContain(
+      '<li><a href="/sessions/2026-03-02">Bench Press (Barbell), 02/03/2026 à 18:00 : reste non classée, passée de 60 kg × 8 à 62,5 kg × 8</a></li>',
+    );
+  });
+
   it("says when nothing would change", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

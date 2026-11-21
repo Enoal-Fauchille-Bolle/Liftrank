@@ -20,6 +20,29 @@ export interface ImportReport {
    * contain, so they stay out of the ranking until someone maps them. Sorted.
    */
   readonly unmapped: readonly { source: string; name: string }[];
+  /**
+   * Sets with a ranking mark of their own whose values this import changed. The mark
+   * stays on the set, which may now be another one if the source renumbered its sets.
+   */
+  readonly marked: readonly MarkedChange[];
+}
+
+/** The values of a set an import can change. */
+export interface SetValues {
+  readonly load: number | null;
+  readonly reps: number | null;
+  readonly duration: number | null;
+}
+
+/** A set with its own mark whose values an import changed. */
+export interface MarkedChange {
+  readonly startedAt: string;
+  /** As the source names it. */
+  readonly exercise: string;
+  /** Its own mark: false taken out, true put back. */
+  readonly counted: boolean;
+  readonly before: SetValues;
+  readonly after: SetValues;
 }
 
 /**
@@ -34,6 +57,7 @@ export function importSets(
     let added = 0;
     let updated = 0;
     let unchanged = 0;
+    const marked: MarkedChange[] = [];
 
     for (const s of imported) {
       const values = {
@@ -79,6 +103,19 @@ export function importSets(
       } else {
         tx.update(t.sets).set(values).where(eq(t.sets.id, stored.id)).run();
         updated += 1;
+        if (stored.counted !== null) {
+          marked.push({
+            startedAt: s.startedAt,
+            exercise: s.exercise,
+            counted: stored.counted,
+            before: {
+              load: stored.loadKg,
+              reps: stored.reps,
+              duration: stored.durationSeconds,
+            },
+            after: { load: s.load, reps: s.reps, duration: s.duration },
+          });
+        }
       }
     }
 
@@ -107,6 +144,7 @@ export function importSets(
       added,
       updated,
       unchanged,
+      marked,
       unmapped: [...unmapped.values()].sort(
         (a, b) =>
           compareCodePoints(a.source, b.source) ||

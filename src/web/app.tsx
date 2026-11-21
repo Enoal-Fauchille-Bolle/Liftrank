@@ -14,7 +14,12 @@ import {
   type RankingViews,
 } from "../db/ranking-data.ts";
 import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
-import { importSets, loadWorkoutStarts, sessionDates } from "../db/sets.ts";
+import {
+  importSets,
+  loadWorkoutStarts,
+  sessionDates,
+  type SetValues,
+} from "../db/sets.ts";
 import { counts, markOf, saveMarks } from "../db/marks.ts";
 import {
   addBodyweight,
@@ -73,6 +78,7 @@ import {
   buildSessions,
   exerciseCurve,
   exerciseSessions,
+  frenchDate,
   performanceCurve,
   rankLadder,
 } from "./history.ts";
@@ -85,6 +91,7 @@ import {
   loggedSet,
   markedSessionRank,
   retired,
+  workoutTime,
 } from "./marks.ts";
 import {
   canSwitch,
@@ -119,6 +126,7 @@ import {
   monthOf,
   sessionDays,
   sessionDetail,
+  sessionPath,
   shiftMonth,
 } from "./sessions.ts";
 import {
@@ -262,6 +270,21 @@ function exerciseMark(
   if (out) return { to: muscleOut ? "back" : "follow", out };
   // Put back under its muscle: following the muscle again takes it out.
   return { to: own === true ? "follow" : "out", out };
+}
+
+const kgFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+
+/** "60 kg × 5", "15 rép.", "1 min 15 s", "–" for a set without values. */
+function valuesText(v: SetValues): string {
+  const parts: string[] = [];
+  if (v.load !== null) parts.push(`${kgFormat.format(v.load)} kg`);
+  if (v.reps !== null) {
+    parts.push(
+      v.load === null ? strings.exercise.reps(v.reps) : `× ${String(v.reps)}`,
+    );
+  }
+  if (v.duration !== null) parts.push(strings.home.duration(v.duration));
+  return parts.length === 0 ? "–" : parts.join(" ");
 }
 
 /** The page a marks form came from: a path of this site, the ranking otherwise. */
@@ -829,6 +852,17 @@ export function createApp(deps: AppDeps): Hono {
               )
               .map((u) => u.name),
             detailsTitle: s.unmapped,
+            toCheck: report.marked.map((m) => ({
+              text: s.markedChange(
+                m.exercise,
+                frenchDate(m.startedAt.slice(0, 10)),
+                workoutTime(m.startedAt),
+                m.counted,
+                valuesText(m.before),
+                valuesText(m.after),
+              ),
+              href: sessionPath(m.startedAt.slice(0, 10)),
+            })),
           }}
         />,
       );

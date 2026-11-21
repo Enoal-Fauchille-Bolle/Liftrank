@@ -667,6 +667,19 @@ export const strings = {
       files: "Fichiers CSV et JSON",
       submit: "Charger les fichiers",
     },
+    /** Above the sets with a ranking mark whose values the import changed. */
+    toCheck:
+      "À vérifier : ces séries ont une marque de classement et l'import a changé leurs valeurs. La marque reste sur la série ; ouvrez la séance pour la garder ou la changer.",
+    /** "Bench Press (Barbell), 03/03/2026 à 18:30 : reste non classée, passée de 60 kg × 5 à 100 kg × 5". */
+    markedChange: (
+      exercise: string,
+      date: string,
+      time: string | undefined,
+      counted: boolean,
+      before: string,
+      after: string,
+    ) =>
+      `${exercise}, ${date}${time === undefined ? "" : ` à ${time}`} : ${counted ? "reste remise à la main" : "reste non classée"}, passée de ${before} à ${after}`,
     imported: (added: number, updated: number, unchanged: number) =>
       `Import terminé : ${plural(added, "série ajoutée", "séries ajoutées")}, ${plural(updated, "modifiée", "modifiées")}, ${plural(unchanged, "déjà à jour", "déjà à jour")}.`,
     unmapped:
