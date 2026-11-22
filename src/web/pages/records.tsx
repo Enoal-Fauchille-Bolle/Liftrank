@@ -9,7 +9,7 @@ import { compareFrench } from "../collate.ts";
 import { frenchDate } from "../history.ts";
 import type { RankChange, RankedRecord, RankedRecordDay } from "../records.ts";
 import { strings } from "../strings.ts";
-import { Emblem, rankColor, rankStyle } from "./emblem.tsx";
+import { Emblem, LockedPlate, rankColor, rankStyle } from "./emblem.tsx";
 import { exercisePath, shortMeasureText } from "./exercise.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
@@ -138,13 +138,23 @@ function RankMove({
 }) {
   const s = strings.records;
   const { before, after } = record;
-  if (after === undefined) return <span class="muted">{s.noRank}</span>;
+  if (after === undefined) {
+    return (
+      <>
+        {plates && <LockedPlate size={18} />}
+        <span class="muted">{s.noRank}</span>
+      </>
+    );
+  }
   return (
     <>
       <span class="visually-hidden">{s.rankBefore} </span>
       <span class="was">
         {before === undefined ? (
-          strings.exercise.unranked
+          <>
+            {plates && <LockedPlate size={18} />}
+            {strings.exercise.unranked}
+          </>
         ) : (
           <>
             {plates && (
@@ -224,8 +234,10 @@ function RecordTile({
         style={record.after && rankStyle(emblem)}
       >
         <span class="panel-plate">
-          {record.after && (
+          {record.after ? (
             <Emblem rank={record.after.rank} emblem={emblem} size={52} />
+          ) : (
+            <LockedPlate size={52} />
           )}
         </span>
         <span class="record-name">{record.exercise}</span>
@@ -343,8 +355,10 @@ function ByMuscle({
             style={muscle && `--rank:${rankColor(emblem)}`}
           >
             <summary>
-              {muscle && (
+              {muscle ? (
                 <Emblem rank={muscle.rank} emblem={emblem} size={44} />
+              ) : (
+                <LockedPlate size={44} />
               )}
               <div>
                 <h3>{name}</h3>

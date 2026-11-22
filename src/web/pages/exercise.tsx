@@ -280,6 +280,7 @@ export function SessionRankLine({
   if (rank.kind === "unranked") {
     return (
       <p class="session-rank unranked">
+        <LockedPlate size={22} />
         {`${strings.exercise.unranked} · ${home.reason(rank.reason)}`}
       </p>
     );
@@ -287,6 +288,7 @@ export function SessionRankLine({
   if (rank.kind === "removed") {
     return (
       <p class="session-rank unranked">
+        <LockedPlate size={22} />
         {strings.marks.unrankedIfCounted(
           rank.rank,
           ladder.at(-1) === rank.rank ? undefined : rank.points,

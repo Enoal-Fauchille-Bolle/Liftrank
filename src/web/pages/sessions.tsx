@@ -235,7 +235,9 @@ function Entry({
       }
     >
       <div class="entry-plate">
-        {overall !== undefined && (
+        {overall === undefined ? (
+          <LockedPlate size={44} />
+        ) : (
           <Emblem
             rank={overall.rank}
             emblem={emblems.get(overall.rank)}
@@ -431,13 +433,22 @@ function ExerciseItem({
         {item.share !== undefined && <ShareValue points={item.share.points} />}
       </div>
       {item.label !== undefined && <p class="mark-label">{item.label}</p>}
-      {item.first && (
-        <SessionRankLine
-          rank={item.rank}
-          ladder={view.ladder}
-          emblems={view.emblems}
-        />
-      )}
+      {item.first &&
+        (item.rank === undefined ? (
+          // An unknown exercise, or one the ranking cannot measure.
+          <p class="session-rank unranked">
+            <LockedPlate size={22} />
+            {known
+              ? strings.sessions.unranked
+              : strings.sessions.unknownExercise}
+          </p>
+        ) : (
+          <SessionRankLine
+            rank={item.rank}
+            ladder={view.ladder}
+            emblems={view.emblems}
+          />
+        ))}
       {record !== undefined && measure !== null && (
         <p class="day-record">
           {strings.sessions.record(
@@ -579,7 +590,9 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
         }
       >
         <div class="entry-plate">
-          {overall !== undefined && (
+          {overall === undefined ? (
+            <LockedPlate size={64} />
+          ) : (
             <Emblem
               rank={overall.rank}
               emblem={emblems.get(overall.rank)}

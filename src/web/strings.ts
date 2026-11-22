@@ -354,6 +354,8 @@ export const strings = {
     /** In a calendar day without an overall rank. */
     noRank: "–",
     unranked: "Non classé",
+    /** Under an exercise of a day page that no mapping links to a known exercise. */
+    unknownExercise: "Non classé · exercice inconnu",
     /** Read aloud for a calendar day with a session. */
     dayLabel: (rank: string | undefined, change: string) =>
       rank === undefined ? `séance, non classée` : `séance, ${rank}, ${change}`,

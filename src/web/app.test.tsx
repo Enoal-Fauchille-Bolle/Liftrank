@@ -44,6 +44,9 @@ const CONNECTION = {
 };
 // Hono escapes apostrophes when it renders a page.
 const html = (text: string) => text.replaceAll("'", "&#39;");
+// The padlock plate of something unranked, as rendered at a given size.
+const lock = (size: number) =>
+  `<svg class="plate locked" width="${String(size)}" height="${String(size)}" viewBox="0 0 64 64" aria-hidden="true"><circle class="locked-face" cx="32" cy="32" r="30"></circle><circle class="locked-ring" cx="32" cy="32" r="20"></circle><rect class="lock" x="24.5" y="30" width="15" height="12" rx="2"></rect><path class="shackle" d="M27.5 30v-4a4.5 4.5 0 0 1 9 0v4"></path></svg>`;
 
 // The box of each set (its rank and estimate) and its link to the calculator, left out
 // to compare the sets themselves.
@@ -1211,7 +1214,7 @@ describe("the ranking on the home page", () => {
     // Chest still has a card: Push-up sits at its bottom, with no rank or bar.
     const chest = /<h3>Chest<\/h3>.*?<\/details>/s.exec(page)?.[0] ?? "";
     expect(chest).toContain(
-      '<li class="paused"><a class="ex-link" href="/exercise/Push-up"><span class="ex"><span>Push-up</span><small>Aucune série depuis 28 jours · dernière le 2 mars</small></span><span class="ex-rank"><span>Non classé</span></span></a></li>',
+      `<li class="paused"><a class="ex-link" href="/exercise/Push-up"><span class="ex"><span>Push-up</span><small>Aucune série depuis 28 jours · dernière le 2 mars</small></span><span class="ex-rank">${lock(22)}<span>Non classé</span></span></a></li>`,
     );
     expect(chest.indexOf("Push-up")).toBeGreaterThan(
       chest.indexOf("Bench press"),
@@ -1893,7 +1896,7 @@ describe("the exercise page", () => {
     expect(push).toContain('<p class="panel-rank">Non classé</p>');
     // Each session gives the same reason, and no set is marked as the best.
     expect(push).toContain(
-      '<p class="session-rank unranked">Non classé · correspondance avec le standard',
+      `<p class="session-rank unranked">${lock(22)}Non classé · correspondance avec le standard`,
     );
     expect(push).not.toContain('class="best"');
     expect(push).toContain(
@@ -2066,6 +2069,33 @@ describe("the records page", () => {
       ),
     );
   };
+
+  it("gives the padlock to a rank a record lacks and to a muscle without a rank", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const header = readFileSync(
+      `${EXAMPLES_DIR}/hevy-workouts.csv`,
+      "utf8",
+    ).split("\n")[0];
+    // The curl comes back after more than 28 days, so it had no rank on the session day
+    // before its record; a later plank leaves Biceps without a current rank.
+    importSets(
+      h.db,
+      parseHevyExport(
+        "later.csv",
+        [
+          header ?? "",
+          `"Core","10 avr. 2026, 18:00","10 avr. 2026, 19:00","","Plank","","",0,"normal","","","",60,""`,
+          `"Arms","20 avr. 2026, 18:00","20 avr. 2026, 19:00","","Barbell Curl","","",0,"normal",45,10,"","",6`,
+          `"Core","30 mai 2026, 18:00","30 mai 2026, 19:00","","Plank","","",0,"normal","","","",60,""`,
+        ].join("\n") + "\n",
+      ),
+    );
+    const page = await (await h.get("/records?by=muscle", cookie)).text();
+    expect(page).toContain(`<summary>${lock(44)}<div><h3>Biceps</h3>`);
+    expect(page).toContain(`<span class="was">${lock(18)}Non classé</span>`);
+  });
 
   it("shows the latest session's records with the rank change, the gain and the previous best", async () => {
     const h = setup();
@@ -3284,6 +3314,17 @@ describe("the sessions page", () => {
     importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
   };
 
+  it("gives the padlock to the exercises of a day page that have no rank", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/sessions/2026-03-02", cookie)).text();
+    // No mapping links the Hevy name to a known exercise.
+    expect(page).toContain(
+      `<span class="day-exercise">Lat Pulldown (Cable)</span></div><p class="session-rank unranked">${lock(22)}Non classé · exercice inconnu</p>`,
+    );
+  });
+
   it("shows the month of the latest session in a calendar, then its sessions", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
@@ -3451,9 +3492,22 @@ describe("ranking marks on the pages", () => {
     expect(withoutBoxes(page)).toContain(
       '<li class="off">60 kg × 8 · RIR 2</li>',
     );
-    expect(page).toMatch(
-      /<p class="session-rank unranked">Non classé · [A-Za-z]+ \d · \d+ pts si compté<\/p>/,
+    expect(page.replaceAll(lock(22), "[lock]")).toMatch(
+      /<p class="session-rank unranked">\[lock\]Non classé · [A-Za-z]+ \d · \d+ pts si compté<\/p>/,
     );
+    // The day has no rank left, so its plate is the padlock.
+    expect(page).toContain(`<div class="entry-plate">${lock(64)}</div>`);
+  });
+
+  it("gives the padlock to an unranked day in the sessions list", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    saveMarks(h.db, [
+      { kind: "workout", name: "2026-03-02T18:00", counted: false },
+    ]);
+    const page = await (await h.get("/sessions?month=2026-03", cookie)).text();
+    expect(page).toContain(`<div class="entry-plate">${lock(44)}</div>`);
   });
 
   it("shows an exercise taken out as unranked on its page, with the reason", async () => {

@@ -321,6 +321,7 @@ function OutOfWindowLine({
           </small>
         </span>
         <span class="ex-rank">
+          <LockedPlate size={22} />
           <span>{s.unrankedRow}</span>
         </span>
       </a>
@@ -352,6 +353,7 @@ function RetiredLine({
           <small>{label}</small>
         </span>
         <span class="ex-rank">
+          <LockedPlate size={22} />
           <span>{strings.marks.unranked}</span>
         </span>
       </a>
