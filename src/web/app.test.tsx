@@ -3428,10 +3428,10 @@ describe("the sessions page", () => {
     );
     // Exercises under their workout, with their share, session rank, record and sets.
     expect(page).toContain(
-      '<h3>Séance de 07:30</h3><ol class="sessions"><li style="--rank:#a9b1ba;--glow-l:61;--glow-d:26"><div class="session-head"><a class="day-exercise" href="/exercise/Plank">Plank</a><span class="muted">nouveau</span><span class="delta up">+3 pts</span></div>',
+      '<h3>Séance de 07:30</h3><ol class="sessions"><li style="--rank:#a9b1ba;--glow-l:61;--glow-d:26"><div class="session-head"><a class="day-exercise" href="/exercise/Plank">Plank</a><span class="muted">nouveau</span><span class="day-shares"><span class="delta up">+3 pts général</span></span></div>',
     );
     expect(withoutBoxes(page)).toContain(
-      '<h3>Séance de 18:30</h3><ol class="sessions"><li style="--rank:#d4a017;--glow-l:43;--glow-d:26"><div class="session-head"><a class="day-exercise" href="/exercise/Bench%20press">Bench press</a><span class="delta up">+14 pts</span></div><p class="session-rank"><span>Gold 2 · 50 pts</span></p><p class="day-record">Record : 84 kg (avant 80 kg)</p><ul class="set-list"><li class="best">70 kg × 5 · RIR 1',
+      '<h3>Séance de 18:30</h3><ol class="sessions"><li style="--rank:#d4a017;--glow-l:43;--glow-d:26"><div class="session-head"><a class="day-exercise" href="/exercise/Bench%20press">Bench press</a><span class="day-shares"><span class="delta up">+14 pts général</span> · <span class="delta up">+40 pts muscle</span></span></div><p class="session-rank"><span>Gold 2 · 50 pts</span></p><p class="day-record">Record : 84 kg (avant 80 kg)</p><ul class="set-list"><li class="best">70 kg × 5 · RIR 1',
     );
     expect(page).toContain("(30 kg saisi)");
   });

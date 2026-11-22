@@ -436,6 +436,7 @@ svg.chart[data-curve].opens { cursor: pointer; }
 .sessions { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .sessions > li { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 .session-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.day-shares { color: var(--muted); font: 700 0.875rem var(--condensed); }
 .session-rank { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
 .session-rank.unranked { color: var(--muted); font-weight: 400; }
 .sessions > li:last-child { border-bottom: 0; }

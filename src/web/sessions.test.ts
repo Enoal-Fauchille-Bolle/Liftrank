@@ -204,7 +204,17 @@ describe("sessionDetail", () => {
         muscle: "Pecs",
         curve: [
           point("2026-11-17", "Bronze 1", 50),
-          point("2026-11-20", "Bronze 2", 5),
+          {
+            ...point("2026-11-20", "Bronze 2", 5),
+            split: [
+              {
+                exercise: "Bench",
+                muscle: "Pecs",
+                points: 55,
+                cause: "better" as const,
+              },
+            ],
+          },
         ],
       },
     ],
@@ -255,6 +265,8 @@ describe("sessionDetail", () => {
     const again = detail.workouts[1]?.exercises[0];
     expect(first?.first).toBe(true);
     expect(first?.share?.points).toBe(12);
+    // Its share of the Pecs change, from the muscle curve of the same day.
+    expect(first?.muscleShare?.points).toBe(55);
     expect(first?.record?.value).toBe(88);
     // The best set is the second of the day, in the evening workout.
     expect(first?.rank).toEqual({
@@ -264,6 +276,7 @@ describe("sessionDetail", () => {
       best: -1,
     });
     expect(curl?.share).toBeUndefined();
+    expect(curl?.muscleShare).toBeUndefined();
     expect(again).toEqual({
       exercise: "Bench",
       sets: [{ ...set("Bench", 70), counted: 90 }],

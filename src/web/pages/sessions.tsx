@@ -345,13 +345,17 @@ function valueText(measure: Measure, value: number): string {
   }
 }
 
-/** "+25 pts" or "−4 pts", coloured like a gain or a loss. */
-function ShareValue({ points }: { points: number }) {
+/** "+25 pts" or "−4 pts", coloured like a gain or a loss, then what they count for. */
+function ShareValue({ points, of }: { points: number; of?: string }) {
   const tip = strings.history.tip;
-  return points > 0 ? (
-    <span class="delta up">{tip.gain.replace("{n}", String(points))}</span>
-  ) : (
-    <span class="delta down">{tip.loss.replace("{n}", String(-points))}</span>
+  const text =
+    points > 0
+      ? tip.gain.replace("{n}", String(points))
+      : tip.loss.replace("{n}", String(-points));
+  return (
+    <span class={points > 0 ? "delta up" : "delta down"}>
+      {of === undefined ? text : `${text} ${of}`}
+    </span>
   );
 }
 
@@ -429,8 +433,28 @@ function ExerciseItem({
         ) : (
           <span class="day-exercise">{item.exercise}</span>
         )}
-        {item.share?.cause === "new" && <span class="muted">{tip.fresh}</span>}
-        {item.share !== undefined && <ShareValue points={item.share.points} />}
+        {(item.share ?? item.muscleShare)?.cause === "new" && (
+          <span class="muted">{tip.fresh}</span>
+        )}
+        {(item.share !== undefined || item.muscleShare !== undefined) && (
+          <span class="day-shares">
+            {item.share !== undefined && (
+              <ShareValue
+                points={item.share.points}
+                of={strings.sessions.shareOverall}
+              />
+            )}
+            {item.share !== undefined &&
+              item.muscleShare !== undefined &&
+              " · "}
+            {item.muscleShare !== undefined && (
+              <ShareValue
+                points={item.muscleShare.points}
+                of={strings.sessions.shareMuscle}
+              />
+            )}
+          </span>
+        )}
       </div>
       {item.label !== undefined && <p class="mark-label">{item.label}</p>}
       {item.first &&

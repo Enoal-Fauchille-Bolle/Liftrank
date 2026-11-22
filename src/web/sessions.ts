@@ -116,6 +116,8 @@ export interface DayExercise {
   /** Why the exercise is taken out of the ranking or put back, when a mark says so. */
   readonly label?: string | undefined;
   readonly share?: Share | undefined;
+  /** Its share of its muscle's change that day. */
+  readonly muscleShare?: Share | undefined;
   readonly rank?: SessionRank | undefined;
   readonly record?: PersonalRecord | undefined;
 }
@@ -186,6 +188,15 @@ export function sessionDetail(input: {
 
   const split = history?.overall.find((p) => p.date === day.date)?.split ?? [];
   const shares = new Map(split.map((s) => [s.exercise, s]));
+  // Each exercise belongs to one muscle, so its muscle share is found by its name alone.
+  const muscleShares = new Map(
+    (history?.muscles ?? []).flatMap(
+      (m) =>
+        m.curve
+          .find((p) => p.date === day.date)
+          ?.split?.map((s) => [s.exercise, s] as const) ?? [],
+    ),
+  );
   const records = new Map(input.records.map((r) => [r.exercise, r]));
   const seen = new Set<string>();
   const detailed: DayWorkout[] = [...workouts].map(([startedAt, exercises]) => {
@@ -208,6 +219,7 @@ export function sessionDetail(input: {
           first: true,
           label,
           share: shares.get(exercise),
+          muscleShare: muscleShares.get(exercise),
           // The best set of the day sits here only when its index falls in these sets.
           rank:
             rank?.kind === "ranked" && rank.best >= sets.length
