@@ -45,11 +45,17 @@ const CONNECTION = {
 // Hono escapes apostrophes when it renders a page.
 const html = (text: string) => text.replaceAll("'", "&#39;");
 
-// The box of each set (its rank and estimate), left out to compare the sets themselves.
+// The box of each set (its rank and estimate) and its link to the calculator, left out
+// to compare the sets themselves.
 const SET_BOX =
-  /<span class="set-box visually-hidden">(?:<span class="tip-[a-z]+">.*?<\/span>)*<\/span>/g;
+  /<span class="set-box visually-hidden">(?:<span class="tip-[a-z]+"[^>]*>.*?<\/span>)*<\/span>/g;
+const SET_LINK =
+  /<a class="set-link" href="[^"]*"(?: data-set-box="")?>(.*?)<\/a><\/li>/g;
 const withoutBoxes = (page: string) =>
-  page.replace(SET_BOX, "").replaceAll(' data-set-box="" tabindex="0"', "");
+  page
+    .replace(SET_BOX, "")
+    .replace(SET_LINK, "$1</li>")
+    .replaceAll(' data-set-box="" tabindex="0"', "");
 
 function setup() {
   const database = openDatabase(":memory:");
@@ -1642,15 +1648,34 @@ describe("the exercise page", () => {
     expect(withoutBoxes(page)).toContain(
       '<span>Gold 1 · 58 pts</span></p></div><ul class="set-list"><li class="best">60 kg × 8 · RIR 2<span class="visually-hidden"> (meilleure série)</span></li><li>60 kg × 7 · RIR 0,5</li></ul>',
     );
-    // Each set holds the rank it gives alone and its estimate, for the box over it.
+    // Each set holds the rank it gives alone and its estimate, for the box over it, and
+    // opens the calculator filled with it, with the body weight of its day.
+    const link =
+      '<a class="set-link" href="/calculator?exercise=Bench+press&amp;mode=sets&amp;prev=Bench+press%7Csets&amp;load=60&amp;reps=7&amp;effort=0.5&amp;bodyweight=70" data-set-box="">';
     expect(page).toContain(
-      '<li data-set-box="" tabindex="0">60 kg × 7 · RIR 0,5<span class="set-box visually-hidden"><span class="tip-date"> Rang de cette série </span><span class="tip-score"><svg class="plate"',
+      `<li>${link}60 kg × 7 · RIR 0,5<span class="set-box visually-hidden"><span class="tip-date"> Rang de cette série </span><span class="tip-score"><svg class="plate"`,
+    );
+    const hint =
+      '<span class="tip-hint" aria-hidden="true" data-touch="Toucher à nouveau pour ouvrir le calculateur" data-key="Entrée pour ouvrir le calculateur">Cliquer pour ouvrir le calculateur</span>';
+    expect(page).toContain(
+      `<strong>Silver 3 · 50 pts</strong></span><span class="tip-estimate"> 1RM estimé : 75 kg</span>${hint}</span></a></li>`,
     );
     expect(page).toContain(
-      '<strong>Silver 3 · 50 pts</strong></span><span class="tip-estimate"> 1RM estimé : 75 kg</span></span></li>',
+      `<strong>Gold 1 · 58 pts</strong></span><span class="tip-estimate"> 1RM estimé : 80 kg</span>${hint}</span></a></li>`,
     );
-    expect(page).toContain(
-      '<strong>Gold 1 · 58 pts</strong></span><span class="tip-estimate"> 1RM estimé : 80 kg</span></span></li>',
+    // The calculator ranks it as the box does.
+    const calculator = await (
+      await h.get(
+        /href="(\/calculator\?[^"]*reps=7[^"]*)"/
+          .exec(page)?.[1]
+          ?.replaceAll("&amp;", "&") ?? "",
+        cookie,
+      )
+    ).text();
+    expect(calculator).toContain('name="reps" value="7"');
+    expect(calculator).toContain('name="effort" value="0.5"');
+    expect(calculator).toContain(
+      '<p class="rank-name">Silver 3</p><p class="score"><strong>50</strong>',
     );
     expect(page).not.toContain("40 kg");
     // Below the sessions: what each rank needs at 70 kg, with the bench at Gold 1.

@@ -1,6 +1,7 @@
 // Sets marked `data-set-box` hold what they are worth alone (their rank and estimated
 // maximum) in a hidden `.set-box`. This script shows it in a box over the set: on mouse
-// hover, on a finger's tap, or when the keyboard reaches the set.
+// hover, on a finger's tap, or when the keyboard reaches the set. A set that links to the
+// calculator opens it on a click, on Enter, or on a finger's second tap on the same set.
 
 const SET = "[data-set-box]";
 /** Room kept between the box, the set and the screen edges, in pixels. */
@@ -43,7 +44,11 @@ class SetBox {
         this.hide();
         return;
       }
-      if (this.input === "touch" && set !== this.shown) this.show(set, "touch");
+      // A finger's first tap shows the box; the second, on the same set, follows the link.
+      if (this.input === "touch" && set !== this.shown) {
+        event.preventDefault();
+        this.show(set, "touch");
+      }
     });
     document.addEventListener("focusin", (event) => {
       const set = setOf(event.target);
@@ -77,6 +82,11 @@ class SetBox {
     this.box.replaceChildren(
       ...[...content.children].map((child) => child.cloneNode(true)),
     );
+    // The last line says how to open the calculator with the input in use.
+    const hint = this.box.querySelector<HTMLElement>(".tip-hint");
+    if (hint !== null && input !== "mouse") {
+      hint.textContent = hint.dataset[input] ?? hint.textContent;
+    }
     this.box.hidden = false;
     this.place(set);
   }

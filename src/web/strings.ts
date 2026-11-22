@@ -444,6 +444,12 @@ export const strings = {
         "1rm": (kg: string) => `1RM estimé : ${kg} kg`,
         reps: (reps: string) => `Max estimé : ${reps} rép.`,
       },
+      /** Last line of the box, when the set opens the calculator: one per input. */
+      open: {
+        mouse: "Cliquer pour ouvrir le calculateur",
+        touch: "Toucher à nouveau pour ouvrir le calculateur",
+        key: "Entrée pour ouvrir le calculateur",
+      },
     },
     latest: (shown: number) => `Les ${String(shown)} plus récentes.`,
     noSessions: "Aucune série enregistrée pour cet exercice.",

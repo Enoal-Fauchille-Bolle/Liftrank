@@ -46,6 +46,7 @@ import {
   rankHistory,
   type Exercise,
   type RankingData,
+  type WorkoutSet,
 } from "../ranking/index.ts";
 import {
   hashPassword,
@@ -83,7 +84,12 @@ import {
   rankLadder,
   setWorth,
 } from "./history.ts";
-import { buildCalculator, isCalculable, localIsoDate } from "./calculator.ts";
+import {
+  buildCalculator,
+  isCalculable,
+  localIsoDate,
+  setCalculatorPath,
+} from "./calculator.ts";
 import { neededChart } from "./needed.ts";
 import { currentRanks, outOfWindow, weightGap } from "./current-ranks.ts";
 import {
@@ -426,10 +432,9 @@ export function createApp(deps: AppDeps): Hono {
         const exercise = data.exercises.get(s.set.exercise);
         const set = {
           ...loggedSet(s),
-          worth:
-            exercise === undefined
-              ? undefined
-              : setWorth(views.all, exercise, s.set),
+          ...(exercise === undefined
+            ? {}
+            : setLinks(views.all, exercise, s.set)),
         };
         if (!edit || !canSwitch(s.set, views.all)) {
           return { startedAt: s.startedAt, set };
@@ -529,6 +534,16 @@ export function createApp(deps: AppDeps): Hono {
     };
   };
 
+  // What a set alone is worth and the calculator filled with it, ranked as if it counted.
+  const setLinks = (
+    data: RankingData,
+    exercise: Exercise,
+    set: WorkoutSet,
+  ) => ({
+    worth: setWorth(data, exercise, set),
+    calculator: setCalculatorPath(data, exercise, set, localIsoDate(now())),
+  });
+
   const exerciseView = (name: string): ExerciseView | undefined => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
@@ -563,7 +578,7 @@ export function createApp(deps: AppDeps): Hono {
       ...session,
       sets: session.sets.map((set) => ({
         ...set,
-        worth: setWorth(views.all, exercise, set),
+        ...setLinks(views.all, exercise, set),
       })),
       rank: markedSessionRank(views, exercise, session),
     }));

@@ -335,6 +335,8 @@ export interface LoggedSet extends WorkoutSet {
     { readonly id: number; readonly followOn: boolean } | undefined;
   /** What the set alone is worth, for the box shown over it. */
   readonly worth?: SetWorth | undefined;
+  /** The calculator filled with this set, when the calculator offers its exercise. */
+  readonly calculator?: string | undefined;
 }
 
 /** Whether a logged set counts towards the ranking once its marks are applied. */

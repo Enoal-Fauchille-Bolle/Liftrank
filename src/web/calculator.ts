@@ -1,4 +1,5 @@
 import {
+  bodyweightAt,
   comparableLoad,
   estimateOneRepMax,
   isoDate,
@@ -717,6 +718,45 @@ export type Query = Readonly<Record<string, string | undefined>>;
 
 /** Identifies the exercise and mode the form was showing, sent back as a hidden field. */
 export const formKey = (exercise: string, mode: Mode) => `${exercise}|${mode}`;
+
+/**
+ * The calculator filled with a logged set: its load under today's rule, as « Revenir à
+ * votre meilleure série » does, its reps, its effort in RIR, its duration and the body
+ * weight of its day, so the calculator ranks it as the page did. `undefined` when the
+ * calculator cannot rank the exercise today.
+ */
+export function setCalculatorPath(
+  data: RankingData,
+  exercise: Exercise,
+  set: WorkoutSet,
+  today: IsoDate,
+): string | undefined {
+  if (exercise.measure == null || !isCalculable(exercise, data, today)) {
+    return undefined;
+  }
+  const load = loadToday(data, set, today);
+  const weight = bodyweightAt(data.bodyweights, set.date);
+  const values: Partial<Record<Field, string>> = {
+    load: load === null ? "" : fieldText(load),
+    added: load === null ? "" : fieldText(load),
+    reps: set.reps === null ? "" : String(set.reps),
+    effort: set.rir === null ? "" : fieldText(set.rir),
+    duration: set.duration === null ? "" : String(set.duration),
+    // Without a weight on that date, the calculator keeps the profile's.
+    ...(weight === undefined ? {} : { bodyweight: fieldText(weight) }),
+  };
+  const query = new URLSearchParams({
+    exercise: exercise.name,
+    mode: "sets",
+    // The form the values belong to, so the calculator keeps them.
+    prev: formKey(exercise.name, "sets"),
+  });
+  for (const field of fieldsFor(exercise.measure, "sets")) {
+    const value = values[field];
+    if (value !== undefined) query.set(field, value);
+  }
+  return `/calculator?${query.toString()}`;
+}
 
 const FIELDS: readonly Field[] = [
   "load",

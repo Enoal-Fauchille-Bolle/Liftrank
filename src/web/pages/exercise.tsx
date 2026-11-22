@@ -124,12 +124,9 @@ export function SetChip({
   const entered = enteredText(set);
   const out = !isCounted(set);
   const label = setLabel(set.mark, shown);
-  const worth = set.worth;
-  return (
-    <li
-      class={out ? "off" : best ? "best" : undefined}
-      {...(worth === undefined ? {} : { "data-set-box": "", tabindex: 0 })}
-    >
+  const { worth, calculator } = set;
+  const content = (
+    <>
       {setText(set)}
       {entered !== undefined && <small> {entered}</small>}
       {label !== undefined && <small> · {label}</small>}
@@ -137,8 +134,36 @@ export function SetChip({
         <span class="visually-hidden"> {strings.exercise.bestSet}</span>
       )}
       {worth !== undefined && (
-        <SetBox worth={worth} ladder={ladder} emblems={emblems} />
+        <SetBox
+          worth={worth}
+          ladder={ladder}
+          emblems={emblems}
+          opens={calculator !== undefined}
+        />
       )}
+    </>
+  );
+  const kind = out ? "off" : best ? "best" : undefined;
+  // The set opens the calculator filled with it; the box shows over it either way.
+  if (calculator !== undefined) {
+    return (
+      <li class={kind}>
+        <a
+          class="set-link"
+          href={calculator}
+          {...(worth === undefined ? {} : { "data-set-box": "" })}
+        >
+          {content}
+        </a>
+      </li>
+    );
+  }
+  return (
+    <li
+      class={kind}
+      {...(worth === undefined ? {} : { "data-set-box": "", tabindex: 0 })}
+    >
+      {content}
     </li>
   );
 }
@@ -151,10 +176,13 @@ function SetBox({
   worth,
   ladder,
   emblems,
+  opens,
 }: {
   worth: SetWorth;
   ladder: readonly string[];
   emblems: ReadonlyMap<string, RankEmblem>;
+  /** Whether the set opens the calculator, which the box's last line says. */
+  opens: boolean;
 }) {
   const s = strings.exercise.setBox;
   const { rank, estimate } = worth;
@@ -182,6 +210,17 @@ function SetBox({
         <span class="tip-estimate">
           {" "}
           {s.estimate[estimate.measure](format(estimate.value))}
+        </span>
+      )}
+      {opens && (
+        // The script writes the line for the input used; a link needs no reading of it.
+        <span
+          class="tip-hint"
+          aria-hidden="true"
+          data-touch={s.open.touch}
+          data-key={s.open.key}
+        >
+          {s.open.mouse}
         </span>
       )}
     </span>

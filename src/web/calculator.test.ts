@@ -17,6 +17,7 @@ import {
   formKey,
   loadHint,
   parseInputs,
+  setCalculatorPath,
   type FormValues,
   type Inputs,
 } from "./calculator.ts";
@@ -100,6 +101,81 @@ describe("loadHint", () => {
     expect(loadHint(data([]), "Barbell curl", "2026-04-02")).toEqual({
       kind: "as_entered",
     });
+  });
+});
+
+describe("setCalculatorPath", () => {
+  const exercise = (name: string) => {
+    const found = reference.exercises.get(name);
+    if (found === undefined) throw new Error(`Unknown exercise ${name}`);
+    return found;
+  };
+  /** The query of the address, or `undefined` when there is none. */
+  const query = (
+    name: string,
+    logged: WorkoutSet,
+    today: string,
+  ): Record<string, string> | undefined => {
+    const path = setCalculatorPath(data([]), exercise(name), logged, today);
+    return path === undefined
+      ? undefined
+      : Object.fromEntries(new URL(path, "http://x").searchParams);
+  };
+
+  it("fills the form the set belongs to, its load under today's rule", () => {
+    // 30 kg logged on the EZ bar's 8 kg while plates alone were entered: 38 kg today.
+    expect(
+      query(
+        "Barbell curl",
+        set("2026-03-04", "Barbell curl", { load: 30, reps: 10, rir: 4 }),
+        "2026-04-02",
+      ),
+    ).toEqual({
+      exercise: "Barbell curl",
+      mode: "sets",
+      prev: formKey("Barbell curl", "sets"),
+      load: "38",
+      reps: "10",
+      effort: "4",
+      bodyweight: "70",
+    });
+  });
+
+  it("fills the fields of each measure", () => {
+    expect(
+      query(
+        "Push-up",
+        set("2026-03-02", "Push-up", { reps: 15, rir: 3 }),
+        "2026-03-05",
+      ),
+    ).toMatchObject({ added: "", reps: "15", effort: "3", bodyweight: "70" });
+    expect(
+      query(
+        "Plank",
+        set("2026-03-04", "Plank", { duration: 75 }),
+        "2026-03-05",
+      ),
+    ).toMatchObject({ duration: "75", bodyweight: "70" });
+  });
+
+  it("keeps the profile's weight when none is known on the set's date", () => {
+    const filled = query(
+      "Push-up",
+      set("2025-12-20", "Push-up", { reps: 15 }),
+      "2026-03-05",
+    );
+    expect(filled).toMatchObject({ reps: "15", effort: "" });
+    expect(filled).not.toHaveProperty("bodyweight");
+  });
+
+  it("gives no address for an exercise the calculator cannot rank today", () => {
+    expect(
+      query(
+        "Bench press",
+        set("2025-12-10", "Bench press", { load: 60, reps: 8 }),
+        "2025-12-15",
+      ),
+    ).toBeUndefined();
   });
 });
 

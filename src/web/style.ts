@@ -569,6 +569,9 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .mark-label, .card-why { margin: 4px 0 0; color: var(--muted); font-size: 0.875rem; }
 .card.retired .card-rank { color: var(--muted); }
 .set-list li.best { border-color: var(--rank); box-shadow: inset 0 0 0 1px var(--rank); font-weight: 600; }
+/* A set that opens the calculator: the whole chip is the link. */
+.set-list a.set-link { display: block; margin: -2px -10px; padding: 2px 10px; color: inherit; text-decoration: none; border-radius: 6px; }
+.set-list li:has(> a.set-link:hover) { border-color: var(--accent); }
 
 /* Below 1100 px the settings and logout pills show their icon alone, so the bar keeps
    one row; the name stays for screen readers. */
