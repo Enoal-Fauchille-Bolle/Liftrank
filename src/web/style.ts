@@ -436,6 +436,8 @@ svg.chart[data-curve].opens { cursor: pointer; }
 .sessions > li:last-child { border-bottom: 0; }
 .gain { color: var(--accent); font: 700 1.125rem var(--condensed); letter-spacing: 0.04em; white-space: nowrap; }
 .session-date {color: var(--muted); font: 700 1rem var(--condensed); letter-spacing: 0.06em; }
+a.session-date { text-decoration: none; }
+a.session-date:hover { color: var(--accent); }
 
 /* Records page. The switch is a pair of links, styled as the calculator's. */
 .switch-label { margin: 0 0 4px; font-weight: 600; }

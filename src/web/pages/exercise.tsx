@@ -20,6 +20,7 @@ import {
 } from "../history.ts";
 import { calculatorPath } from "../calculator.ts";
 import { setLabel } from "../marks.ts";
+import { sessionPath } from "../sessions.ts";
 import { strings } from "../strings.ts";
 import { Emblem, LockedPlate, rankStyle } from "./emblem.tsx";
 import type { ChartChange, ChartData } from "../chart-data.ts";
@@ -234,6 +235,7 @@ export function exerciseChartData(
     exercises: [],
     sessions: [],
     sets: curve.map((p) => (byDate.get(p.date) ?? []).map(setLine)),
+    links: curve.map((p) => sessionPath(p.date)),
     curves: [
       {
         muscle: -1,
@@ -445,6 +447,7 @@ export function performanceChartData(
     exercises: [],
     sessions: [],
     sets: points.map((p) => (byDate.get(p.date) ?? []).map(setLine)),
+    links: points.map((p) => sessionPath(p.date)),
     scores: points.map((p) => shortMeasureText(measure, p.value)),
     changes: points.map((p, i) =>
       performanceChange(measure, p.value, points[i - 1]?.value),
@@ -782,9 +785,9 @@ export function ExercisePage({
                     }
                   >
                     <div class="session-head">
-                      <span class="session-date">
+                      <a class="session-date" href={sessionPath(session.date)}>
                         {frenchDate(session.date)}
-                      </span>
+                      </a>
                       <SessionRankLine
                         rank={session.rank}
                         ladder={ladder}

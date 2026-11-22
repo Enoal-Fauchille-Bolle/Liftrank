@@ -1631,7 +1631,7 @@ describe("the exercise page", () => {
     // Working sets only: the warm-up at 40 kg is left out. The session's own rank comes
     // from its best set, 60 kg × 8 at RIR 2 (80 kg), marked for screen readers too.
     expect(page).toContain(
-      '<span class="session-date">02/03/2026</span><p class="session-rank">',
+      '<a class="session-date" href="/sessions/2026-03-02">02/03/2026</a><p class="session-rank">',
     );
     expect(page).toContain(
       '<span>Gold 1 · 58 pts</span></p></div><ul class="set-list"><li class="best">60 kg × 8 · RIR 2<span class="visually-hidden"> (meilleure série)</span></li><li>60 kg × 7 · RIR 0,5</li></ul>',
@@ -1796,8 +1796,15 @@ describe("the exercise page", () => {
     expect(data.dates).toEqual(["02/03/2026", "06/03/2026"]);
     expect(data.curves).toHaveLength(1);
     expect(data.curves[0]?.points.map(([date]) => date)).toEqual([0, 1]);
-    // Only the Évolution charts open a session page.
-    expect(data.links).toBeUndefined();
+    // Both charts open the day page of a session, as the Évolution charts do.
+    expect(data.links).toEqual([
+      "/sessions/2026-03-02",
+      "/sessions/2026-03-06",
+    ]);
+    expect(loadData.links).toEqual([
+      "/sessions/2026-03-02",
+      "/sessions/2026-03-06",
+    ]);
     // The box lists the working sets of each day, written as on the page.
     expect(data.sets?.[0]).toEqual([
       "60 kg × 8 · RIR 2",
@@ -1807,8 +1814,8 @@ describe("the exercise page", () => {
     expect(data.sets?.[1]?.[0]).toMatch(/^70 kg × 8/);
     expect(data.exercises).toEqual([]);
     // Newest session first.
-    expect(page.indexOf("06/03/2026</span>")).toBeLessThan(
-      page.indexOf("02/03/2026</span>"),
+    expect(page.indexOf("06/03/2026</a>")).toBeLessThan(
+      page.indexOf("02/03/2026</a>"),
     );
   });
 
