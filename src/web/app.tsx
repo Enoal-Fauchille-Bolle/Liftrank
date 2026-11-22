@@ -749,7 +749,7 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/sessions/:date", signedIn, (c) => {
     const view = sessionDayView(
       c.req.param("date"),
-      c.req.query("modifier") === "1",
+      c.req.query("edit") === "1",
     );
     return view === undefined
       ? c.notFound()
@@ -792,7 +792,7 @@ export function createApp(deps: AppDeps): Hono {
     page(
       c,
       <RecordsPage
-        view={records(c.req.query("par") === "muscle" ? "muscle" : "session")}
+        view={records(c.req.query("by") === "muscle" ? "muscle" : "session")}
       />,
     ),
   );

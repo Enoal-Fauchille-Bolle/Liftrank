@@ -17,7 +17,7 @@ import { MissingData } from "./missing.tsx";
 /** Session dates listed; older records stay on the exercise pages. */
 export const RECORD_DAYS = 20;
 
-/** `/records` groups by session, `/records?par=muscle` by muscle. */
+/** `/records` groups by session, `/records?by=muscle` by muscle. */
 export type RecordGrouping = "session" | "muscle";
 
 type Emblems = ReadonlyMap<string, RankEmblem>;
@@ -371,7 +371,7 @@ function GroupSwitch({ by }: { by: RecordGrouping }) {
   const s = strings.records;
   const options = [
     { value: "session", label: s.bySession, href: "/records" },
-    { value: "muscle", label: s.byMuscle, href: "/records?par=muscle" },
+    { value: "muscle", label: s.byMuscle, href: "/records?by=muscle" },
   ] as const;
   return (
     <nav class="switch" aria-labelledby="group-by">

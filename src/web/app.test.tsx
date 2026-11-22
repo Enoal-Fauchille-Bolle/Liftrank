@@ -2077,7 +2077,7 @@ describe("the records page", () => {
     expect(page).toContain("<title>Records · Liftrank</title>");
     expect(page).toContain('aria-current="page"');
     expect(page).toContain(
-      '<a href="/records" aria-current="true" data-swap=""><span>Séance</span></a><a href="/records?par=muscle" data-swap=""><span>Muscle</span></a>',
+      '<a href="/records" aria-current="true" data-swap=""><span>Séance</span></a><a href="/records?by=muscle" data-swap=""><span>Muscle</span></a>',
     );
     // The switch loads the other grouping in place.
     expect(page).toContain(
@@ -2094,13 +2094,13 @@ describe("the records page", () => {
     expect(page).not.toContain("Records précédents");
   });
 
-  it("groups the records by muscle at ?par=muscle", async () => {
+  it("groups the records by muscle at ?by=muscle", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     seed(h, true);
-    const page = await (await h.get("/records?par=muscle", cookie)).text();
+    const page = await (await h.get("/records?by=muscle", cookie)).text();
     expect(page).toContain(
-      '<a href="/records?par=muscle" aria-current="true" data-swap=""><span>Muscle</span></a>',
+      '<a href="/records?by=muscle" aria-current="true" data-swap=""><span>Muscle</span></a>',
     );
     expect(page).not.toContain('class="latest');
     expect(page).toMatch(
@@ -2108,11 +2108,11 @@ describe("the records page", () => {
     );
   });
 
-  it("groups by session for any other value of ?par", async () => {
+  it("groups by session for any other value of ?by", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     seed(h, true);
-    const page = await (await h.get("/records?par=exercise", cookie)).text();
+    const page = await (await h.get("/records?by=exercise", cookie)).text();
     expect(page).toContain(
       '<a href="/records" aria-current="true" data-swap=""><span>Séance</span></a>',
     );
@@ -3559,11 +3559,11 @@ describe("changing ranking marks", () => {
     seed(h);
     const plain = await (await h.get("/sessions/2026-03-02", cookie)).text();
     expect(plain).toContain(
-      '<a class="button quiet" href="/sessions/2026-03-02?modifier=1" data-swap="">Modifier le classement</a>',
+      '<a class="button quiet" href="/sessions/2026-03-02?edit=1" data-swap="">Modifier le classement</a>',
     );
     expect(plain).not.toContain('name="set-on"');
     const page = await (
-      await h.get("/sessions/2026-03-02?modifier=1", cookie)
+      await h.get("/sessions/2026-03-02?edit=1", cookie)
     ).text();
     expect(page).toContain(
       '<form method="post" action="/marks" data-marks="" class="day-edit">',

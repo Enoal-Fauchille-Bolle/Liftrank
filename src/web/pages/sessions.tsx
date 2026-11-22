@@ -658,7 +658,7 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
               {/* Drawn as a button; a link, so it opens in place with swap.js and without it. */}
               <a
                 class="button quiet"
-                href={`${sessionPath(day.date)}?modifier=1`}
+                href={`${sessionPath(day.date)}?edit=1`}
                 data-swap=""
               >
                 {s.edit.start}
