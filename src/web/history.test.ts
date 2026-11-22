@@ -19,6 +19,7 @@ import {
   pointsChange,
   rankLadder,
   sessionRank,
+  setWorth,
   splitChange,
   valueAxis,
 } from "./history.ts";
@@ -531,64 +532,65 @@ describe("valueAxis", () => {
   });
 });
 
-describe("sessionRank", () => {
-  const set = (
-    date: string,
-    exercise: string,
-    load: number,
-    reps: number,
-  ): WorkoutSet => ({
-    date,
-    exercise,
-    load,
-    reps,
-    rir: null,
-    duration: null,
-    warmup: false,
-  });
-  // Invented values: Epley gives load × (1 + reps / 30), so 30 kg × 10 is 40 kg.
-  const curl = {
-    name: "Curl",
-    muscle: "Arms",
-    standard: "curl",
-    measure: "1rm",
-    mapping: "exact",
-  } as const;
-  const twist = { ...curl, name: "Twist", standard: "" };
-  const data = (sets: readonly WorkoutSet[]): RankingData => ({
-    exercises: new Map([
-      ["Curl", curl],
-      ["Twist", twist],
-    ]),
-    loadRules: [],
-    emptyWeights: new Map(),
-    standards: new Map([
+// Fixtures of `sessionRank` and `setWorth`.
+const set = (
+  date: string,
+  exercise: string,
+  load: number,
+  reps: number,
+): WorkoutSet => ({
+  date,
+  exercise,
+  load,
+  reps,
+  rir: null,
+  duration: null,
+  warmup: false,
+});
+// Invented values: Epley gives load × (1 + reps / 30), so 30 kg × 10 is 40 kg.
+const curl = {
+  name: "Curl",
+  muscle: "Arms",
+  standard: "curl",
+  measure: "1rm",
+  mapping: "exact",
+} as const;
+const twist = { ...curl, name: "Twist", standard: "" };
+const data = (sets: readonly WorkoutSet[]): RankingData => ({
+  exercises: new Map([
+    ["Curl", curl],
+    ["Twist", twist],
+  ]),
+  loadRules: [],
+  emptyWeights: new Map(),
+  standards: new Map([
+    [
+      "curl",
       [
-        "curl",
-        [
-          { bodyweight: 60, thresholds: [20, 40, 60, 80, 100] },
-          { bodyweight: 80, thresholds: [20, 40, 60, 80, 100] },
-        ],
+        { bodyweight: 60, thresholds: [20, 40, 60, 80, 100] },
+        { bodyweight: 80, thresholds: [20, 40, 60, 80, 100] },
       ],
-    ]),
-    percentileAnchors: [0, 10, 30, 60, 85, 90],
-    scale: {
-      basis: "percentile",
-      ceiling: null,
-      ranks: [
-        { name: "Wood", share: 25 },
-        { name: "Stone", share: 50 },
-        { name: "Gem", share: 25 },
-      ],
-    },
-    bodyweights: [{ date: "2026-03-01", bodyweight: 70 }],
-    sets,
-  });
-  const sessionOf = (all: RankingData, date: string, exercise: string) => ({
-    date,
-    sets: all.sets.filter((s) => s.date === date && s.exercise === exercise),
-  });
+    ],
+  ]),
+  percentileAnchors: [0, 10, 30, 60, 85, 90],
+  scale: {
+    basis: "percentile",
+    ceiling: null,
+    ranks: [
+      { name: "Wood", share: 25 },
+      { name: "Stone", share: 50 },
+      { name: "Gem", share: 25 },
+    ],
+  },
+  bodyweights: [{ date: "2026-03-01", bodyweight: 70 }],
+  sets,
+});
+const sessionOf = (all: RankingData, date: string, exercise: string) => ({
+  date,
+  sets: all.sets.filter((s) => s.date === date && s.exercise === exercise),
+});
 
+describe("sessionRank", () => {
   it("ranks the session's best set alone, ignoring a stronger earlier session", () => {
     const all = data([
       set("2026-03-02", "Curl", 75, 10),
@@ -631,5 +633,73 @@ describe("sessionRank", () => {
       kind: "unranked",
       reason: { code: "no_standard" },
     });
+  });
+});
+
+describe("setWorth", () => {
+  const plank = {
+    ...curl,
+    name: "Plank",
+    muscle: "Core",
+    measure: "time",
+  } as const;
+  const hold = (date: string, duration: number): WorkoutSet => ({
+    ...set(date, "Plank", 0, 0),
+    load: null,
+    reps: null,
+    duration,
+  });
+
+  it("gives a set's estimate and the rank it gives alone, whatever the other sets", () => {
+    const own = set("2026-03-09", "Curl", 30, 10);
+    const all = data([set("2026-03-02", "Curl", 75, 10), own]);
+    const expected = rankAt(data([own]), "2026-03-09").rows[0];
+    expect(expected?.kind).toBe("exercise");
+    expect(setWorth(all, curl, own)).toEqual({
+      estimate: { measure: "1rm", value: 40 },
+      rank:
+        expected?.kind === "exercise"
+          ? { rank: expected.rank, points: expected.points }
+          : undefined,
+    });
+  });
+
+  it("gives the estimate alone when the set cannot rank", () => {
+    const all = data([]);
+    // No standard, then no body weight known on that date.
+    expect(setWorth(all, twist, set("2026-03-02", "Twist", 30, 10))).toEqual({
+      estimate: { measure: "1rm", value: 40 },
+      rank: undefined,
+    });
+    expect(setWorth(all, curl, set("2026-02-20", "Curl", 30, 10))).toEqual({
+      estimate: { measure: "1rm", value: 40 },
+      rank: undefined,
+    });
+  });
+
+  it("gives a hold its rank alone, its time being no estimate", () => {
+    const worth = setWorth(
+      { ...data([]), exercises: new Map([["Plank", plank]]) },
+      plank,
+      hold("2026-03-02", 60),
+    );
+    expect(worth?.estimate).toBeUndefined();
+    expect(worth?.rank).toBeDefined();
+  });
+
+  it("gives nothing for an exercise the ranking ignores or a warm-up", () => {
+    expect(
+      setWorth(
+        data([]),
+        { ...curl, measure: null },
+        set("2026-03-02", "Curl", 30, 10),
+      ),
+    ).toBeUndefined();
+    expect(
+      setWorth(data([]), curl, {
+        ...set("2026-03-02", "Curl", 30, 10),
+        warmup: true,
+      }),
+    ).toBeUndefined();
   });
 });

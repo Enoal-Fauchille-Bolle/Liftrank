@@ -426,6 +426,11 @@ svg.chart[data-curve].opens { cursor: pointer; }
 .tip-list .more { font-style: italic; }
 .tip-list .up { color: var(--accent); font-weight: 600; }
 .tip-list .down { color: var(--error); font-weight: 600; }
+/* The box over a set: what it is worth alone, written in the set (.set-box) and copied here. */
+.set-tip > span { display: block; }
+.set-tip .tip-score strong { font-size: 1rem; }
+.set-tip .tip-estimate { font-weight: 600; }
+.set-tip .tip-score + .tip-estimate { margin-top: 2px; color: var(--muted); font-weight: 400; }
 
 /* Exercise page: one entry per session, its date and rank, then its sets as chips. */
 .sessions { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }

@@ -459,6 +459,8 @@ function ExerciseItem({
               set={set}
               best={i === best}
               shown={{ workout: true, exercise: true }}
+              ladder={view.ladder}
+              emblems={view.emblems}
             />
           ),
         )}
@@ -680,6 +682,7 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
       <script type="module" src="/static/back.js"></script>
       <script type="module" src="/static/swap.js"></script>
       <script type="module" src="/static/marks.js"></script>
+      <script type="module" src="/static/sets.js"></script>
     </Layout>
   );
 }

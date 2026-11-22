@@ -81,6 +81,7 @@ import {
   frenchDate,
   performanceCurve,
   rankLadder,
+  setWorth,
 } from "./history.ts";
 import { buildCalculator, isCalculable, localIsoDate } from "./calculator.ts";
 import { neededChart } from "./needed.ts";
@@ -422,7 +423,14 @@ export function createApp(deps: AppDeps): Hono {
     const timed = views.sets
       .filter((s) => s.set.date === date)
       .map((s) => {
-        const set = loggedSet(s);
+        const exercise = data.exercises.get(s.set.exercise);
+        const set = {
+          ...loggedSet(s),
+          worth:
+            exercise === undefined
+              ? undefined
+              : setWorth(views.all, exercise, s.set),
+        };
         if (!edit || !canSwitch(s.set, views.all)) {
           return { startedAt: s.startedAt, set };
         }
@@ -553,6 +561,10 @@ export function createApp(deps: AppDeps): Hono {
       },
     ).map((session) => ({
       ...session,
+      sets: session.sets.map((set) => ({
+        ...set,
+        worth: setWorth(views.all, exercise, set),
+      })),
       rank: markedSessionRank(views, exercise, session),
     }));
     // One point per session of this exercise, not per session of any exercise.

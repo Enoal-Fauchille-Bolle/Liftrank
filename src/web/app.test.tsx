@@ -45,6 +45,12 @@ const CONNECTION = {
 // Hono escapes apostrophes when it renders a page.
 const html = (text: string) => text.replaceAll("'", "&#39;");
 
+// The box of each set (its rank and estimate), left out to compare the sets themselves.
+const SET_BOX =
+  /<span class="set-box visually-hidden">(?:<span class="tip-[a-z]+">.*?<\/span>)*<\/span>/g;
+const withoutBoxes = (page: string) =>
+  page.replace(SET_BOX, "").replaceAll(' data-set-box="" tabindex="0"', "");
+
 function setup() {
   const database = openDatabase(":memory:");
   open.push(database);
@@ -1615,7 +1621,7 @@ describe("the exercise page", () => {
       '<div class="page-top"><a class="back" href="/" title="Retour" data-back=""><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg><span class="visually-hidden">Retour</span></a><p class="eyebrow">Chest</p></div><h1>Bench press</h1>',
     );
     expect(page).toContain(
-      '<script type="module" src="/static/back.js"></script><script type="module" src="/static/marks.js"></script></main>',
+      '<script type="module" src="/static/back.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/sets.js"></script></main>',
     );
     expect(page).toMatch(
       /<p class="panel-rank">Gold 1 <span>58 \/ 100 Points<\/span><\/p>/,
@@ -1633,8 +1639,18 @@ describe("the exercise page", () => {
     expect(page).toContain(
       '<a class="session-date" href="/sessions/2026-03-02">02/03/2026</a><p class="session-rank">',
     );
-    expect(page).toContain(
+    expect(withoutBoxes(page)).toContain(
       '<span>Gold 1 · 58 pts</span></p></div><ul class="set-list"><li class="best">60 kg × 8 · RIR 2<span class="visually-hidden"> (meilleure série)</span></li><li>60 kg × 7 · RIR 0,5</li></ul>',
+    );
+    // Each set holds the rank it gives alone and its estimate, for the box over it.
+    expect(page).toContain(
+      '<li data-set-box="" tabindex="0">60 kg × 7 · RIR 0,5<span class="set-box visually-hidden"><span class="tip-date"> Rang de cette série </span><span class="tip-score"><svg class="plate"',
+    );
+    expect(page).toContain(
+      '<strong>Silver 3 · 50 pts</strong></span><span class="tip-estimate"> 1RM estimé : 75 kg</span></span></li>',
+    );
+    expect(page).toContain(
+      '<strong>Gold 1 · 58 pts</strong></span><span class="tip-estimate"> 1RM estimé : 80 kg</span></span></li>',
     );
     expect(page).not.toContain("40 kg");
     // Below the sessions: what each rank needs at 70 kg, with the bench at Gold 1.
@@ -1825,7 +1841,7 @@ describe("the exercise page", () => {
     seed(h);
     // Plates only were entered: the load rule adds the 8 kg EZ bar.
     const page = await (await h.get("/exercise/Barbell%20curl", cookie)).text();
-    expect(page).toContain(
+    expect(withoutBoxes(page)).toContain(
       '<li class="best">38 kg × 10 · RIR 4<small> (30 kg saisi)</small>',
     );
   });
@@ -1835,9 +1851,11 @@ describe("the exercise page", () => {
     const cookie = await loggedIn(h);
     seed(h);
     const push = await (await h.get("/exercise/Push-up", cookie)).text();
-    expect(push).toContain('<li class="best">15 rép. · RIR 3<span');
+    expect(withoutBoxes(push)).toContain(
+      '<li class="best">15 rép. · RIR 3<span',
+    );
     const plank = await (await h.get("/exercise/Plank", cookie)).text();
-    expect(plank).toContain(
+    expect(withoutBoxes(plank)).toContain(
       '<li class="best">1 min 15 s<span class="visually-hidden"> (meilleure série)</span></li><li>1 min</li>',
     );
   });
@@ -3346,7 +3364,7 @@ describe("the sessions page", () => {
     expect(page).toContain(
       '<h3>Séance de 07:30</h3><ol class="sessions"><li style="--rank:#a9b1ba;--glow-l:61;--glow-d:26"><div class="session-head"><a class="day-exercise" href="/exercise/Plank">Plank</a><span class="muted">nouveau</span><span class="delta up">+3 pts</span></div>',
     );
-    expect(page).toContain(
+    expect(withoutBoxes(page)).toContain(
       '<h3>Séance de 18:30</h3><ol class="sessions"><li style="--rank:#d4a017;--glow-l:43;--glow-d:26"><div class="session-head"><a class="day-exercise" href="/exercise/Bench%20press">Bench press</a><span class="delta up">+14 pts</span></div><p class="session-rank"><span>Gold 2 · 50 pts</span></p><p class="day-record">Record : 84 kg (avant 80 kg)</p><ul class="set-list"><li class="best">70 kg × 5 · RIR 1',
     );
     expect(page).toContain("(30 kg saisi)");
@@ -3405,7 +3423,9 @@ describe("ranking marks on the pages", () => {
       'Séance de 18:00<span class="muted"> · Non classée</span>',
     );
     expect(page).toContain('<p class="mark-label">Retirée du classement</p>');
-    expect(page).toContain('<li class="off">60 kg × 8 · RIR 2</li>');
+    expect(withoutBoxes(page)).toContain(
+      '<li class="off">60 kg × 8 · RIR 2</li>',
+    );
     expect(page).toMatch(
       /<p class="session-rank unranked">Non classé · [A-Za-z]+ \d · \d+ pts si compté<\/p>/,
     );
@@ -3438,7 +3458,7 @@ describe("ranking marks on the pages", () => {
       { kind: "set", id: bench.id, counted: true },
     ]);
     const page = await (await h.get("/sessions/2026-03-02", cookie)).text();
-    expect(page).toContain(
+    expect(withoutBoxes(page)).toContain(
       '<li class="best">60 kg × 8 · RIR 2<small> · Remise à la main</small>',
     );
   });

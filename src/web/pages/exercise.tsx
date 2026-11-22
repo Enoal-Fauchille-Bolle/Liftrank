@@ -15,6 +15,7 @@ import {
   type History,
   isCounted,
   type LoggedSet,
+  type SetWorth,
   type PerformancePoint,
   type SessionRank,
 } from "../history.ts";
@@ -111,23 +112,79 @@ export function SetChip({
   set,
   best = false,
   shown = { workout: false, exercise: true },
+  ladder,
+  emblems,
 }: {
   set: LoggedSet;
   best?: boolean;
   shown?: { readonly workout: boolean; readonly exercise: boolean };
+  ladder: readonly string[];
+  emblems: ReadonlyMap<string, RankEmblem>;
 }) {
   const entered = enteredText(set);
   const out = !isCounted(set);
   const label = setLabel(set.mark, shown);
+  const worth = set.worth;
   return (
-    <li class={out ? "off" : best ? "best" : undefined}>
+    <li
+      class={out ? "off" : best ? "best" : undefined}
+      {...(worth === undefined ? {} : { "data-set-box": "", tabindex: 0 })}
+    >
       {setText(set)}
       {entered !== undefined && <small> {entered}</small>}
       {label !== undefined && <small> · {label}</small>}
       {best && !out && (
         <span class="visually-hidden"> {strings.exercise.bestSet}</span>
       )}
+      {worth !== undefined && (
+        <SetBox worth={worth} ladder={ladder} emblems={emblems} />
+      )}
     </li>
+  );
+}
+
+/**
+ * What a set alone is worth, read by screen readers with the set and copied by the
+ * script into the box shown over it.
+ */
+function SetBox({
+  worth,
+  ladder,
+  emblems,
+}: {
+  worth: SetWorth;
+  ladder: readonly string[];
+  emblems: ReadonlyMap<string, RankEmblem>;
+}) {
+  const s = strings.exercise.setBox;
+  const { rank, estimate } = worth;
+  return (
+    <span class="set-box visually-hidden">
+      {rank !== undefined && (
+        <>
+          <span class="tip-date"> {s.eyebrow} </span>
+          <span class="tip-score">
+            <Emblem
+              rank={rank.rank}
+              emblem={emblems.get(rank.rank)}
+              size={22}
+            />
+            <strong>
+              {strings.home.sideRank(
+                rank.rank,
+                ladder.at(-1) === rank.rank ? undefined : rank.points,
+              )}
+            </strong>
+          </span>
+        </>
+      )}
+      {estimate !== undefined && (
+        <span class="tip-estimate">
+          {" "}
+          {s.estimate[estimate.measure](format(estimate.value))}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -796,7 +853,12 @@ export function ExercisePage({
                     </div>
                     <ul class="set-list">
                       {session.sets.map((set, i) => (
-                        <SetChip set={set} best={i === best} />
+                        <SetChip
+                          set={set}
+                          best={i === best}
+                          ladder={ladder}
+                          emblems={emblems}
+                        />
                       ))}
                     </ul>
                   </li>
@@ -816,6 +878,7 @@ export function ExercisePage({
       {/* Turns the back arrow into the browser's Back when a page of this site came before. */}
       <script type="module" src="/static/back.js"></script>
       <script type="module" src="/static/marks.js"></script>
+      <script type="module" src="/static/sets.js"></script>
     </Layout>
   );
 }

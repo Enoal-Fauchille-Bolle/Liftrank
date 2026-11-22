@@ -333,10 +333,51 @@ export interface LoggedSet extends WorkoutSet {
    */
   readonly edit?:
     { readonly id: number; readonly followOn: boolean } | undefined;
+  /** What the set alone is worth, for the box shown over it. */
+  readonly worth?: SetWorth | undefined;
 }
 
 /** Whether a logged set counts towards the ranking once its marks are applied. */
 export const isCounted = (set: LoggedSet) => set.mark?.counted !== false;
+
+/** What one set alone is worth: its estimated maximum and the rank it gives. */
+export interface SetWorth {
+  /** Kilograms for a load, repetitions for a bodyweight exercise; none for a hold. */
+  readonly estimate?:
+    { readonly measure: "1rm" | "reps"; readonly value: number } | undefined;
+  /** With the weight of its day, as if it counted; none when it cannot rank. */
+  readonly rank?:
+    { readonly rank: string; readonly points: number } | undefined;
+}
+
+/**
+ * Ranks one set as `rankAt` would rank a window holding that set alone, the same way
+ * `sessionRank` ranks a session. A set taken out of the ranking is ranked as if it
+ * counted. `undefined` when there is nothing to show.
+ */
+export function setWorth(
+  data: RankingData,
+  exercise: Exercise,
+  set: WorkoutSet,
+): SetWorth | undefined {
+  const measure = exercise.measure;
+  if (measure == null || set.warmup) return undefined;
+  const outcome = performance(set, exercise, data);
+  const estimate =
+    measure !== "time" && "value" in outcome
+      ? { measure, value: outcome.value }
+      : undefined;
+  const row = rankAt({ ...data, sets: [set] }, set.date).rows.find(
+    (r) => r.kind === "exercise" && r.exercise === exercise.name,
+  );
+  const rank =
+    row?.kind === "exercise"
+      ? { rank: row.rank, points: row.points }
+      : undefined;
+  return estimate === undefined && rank === undefined
+    ? undefined
+    : { estimate, rank };
+}
 
 /** What the best set of one session alone is worth, with the weight of that day. */
 export type SessionRank =

@@ -14,7 +14,8 @@
     "swap.ts",
     "back.ts",
     "import.ts",
-    "marks.ts"
+    "marks.ts",
+    "sets.ts"
   ],
   "exclude": []
 }

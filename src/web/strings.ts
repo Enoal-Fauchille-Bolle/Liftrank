@@ -437,6 +437,14 @@ export const strings = {
     },
     /** Read by screen readers after the set that gives the session its rank. */
     bestSet: "(meilleure série)",
+    /** The box shown over a set: the rank it gives alone, then its estimated maximum. */
+    setBox: {
+      eyebrow: "Rang de cette série",
+      estimate: {
+        "1rm": (kg: string) => `1RM estimé : ${kg} kg`,
+        reps: (reps: string) => `Max estimé : ${reps} rép.`,
+      },
+    },
     latest: (shown: number) => `Les ${String(shown)} plus récentes.`,
     noSessions: "Aucune série enregistrée pour cet exercice.",
     calculate: "Calculer pour cet exercice",
