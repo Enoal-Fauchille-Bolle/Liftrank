@@ -100,7 +100,7 @@ function details(
   const { summary, lines } =
     data.sets === undefined
       ? sessionLines(data, curve, date, curve.shares?.[index] ?? [])
-      : setLines(labels, data.sets[date] ?? []);
+      : setLines(labels, data.sets[date] ?? [], data.best?.[date] ?? null);
 
   const list = element("ul", "tip-list");
   for (const line of lines.slice(0, MAX_LINES)) {
@@ -128,10 +128,16 @@ type Input = "mouse" | "touch" | "key";
 interface Line {
   readonly text: string;
   readonly share?: number | undefined;
+  /** Exercise page: the rank colour of the set that earned the session's rank. */
+  readonly best?: string | undefined;
 }
 
 function lineItem(labels: TipLabels, line: Line): HTMLLIElement {
   const item = element("li", "");
+  if (line.best !== undefined) {
+    item.className = "best";
+    item.style.setProperty("--rank", line.best);
+  }
   const share = line.share;
   if (share === undefined) {
     item.textContent = line.text;
@@ -203,11 +209,18 @@ function sessionLines(
   };
 }
 
-/** Exercise page: the sets of that day, already written by the server. */
-function setLines(labels: TipLabels, sets: readonly string[]) {
+/** Exercise page: the sets of that day, already written by the server, the best outlined. */
+function setLines(
+  labels: TipLabels,
+  sets: readonly string[],
+  best: readonly [number, string] | null,
+) {
   return {
     summary: sets.length === 0 ? "" : plural(labels.sets, sets.length),
-    lines: sets.map((text): Line => ({ text })),
+    lines: sets.map((text, i): Line => ({
+      text,
+      best: i === best?.[0] ? best[1] : undefined,
+    })),
   };
 }
 

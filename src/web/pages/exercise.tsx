@@ -1,6 +1,7 @@
 import {
   WINDOW_DAYS,
   type Exercise,
+  type IsoDate,
   type Measure,
   type RankedExercise,
   type UnrankedExercise,
@@ -23,7 +24,7 @@ import { calculatorPath } from "../calculator.ts";
 import { setLabel } from "../marks.ts";
 import { sessionPath } from "../sessions.ts";
 import { strings } from "../strings.ts";
-import { Emblem, LockedPlate, rankStyle } from "./emblem.tsx";
+import { Emblem, LockedPlate, rankColor, rankStyle } from "./emblem.tsx";
 import type { ChartChange, ChartData } from "../chart-data.ts";
 import type { WeightGap } from "../current-ranks.ts";
 import {
@@ -315,6 +316,21 @@ function setLine(set: LoggedSet): string {
   return entered === undefined ? setText(set) : `${setText(set)} ${entered}`;
 }
 
+/** Each day's best set, as the sessions list outlines it, for the session box. */
+function bestSets(
+  dates: readonly IsoDate[],
+  sessions: readonly ExerciseSession[],
+  emblems: ReadonlyMap<string, RankEmblem>,
+): NonNullable<ChartData["best"]> {
+  const byDate = new Map(sessions.map((s) => [s.date, s.rank]));
+  return dates.map((date) => {
+    const rank = byDate.get(date);
+    return rank?.kind === "ranked" && rank.best >= 0
+      ? [rank.best, rankColor(emblems.get(rank.rank))]
+      : null;
+  });
+}
+
 /** The curve and the sets of each of its days, for the session box drawn by the script. */
 export function exerciseChartData(
   curve: Curve,
@@ -333,6 +349,11 @@ export function exerciseChartData(
     exercises: [],
     sessions: [],
     sets: curve.map((p) => (byDate.get(p.date) ?? []).map(setLine)),
+    best: bestSets(
+      curve.map((p) => p.date),
+      sessions,
+      emblems,
+    ),
     links: curve.map((p) => sessionPath(p.date)),
     curves: [
       {
@@ -534,6 +555,7 @@ export function performanceChartData(
   points: readonly PerformancePoint[],
   measure: Measure,
   sessions: readonly ExerciseSession[],
+  emblems: ReadonlyMap<string, RankEmblem>,
 ): ChartData {
   const byDate = new Map(sessions.map((s) => [s.date, s.sets]));
   return {
@@ -545,6 +567,11 @@ export function performanceChartData(
     exercises: [],
     sessions: [],
     sets: points.map((p) => (byDate.get(p.date) ?? []).map(setLine)),
+    best: bestSets(
+      points.map((p) => p.date),
+      sessions,
+      emblems,
+    ),
     links: points.map((p) => sessionPath(p.date)),
     scores: points.map((p) => shortMeasureText(measure, p.value)),
     changes: points.map((p, i) =>
@@ -826,7 +853,12 @@ export function ExercisePage({
                     ))}
                   </div>
                   <ChartScript
-                    data={performanceChartData(performance, load, sessions)}
+                    data={performanceChartData(
+                      performance,
+                      load,
+                      sessions,
+                      emblems,
+                    )}
                     id={LOAD_DATA}
                     loader={false}
                   />
@@ -851,7 +883,12 @@ export function ExercisePage({
                 />
               ))}
               <ChartScript
-                data={performanceChartData(performance, measure, sessions)}
+                data={performanceChartData(
+                  performance,
+                  measure,
+                  sessions,
+                  emblems,
+                )}
                 loader={view.needed === undefined}
               />
             </>

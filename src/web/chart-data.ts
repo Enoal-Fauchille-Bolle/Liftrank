@@ -23,6 +23,11 @@ export interface ChartData {
    */
   readonly sets?: readonly (readonly string[])[];
   /**
+   * Exercise page only: for each date of `dates`, the index in `sets` of the set that
+   * earned the session's rank and the colour of that rank, or null when none did.
+   */
+  readonly best?: readonly (readonly [number, string] | null)[];
+  /**
    * Performance chart only, which has no rank: for each point of the curve, the value
    * and its change since the previous session, already written by the server.
    */

@@ -424,6 +424,8 @@ svg.chart[data-curve].opens { cursor: pointer; }
 .tip .tip-hint { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); font: 600 0.75rem var(--condensed); letter-spacing: 0.04em; text-transform: uppercase; }
 .tip-list { margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); }
 .tip-list .more { font-style: italic; }
+/* The set that earned the session's rank, outlined as in the sessions list. */
+.tip-list li.best { margin: 2px -6px; padding: 1px 6px; color: var(--text); font-weight: 600; border: 1px solid var(--rank); border-radius: 6px; box-shadow: inset 0 0 0 1px var(--rank); }
 .tip-list .up { color: var(--accent); font-weight: 600; }
 .tip-list .down { color: var(--error); font-weight: 600; }
 /* The box over a set: what it is worth alone, written in the set (.set-box) and copied here. */
