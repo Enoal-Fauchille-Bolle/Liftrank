@@ -211,6 +211,15 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .mini { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--rank) var(--fill), var(--track) var(--fill)); }
 
 /* Exercises to check: kept apart and muted. */
+/* The exercise search: its results are lines of the muscle cards, in a box of their own. */
+.ex-search { margin: 24px 0; }
+.ex-search input { margin-bottom: 8px; }
+.ex-search-status { margin: 0 0 8px; color: var(--muted); font-size: 0.875rem; }
+.ex-search-status:empty { display: none; }
+.ex-search-results { margin: 0; padding: 4px 20px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.ex-search-results li { border-bottom: 1px solid var(--line); }
+/* The last line shown has no rule under it. */
+.ex-search-results li:not(:has(~ li:not([hidden]))) { border-bottom: 0; }
 .review { color: var(--muted); }
 .review h2 { color: var(--muted); font-size: 1.25rem; }
 .review details { margin-bottom: 12px; padding: 12px 20px; border: 1px dashed var(--line); border-radius: 12px; }

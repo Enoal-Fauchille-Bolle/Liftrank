@@ -1031,6 +1031,32 @@ describe("the ranking on the home page", () => {
     expect(page).toContain('<h1 class="visually-hidden">Classement</h1>');
   });
 
+  it("offers a search over every exercise of the page, hidden until its script runs", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/", cookie)).text();
+    const search =
+      /<div class="ex-search".*?<\/ul><\/div>/.exec(page)?.[0] ?? "";
+    expect(search).toMatch(/^<div class="ex-search" role="search" hidden/);
+    expect(search).toContain('<label for="ex-search">Chercher un exercice');
+    expect(search).toContain('data-none="Aucun exercice trouvé"');
+    expect(page).toContain('<script type="module" src="/static/search.js">');
+    // Each exercise linked elsewhere on the page has one line, drawn as in its card.
+    const links = (html: string) =>
+      [...html.matchAll(/href="(\/exercise\/[^"]+)"/g)].map((m) => m[1]);
+    const inSearch = links(search);
+    const elsewhere = new Set(links(page.replace(search, "")));
+    expect(inSearch.length).toBeGreaterThan(0);
+    expect(new Set(inSearch).size).toBe(inSearch.length);
+    expect(new Set(inSearch)).toEqual(elsewhere);
+    expect(search).toMatch(
+      /<span>Bench press<\/span><small>80 kg<\/small><\/span><span class="ex-rank"><svg.*?<\/svg><span>Gold 1<\/span>/,
+    );
+    const script = await h.get("/static/search.js", cookie);
+    expect(script.status).toBe(200);
+  });
+
   it("colours the overall card, names the strongest and weakest muscles, and folds every rank", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

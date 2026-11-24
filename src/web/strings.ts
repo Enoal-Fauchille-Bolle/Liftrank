@@ -221,6 +221,13 @@ export const strings = {
         : `${String(min)} min ${String(sec)} s`;
     },
     unranked: (count: number) => `Non classés (${String(count)})`,
+    /** The exercise search; the script fills `{n}` in the count. */
+    search: {
+      label: "Chercher un exercice",
+      one: "1 exercice",
+      many: "{n} exercices",
+      none: "Aucun exercice trouvé",
+    },
     /** In a muscle card, for an exercise with no set in the window. */
     unrankedRow: "Non classé",
     outOfWindow: (days: number, date: string) =>

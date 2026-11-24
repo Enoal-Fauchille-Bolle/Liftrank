@@ -1,3 +1,4 @@
+import type { Child } from "hono/jsx";
 import type { Marks } from "../../db/marks.ts";
 import type { RankEmblem } from "../../reference/types.ts";
 import {
@@ -361,6 +362,64 @@ function RetiredLine({
   );
 }
 
+/** Left out of the ranking: the padlock, « Non classé » and the reason. */
+function ReasonLine({
+  exercise,
+  reason,
+}: {
+  exercise: string;
+  reason: string;
+}) {
+  return (
+    <li class="paused">
+      <a class="ex-link" href={exercisePath(exercise)}>
+        <span class="ex">
+          <span>{exercise}</span>
+          <small>{reason}</small>
+        </span>
+        <span class="ex-rank">
+          <LockedPlate size={22} />
+          <span>{strings.home.unrankedRow}</span>
+        </span>
+      </a>
+    </li>
+  );
+}
+
+/**
+ * Every exercise of the page, each drawn as in its card, all hidden: the search script
+ * shows those whose name matches what is typed. Without the script the field stays hidden.
+ */
+function ExerciseSearch({ lines }: { lines: readonly Child[] }) {
+  const s = strings.home.search;
+  if (lines.length === 0) return null;
+  return (
+    <div
+      class="ex-search"
+      role="search"
+      hidden
+      data-search
+      data-one={s.one}
+      data-many={s.many}
+      data-none={s.none}
+    >
+      <label for="ex-search">{s.label}</label>
+      <input
+        id="ex-search"
+        type="search"
+        autocomplete="off"
+        spellcheck={false}
+        enterkeyhint="search"
+        aria-controls="ex-search-results"
+      />
+      <p class="ex-search-status" role="status"></p>
+      <ul id="ex-search-results" class="ex-search-results" hidden>
+        {lines}
+      </ul>
+    </div>
+  );
+}
+
 /** A muscle taken out: the padlock, « Non classé » and the rank it would have. */
 function RetiredMuscleCard({
   muscle,
@@ -539,6 +598,33 @@ function Ranking({
             : s.reason(e.reason),
       })),
   ].sort((a, b) => compareFrench(a.muscle, b.muscle) || byName(a, b));
+  // Each exercise once, drawn as the page draws it elsewhere, in French order.
+  const found = new Map<string, Child>();
+  const add = (exercise: string, line: Child) => {
+    if (!found.has(exercise)) found.set(exercise, line);
+  };
+  for (const e of retiredExercises) {
+    add(
+      e.exercise,
+      <RetiredLine
+        row={e}
+        label={exerciseLabel(e.exercise, e.muscle, marks)}
+        ladder={ladder}
+      />,
+    );
+  }
+  for (const e of exercises) {
+    add(e.exercise, <ExerciseLine row={e} emblems={emblems} ladder={ladder} />);
+  }
+  for (const e of paused) {
+    add(e.exercise, <OutOfWindowLine row={e} reference={reference} />);
+  }
+  for (const e of reasons) {
+    add(e.exercise, <ReasonLine exercise={e.exercise} reason={e.reason} />);
+  }
+  const searchLines = [...found]
+    .sort(([a], [b]) => compareFrench(a, b))
+    .map(([, line]) => line);
 
   return (
     <>
@@ -560,6 +646,7 @@ function Ranking({
           />
         </>
       )}
+      <ExerciseSearch lines={searchLines} />
       {cards.length > 0 && (
         <section>
           <div class="section-head">
@@ -665,6 +752,9 @@ export function HomePage({ ranking }: { ranking: HomeRanking }) {
         />
       )}
       {ranking.state !== "ready" && <MissingData state={ranking.state} />}
+      {ranking.state === "ready" && (
+        <script type="module" src="/static/search.js"></script>
+      )}
     </Layout>
   );
 }

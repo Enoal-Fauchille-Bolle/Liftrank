@@ -10,6 +10,7 @@ export const CLIENT_SCRIPTS = [
   "import",
   "marks",
   "sets",
+  "search",
 ] as const;
 export type ClientScript = (typeof CLIENT_SCRIPTS)[number];
 
