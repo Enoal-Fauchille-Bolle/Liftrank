@@ -8,7 +8,7 @@ The same data and the same method version give the same ranks, whatever the calc
 
 ## What is measured
 
-Each exercise has one measure, compared against Strength Level thresholds.
+Each exercise has one measure, compared against strength-standard thresholds.
 
 | Measure | Exercises               | Performance                              |
 | ------- | ----------------------- | ---------------------------------------- |
@@ -38,7 +38,7 @@ Seconds held until the position breaks. A fixed duration counts as a lower bound
 
 ## Comparable load
 
-Dated load rules describe how a load was entered, following the Strength Level FAQ.
+Dated load rules describe how a load was entered, following the standards' own guidance on what a load includes.
 
 - **Free barbells**: total weight, bar included. If a period was logged as plates only, the empty bar weight is added. An unknown empty weight leaves the exercise unranked.
 - **Smith machine and leg press**: plates only.
@@ -59,7 +59,7 @@ Body weights are dated, and a date uses the latest weight dated that day or befo
 ## Ranking
 
 1. **Exercise score**: best performance over the 28 days ending at the last recorded session, regardless of the calculation date.
-2. **Thresholds**: the Strength Level thresholds for the body weight of the reference date (see [Body weight](#body-weight)), interpolated linearly between two body-weight rows.
+2. **Thresholds**: the thresholds of the standards for the body weight of the reference date (see [Body weight](#body-weight)), interpolated linearly between two body-weight rows.
 3. **Estimated percentile**: linear interpolation between the percentiles of the levels (Beginner, Novice, Intermediate, Advanced, Elite), which the reference data provides. Above Elite, the percentile keeps rising at the same slope as between Advanced and Elite, capped at 99.99 %.
 4. **Below Beginner**: Liftrank keeps a straight line, so every kilogram is worth the same and progress stays regular.
 5. **Age**: ignored, because its effect stayed small in calculator tests.
@@ -75,7 +75,7 @@ Sets taken out of the ranking by hand (a set, a workout, an exercise or a muscle
 The scale is a data file, so changing it requires no code change. Two kinds are supported.
 
 - **Percentile scale**: each rank owns a share of the population. Shares are normalized to 100 % because published shares are often rounded. An optional ceiling stretches the measured range, so setting it to the Elite percentile turns the Elite level into the top of the scale: `scale position = min(percentile, ceiling) / ceiling × 100`. The last rank has no points.
-- **Level scale**: each Strength Level zone (below Beginner, Beginner, Novice, Intermediate, Advanced) is split into equal divisions along a straight line in the measured unit. Reaching Elite gives the top rank, which has no points.
+- **Level scale**: each zone of the standards (below Beginner, Beginner, Novice, Intermediate, Advanced) is split into equal divisions along a straight line in the measured unit. Reaching Elite gives the top rank, which has no points.
 
 ## Rank history
 
@@ -87,15 +87,12 @@ Fractional sets per week: 1 for the target muscle and 0.5 for each assisting mus
 
 ## Limits
 
-- Strength Level data is self-reported, and its users are stronger than the general population (FAQ).
+- The standards come from self-reported data, and the people who report it are stronger than the general population.
 - The cable ratio (1:1 or 2:1) depends on the machine and is not modeled.
 - Abdominal exercises tend to rank higher than others, for an unknown reason.
 
 ## Sources
 
-- Strength Level, FAQ: https://strengthlevel.com/faq
-- Strength Level, standards: https://strengthlevel.com/strength-standards
-- Strength Level, data licensing: https://strengthlevel.com/data-licensing
 - Epley, _Poundage Chart_, Boyd Epley Workout, Body Enterprises, 1985, as cited by Wikipedia, "One-repetition maximum": https://en.wikipedia.org/wiki/One-repetition_maximum
 - Mayhew et al., 1995: https://acnpsearch.tweb-dev.unibo.it/singlejournalindex/597985
 - Halperin et al., _Sports Medicine_, 2022: https://cris.iucc.ac.il/en/publications/accuracy-in-predicting-repetitions-to-task-failure-in-resistance-/

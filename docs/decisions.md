@@ -12,7 +12,7 @@
 
 **2026-11-01 — Replaceable rank scale.** The scale is a data file that supports percentile and level bases. The default public scale is still to be chosen.
 
-**2026-11-01 — Third-party standards.** Thresholds and level percentiles from Strength Level stay out of the repository until written permission, because its data licensing policy requires permission for reuse in another product.
+**2026-11-01 — Third-party standards.** Thresholds and level percentiles from a third-party standards website stay out of the repository until written permission, because its data licensing policy requires permission for reuse in another product.
 
 **2026-11-01 — Tooling.** One package managed with pnpm, with Vitest, ESLint, Prettier, Lefthook and commitlint. Dependency build scripts stay blocked, and the Lefthook hooks are installed by the `prepare` script. Hooks run at commit time only. There is no continuous integration for now.
 
@@ -24,7 +24,7 @@
 
 **2026-11-03 — Reference files.** Flat tables are CSV and nested values are JSON, as described in [data-formats.md](data-formats.md). Zod validates every cell, csv-parse reads the CSV, and an empty cell is never read as 0. A reload replaces the reference data in one transaction. Sets are stored by the Hevy import, which defines their columns.
 
-**2026-11-03 — Standards come from each instance.** Strength Level does not offer a licence for personal projects, so the repository ships no thresholds and no level percentiles. The loader accepts them as files supplied by whoever hosts the instance, and an instance without them ranks nothing. A freely reusable source of standards remains to be found.
+**2026-11-03 — Standards come from each instance.** The standards' publisher does not offer a licence for personal projects, so the repository ships no thresholds and no level percentiles. The loader accepts them as files supplied by whoever hosts the instance, and an instance without them ranks nothing. A freely reusable source of standards remains to be found.
 
 **2026-11-03 — Import sources.** Each source application gets its own importer, and Hevy is the only one in the first version. The database and the ranking module stay independent of any source format. Other importers follow one at a time, then a file describing the columns of a CSV format so that no code is needed. When a re-import finds a set already stored with different values, the newest one replaces it and the import reports how many sets changed.
 

@@ -74,4 +74,4 @@ The port is reachable from the host only, for a reverse proxy on the same machin
 
 ## Data and third-party standards
 
-Workout data stays out of this repository. Strength Level has no public API and requires permission to copy its standards, so no threshold table is distributed here.
+Workout data stays out of this repository. The strength standards used for ranking cannot be copied without their publisher's permission, so no threshold table is distributed here.
