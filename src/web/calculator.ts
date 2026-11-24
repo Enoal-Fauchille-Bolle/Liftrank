@@ -88,6 +88,26 @@ export function fieldsFor(measure: Measure, mode: Mode): readonly Field[] {
     : ["load", "reps", "effort", "bodyweight"];
 }
 
+/** The field the tiers are stated in, which a row of the tiers fills. */
+export function tierField(
+  measure: Measure,
+  mode: Mode,
+): "load" | "e1rm" | "reps" | "duration" {
+  if (measure === "time") return "duration";
+  if (measure === "reps") return "reps";
+  return mode === "e1rm" ? "e1rm" : "load";
+}
+
+/** A row of the tiers fills its field only with a value the field accepts. */
+export function tierFits(
+  field: ReturnType<typeof tierField>,
+  min: number | undefined,
+): min is number {
+  return (
+    min !== undefined && min >= LIMITS[field].min && min <= LIMITS[field].max
+  );
+}
+
 /** The server's calendar day, which is the date of a set logged now. */
 export function localIsoDate(now: Date): IsoDate {
   return isoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
@@ -848,17 +868,35 @@ export function buildCalculator(
   }
   exact = shownExact(exact, values);
 
-  // A fresh form without a best set is simply empty: no error to show yet.
-  const parsed =
-    fresh && best === undefined ? undefined : parseInputs(values, fields, unit);
-  const inputs =
-    parsed !== undefined && "inputs" in parsed
-      ? withExact(parsed.inputs, values, exact)
-      : undefined;
-  const result =
-    inputs === undefined
-      ? undefined
-      : calculate(data, exercise, mode, inputs, today);
+  const evaluate = (typed: FormValues, known: Exact) => {
+    // A fresh form without a best set is simply empty: no error to show yet.
+    const parsed =
+      fresh && best === undefined
+        ? undefined
+        : parseInputs(typed, fields, unit);
+    const inputs =
+      parsed !== undefined && "inputs" in parsed
+        ? withExact(parsed.inputs, typed, known)
+        : undefined;
+    const result =
+      inputs === undefined
+        ? undefined
+        : calculate(data, exercise, mode, inputs, today);
+    return { parsed, inputs, result };
+  };
+  let { parsed, inputs, result } = evaluate(values, exact);
+
+  // A pressed row of the tiers puts its value in the field the tiers are stated in.
+  const row = /^\d+$/.test(query["tier"] ?? "")
+    ? result?.tiers[Number(query["tier"])]
+    : undefined;
+  const target = tierField(measure, mode);
+  if (!fresh && row !== undefined && tierFits(target, row.min)) {
+    values = { ...values, [target]: fieldText(row.min) };
+    clamped = new Map([...clamped].filter(([f]) => f !== target));
+    exact = shownExact(exact, values);
+    ({ parsed, inputs, result } = evaluate(values, exact));
+  }
 
   const fromBest = valuesFromBest(best, unit, values.bodyweight);
   const holdsBest =

@@ -103,7 +103,13 @@ class LiveCalculator {
       const restore = event.target.matches(RESTORE_FORM);
       if (!restore && !event.target.matches(FORM)) return;
       event.preventDefault();
-      void this.send("commit", true, restore);
+      // A row of the tiers sends the form with its index, which fills the field.
+      const button = event.submitter;
+      const tier =
+        button instanceof HTMLButtonElement && button.name === "tier"
+          ? button.value
+          : undefined;
+      void this.send("commit", true, restore, tier);
     });
   }
 
@@ -123,8 +129,14 @@ class LiveCalculator {
   /**
    * `submitted`: the button or Enter, which falls back to loading the page on failure.
    * `restore`: the button that fills the form with the best set again.
+   * `tier`: the index of the pressed row of the tiers, whose value fills its field.
    */
-  private async send(trigger: Trigger, submitted = false, restore = false) {
+  private async send(
+    trigger: Trigger,
+    submitted = false,
+    restore = false,
+    tier?: string,
+  ) {
     window.clearTimeout(this.timer);
     const form = currentForm();
     if (form === null) return;
@@ -134,10 +146,10 @@ class LiveCalculator {
     const request = new AbortController();
     this.request = request;
     // A live request keeps an out-of-range value, so the result dims; a commit sets it back.
-    const url = `${form.action}?${sent}${trigger === "live" ? "&live=1" : ""}${restore ? "&restore=1" : ""}`;
-    // form.submit() would leave out the pressed button, so a failed restore loads its address.
+    const url = `${form.action}?${sent}${trigger === "live" ? "&live=1" : ""}${restore ? "&restore=1" : ""}${tier === undefined ? "" : `&tier=${encodeURIComponent(tier)}`}`;
+    // form.submit() would leave out the pressed button, so a failed restore or row loads its address.
     const fallBack = () => {
-      if (restore) window.location.assign(url);
+      if (restore || tier !== undefined) window.location.assign(url);
       else if (submitted) form.submit();
     };
     let html: string;

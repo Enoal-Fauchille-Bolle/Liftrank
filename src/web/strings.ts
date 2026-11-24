@@ -650,6 +650,8 @@ export const strings = {
     bodyweightChanged: (kg: string) =>
       `Différent du profil : le classement du site utilise ${kg} kg.`,
     tiers: "Paliers de cet exercice",
+    /** Spoken name of a row of the tiers, which puts its value in the form. */
+    tryTier: (rank: string, value: string) => `Essayer ${rank} : ${value}`,
     notes: {
       title: "Comment c'est calculé",
       epley:

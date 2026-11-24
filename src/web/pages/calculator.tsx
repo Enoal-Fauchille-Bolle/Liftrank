@@ -12,6 +12,8 @@ import {
   type Field,
   type FieldError,
   type Result,
+  tierField,
+  tierFits,
 } from "../calculator.ts";
 import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
@@ -27,6 +29,8 @@ type Ready = Extract<CalculatorView, { state: "ready" }>;
 
 /** The form of the restore button, as `RESTORE_FORM` in `client/calculator.ts`. */
 const RESTORE_FORM = "calc-restore";
+/** The calculator form, which the rows of the tiers send from outside it. */
+const CALC_FORM = "calc-form";
 
 const numberFormat = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 1,
@@ -231,7 +235,12 @@ function NumberField({ view, field }: { view: Ready; field: Field }) {
 function CalculatorForm({ view }: { view: Ready }) {
   const s = strings.calculator;
   return (
-    <form method="get" action="/calculator" class="calc-form form-card">
+    <form
+      id={CALC_FORM}
+      method="get"
+      action="/calculator"
+      class="calc-form form-card"
+    >
       <div class="form-body">
         {/* What the form was showing, so the server tells a change of exercise or unit from a new value. */}
         <input
@@ -414,6 +423,29 @@ function ResultCard({
   );
 }
 
+/** A row of the tiers: the plate, the rank and the smallest value that reaches it. */
+function TierContent({
+  view,
+  tier,
+  emblem,
+}: {
+  view: Ready;
+  tier: Result["tiers"][number];
+  emblem: RankEmblem | undefined;
+}) {
+  return (
+    <>
+      <Emblem rank={tier.rank} emblem={emblem} size={32} />
+      <span class="name">{tier.rank}</span>
+      <span class="min">
+        {tier.min === undefined
+          ? strings.calculator.unreachable
+          : quantityText(view, tier.min)}
+      </span>
+    </>
+  );
+}
+
 function Tiers({
   view,
   result,
@@ -424,6 +456,7 @@ function Tiers({
   emblems: Emblems;
 }) {
   const s = strings.calculator;
+  const field = tierField(view.exercise.measure ?? "1rm", view.mode);
   return (
     <section class="tiers">
       <div class="section-head">
@@ -442,17 +475,32 @@ function Tiers({
             }
             aria-current={i === result.current ? "true" : undefined}
           >
-            <Emblem
-              rank={tier.rank}
-              emblem={emblems.get(tier.rank)}
-              size={32}
-            />
-            <span class="name">{tier.rank}</span>
-            <span class="min">
-              {tier.min === undefined
-                ? s.unreachable
-                : quantityText(view, tier.min)}
-            </span>
+            {tierFits(field, tier.min) ? (
+              // Sends the calculator form with this row, which puts its value in the field.
+              <button
+                type="submit"
+                form={CALC_FORM}
+                name="tier"
+                value={String(i)}
+                id={`tier-${String(i)}`}
+                class="tier"
+                aria-label={s.tryTier(tier.rank, quantityText(view, tier.min))}
+              >
+                <TierContent
+                  view={view}
+                  tier={tier}
+                  emblem={emblems.get(tier.rank)}
+                />
+              </button>
+            ) : (
+              <div class="tier">
+                <TierContent
+                  view={view}
+                  tier={tier}
+                  emblem={emblems.get(tier.rank)}
+                />
+              </div>
+            )}
           </li>
         ))}
       </ol>

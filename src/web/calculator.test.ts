@@ -706,6 +706,102 @@ describe("buildCalculator, change of mode", () => {
   });
 });
 
+describe("buildCalculator, a row of the tiers", () => {
+  const d = data(SETS);
+  const TODAY = "2026-03-05";
+  const shown = (query: Record<string, string>) =>
+    ready(buildCalculator(d, query, TODAY));
+  // The row above the rank reached, which the typed values do not reach yet.
+  const pressNext = (query: Record<string, string>) => {
+    const before = shown(query);
+    const index = (before.result?.current ?? 0) + 1;
+    const row = before.result?.tiers[index];
+    if (row?.min === undefined) throw new Error("Expected a reachable row");
+    return { before, row, after: shown({ ...query, tier: String(index) }) };
+  };
+
+  it("puts its load in « Charge », keeping the reps and effort", () => {
+    const { row, after } = pressNext({
+      exercise: "Bench press",
+      prev: formKey("Bench press", "sets"),
+      prevUnit: "rir",
+      unit: "rir",
+      load: "45",
+      reps: "15",
+      effort: "2.5",
+      bodyweight: "70",
+    });
+    expect(after.values).toMatchObject({
+      load: String(row.min),
+      reps: "15",
+      effort: "2.5",
+    });
+    expect(after.result?.rank).toBe(row.rank);
+  });
+
+  it("puts its e1RM in the e1RM field", () => {
+    const { row, after } = pressNext({
+      exercise: "Bench press",
+      mode: "e1rm",
+      prev: formKey("Bench press", "e1rm"),
+      e1rm: "75",
+      bodyweight: "70",
+    });
+    expect(after.values.e1rm).toBe(String(row.min));
+    expect(after.result?.rank).toBe(row.rank);
+  });
+
+  it("puts its reps in « Répétitions » for a bodyweight exercise", () => {
+    const { row, after } = pressNext({
+      exercise: "Push-up",
+      prev: formKey("Push-up", "sets"),
+      prevUnit: "rir",
+      unit: "rir",
+      added: "",
+      reps: "15",
+      effort: "3",
+      bodyweight: "70",
+    });
+    expect(after.values).toMatchObject({ reps: String(row.min), effort: "3" });
+    expect(after.result?.rank).toBe(row.rank);
+  });
+
+  it("puts its duration in the duration field", () => {
+    const { row, after } = pressNext({
+      exercise: "Plank",
+      prev: formKey("Plank", "sets"),
+      duration: "75",
+      bodyweight: "70",
+    });
+    expect(after.values.duration).toBe(String(row.min));
+    expect(after.result?.rank).toBe(row.rank);
+  });
+
+  it("changes nothing for a row out of reach, a wrong index or a new exercise", () => {
+    const query = {
+      exercise: "Bench press",
+      prev: formKey("Bench press", "sets"),
+      prevUnit: "rir",
+      unit: "rir",
+      load: "45",
+      reps: "15",
+      effort: "2.5",
+      bodyweight: "70",
+    };
+    const before = shown(query);
+    const unreachable = before.result?.tiers.findIndex(
+      (t) => t.min === undefined,
+    );
+    for (const tier of [String(unreachable), "999", "-1", "x", ""]) {
+      expect(shown({ ...query, tier }).values).toEqual(before.values);
+    }
+    // A change of exercise starts from the best set, whatever the row.
+    expect(
+      shown({ ...query, exercise: "Barbell curl", tier: "3" }).values,
+    ).toEqual(shown({ exercise: "Barbell curl" }).values);
+  });
+});
+
 describe("calculate", () => {
   const bench = reference.exercises.get("Bench press");
   const inputs: Inputs = {
