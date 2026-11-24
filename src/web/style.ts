@@ -331,13 +331,13 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .stepper button:disabled { color: var(--muted); opacity: 0.45; cursor: default; }
 .field-note { margin: -12px 0 16px; }
 .tiers .section-head { margin-top: 24px; }
-.tiers ol { display: grid; gap: 6px; margin: 10px 0 0; padding: 8px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.tiers ol { display: grid; gap: 2px; margin: 10px 0 0; padding: 8px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .tiers li { border-radius: 10px; }
 .tiers .tier { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 4px 10px; border-radius: 10px; }
-/* A row that puts its value in the form: a quiet button, the whole row pressable. */
-.tiers button.tier { width: 100%; font: inherit; letter-spacing: normal; text-transform: none; text-align: left; color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); box-shadow: 0 2px 0 var(--input-border); }
+/* A row that puts its value in the form: a thin border around it, the whole row pressable. */
+.tiers button.tier { width: 100%; font: inherit; letter-spacing: normal; text-transform: none; text-align: left; color: var(--text); background: transparent; border: 1px solid var(--line); box-shadow: none; }
 .tiers button.tier:hover { border-color: var(--accent); }
-.tiers button.tier:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--input-border); }
+.tiers button.tier:active { transform: translateY(1px); }
 .tiers .name { font: 700 1.0625rem var(--condensed); text-transform: uppercase; }
 .tiers .min { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .tiers li.done .min { color: var(--muted); }
