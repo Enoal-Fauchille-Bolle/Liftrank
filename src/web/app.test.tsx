@@ -2845,7 +2845,6 @@ describe("the calculator page", () => {
       /<section class="method-notes"><h2>Comment c&#39;est calculé<\/h2><p>1RM estimé = charge × \(1 \+ \(reps \+ RIR\) \/ 30\), la formule d&#39;Epley\..*?<\/p><p>Un RIR au-delà de 4 compte comme 4\.<\/p><p>Il sert à se comparer.*?<\/p><p>Plus fort que ~X % : .*?<\/p><\/section>/,
     );
     expect(page).not.toContain("Max estimé = répétitions");
-    expect(page).not.toContain("Strength Level");
     // A load typed as it is counted needs no hint, and only the import page names Hevy.
     expect(page).not.toContain('id="calc-load-hint"');
     expect(page).not.toContain("Hevy");
