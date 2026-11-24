@@ -33,8 +33,11 @@ export interface ChartData {
    */
   readonly scores?: readonly string[];
   readonly changes?: readonly ChartChange[];
-  /** History page only: for each date of `dates`, the address of its session page. */
-  readonly links?: readonly string[];
+  /**
+   * History page only: for each date of `dates`, the address of its session page, or
+   * null for a session still to come.
+   */
+  readonly links?: readonly (string | null)[];
   /** The overall curve first, then one per muscle, in the order of the page. */
   readonly curves: readonly ChartCurve[];
 }

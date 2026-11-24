@@ -295,6 +295,26 @@ export const strings = {
       n === 0 ? "Stable" : `${n > 0 ? "+" : "−"}${points(Math.abs(n))}`,
     single: (date: string) =>
       `Une seule séance pour l'instant, au ${date}. La courbe apparaîtra après la prochaine.`,
+    /** The « À venir » part: the rank if the next session comes later. */
+    future: {
+      show: "Afficher",
+      history: "Historique",
+      future: "À venir",
+      eyebrow: "Si la prochaine séance ne bat aucun record",
+      legend: `Trait plein : les ${String(WINDOW_DAYS)} derniers jours. Pointillés : votre rang général selon la date de votre prochaine séance.`,
+      /** First line of the session box on a dashed step. */
+      tipDate: (date: string) => `Prochaine séance le ${date}`,
+      tipNone: "Si elle ne bat aucun record",
+      listTitle: "Si votre prochaine séance est…",
+      listHint:
+        "Rang général si elle ne bat aucun record, et ce qui le fait bouger.",
+      /** Dates written short: "29 nov.". */
+      before: (date: string) => `avant le ${date}`,
+      on: (date: string) => `le ${date}`,
+      span: (from: string, to: string) => `du ${from} au ${to}`,
+      from: (date: string) => `à partir du ${date}`,
+      unranked: "Non classé",
+    },
     /** Text of the session box, filled in the browser: `{n}`, `{rank}`… are holes. */
     tip: {
       sets: ["{n} série", "{n} séries"],

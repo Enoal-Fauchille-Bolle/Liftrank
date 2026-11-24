@@ -33,9 +33,13 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** The points of the chart line, in the units of its viewBox. */
+/**
+ * The points of the chart line, in the units of its viewBox: those of `.hover-path` when
+ * the chart draws more than its line, such as the steps still to come.
+ */
 function linePoints(svg: SVGSVGElement): { x: number; y: number }[] {
-  const d = svg.querySelector(".line")?.getAttribute("d") ?? "";
+  const path = svg.querySelector(".hover-path") ?? svg.querySelector(".line");
+  const d = path?.getAttribute("d") ?? "";
   const numbers = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
   const points: { x: number; y: number }[] = [];
   for (let i = 0; i + 1 < numbers.length; i += 2) {
@@ -321,7 +325,7 @@ class SessionTip {
   private address(index: number): string | undefined {
     const date = this.curve.points[index]?.[0];
     const page = date === undefined ? undefined : this.data.links?.[date];
-    if (page === undefined) return;
+    if (page == null) return;
     return this.curve.anchor === undefined
       ? page
       : `${page}#${this.curve.anchor}`;
@@ -623,10 +627,11 @@ if (charts.length + columns.length > 0) {
   }
 }
 
-// The switch above the two charts of an exercise shows one or the other in place, and
-// keeps the choice in the address without a new history entry, so Back still leaves.
+// The switch above the two charts of an exercise, or above the history and what comes
+// next, shows one or the other in place, and keeps the choice in the address without a
+// new history entry, so Back still leaves.
 for (const link of document.querySelectorAll<HTMLAnchorElement>(
-  ".chart-switch a[data-pane]",
+  ".chart-switch a[data-pane], .pane-switch a[data-pane]",
 )) {
   link.addEventListener("click", (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
@@ -635,7 +640,7 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>(
     SessionTip.active?.hide();
     const pane = link.dataset["pane"];
     for (const other of document.querySelectorAll<HTMLAnchorElement>(
-      ".chart-switch a[data-pane]",
+      ".chart-switch a[data-pane], .pane-switch a[data-pane]",
     )) {
       if (other === link) other.setAttribute("aria-current", "true");
       else other.removeAttribute("aria-current");

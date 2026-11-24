@@ -1,10 +1,12 @@
-import type { IsoDate } from "../../ranking/index.ts";
+import { addDays, type IsoDate } from "../../ranking/index.ts";
 import type { RankEmblem } from "../../reference/types.ts";
 import { kgText } from "../bodyweight-form.ts";
 import type { ChartData } from "../chart-data.ts";
 import type { WeightGap } from "../current-ranks.ts";
+import type { Future } from "../future.ts";
 import {
   dateOf,
+  dayOf,
   frenchDate,
   pointsChange,
   type Curve,
@@ -27,12 +29,19 @@ export type HistoryView =
       readonly emblems: ReadonlyMap<string, RankEmblem>;
       /** Set when the current ranks use a later weight than the chart's last point. */
       readonly gap?: WeightGap | undefined;
+      /** The rank if the next session comes later, shown under « À venir ». */
+      readonly future?: Future | undefined;
     }
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
 
 type Emblems = ReadonlyMap<string, RankEmblem>;
 type Sessions = ReadonlyMap<IsoDate, readonly SessionExercise[]>;
+
+/** The part of the page shown first, read from `?view=`. */
+export type HistoryPane = "history" | "future";
+export const historyPane = (query: string | undefined): HistoryPane =>
+  query === "future" ? "future" : "history";
 
 /** One copy of a chart, and the class that tells which window widths show it. */
 interface Copy {
@@ -112,6 +121,7 @@ export function Chart({
   emblems,
   range,
   copy,
+  future,
 }: {
   name: string;
   /** Position of the curve in the chart data that the script reads, if any. */
@@ -123,6 +133,11 @@ export function Chart({
   emblems: Emblems;
   range: Range;
   copy: Copy;
+  /**
+   * Drawn after the curve as a dashed line of steps: each rank holds until the next
+   * step, then the line runs flat to `endDay`, where nothing is ranked any more.
+   */
+  future?: { readonly steps: Curve; readonly endDay: number } | undefined;
 }) {
   const s = strings.history;
   const { width, height } = copy;
@@ -270,6 +285,32 @@ export function Chart({
           />
         </>
       )}
+      {future !== undefined && last !== undefined && (
+        <>
+          <path
+            class="future"
+            d={`M${String(x(last.day))} ${String(y(last.height))}${future.steps
+              .map((p) => `H${String(x(p.day))} V${String(y(p.height))}`)
+              .join(" ")} H${String(x(future.endDay))}`}
+          />
+          <path
+            class="dots future-dots"
+            d={future.steps
+              .map((p) => `M${String(x(p.day))} ${String(y(p.height))}h0.01`)
+              .join("")}
+          />
+          {/* Every point the session box can show, read by the script. */}
+          <path
+            class="hover-path"
+            d={[...curve, ...future.steps]
+              .map(
+                (p, i) =>
+                  `${i === 0 ? "M" : "L"}${String(x(p.day))} ${String(y(p.height))}`,
+              )
+              .join(" ")}
+          />
+        </>
+      )}
       {last !== undefined && (
         <EndPoint
           x={x(last.day)}
@@ -370,27 +411,243 @@ function score(history: History, p: CurvePoint) {
     : `${String(p.points)}${strings.home.outOf}`;
 }
 
-export function HistoryPage({ view }: { view: HistoryView }) {
+export function HistoryPage({
+  view,
+  pane = "history",
+}: {
+  view: HistoryView;
+  pane?: HistoryPane;
+}) {
   const s = strings.history;
   const home = strings.home;
+  if (view.state !== "ready") {
+    return (
+      <Layout title={`${s.title} · ${strings.appName}`} nav="history">
+        <h1>{s.title}</h1>
+        <MissingData state={view.state} />
+      </Layout>
+    );
+  }
+  const { history, sessions, emblems, future } = view;
+  const past = (
+    <>
+      <OverallPanel history={history} emblems={emblems} />
+      <GapNote gap={view.gap} />
+      <MuscleCharts history={history} emblems={emblems} />
+    </>
+  );
   return (
     <Layout title={`${s.title} · ${strings.appName}`} nav="history">
       <h1>{s.title}</h1>
-      {view.state !== "ready" && <MissingData state={view.state} />}
-      {view.state === "ready" &&
-        (view.history.overall.length === 0 ? (
-          <p>{home.noRanked}</p>
-        ) : (
-          <>
-            <OverallPanel history={view.history} emblems={view.emblems} />
-            <GapNote gap={view.gap} />
-            <MuscleCharts history={view.history} emblems={view.emblems} />
-            <ChartScript
-              data={chartData(view.history, view.sessions, view.emblems)}
-            />
-          </>
-        ))}
+      {history.overall.length === 0 ? (
+        <p>{home.noRanked}</p>
+      ) : future === undefined ? (
+        <>
+          {past}
+          <ChartScript data={chartData(history, sessions, emblems)} />
+        </>
+      ) : (
+        <>
+          <PaneSwitch pane={pane} />
+          <div
+            class="chart-pane"
+            data-pane="history"
+            hidden={pane !== "history"}
+          >
+            {past}
+          </div>
+          <div class="chart-pane" data-pane="future" hidden={pane !== "future"}>
+            <FuturePanel future={future} history={history} emblems={emblems} />
+            <FutureList future={future} ladder={history.ladder} />
+          </div>
+          <ChartScript data={chartData(history, sessions, emblems)} />
+          <ChartScript
+            id={FUTURE_DATA}
+            loader={false}
+            data={chartData(
+              futureHistory(history, future),
+              sessions,
+              emblems,
+              new Set(future.steps.map((p) => p.date)),
+            )}
+          />
+        </>
+      )}
     </Layout>
+  );
+}
+
+const FUTURE_DATA = "future-data";
+
+/**
+ * Two links that show the history or what comes next. The chart script switches them in
+ * place; without it, each link loads the page with that part shown.
+ */
+function PaneSwitch({ pane }: { pane: HistoryPane }) {
+  const s = strings.history.future;
+  const options = [
+    { value: "history", label: s.history, href: "/history" },
+    { value: "future", label: s.future, href: "/history?view=future" },
+  ] as const;
+  return (
+    <nav class="switch pane-switch" aria-labelledby="pane-label">
+      <p id="pane-label" class="switch-label">
+        {s.show}
+      </p>
+      <div>
+        {options.map((o) => (
+          <a
+            href={o.href}
+            aria-current={o.value === pane ? "true" : undefined}
+            data-pane={o.value}
+          >
+            <span>{o.label}</span>
+          </a>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+/** The overall curve of the current window, its days shown from the window's start. */
+function futureHistory(history: History, future: Future): History {
+  return {
+    ...history,
+    firstDay: dayOf(future.windowStart),
+    lastDay: dayOf(future.end),
+    overall: [
+      ...history.overall.filter((p) => p.date >= future.windowStart),
+      ...future.steps,
+    ],
+    muscles: [],
+  };
+}
+
+const shortDay = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const short = (date: IsoDate) => shortDay.format(new Date(`${date}T00:00:00Z`));
+
+/** The last 28 days, then the rank if the next session comes on each later date. */
+function FuturePanel({
+  future,
+  history,
+  emblems,
+}: {
+  future: Future;
+  history: History;
+  emblems: Emblems;
+}) {
+  const s = strings.history.future;
+  const shown = futureHistory(history, future);
+  const curve = history.overall.filter((p) => p.date >= future.windowStart);
+  const range = rangeOf([shown.overall], history.ladder.length);
+  return (
+    <section
+      class="panel ranked future-panel"
+      style={rankStyle(emblems.get(future.now.rank))}
+    >
+      <div class="band" aria-hidden="true"></div>
+      <div class="panel-head">
+        <p class="eyebrow">{s.eyebrow}</p>
+        <p class="hint">{s.legend}</p>
+      </div>
+      {OVERALL_COPIES.map((copy) => (
+        <Chart
+          name={strings.home.overall}
+          index={0}
+          data={FUTURE_DATA}
+          curve={curve}
+          history={shown}
+          emblems={emblems}
+          range={range}
+          copy={copy}
+          future={{ steps: future.steps, endDay: dayOf(future.end) }}
+        />
+      ))}
+    </section>
+  );
+}
+
+/** One row per span of dates the overall rank holds, with what changes it. */
+function FutureList({
+  future,
+  ladder,
+}: {
+  future: Future;
+  ladder: readonly string[];
+}) {
+  const s = strings.history.future;
+  const causes = strings.history.tip.causes;
+  const rows = [future.now, ...future.steps];
+  const signed = (n: number) =>
+    `${n < 0 ? "−" : "+"}${String(Math.abs(n))} pts`;
+  return (
+    <section class="future-list">
+      <h2>{s.listTitle}</h2>
+      <p class="hint">{s.listHint}</p>
+      <ol class="card">
+        {rows.map((p, i) => {
+          const next = rows[i + 1]?.date ?? future.end;
+          const lastDay = addDays(next, -1);
+          const when =
+            i === 0
+              ? s.before(short(next))
+              : p.date === lastDay
+                ? s.on(short(p.date))
+                : s.span(short(p.date), short(lastDay));
+          const previous = rows[i - 1];
+          const change =
+            previous === undefined
+              ? undefined
+              : pointsChange(ladder, previous, p);
+          return (
+            <li>
+              <p class="future-head">
+                <span class="future-when">{when}</span>
+                {change !== undefined && (
+                  <span
+                    class={`entry-change ${change > 0 ? "up" : change < 0 ? "down" : "same"}`}
+                  >
+                    {signed(change)}
+                  </span>
+                )}
+              </p>
+              <p class="entry-rank">
+                {ladder.at(-1) === p.rank
+                  ? p.rank
+                  : strings.home.sideRank(p.rank, p.points)}
+              </p>
+              {(p.split ?? []).length > 0 && (
+                <ul class="future-causes">
+                  {(p.split ?? []).map((share) => (
+                    <li>
+                      <span>
+                        {share.exercise} ·{" "}
+                        {share.cause === "new"
+                          ? strings.history.tip.fresh
+                          : causes[share.cause]}
+                      </span>
+                      <span class={share.points > 0 ? "up" : "down"}>
+                        {signed(share.points)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+        <li>
+          <p class="future-head">
+            <span class="future-when">{s.from(short(future.end))}</span>
+          </p>
+          <p class="entry-rank muted">{s.unranked}</p>
+        </li>
+      </ol>
+    </section>
   );
 }
 
@@ -571,7 +828,10 @@ function chartData(
   history: History,
   sessions: Sessions,
   emblems: Emblems,
+  /** Dates of a next session still to come: no session page, their own wording. */
+  upcoming: ReadonlySet<IsoDate> = new Set(),
 ): ChartData {
+  const future = strings.history.future;
   const curves = [history.overall, ...history.muscles.map((m) => m.curve)];
   const dates = [...new Set(curves.flat().map((p) => p.date))].sort();
   const dateIndex = new Map(dates.map((date, i) => [date, i]));
@@ -592,14 +852,19 @@ function chartData(
   );
 
   return {
-    labels: strings.history.tip,
+    labels:
+      upcoming.size === 0
+        ? strings.history.tip
+        : { ...strings.history.tip, none: future.tipNone },
     ladder: history.ladder,
     colors: ladderColors(history.ladder, emblems),
-    dates: dates.map(frenchDate),
+    dates: dates.map((d) =>
+      upcoming.has(d) ? future.tipDate(frenchDate(d)) : frenchDate(d),
+    ),
     muscles,
     exercises,
     sessions: sessionList,
-    links: dates.map(sessionPath),
+    links: dates.map((d) => (upcoming.has(d) ? null : sessionPath(d))),
     curves: curves.map((curve, i) => ({
       muscle: i - 1,
       ...(i === 0 ? {} : { anchor: muscleAnchor(muscles[i - 1] ?? "") }),

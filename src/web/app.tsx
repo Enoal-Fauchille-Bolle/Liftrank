@@ -121,7 +121,12 @@ import {
   ExercisePage,
   type ExerciseView,
 } from "./pages/exercise.tsx";
-import { HistoryPage, type HistoryView } from "./pages/history.tsx";
+import { future } from "./future.ts";
+import {
+  historyPane,
+  HistoryPage,
+  type HistoryView,
+} from "./pages/history.tsx";
 import {
   SessionDayPage,
   SessionsPage,
@@ -384,6 +389,7 @@ export function createApp(deps: AppDeps): Hono {
               : weightGap(loaded.data.bodyweights, chartEnd),
           sessions: buildSessions(loaded.data.sets, loaded.data.exercises),
           emblems: loadRankEmblems(db),
+          future: future(loaded.data) ?? undefined,
         };
   };
 
@@ -721,7 +727,10 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/history", (c) => {
     if (account() === undefined) return c.redirect("/setup");
     if (!isLoggedIn(c)) return c.redirect("/login");
-    return page(c, <HistoryPage view={history()} />);
+    return page(
+      c,
+      <HistoryPage view={history()} pane={historyPane(c.req.query("view"))} />,
+    );
   });
 
   // Pages that need the account and a login: anything else goes where it is missing.

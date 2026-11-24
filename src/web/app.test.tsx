@@ -1338,8 +1338,10 @@ describe("the ranks over time page", () => {
     const page = await response.text();
     expect(page).toContain("Évolution des rangs");
     // The overall chart comes in four sizes. In the example, Abs and Biceps have one
-    // session each, so only Chest has a chart, in two sizes.
-    expect(page.match(/<svg class="chart /g)).toHaveLength(6);
+    // session each, so only Chest has a chart, in two sizes. The four others draw what
+    // comes next, under « À venir ».
+    expect(page.match(/<svg class="chart /g)).toHaveLength(10);
+    expect(page.match(/data-chart="future-data"/g)).toHaveLength(4);
     for (const [name, box] of [
       ["only-narrow", "360 210"],
       ["only-medium", "540 240"],
@@ -1366,6 +1368,37 @@ describe("the ranks over time page", () => {
     expect(page).toContain("Gold 1</text>");
     expect(page).toContain("02/03/2026");
     expect(page).toContain("04/03/2026");
+  });
+
+  it("switches between the history and what comes next, the history first", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/history", cookie)).text();
+    expect(page).toContain(
+      '<a href="/history" aria-current="true" data-pane="history"><span>Historique</span></a><a href="/history?view=future" data-pane="future"><span>À venir</span></a>',
+    );
+    expect(page).toContain('<div class="chart-pane" data-pane="history">');
+    expect(page).toContain(
+      '<div class="chart-pane" data-pane="future" hidden="">',
+    );
+    // The last session is on 4 March: every set has left the window 28 days later.
+    expect(page).toContain(
+      '<span class="future-when">à partir du 1 avr.</span>',
+    );
+    const future = await (await h.get("/history?view=future", cookie)).text();
+    expect(future).toContain(
+      '<div class="chart-pane" data-pane="history" hidden="">',
+    );
+    expect(future).toContain('<div class="chart-pane" data-pane="future">');
+    // A session still to come has no page to open.
+    const data =
+      /<script type="application\/json" id="future-data">(.*?)<\/script>/.exec(
+        future,
+      )?.[1];
+    expect(data).toContain(
+      '"links":["/sessions/2026-03-02","/sessions/2026-03-04",null]',
+    );
   });
 
   it("draws one dot per session and hands the sessions to the chart script", async () => {

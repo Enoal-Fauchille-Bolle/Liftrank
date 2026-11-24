@@ -422,6 +422,22 @@ svg.only-medium, svg.only-large, svg.only-wide, svg.fit-row { display: none; }
 .needed .chart { padding: 12px 12px 0; }
 .next-rank { margin: 0; padding: 4px 24px 18px; font-weight: 600; }
 .chart .dots { fill: none; stroke: var(--text); stroke-width: 4.5; stroke-linecap: round; }
+.chart .future { fill: none; stroke: var(--text); stroke-width: 2; stroke-dasharray: 5 4; stroke-linejoin: round; opacity: 0.75; }
+.chart .hover-path { fill: none; stroke: none; }
+.future-panel .panel-head { display: block; }
+.future-panel .eyebrow { margin: 0 0 4px; }
+.future-panel .hint { margin: 0; }
+.future-list { margin: 24px 0; }
+.future-list h2 { margin: 0 0 4px; }
+.future-list ol { margin: 8px 0 0; padding: 0; list-style: none; }
+.future-list ol > li { padding: 12px 16px; }
+.future-head { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.future-when { font: 800 1.0625rem var(--condensed); letter-spacing: 0.03em; text-transform: uppercase; }
+.future-list .entry-rank { margin: 2px 0 0; }
+.future-list .future-causes { margin: 6px 0 0; padding: 0; font-size: 0.875rem; color: var(--muted); }
+.future-list .future-causes li { display: flex; justify-content: space-between; gap: 12px; border: 0; }
+.future-causes .up { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.future-causes .down { color: var(--error); font-weight: 700; white-space: nowrap; }
 /* The session box, drawn by the script: a finger sliding sideways moves along the line. */
 svg.chart[data-curve], svg.chart[data-needed] { touch-action: pan-y; cursor: crosshair; }
 /* A chart whose sessions open their page on a click. */
@@ -471,6 +487,7 @@ a.session-date:hover { color: var(--accent); }
 .switch-label { margin: 0 0 4px; font-weight: 600; }
 .switch a { color: inherit; text-decoration: none; font-weight: 700; }
 .switch a[aria-current] span { color: var(--accent-text); background: var(--accent); }
+.pane-switch { margin: 0 0 16px; }
 .switch a:hover:not([aria-current]) span { color: var(--accent); }
 /* Exercise page: the selected chart takes the rank's colour, tinted so the text keeps its contrast. */
 .chart-switch { margin: 4px 24px 12px; }
