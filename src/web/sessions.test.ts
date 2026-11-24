@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dayOf, type CurvePoint } from "./history.ts";
 import {
   chooseMonth,
+  dayKeep,
   monthGrid,
   muscleAnchor,
   sessionDays,
@@ -60,7 +61,14 @@ describe("sessionDays", () => {
       ],
     },
   ];
-  const days = sessionDays(starts, sessions, overall, LADDER, records);
+  // 20 November has no counted set, as when taken out of the ranking.
+  const counted = ["2026-11-03", "2026-11-10", "2026-11-17"].map((date) => ({
+    date,
+  }));
+  const days = sessionDays(starts, sessions, overall, LADDER, records, {
+    sets: counted,
+    today: "2026-11-24",
+  });
 
   it("lists the days newest first", () => {
     expect(days.map((d) => d.date)).toEqual([
@@ -108,6 +116,45 @@ describe("sessionDays", () => {
     expect(days[1]?.times).toEqual(["10:12", "18:30"]);
     expect(days[3]?.workouts).toBe(1);
     expect(days[3]?.times).toEqual([]);
+  });
+
+  it("says until when each counted day keeps counting", () => {
+    expect(days.map((d) => d.keep)).toEqual([
+      undefined,
+      { state: "until", deadline: "2026-12-15" },
+      { state: "until", deadline: "2026-12-08" },
+      { state: "until", deadline: "2026-12-01" },
+    ]);
+  });
+});
+
+describe("dayKeep", () => {
+  const counted = new Set(["2026-10-01", "2026-10-02", "2026-10-29"]);
+
+  it("drops a day once a session is logged 28 days after it, not 27", () => {
+    expect(dayKeep("2026-10-01", counted, "2026-10-29", "2026-11-24")).toEqual({
+      state: "out",
+    });
+    expect(dayKeep("2026-10-02", counted, "2026-10-29", "2026-11-24")).toEqual({
+      state: "next",
+    });
+  });
+
+  it("keeps a day while no session is logged, even past its deadline", () => {
+    const alone = new Set(["2026-10-01"]);
+    expect(dayKeep("2026-10-01", alone, "2026-10-01", "2026-10-28")).toEqual({
+      state: "until",
+      deadline: "2026-10-29",
+    });
+    expect(dayKeep("2026-10-01", alone, "2026-10-01", "2026-10-29")).toEqual({
+      state: "next",
+    });
+  });
+
+  it("says nothing of a day with no counted set", () => {
+    expect(
+      dayKeep("2026-10-03", counted, "2026-10-29", "2026-10-29"),
+    ).toBeUndefined();
   });
 });
 
@@ -174,6 +221,7 @@ describe("sessionDetail", () => {
     exercises: 2,
     sets: 4,
     records: 1,
+    keep: undefined,
   };
   const history = {
     ladder: LADDER,

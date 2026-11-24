@@ -8,6 +8,7 @@ import {
   muscleAnchor,
   sessionPath,
   type DayExercise,
+  type DayKeep,
   type DayRank,
   type Month,
   type SessionDay,
@@ -56,6 +57,25 @@ const dayName = new Intl.DateTimeFormat("fr-FR", {
   month: "short",
   timeZone: "UTC",
 });
+
+const shortDay = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+/** Whether the day still counts toward the current ranks. */
+function Keep({ keep }: { keep: DayKeep | undefined }) {
+  if (keep === undefined) return null;
+  const s = strings.sessions.keep;
+  return (
+    <p class={`entry-keep ${keep.state}`}>
+      {keep.state === "until"
+        ? s.until(shortDay.format(new Date(`${keep.deadline}T00:00:00Z`)))
+        : s[keep.state]}
+    </p>
+  );
+}
 
 /** "Novembre 2026". */
 function monthTitle(month: Month): string {
@@ -261,6 +281,7 @@ function Entry({
         <p class="entry-count">
           {`${s.exercises(day.exercises)} · ${s.sets(day.sets)}`}
         </p>
+        <Keep keep={day.keep} />
         {day.muscles.length > 0 && (
           <ul class="entry-muscles">
             {day.muscles.map((m) => (
@@ -633,6 +654,7 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
             />
           </p>
           <p class="entry-count">{facts.join(" · ")}</p>
+          <Keep keep={day.keep} />
           {day.muscles.length > 0 && (
             <ul class="entry-muscles">
               {day.muscles.map((m) => (

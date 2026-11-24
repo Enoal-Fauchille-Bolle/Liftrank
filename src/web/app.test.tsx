@@ -3376,7 +3376,7 @@ describe("the sessions page", () => {
       '<td class="session" style="--rank:#d4a017;--glow-l:43;--glow-d:26"><a class="cal-link" href="/sessions/2026-03-04"><span class="cal-num">4</span><span class="cal-change" aria-hidden="true">+244</span><span class="visually-hidden">séance, Gold 1, Rang supérieur · +244 pts</span></a></td>',
     );
     expect(page).toContain(
-      '<a class="entry-date" href="/sessions/2026-03-04">mer. 4 mars<span class="entry-time"> · 07:30</span></a><span class="entry-change up">Rang supérieur · +244 pts</span></p><p class="entry-rank">Gold 1 · 55 pts</p><p class="entry-count">2 exercices · 3 séries</p><ul class="entry-muscles"><li>Abs</li><li>Biceps</li></ul>',
+      '<a class="entry-date" href="/sessions/2026-03-04">mer. 4 mars<span class="entry-time"> · 07:30</span></a><span class="entry-change up">Rang supérieur · +244 pts</span></p><p class="entry-rank">Gold 1 · 55 pts</p><p class="entry-count">2 exercices · 3 séries</p><p class="entry-keep next">Compte jusqu&#39;à votre prochaine séance</p><ul class="entry-muscles"><li>Abs</li><li>Biceps</li></ul>',
     );
     expect(page).toContain(
       '<span class="entry-change same">Première séance</span></p><p class="entry-rank">Silver 2 · 11 pts</p>',

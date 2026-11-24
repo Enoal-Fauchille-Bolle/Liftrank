@@ -1,5 +1,7 @@
 import {
+  addDays,
   compareCodePoints,
+  WINDOW_DAYS,
   type IsoDate,
   type WorkoutSet,
 } from "../ranking/index.ts";
@@ -40,6 +42,37 @@ export interface SessionDay {
   readonly exercises: number;
   readonly sets: number;
   readonly records: number;
+  /** Absent when no set of the day counts, such as a day taken out of the ranking. */
+  readonly keep: DayKeep | undefined;
+}
+
+/**
+ * Whether a day still counts toward the current ranks. They look back 28 days from the
+ * last counted session (docs/methods.md, Ranking, step 1), so not training never drops a
+ * day: only a session logged on `deadline` or later does.
+ */
+export type DayKeep =
+  | { readonly state: "until"; readonly deadline: IsoDate }
+  /** The deadline has passed with no session since: the next session drops it. */
+  | { readonly state: "next" }
+  | { readonly state: "out" };
+
+/** What `dayKeep` needs: the counted sets (marks applied) and the server's day. */
+export interface Keeping {
+  readonly sets: readonly Pick<WorkoutSet, "date">[];
+  readonly today: IsoDate;
+}
+
+export function dayKeep(
+  date: IsoDate,
+  counted: ReadonlySet<IsoDate>,
+  latest: IsoDate,
+  today: IsoDate,
+): DayKeep | undefined {
+  if (!counted.has(date)) return undefined;
+  const deadline = addDays(date, WINDOW_DAYS);
+  if (latest >= deadline) return { state: "out" };
+  return today >= deadline ? { state: "next" } : { state: "until", deadline };
 }
 
 // A file without times stores its sessions at midnight, so that hour means "no time".
@@ -55,9 +88,12 @@ export function sessionDays(
   overall: Curve,
   ladder: readonly string[],
   records: readonly RecordDay[],
+  keeping: Keeping,
 ): SessionDay[] {
   const ranks = dayRanks(overall, ladder);
   const recordCounts = new Map(records.map((d) => [d.date, d.records.length]));
+  const counted = new Set(keeping.sets.map((s) => s.date));
+  const latest = [...counted].reduce((a, b) => (b > a ? b : a), "");
   return [...starts]
     .sort(([a], [b]) => compareCodePoints(b, a))
     .map(([date, list]) => {
@@ -73,6 +109,7 @@ export function sessionDays(
         exercises: done.length,
         sets: done.reduce((sum, e) => sum + e.sets, 0),
         records: recordCounts.get(date) ?? 0,
+        keep: dayKeep(date, counted, latest, keeping.today),
       };
     });
 }

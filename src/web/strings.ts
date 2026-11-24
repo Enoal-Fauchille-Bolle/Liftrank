@@ -360,6 +360,14 @@ export const strings = {
       points === 0
         ? "0"
         : `${points < 0 ? "−" : "+"}${String(Math.abs(points))}`,
+    /** Whether the day still counts toward the current ranks (`DayKeep`). */
+    keep: {
+      /** `deadline` written short: "18 déc.". */
+      until: (deadline: string) =>
+        `Revenez avant le ${deadline} pour la garder`,
+      next: "Compte jusqu'à votre prochaine séance",
+      out: "Ne compte plus",
+    },
     /** In a calendar day without an overall rank. */
     noRank: "–",
     unranked: "Non classé",

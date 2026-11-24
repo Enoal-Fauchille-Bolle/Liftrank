@@ -504,6 +504,8 @@ span.month-link { color: var(--muted); opacity: 0.4; }
 .entry-change.down { color: var(--error); }
 .entry-rank { font-weight: 600; }
 .entry-count { color: var(--muted); font-size: 0.875rem; }
+.entry-keep { font-size: 0.875rem; font-weight: 600; }
+.entry-keep.out { color: var(--muted); font-weight: 400; }
 .entry-muscles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
 .entry-muscles li { padding: 2px 10px; font-size: 0.8125rem; font-weight: 600; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; }
 .cal-link { display: block; height: 100%; margin: -4px -5px; padding: 4px 5px; color: inherit; text-decoration: none; border-radius: 8px; }

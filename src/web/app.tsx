@@ -399,6 +399,7 @@ export function createApp(deps: AppDeps): Hono {
       buildHistory(rankHistory(data), data.scale)?.overall ?? [],
       ladder,
       findRecords(data),
+      { sets: data.sets, today: localIsoDate(now()) },
     );
     const first = monthOf(days.at(-1)?.date ?? "");
     const last = monthOf(days[0]?.date ?? "");
@@ -468,6 +469,7 @@ export function createApp(deps: AppDeps): Hono {
       history?.overall ?? [],
       ladder,
       records,
+      { sets: data.sets, today: localIsoDate(now()) },
     );
     if (day === undefined) return undefined;
     return {
