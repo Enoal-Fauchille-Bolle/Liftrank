@@ -1039,7 +1039,14 @@ describe("the ranking on the home page", () => {
     const search =
       /<div class="ex-search".*?<\/ul><\/div>/.exec(page)?.[0] ?? "";
     expect(search).toMatch(/^<div class="ex-search" role="search" hidden/);
-    expect(search).toContain('<label for="ex-search">Chercher un exercice');
+    expect(search).toContain(
+      '<label for="ex-search" class="visually-hidden">Chercher un exercice',
+    );
+    expect(search).toContain('placeholder="Chercher un exercice…"');
+    // The cross that empties the field waits, hidden, for something typed.
+    expect(search).toMatch(
+      /<button type="button" class="ex-search-clear" aria-label="Effacer la recherche" hidden="">/,
+    );
     expect(search).toContain('data-none="Aucun exercice trouvé"');
     expect(page).toContain('<script type="module" src="/static/search.js">');
     // Each exercise linked elsewhere on the page has one line, drawn as in its card.

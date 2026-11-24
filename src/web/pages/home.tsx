@@ -403,15 +403,52 @@ function ExerciseSearch({ lines }: { lines: readonly Child[] }) {
       data-many={s.many}
       data-none={s.none}
     >
-      <label for="ex-search">{s.label}</label>
-      <input
-        id="ex-search"
-        type="search"
-        autocomplete="off"
-        spellcheck={false}
-        enterkeyhint="search"
-        aria-controls="ex-search-results"
-      />
+      <label for="ex-search" class="visually-hidden">
+        {s.label}
+      </label>
+      <div class="ex-search-field">
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="m15.5 15.5 5 5" />
+        </svg>
+        <input
+          id="ex-search"
+          type="search"
+          placeholder={s.placeholder}
+          autocomplete="off"
+          spellcheck={false}
+          enterkeyhint="search"
+          aria-controls="ex-search-results"
+        />
+        <button
+          type="button"
+          class="ex-search-clear"
+          aria-label={s.clear}
+          hidden
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
       <p class="ex-search-status" role="status"></p>
       <ul id="ex-search-results" class="ex-search-results" hidden>
         {lines}

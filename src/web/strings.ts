@@ -224,6 +224,8 @@ export const strings = {
     /** The exercise search; the script fills `{n}` in the count. */
     search: {
       label: "Chercher un exercice",
+      placeholder: "Chercher un exercice…",
+      clear: "Effacer la recherche",
       one: "1 exercice",
       many: "{n} exercices",
       none: "Aucun exercice trouvé",

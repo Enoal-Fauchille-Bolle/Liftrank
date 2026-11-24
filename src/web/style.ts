@@ -213,7 +213,13 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 /* Exercises to check: kept apart and muted. */
 /* The exercise search: its results are lines of the muscle cards, in a box of their own. */
 .ex-search { margin: 24px 0; }
-.ex-search input { margin-bottom: 8px; }
+.ex-search-field { position: relative; margin-bottom: 8px; }
+.ex-search-field > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.ex-search-field input { margin: 0; padding-left: 44px; padding-right: 48px; border-radius: 999px; }
+/* The page draws its own clear button; the browser's would be a second one. */
+.ex-search-field input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.ex-search-clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--text); background: var(--line); border-radius: 50%; box-shadow: none; }
+.ex-search-clear[hidden] { display: none; }
 .ex-search-status { margin: 0 0 8px; color: var(--muted); font-size: 0.875rem; }
 .ex-search-status:empty { display: none; }
 .ex-search-results { margin: 0; padding: 4px 20px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
