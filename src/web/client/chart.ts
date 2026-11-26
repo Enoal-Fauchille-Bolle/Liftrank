@@ -112,7 +112,7 @@ function details(
   }
   if (lines.length > MAX_LINES) {
     list.append(
-      element("li", "more", fill(labels.more, { n: lines.length - MAX_LINES })),
+      element("li", "more", plural(labels.more, lines.length - MAX_LINES)),
     );
   }
 

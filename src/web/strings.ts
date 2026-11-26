@@ -328,7 +328,7 @@ export const strings = {
       rankDown: "Rang inférieur · −{n} pts",
       first: "Première séance",
       none: "Aucun exercice de ce muscle",
-      more: "+ {n} autres",
+      more: ["+ {n} autre", "+ {n} autres"],
       withShare: "{line} · {share}",
       fresh: "nouveau",
       causes: {

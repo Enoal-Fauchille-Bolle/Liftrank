@@ -85,7 +85,7 @@ export interface TipLabels {
   readonly rankDown: string;
   readonly first: string;
   readonly none: string;
-  readonly more: string;
+  readonly more: readonly [string, string];
   /** An exercise line followed by the points it brought: `{line}`, `{share}`. */
   readonly withShare: string;
   /** Said of an exercise that entered the ranking with this session. */
