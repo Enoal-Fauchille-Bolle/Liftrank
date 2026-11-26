@@ -51,7 +51,7 @@ const LIMITS: Readonly<
 > = {
   load: { min: 0, max: 1000 },
   added: { min: 0, max: 1000 },
-  reps: { min: 1, max: 100 },
+  reps: { min: 1, max: 300 },
   e1rm: { min: 0, max: 1000 },
   duration: { min: 1, max: 3600 },
   bodyweight: { min: 30, max: 200 },

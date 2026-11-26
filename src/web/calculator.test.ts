@@ -372,12 +372,12 @@ describe("buildCalculator", () => {
       const view = ready(
         buildCalculator(
           data(SETS),
-          { ...typed, load: "60", reps: "150", effort: "0", mode: "e1rm" },
+          { ...typed, load: "60", reps: "400", effort: "0", mode: "e1rm" },
           "2026-03-05",
         ),
       );
-      // 60 × (1 + 100 / 30) = 260; the note stays with reps, now a hidden field.
-      expect(view.values).toMatchObject({ reps: "100", e1rm: "260" });
+      // 60 × (1 + 300 / 30) = 660; the note stays with reps, now a hidden field.
+      expect(view.values).toMatchObject({ reps: "300", e1rm: "660" });
       expect(view.clamped.size).toBe(0);
     });
   });
