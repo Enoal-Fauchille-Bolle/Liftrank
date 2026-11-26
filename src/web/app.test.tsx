@@ -2072,8 +2072,15 @@ describe("the exercise page", () => {
     const cookie = await loggedIn(h);
     seed(h, { uncertain: true });
     const bench = await (await h.get("/exercise/Bench%20press", cookie)).text();
-    expect(bench).toContain(
-      '<p class="calc-link"><a href="/calculator?exercise=Bench%20press">Calculer pour cet exercice</a></p>',
+    const button =
+      '<p class="calc-link"><a class="button quiet" href="/calculator?exercise=Bench%20press">Calculer pour cet exercice</a></p>';
+    expect(bench).toContain(button);
+    // Inside the rank card, not under the title.
+    const card = bench.indexOf('<section class="panel');
+    expect(card).toBeGreaterThan(-1);
+    expect(bench.indexOf(button)).toBeGreaterThan(card);
+    expect(bench.indexOf(button)).toBeLessThan(
+      bench.indexOf("</section>", card),
     );
     // The calculator leaves Running out, so a link would open another exercise.
     const running = await (await h.get("/exercise/Running", cookie)).text();

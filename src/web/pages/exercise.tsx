@@ -735,11 +735,6 @@ export function ExercisePage({
         <p class="eyebrow">{exercise.muscle}</p>
       </div>
       <h1>{exercise.name}</h1>
-      {view.calculable && (
-        <p class="calc-link">
-          <a href={calculatorPath(exercise.name)}>{s.calculate}</a>
-        </p>
-      )}
       {view.mark !== undefined && (
         <form method="post" action="/marks" data-marks="" class="mark-form">
           <input type="hidden" name="kind" value="exercise" />
@@ -802,6 +797,14 @@ export function ExercisePage({
           )}
         {row?.kind === "unranked_exercise" && view.retired === undefined && (
           <p class="single">{strings.home.reason(row.reason)}</p>
+        )}
+        {/* After the rank and best performance the calculator starts from, before the charts. */}
+        {view.calculable && (
+          <p class="calc-link">
+            <a class="button quiet" href={calculatorPath(exercise.name)}>
+              {s.calculate}
+            </a>
+          </p>
         )}
         {history !== undefined &&
           last !== undefined &&

@@ -84,9 +84,9 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .section-head { display: flex; align-items: baseline; gap: 12px; margin: 40px 0 14px; }
 .count { color: var(--muted); font-weight: 600; font-size: 1.125rem; letter-spacing: 0.06em; }
 .eyebrow { margin: 0; color: var(--muted); font-weight: 700; font-size: 1rem; letter-spacing: 0.14em; }
-/* Under the title of an exercise page: padded to a 44 px tap target, pulled up to keep the title gap. */
-.calc-link { margin: -18px 0 8px; font-weight: 700; }
-.calc-link a { display: inline-block; padding: 10px 0; }
+/* In the rank card of an exercise page, sized like the « Retirer du classement » button. */
+.calc-link { margin: 8px 24px 16px; }
+.calc-link .button { display: inline-block; width: auto; padding: 8px 14px; font-size: 1rem; }
 
 /* Top bar */
 .bar { background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -655,6 +655,7 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
   .as-of { padding: 0 20px 16px; }
   .panel-head { padding: 16px 16px 4px; }
   .chart-switch { margin: 4px 16px 12px; }
+  .calc-link { margin: 8px 16px 16px; }
   .next-rank { padding: 4px 16px 16px; }
   .since { flex-basis: 100%; margin: 0; text-align: left; }
   .sessions > li { grid-template-columns: 1fr; padding: 12px 16px; }
