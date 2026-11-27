@@ -20,6 +20,7 @@ import { ResetCode } from "./auth/reset-code.ts";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
 import { buildHistory, frenchDate, rankLadder } from "./history.ts";
+import { kgText } from "./bodyweight-form.ts";
 import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { MessagePage } from "./pages/message.tsx";
@@ -2322,6 +2323,72 @@ describe("the export page", () => {
     expect(page).toContain('<input type="text" id="export-name" name="name"');
   });
 
+  it("prints the parts ticked, in their order, without any rank", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    // A second bench press session, so its chart has a line to draw.
+    const header = readFileSync(
+      `${EXAMPLES_DIR}/hevy-workouts.csv`,
+      "utf8",
+    ).split("\n")[0];
+    importSets(
+      h.db,
+      parseHevyExport(
+        "later.csv",
+        `${header ?? ""}\n"Push day","6 mars 2026, 18:00","6 mars 2026, 19:00","","Bench Press (Barbell)","","",0,"normal",70,8,"","",8\n`,
+      ),
+    );
+    const page = await (
+      await h.get(
+        "/export/print?part=records&part=bests&part=evolution&part=sessions&charts=1&tables=1&period=all",
+        cookie,
+      )
+    ).text();
+    const p = strings.export.parts;
+    const titles = [...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
+    expect(titles).toEqual([p.bests, p.evolution, p.sessions, p.records]);
+    expect(page).toContain(`<h1>${strings.export.doc.title}</h1>`);
+    expect(page).toContain(strings.export.doc.all);
+    expect(page).toContain('<svg class="chart only-narrow"');
+    expect(page).toContain(strings.export.doc.single("04/03/2026"));
+    expect(page).toContain('<button type="button" data-print="">');
+    for (const rank of rankLadder(readReferenceFiles(EXAMPLES_DIR).scale)) {
+      expect(page).not.toContain(rank);
+    }
+  });
+
+  it("adds the body weights and the name only when asked", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const without = await (
+      await h.get("/export/print?part=bests", cookie)
+    ).text();
+    expect(without).not.toContain(
+      `<h2>${strings.export.parts.bodyweight}</h2>`,
+    );
+    const page = await (
+      await h.get("/export/print?part=bodyweight&name=Alex", cookie)
+    ).text();
+    expect(page).toContain(`<h1>${strings.export.doc.titleWith("Alex")}</h1>`);
+    expect(page).toContain(`<h2>${strings.export.parts.bodyweight}</h2>`);
+    expect(page).toContain(`<td>${strings.export.doc.kg(kgText(70))}</td>`);
+  });
+
+  it("leaves out the exercises skipped", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const all = await (await h.get("/export/print?part=bests", cookie)).text();
+    expect(all).toContain("<td>Plank</td>");
+    const page = await (
+      await h.get("/export/print?part=bests&skip=Plank", cookie)
+    ).text();
+    expect(page).not.toContain("<td>Plank</td>");
+    expect(page).toContain("<td>Bench press</td>");
+  });
+
   it("says what is missing before the reference data", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
@@ -2333,9 +2400,11 @@ describe("the export page", () => {
   it("stays behind the login", async () => {
     const h = setup();
     await createAccount(h);
-    const response = await h.get("/export");
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/login");
+    for (const path of ["/export", "/export/print?part=bests"]) {
+      const response = await h.get(path);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe("/login");
+    }
   });
 });
 

@@ -1,7 +1,7 @@
-// The export page. A muscle's box ticks or unticks all its exercises and shows when only
-// some are kept. On sending, the address lists the exercises left out rather than those
-// kept, and drops the empty fields, so it stays short. Without this script the form
-// still works: it sends the exercises kept.
+// The export page and its printable page. A muscle's box ticks or unticks all its
+// exercises and shows when only some are kept. On sending, the address lists the
+// exercises left out rather than those kept, and drops the empty fields, so it stays
+// short. Without this script the form still works: it sends the exercises kept.
 
 const form = document.querySelector<HTMLFormElement>("form[data-export]");
 
@@ -58,3 +58,8 @@ if (form !== null) {
     window.location.assign(`${form.action}?${params.toString()}`);
   });
 }
+
+// The printable page: its button opens the browser's print window, where the PDF is saved.
+document.querySelector("button[data-print]")?.addEventListener("click", () => {
+  window.print();
+});

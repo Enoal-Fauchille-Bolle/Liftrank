@@ -147,8 +147,13 @@ import {
   type RecordsView,
 } from "./pages/records.tsx";
 import { findRecords, rankRecords } from "./records.ts";
-import { exerciseGroups } from "./export.ts";
-import { ExportPage, type ExportView } from "./pages/export.tsx";
+import { buildExport, exerciseGroups, parseExportChoices } from "./export.ts";
+import {
+  ExportDocumentPage,
+  ExportPage,
+  type ExportDocumentView,
+  type ExportView,
+} from "./pages/export.tsx";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import { ImportPage } from "./pages/import.tsx";
 import { LoginPage } from "./pages/login.tsx";
@@ -556,6 +561,21 @@ export function createApp(deps: AppDeps): Hono {
     };
   };
 
+  // The document of the export, from the choices in the address.
+  const exportDocument = (c: Context): ExportDocumentView => {
+    const loaded = rankingData();
+    if (loaded.state !== "ready") return loaded;
+    return {
+      state: "ready",
+      doc: buildExport({
+        choices: parseExportChoices((name) => c.req.queries(name) ?? []),
+        data: loaded.data,
+        sets: loaded.views.sets,
+        today: localIsoDate(now()),
+      }),
+    };
+  };
+
   // What a set alone is worth and the calculator filled with it, ranked as if it counted.
   const setLinks = (
     data: RankingData,
@@ -873,6 +893,9 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/import", signedIn, (c) => page(c, <ImportPage />));
   app.get("/export", signedIn, (c) =>
     page(c, <ExportPage view={exportView()} />),
+  );
+  app.get("/export/print", signedIn, (c) =>
+    page(c, <ExportDocumentPage view={exportDocument(c)} />),
   );
 
   app.post("/import/workouts", signedIn, importLimit, async (c) => {

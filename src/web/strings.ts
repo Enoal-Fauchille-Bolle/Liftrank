@@ -214,6 +214,35 @@ export const strings = {
       hint: "Facultatif : laissé vide, le document ne porte aucun nom.",
     },
     submit: "Préparer le document",
+    /** The printable page: the document, and above it what only the screen shows. */
+    doc: {
+      title: "Performances",
+      /** With the name typed on the export page. */
+      titleWith: (name: string) => `Performances · ${name}`,
+      edit: "Modifier les choix",
+      print: "Imprimer / PDF",
+      printHint:
+        "Dans la fenêtre d'impression, choisissez « Enregistrer au format PDF ».",
+      all: "Toutes les séances",
+      between: (from: string, to: string) => `Du ${from} au ${to}`,
+      since: (from: string) => `Depuis le ${from}`,
+      until: (to: string) => `Jusqu'au ${to}`,
+      noParts: "Aucune partie cochée : modifiez les choix pour en cocher une.",
+      empty: "Rien sur cette période.",
+      /** In place of a chart, for an exercise done once in the period. */
+      single: (date: string) =>
+        `Une seule séance sur cette période, le ${date}.`,
+      exercise: "Exercice",
+      best: "Meilleure performance",
+      date: "Date",
+      performance: "Performance",
+      record: "Record",
+      previous: "Avant",
+      /** The best before a record: "75 kg (1RM estimé) le 03/11/2026". */
+      previousValue: (value: string, date: string) => `${value} le ${date}`,
+      weight: "Poids",
+      kg: (kg: string) => `${kg} kg`,
+    },
   },
   home: {
     title: "Classement",

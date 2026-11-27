@@ -341,6 +341,39 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .export-muscles summary::after { content: ""; width: 7px; height: 7px; margin-bottom: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
 .export-muscles details[open] summary::after { margin: 4px 0 0; transform: rotate(-135deg); }
 .export-open { display: inline-block; width: auto; margin-top: 12px; }
+/* The printable document: plain headings and tables, nothing about ranks. */
+.export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 24px; }
+.export-actions button { width: auto; }
+.export-actions .hint { margin: 0; }
+.export-doc > header { margin-bottom: 8px; }
+.export-doc h1 { margin-bottom: 4px; }
+.export-part { margin-top: 32px; }
+.export-part > h2 { margin-bottom: 4px; padding-bottom: 6px; border-bottom: 2px solid var(--text); }
+.export-doc h3 { margin: 20px 0 8px; font-size: 1.375rem; }
+.export-doc h4 { margin: 16px 0 6px; font-size: 1.0625rem; font-weight: 700; }
+.export-doc .eyebrow { margin-top: 8px; }
+.export-doc svg.chart { max-width: 46rem; margin-bottom: 8px; }
+/* Fixed columns so the tables of a part line up. No tabular figures: their glyphs lose their
+   digits when the PDF text is copied. */
+.export-table { width: 100%; max-width: 46rem; border-collapse: collapse; table-layout: fixed; }
+.export-table th:first-child { width: 45%; }
+.export-table th, .export-table td { padding: 6px 8px 6px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.export-table th { color: var(--muted); font-size: 0.875rem; font-weight: 600; }
+.export-exercises { margin: 0; padding: 0; list-style: none; }
+.export-exercises > li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.export-sets { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.export-sets li { padding: 1px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.export-sets small { color: var(--muted); }
+/* On paper: the light colours on white, no bars or buttons, no block cut in two. */
+@page { margin: 15mm; }
+@media print {
+  :root:not([data-theme="light"]), :root[data-theme] { color-scheme: light; ${LIGHT} --bg: #ffffff; }
+  .bar, .no-print { display: none !important; }
+  main { max-width: none; padding: 0; }
+  /* Each part on a new page, so no heading is left alone at the foot of a page. */
+  .export-part + .export-part { break-before: page; }
+  .export-block, .export-keep, .export-table tr { break-inside: avoid; }
+}
 /* Full width when the phone layout spreads the hero text over the card grid. */
 .calc-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; color: var(--muted); }
 .calc-facts strong { color: var(--text); }

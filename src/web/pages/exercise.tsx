@@ -85,7 +85,7 @@ const numberFormat = new Intl.NumberFormat("fr-FR", {
 const format = (n: number) => numberFormat.format(n);
 
 /** "60 kg × 10 · RIR 2", "12 rép.", "1 min 15 s". */
-function setText(set: LoggedSet): string {
+export function setText(set: LoggedSet): string {
   const s = strings.exercise;
   const parts: string[] = [];
   const load = set.counted ?? set.load;
@@ -100,7 +100,7 @@ function setText(set: LoggedSet): string {
 }
 
 /** The load entered, when the ranking counts another one. */
-const enteredText = (set: LoggedSet) =>
+export const enteredText = (set: LoggedSet) =>
   set.counted !== undefined && set.load !== null
     ? strings.exercise.entered(format(set.load))
     : undefined;
@@ -403,7 +403,7 @@ const round = (n: number) => Math.round(n * 10) / 10;
 const LOAD_DATA = "load-data";
 
 /** The best set of each session on a value axis fitted to them, alone or under the rank chart. */
-function PerformanceChart({
+export function PerformanceChart({
   name,
   measure,
   points,

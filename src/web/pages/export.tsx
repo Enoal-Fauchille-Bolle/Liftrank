@@ -1,5 +1,24 @@
-import { NAME_MAX_LENGTH, PERIODS, type MuscleGroup } from "../export.ts";
+import type { PropsWithChildren } from "hono/jsx";
+import type { IsoDate } from "../../ranking/index.ts";
+import { kgText } from "../bodyweight-form.ts";
+import {
+  NAME_MAX_LENGTH,
+  PERIODS,
+  type DateRange,
+  type ExportDay,
+  type ExportDocument,
+  type ExportEvolution,
+  type MuscleGroup,
+} from "../export.ts";
+import { frenchDate } from "../history.ts";
 import { strings } from "../strings.ts";
+import {
+  enteredText,
+  measureText,
+  PerformanceChart,
+  setText,
+} from "./exercise.tsx";
+import { OVERALL_COPIES } from "./history.tsx";
 import { MissingData } from "./missing.tsx";
 import { BackLink, FormCard, Layout } from "./layout.tsx";
 
@@ -194,6 +213,326 @@ export function ExportPage({ view }: { view: ExportView }) {
           <script type="module" src="/static/export.js"></script>
         </form>
       )}
+    </Layout>
+  );
+}
+
+export type ExportDocumentView =
+  | { readonly state: "ready"; readonly doc: ExportDocument }
+  | { readonly state: "no-reference" | "no-sets" };
+
+const longDate = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const longDay = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const dateText = (date: IsoDate) =>
+  longDate.format(new Date(`${date}T00:00:00Z`));
+/** "Mardi 17 novembre 2026", as the title of a day page. */
+function dayTitle(date: IsoDate): string {
+  const text = longDay.format(new Date(`${date}T00:00:00Z`));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** "Du 27 octobre 2026 au 27 novembre 2026", or « Toutes les séances ». */
+function periodText({ from, to }: DateRange): string {
+  const d = strings.export.doc;
+  if (from !== undefined && to !== undefined) {
+    return d.between(dateText(from), dateText(to));
+  }
+  if (from !== undefined) return d.since(dateText(from));
+  if (to !== undefined) return d.until(dateText(to));
+  return d.all;
+}
+
+const muscleName = (muscle: string) =>
+  muscle === "" ? strings.export.exercises.other : muscle;
+
+/** A part of the document, with a line when the period holds nothing for it. */
+function Part({
+  title,
+  empty,
+  children,
+}: PropsWithChildren<{ title: string; empty: boolean }>) {
+  return (
+    <section class="export-part">
+      <h2>{title}</h2>
+      {empty ? <p class="muted">{strings.export.doc.empty}</p> : children}
+    </section>
+  );
+}
+
+function Bests({ groups }: { groups: ExportDocument["bests"] & object }) {
+  const d = strings.export.doc;
+  return (
+    <Part title={strings.export.parts.bests} empty={groups.length === 0}>
+      {groups.map((group) => (
+        <div class="export-block">
+          <h3>{muscleName(group.muscle)}</h3>
+          <table class="export-table">
+            <thead>
+              <tr>
+                <th scope="col">{d.exercise}</th>
+                <th scope="col">{d.best}</th>
+                <th scope="col">{d.date}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {group.items.map((best) => (
+                <tr>
+                  <td>{best.exercise}</td>
+                  <td>{measureText(best.measure, best.value)}</td>
+                  <td>{frenchDate(best.date)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </Part>
+  );
+}
+
+/** One exercise: its chart, its table, or both, as ticked. */
+function Evolution({
+  item,
+  charts,
+  tables,
+  muscle,
+}: {
+  item: ExportEvolution;
+  charts: boolean;
+  tables: boolean;
+  /** The muscle heading, on its first exercise, so the two print on one page. */
+  muscle?: string | undefined;
+}) {
+  const d = strings.export.doc;
+  const { exercise, measure, points } = item;
+  const first = points[0];
+  return (
+    <div class="export-evolution">
+      <div class="export-keep">
+        {muscle !== undefined && <h3>{muscle}</h3>}
+        <h4>{exercise}</h4>
+        {charts &&
+          first !== undefined &&
+          (points.length === 1 ? (
+            <p class="muted">{d.single(frenchDate(first.date))}</p>
+          ) : (
+            OVERALL_COPIES.map((copy) => (
+              <PerformanceChart
+                name={exercise}
+                measure={measure}
+                points={points}
+                copy={copy}
+              />
+            ))
+          ))}
+      </div>
+      {tables && (
+        <table class="export-table">
+          <thead>
+            <tr>
+              <th scope="col">{d.date}</th>
+              <th scope="col">{d.performance}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {points.map((point) => (
+              <tr>
+                <td>{frenchDate(point.date)}</td>
+                <td>{measureText(measure, point.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function Sessions({ days }: { days: readonly ExportDay[] }) {
+  return (
+    <Part title={strings.export.parts.sessions} empty={days.length === 0}>
+      {days.map((day) => (
+        <div class="export-block">
+          <h3>{dayTitle(day.date)}</h3>
+          {day.workouts.map((workout) => (
+            <>
+              {(day.workouts.length > 1 || workout.time !== undefined) && (
+                <p class="eyebrow">{strings.sessions.workout(workout.time)}</p>
+              )}
+              <ul class="export-exercises">
+                {workout.exercises.map((exercise) => (
+                  <li>
+                    <strong>{exercise.exercise}</strong>
+                    <ol class="export-sets">
+                      {exercise.sets.map((set) => {
+                        const entered = enteredText(set);
+                        return (
+                          <li>
+                            {setText(set)}
+                            {entered !== undefined && <small> {entered}</small>}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ))}
+        </div>
+      ))}
+    </Part>
+  );
+}
+
+function Records({ days }: { days: ExportDocument["records"] & object }) {
+  const d = strings.export.doc;
+  return (
+    <Part title={strings.export.parts.records} empty={days.length === 0}>
+      {days.map((day) => (
+        <div class="export-block">
+          <h3>{dayTitle(day.date)}</h3>
+          <table class="export-table">
+            <thead>
+              <tr>
+                <th scope="col">{d.exercise}</th>
+                <th scope="col">{d.record}</th>
+                <th scope="col">{d.previous}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {day.records.map((record) => (
+                <tr>
+                  <td>{record.exercise}</td>
+                  <td>{measureText(record.measure, record.value)}</td>
+                  <td>
+                    {d.previousValue(
+                      measureText(record.measure, record.previous),
+                      frenchDate(record.previousDate),
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </Part>
+  );
+}
+
+function Bodyweights({
+  weights,
+}: {
+  weights: ExportDocument["bodyweights"] & object;
+}) {
+  const d = strings.export.doc;
+  return (
+    <Part title={strings.export.parts.bodyweight} empty={weights.length === 0}>
+      <table class="export-table">
+        <thead>
+          <tr>
+            <th scope="col">{d.date}</th>
+            <th scope="col">{d.weight}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {weights.map((w) => (
+            <tr>
+              <td>{frenchDate(w.date)}</td>
+              <td>{d.kg(kgText(w.bodyweight))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Part>
+  );
+}
+
+/**
+ * The document to save as a PDF, parts in a fixed order. Above it, for the screen only,
+ * the way back to the choices and the button that opens the print window.
+ */
+export function ExportDocumentPage({ view }: { view: ExportDocumentView }) {
+  const s = strings.export;
+  const d = s.doc;
+  const title =
+    view.state === "ready" && view.doc.name !== ""
+      ? d.titleWith(view.doc.name)
+      : d.title;
+  const top = (
+    <div class="page-top no-print">
+      <BackLink href="/export" label={d.edit} history />
+      <p class="eyebrow">{s.title}</p>
+    </div>
+  );
+  if (view.state !== "ready") {
+    return (
+      <Layout title={`${title} · ${strings.appName}`} nav="settings">
+        {top}
+        <h1>{title}</h1>
+        <MissingData state={view.state} />
+      </Layout>
+    );
+  }
+  const { doc } = view;
+  const parts = [
+    doc.bests,
+    doc.evolution,
+    doc.sessions,
+    doc.records,
+    doc.bodyweights,
+  ];
+  return (
+    <Layout title={`${title} · ${strings.appName}`} nav="settings">
+      {top}
+      <div class="export-actions no-print">
+        <button type="button" data-print="">
+          {d.print}
+        </button>
+        <p class="hint">{d.printHint}</p>
+      </div>
+      <article class="export-doc">
+        <header>
+          <h1>{title}</h1>
+          <p class="muted">{periodText(doc.range)}</p>
+        </header>
+        {parts.every((part) => part === undefined) && <p>{d.noParts}</p>}
+        {doc.bests !== undefined && <Bests groups={doc.bests} />}
+        {doc.evolution !== undefined && (
+          <Part title={s.parts.evolution} empty={doc.evolution.length === 0}>
+            {doc.evolution.map((group) => (
+              <>
+                {group.items.map((item, index) => (
+                  <Evolution
+                    item={item}
+                    charts={doc.charts}
+                    tables={doc.tables}
+                    muscle={index === 0 ? muscleName(group.muscle) : undefined}
+                  />
+                ))}
+              </>
+            ))}
+          </Part>
+        )}
+        {doc.sessions !== undefined && <Sessions days={doc.sessions} />}
+        {doc.records !== undefined && <Records days={doc.records} />}
+        {doc.bodyweights !== undefined && (
+          <Bodyweights weights={doc.bodyweights} />
+        )}
+      </article>
+      <script type="module" src="/static/export.js"></script>
     </Layout>
   );
 }
