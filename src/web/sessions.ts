@@ -76,7 +76,7 @@ export function dayKeep(
 }
 
 // A file without times stores its sessions at midnight, so that hour means "no time".
-const UNTIMED = "00:00";
+export const UNTIMED = "00:00";
 
 /**
  * One entry per session day, newest first. `starts` gives the workouts of each day and
