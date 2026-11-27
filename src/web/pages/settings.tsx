@@ -27,6 +27,7 @@ const USERNAME_CARD = "username-card";
 const PASSWORD_CARD = "password-card";
 const THEME_CARD = "theme-card";
 const RANKING_CARD = "ranking-card";
+const EXPORT_CARD = "export-card";
 
 /** One switch per muscle that can be ranked; each sends its own form. */
 function RankingCard({
@@ -67,6 +68,20 @@ function RankingCard({
           </li>
         ))}
       </ul>
+    </FormCard>
+  );
+}
+
+/** Leads to the export page, which prepares the document to save as a PDF. */
+function ExportCard() {
+  const e = strings.settings.export;
+  return (
+    <FormCard id={EXPORT_CARD}>
+      <h2>{e.title}</h2>
+      <p class="hint">{e.hint}</p>
+      <a class="button quiet export-open" href="/export">
+        {e.open}
+      </a>
     </FormCard>
   );
 }
@@ -239,6 +254,7 @@ export function SettingsPage({
         {muscles !== undefined && muscles.length > 0 && (
           <RankingCard muscles={muscles} />
         )}
+        <ExportCard />
       </div>
       {/* Sends the forms in the background instead of reloading the page. */}
       <script type="module" src="/static/swap.js"></script>

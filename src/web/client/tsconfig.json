@@ -16,7 +16,8 @@
     "import.ts",
     "marks.ts",
     "sets.ts",
-    "search.ts"
+    "search.ts",
+    "export.ts"
   ],
   "exclude": []
 }

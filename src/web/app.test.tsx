@@ -2264,6 +2264,81 @@ describe("the records page", () => {
   });
 });
 
+describe("the export page", () => {
+  const seed = (h: Harness) => {
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+  };
+
+  it("is linked from the settings page", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/settings", cookie)).text();
+    expect(page).toContain(
+      `<a class="button quiet export-open" href="/export">${strings.settings.export.open}</a>`,
+    );
+  });
+
+  it("lists the exercises under their muscle, in alphabetical order, all ticked", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/export", cookie)).text();
+    expect(page).toContain('action="/export/print"');
+    const names = [
+      ...page.matchAll(/name="ex" value="([^"]+)" checked=""/g),
+    ].map((m) => m[1]);
+    // The exercise no name maps comes last, in a group of its own.
+    expect(names).toEqual([
+      "Plank",
+      "Barbell curl",
+      "Bench press",
+      "Push-up",
+      "Lat Pulldown (Cable)",
+    ]);
+    const muscles = [
+      ...page.matchAll(/data-group="\d+"\/>([^<]+)<\/label>/g),
+    ].map((m) => m[1]);
+    expect(muscles).toEqual([
+      "Abs",
+      "Biceps",
+      "Chest",
+      strings.export.exercises.other,
+    ]);
+  });
+
+  it("ticks every part but the body weight, and starts on the whole history", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/export", cookie)).text();
+    for (const part of ["bests", "evolution", "sessions", "records"]) {
+      expect(page).toContain(`name="part" value="${part}" checked=""`);
+    }
+    expect(page).toContain('name="part" value="bodyweight"/>');
+    expect(page).toContain('name="period" value="all" checked=""');
+    // No set is taken out of the ranking, so the box for them is absent.
+    expect(page).not.toContain('name="removed"');
+    expect(page).toContain('<input type="text" id="export-name" name="name"');
+  });
+
+  it("says what is missing before the reference data", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/export", cookie)).text();
+    expect(page).toContain(strings.home.noReference.text);
+    expect(page).not.toContain('<form method="get"');
+  });
+
+  it("stays behind the login", async () => {
+    const h = setup();
+    await createAccount(h);
+    const response = await h.get("/export");
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/login");
+  });
+});
+
 describe("logging out", () => {
   it("ends the session and clears the cookie", async () => {
     const h = setup();

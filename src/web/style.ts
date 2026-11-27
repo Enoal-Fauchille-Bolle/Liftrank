@@ -323,6 +323,24 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .switch span { display: block; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
 .switch input:checked + span { color: var(--accent-text); background: var(--accent); }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Export page: each card a fieldset, its legend set like the headings of the settings cards. */
+.export-form { margin-top: 0; }
+.export-set { min-width: 0; margin: 0; padding: 0; border: 0; }
+.export-set legend { margin: 0 0 8px; padding: 0; font: 800 1.75rem var(--condensed); letter-spacing: 0.04em; text-transform: uppercase; }
+.export-set .check { margin-bottom: 0; }
+.export-sub { margin-left: 30px; }
+.export-period div { flex-wrap: wrap; }
+.export-dates { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-top: 16px; }
+.export-form:has(input[name="period"][value="custom"]:checked) .export-dates { display: grid; }
+.export-muscles { margin: 8px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
+.export-muscles li { border-top: 1px solid var(--line); }
+.export-muscles details { margin: -6px 0 6px 30px; }
+.export-muscles summary { display: inline-flex; align-items: center; gap: 10px; padding: 8px 0; color: var(--muted); font-weight: 600; list-style: none; cursor: pointer; }
+.export-muscles summary::-webkit-details-marker { display: none; }
+/* The same chevron as « Tous les rangs », down when closed and up when open. */
+.export-muscles summary::after { content: ""; width: 7px; height: 7px; margin-bottom: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
+.export-muscles details[open] summary::after { margin: 4px 0 0; transform: rotate(-135deg); }
+.export-open { display: inline-block; width: auto; margin-top: 12px; }
 /* Full width when the phone layout spreads the hero text over the card grid. */
 .calc-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; color: var(--muted); }
 .calc-facts strong { color: var(--text); }

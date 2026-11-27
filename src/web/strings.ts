@@ -167,6 +167,53 @@ export const strings = {
       weightInvalid:
         "Le poids doit être compris entre 1 et 500 kg, au dixième près.",
     },
+    /** The card that leads to the export page. */
+    export: {
+      title: "Exporter mes performances",
+      hint: "Un document à enregistrer en PDF : vos séances, records et performances, sans aucun rang.",
+      open: "Préparer un export",
+    },
+  },
+  /** The export page and the document it prepares, which never shows a rank. */
+  export: {
+    title: "Exporter mes performances",
+    eyebrow: "Paramètres",
+    back: "Retour aux paramètres",
+    parts: {
+      legend: "Contenu",
+      bests: "Meilleures performances",
+      evolution: "Évolution des performances",
+      sessions: "Séances",
+      records: "Records",
+      bodyweight: "Poids de corps",
+    },
+    /** Under « Séances », when some sets are taken out of the ranking. */
+    removed: "Inclure les séries retirées du classement",
+    /** Under « Évolution des performances ». */
+    charts: "Graphiques",
+    tables: "Tableaux",
+    period: {
+      legend: "Période",
+      "1m": "1 mois",
+      "3m": "3 mois",
+      "1y": "1 an",
+      all: "Tout",
+      custom: "Personnalisé",
+      from: "Du",
+      to: "Au",
+    },
+    exercises: {
+      legend: "Exercices",
+      hint: "Décochez un muscle pour retirer tous ses exercices, ou ouvrez-le pour en choisir.",
+      /** The group of exercises the catalog does not know. */
+      other: "Autres exercices",
+      count: (n: number) => plural(n, "exercice", "exercices"),
+    },
+    name: {
+      label: "Nom affiché",
+      hint: "Facultatif : laissé vide, le document ne porte aucun nom.",
+    },
+    submit: "Préparer le document",
   },
   home: {
     title: "Classement",

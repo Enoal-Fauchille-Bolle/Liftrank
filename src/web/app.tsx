@@ -147,6 +147,8 @@ import {
   type RecordsView,
 } from "./pages/records.tsx";
 import { findRecords, rankRecords } from "./records.ts";
+import { exerciseGroups } from "./export.ts";
+import { ExportPage, type ExportView } from "./pages/export.tsx";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import { ImportPage } from "./pages/import.tsx";
 import { LoginPage } from "./pages/login.tsx";
@@ -542,6 +544,18 @@ export function createApp(deps: AppDeps): Hono {
     };
   };
 
+  // The choices of the export: every exercise with a working set, marks or not.
+  const exportView = (): ExportView => {
+    const loaded = rankingData();
+    if (loaded.state !== "ready") return loaded;
+    const { data, views } = loaded;
+    return {
+      state: "ready",
+      groups: exerciseGroups(data, views.sets),
+      marked: hasMarks(views),
+    };
+  };
+
   // What a set alone is worth and the calculator filled with it, ranked as if it counted.
   const setLinks = (
     data: RankingData,
@@ -857,6 +871,9 @@ export function createApp(deps: AppDeps): Hono {
   const s = strings.import;
 
   app.get("/import", signedIn, (c) => page(c, <ImportPage />));
+  app.get("/export", signedIn, (c) =>
+    page(c, <ExportPage view={exportView()} />),
+  );
 
   app.post("/import/workouts", signedIn, importLimit, async (c) => {
     const file = (await c.req.parseBody())["file"];
