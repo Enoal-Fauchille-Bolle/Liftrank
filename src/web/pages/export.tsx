@@ -59,7 +59,7 @@ function Check({
 function PartsCard({ marked }: { marked: boolean }) {
   const p = strings.export.parts;
   return (
-    <FormCard>
+    <FormCard order={1}>
       <fieldset class="export-set">
         <legend>{p.legend}</legend>
         <Check name="part" value="bests" label={p.bests} />
@@ -94,7 +94,7 @@ function PartsCard({ marked }: { marked: boolean }) {
 function PeriodCard() {
   const p = strings.export.period;
   return (
-    <FormCard>
+    <FormCard order={2}>
       <fieldset class="switch export-set export-period">
         <legend>{p.legend}</legend>
         <div>
@@ -134,7 +134,7 @@ function ExercisesCard({
 }) {
   const e = strings.export.exercises;
   return (
-    <FormCard>
+    <FormCard order={3}>
       <fieldset class="export-set">
         <legend>{e.legend}</legend>
         <p class="hint">{e.hint}</p>
@@ -190,25 +190,30 @@ export function ExportPage({ view }: { view: ExportView }) {
           class="export-form"
           data-export=""
         >
-          <div class="settings-grid">
-            <PartsCard marked={view.marked} />
-            <PeriodCard />
-            <ExercisesCard groups={view.groups} />
-            <FormCard>
-              <label for={NAME_ID}>{s.name.label}</label>
-              <p class="hint" id={NAME_HINT_ID}>
-                {s.name.hint}
-              </p>
-              <input
-                type="text"
-                id={NAME_ID}
-                name="name"
-                maxlength={NAME_MAX_LENGTH}
-                autocomplete="off"
-                aria-describedby={NAME_HINT_ID}
-              />
-              <button type="submit">{s.submit}</button>
-            </FormCard>
+          {/* The exercises on the right; on a phone, before the name and the button. */}
+          <div class="columns">
+            <div class="column">
+              <PartsCard marked={view.marked} />
+              <PeriodCard />
+              <FormCard order={4}>
+                <label for={NAME_ID}>{s.name.label}</label>
+                <p class="hint" id={NAME_HINT_ID}>
+                  {s.name.hint}
+                </p>
+                <input
+                  type="text"
+                  id={NAME_ID}
+                  name="name"
+                  maxlength={NAME_MAX_LENGTH}
+                  autocomplete="off"
+                  aria-describedby={NAME_HINT_ID}
+                />
+                <button type="submit">{s.submit}</button>
+              </FormCard>
+            </div>
+            <div class="column">
+              <ExercisesCard groups={view.groups} />
+            </div>
           </div>
           <script type="module" src="/static/export.js"></script>
         </form>

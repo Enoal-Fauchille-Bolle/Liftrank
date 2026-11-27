@@ -291,17 +291,24 @@ export function BackLink({
 
 /**
  * A plain card around a form; forms have no rank, so no coloured band. A form that
- * sends to `…#id` of its card comes back scrolled to it, its message in view.
+ * sends to `…#id` of its card comes back scrolled to it, its message in view. `order`
+ * places the card on a phone, where the two `.columns` merge into one.
  */
 export function FormCard({
   children,
   className,
   id,
-}: PropsWithChildren<{ className?: string; id?: string }>) {
+  order,
+}: PropsWithChildren<{
+  className?: string;
+  id?: string;
+  order?: number | undefined;
+}>) {
   return (
     <section
       id={id}
       class={className === undefined ? "form-card" : `form-card ${className}`}
+      style={order === undefined ? undefined : `--order: ${String(order)}`}
     >
       <div class="form-body">{children}</div>
     </section>

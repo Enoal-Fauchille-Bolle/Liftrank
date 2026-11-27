@@ -763,14 +763,18 @@ describe("the settings page", () => {
     const page = await (await h.get("/settings", cookie)).text();
     // Each form sends to its card, so the answer opens scrolled to its message.
     expect(page).toContain('action="/settings/username#username-card"');
-    expect(page).toContain('<section id="username-card" class="form-card">');
-    expect(page).toContain('action="/settings/password#password-card"');
-    // The password card spans both rows on wide screens (style.ts).
     expect(page).toContain(
-      '<section id="password-card" class="form-card password-card">',
+      '<section id="username-card" class="form-card" style="--order: 1">',
+    );
+    expect(page).toContain('action="/settings/password#password-card"');
+    // The password card heads the right column on wide screens, second on a phone.
+    expect(page).toContain(
+      '<div class="column"><section id="password-card" class="form-card" style="--order: 2">',
     );
     expect(page).toContain('action="/theme#theme-card"');
-    expect(page).toContain('<section id="theme-card" class="form-card">');
+    expect(page).toContain(
+      '<section id="theme-card" class="form-card" style="--order: 3">',
+    );
     expect(page).toContain('value="Enoal"');
     expect(page).toMatch(
       /<input type="checkbox" name="logout" value="on" checked=""\/>Déconnecter les autres appareils/,
@@ -3363,7 +3367,7 @@ describe("the body weights on the settings page", () => {
     const cookie = await loggedIn(h);
     const page = await (await h.get("/settings", cookie)).text();
     expect(page).toContain(
-      '<section id="bodyweight-card" class="form-card bodyweight-card">',
+      '<section id="bodyweight-card" class="form-card bodyweight-card" style="--order: 4">',
     );
     expect(page).toContain('action="/settings/bodyweights#bodyweight-card"');
     expect(page).toMatch(
@@ -3932,7 +3936,9 @@ describe("changing ranking marks", () => {
     seed(h);
     saveMarks(h.db, [{ kind: "muscle", name: "Chest", counted: false }]);
     const page = await (await h.get("/settings", cookie)).text();
-    expect(page).toContain('<section id="ranking-card" class="form-card">');
+    expect(page).toContain(
+      '<section id="ranking-card" class="form-card" style="--order: 5">',
+    );
     const muscles = [...page.matchAll(/name="name" value="([^"]+)"/g)].map(
       (m) => m[1],
     );

@@ -278,11 +278,20 @@ input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error);
 button.quiet, .button.quiet { color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); box-shadow: none; }
 .check { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-weight: 600; }
 /* Import and settings: one card per form, side by side on wide screens. */
-.import-grid, .settings-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
-@media (min-width: 800px) { .import-grid, .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.import-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+@media (min-width: 800px) { .import-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Settings and export: two columns from 800 px, each stacking its own cards, so a tall card
+   leaves no hole beside a short one. On a phone the columns merge and --order sets the order. */
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.columns > .column { display: contents; }
+.columns > .column > * { order: var(--order, 0); }
+@media (min-width: 800px) {
+  .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .columns > .column { display: grid; gap: 16px; }
+  .columns > .column > * { order: 0; }
+}
 /* The tall password card takes both rows, so the theme card fills the space under the username. */
-@media (min-width: 800px) { .settings-grid .password-card { grid-row: span 2; } }
-.import-grid h2, .settings-grid h2 { margin-bottom: 8px; }
+.import-grid h2, .columns h2 { margin-bottom: 8px; }
 .alert { margin: 16px 0 0; padding: 10px 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); border-left: 4px solid var(--accent); border-radius: 4px; }
 .alert p { margin: 0 0 12px; font-weight: 600; }
 .alert input { background: var(--surface); }

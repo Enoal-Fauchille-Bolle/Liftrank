@@ -58,7 +58,14 @@ function Outcome({ outcome }: { outcome: BodyweightOutcome | undefined }) {
  * one. Alerts at the top say which sessions no weight covers, and offer to date the
  * weight stored before weights had dates.
  */
-export function BodyweightCard({ section }: { section: BodyweightSection }) {
+export function BodyweightCard({
+  section,
+  order,
+}: {
+  section: BodyweightSection;
+  /** Its place on a phone (`FormCard`). */
+  order?: number;
+}) {
   const s = strings.settings.bodyweight;
   const { weights, undated, uncovered, today, outcome } = section;
   const error = outcome?.kind === "error" ? outcome : undefined;
@@ -73,7 +80,7 @@ export function BodyweightCard({ section }: { section: BodyweightSection }) {
   const typed = error?.form === "add" ? error.typed : undefined;
   const undatedTyped = error?.form === "undated" ? error.typed : undefined;
   return (
-    <FormCard className="bodyweight-card" id={BODYWEIGHT_CARD}>
+    <FormCard className="bodyweight-card" id={BODYWEIGHT_CARD} order={order}>
       <h2>{s.title}</h2>
       <Outcome outcome={outcome} />
       {undated !== undefined && (

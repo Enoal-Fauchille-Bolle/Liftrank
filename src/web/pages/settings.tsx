@@ -32,12 +32,14 @@ const EXPORT_CARD = "export-card";
 /** One switch per muscle that can be ranked; each sends its own form. */
 function RankingCard({
   muscles,
+  order,
 }: {
   muscles: readonly { readonly muscle: string; readonly out: boolean }[];
+  order: number;
 }) {
   const m = strings.marks.settings;
   return (
-    <FormCard id={RANKING_CARD}>
+    <FormCard id={RANKING_CARD} order={order}>
       <h2>{m.title}</h2>
       <p class="hint">{m.hint}</p>
       <ul class="muscle-switches">
@@ -73,10 +75,10 @@ function RankingCard({
 }
 
 /** Leads to the export page, which prepares the document to save as a PDF. */
-function ExportCard() {
+function ExportCard({ order }: { order: number }) {
   const e = strings.settings.export;
   return (
-    <FormCard id={EXPORT_CARD}>
+    <FormCard id={EXPORT_CARD} order={order}>
       <h2>{e.title}</h2>
       <p class="hint">{e.hint}</p>
       <a class="button quiet export-open" href="/export">
@@ -153,108 +155,113 @@ export function SettingsPage({
   return (
     <Layout title={`${s.title} · ${strings.appName}`} nav="settings">
       <h1>{s.title}</h1>
-      <div class="settings-grid">
-        <FormCard id={USERNAME_CARD}>
-          <h2>{s.username.title}</h2>
-          <Outcome form="username" error={error} saved={saved} />
-          <form
-            method="post"
-            action={`/settings/username#${USERNAME_CARD}`}
-            data-swap=""
-          >
-            <label for="new-username">{s.username.field}</label>
-            <input
-              id="new-username"
-              name="username"
-              type="text"
-              autocomplete="username"
-              value={typedUsername ?? username}
-              required
-              {...marked("username", "username")}
-            />
-            <label for="username-current">{s.current}</label>
-            <input
-              id="username-current"
-              name="current"
-              type="password"
-              autocomplete="current-password"
-              required
-              {...marked("username", "current")}
-            />
-            <button type="submit">{s.username.submit}</button>
-          </form>
-        </FormCard>
-        <FormCard className="password-card" id={PASSWORD_CARD}>
-          <h2>{s.password.title}</h2>
-          <Outcome form="password" error={error} saved={saved} />
-          <form
-            method="post"
-            action={`/settings/password#${PASSWORD_CARD}`}
-            data-swap=""
-          >
-            {/* Lets password managers file the new password under this account. */}
-            <input
-              type="hidden"
-              name="username"
-              autocomplete="username"
-              value={username}
-            />
-            <label for="password-current">{s.current}</label>
-            <input
-              id="password-current"
-              name="current"
-              type="password"
-              autocomplete="current-password"
-              required
-              {...marked("password", "current")}
-            />
-            <label for="new-password">{s.password.field}</label>
-            <p class="hint" id={PASSWORD_HINT_ID}>
-              {s.password.hint(minLength)}
-            </p>
-            <input
-              id="new-password"
-              name="password"
-              type="password"
-              autocomplete="new-password"
-              minlength={minLength}
-              required
-              {...fieldAria(
-                error?.form === "password" && error.field === "password",
-                PASSWORD_HINT_ID,
-              )}
-            />
-            <label for="new-confirm">{s.password.confirm}</label>
-            <input
-              id="new-confirm"
-              name="confirm"
-              type="password"
-              autocomplete="new-password"
-              minlength={minLength}
-              required
-              {...marked("password", "confirm")}
-            />
-            <label class="check">
+      {/* Two columns that stack on their own, so no card leaves a hole beside another. */}
+      <div class="columns">
+        <div class="column">
+          <FormCard id={USERNAME_CARD} order={1}>
+            <h2>{s.username.title}</h2>
+            <Outcome form="username" error={error} saved={saved} />
+            <form
+              method="post"
+              action={`/settings/username#${USERNAME_CARD}`}
+              data-swap=""
+            >
+              <label for="new-username">{s.username.field}</label>
               <input
-                type="checkbox"
-                name="logout"
-                value="on"
-                checked={logoutOthers}
+                id="new-username"
+                name="username"
+                type="text"
+                autocomplete="username"
+                value={typedUsername ?? username}
+                required
+                {...marked("username", "username")}
               />
-              {s.password.logoutOthers}
-            </label>
-            <button type="submit">{s.password.submit}</button>
-          </form>
-        </FormCard>
-        <FormCard id={THEME_CARD}>
-          <h2>{strings.theme.label}</h2>
-          <ThemeSwitch anchor={THEME_CARD} />
-        </FormCard>
-        <BodyweightCard section={bodyweights} />
-        {muscles !== undefined && muscles.length > 0 && (
-          <RankingCard muscles={muscles} />
-        )}
-        <ExportCard />
+              <label for="username-current">{s.current}</label>
+              <input
+                id="username-current"
+                name="current"
+                type="password"
+                autocomplete="current-password"
+                required
+                {...marked("username", "current")}
+              />
+              <button type="submit">{s.username.submit}</button>
+            </form>
+          </FormCard>
+          <FormCard id={THEME_CARD} order={3}>
+            <h2>{strings.theme.label}</h2>
+            <ThemeSwitch anchor={THEME_CARD} />
+          </FormCard>
+          <BodyweightCard section={bodyweights} order={4} />
+          <ExportCard order={6} />
+        </div>
+        <div class="column">
+          <FormCard id={PASSWORD_CARD} order={2}>
+            <h2>{s.password.title}</h2>
+            <Outcome form="password" error={error} saved={saved} />
+            <form
+              method="post"
+              action={`/settings/password#${PASSWORD_CARD}`}
+              data-swap=""
+            >
+              {/* Lets password managers file the new password under this account. */}
+              <input
+                type="hidden"
+                name="username"
+                autocomplete="username"
+                value={username}
+              />
+              <label for="password-current">{s.current}</label>
+              <input
+                id="password-current"
+                name="current"
+                type="password"
+                autocomplete="current-password"
+                required
+                {...marked("password", "current")}
+              />
+              <label for="new-password">{s.password.field}</label>
+              <p class="hint" id={PASSWORD_HINT_ID}>
+                {s.password.hint(minLength)}
+              </p>
+              <input
+                id="new-password"
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                minlength={minLength}
+                required
+                {...fieldAria(
+                  error?.form === "password" && error.field === "password",
+                  PASSWORD_HINT_ID,
+                )}
+              />
+              <label for="new-confirm">{s.password.confirm}</label>
+              <input
+                id="new-confirm"
+                name="confirm"
+                type="password"
+                autocomplete="new-password"
+                minlength={minLength}
+                required
+                {...marked("password", "confirm")}
+              />
+              <label class="check">
+                <input
+                  type="checkbox"
+                  name="logout"
+                  value="on"
+                  checked={logoutOthers}
+                />
+                {s.password.logoutOthers}
+              </label>
+              <button type="submit">{s.password.submit}</button>
+            </form>
+          </FormCard>
+          {muscles !== undefined && muscles.length > 0 && (
+            <RankingCard muscles={muscles} order={5} />
+          )}
+        </div>
       </div>
       {/* Sends the forms in the background instead of reloading the page. */}
       <script type="module" src="/static/swap.js"></script>
