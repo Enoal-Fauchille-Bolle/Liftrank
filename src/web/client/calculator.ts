@@ -14,6 +14,8 @@ const ERROR_ID = "form-error";
 const REPEAT_DELAY = 500;
 const REPEAT_INTERVAL = 100;
 const STEPPER = ".stepper";
+/** Tells the chart script a new chart is in, as `CHARTS_SWAPPED` in `chart.ts`. */
+const CHARTS_SWAPPED = "charts-swapped";
 
 /**
  * Live changes keep the last result while a value is half typed or out of range; commits
@@ -191,6 +193,7 @@ class LiveCalculator {
     const focus = focusState(grid);
     grid.replaceWith(document.adoptNode(fresh));
     this.swapped();
+    document.dispatchEvent(new Event(CHARTS_SWAPPED));
     restoreFocus(focus);
     // The pressed button is gone with the old block. The exercise list takes the focus:
     // a text field would open the phone's keyboard.

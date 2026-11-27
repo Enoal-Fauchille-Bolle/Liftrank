@@ -20,6 +20,7 @@ import {
   setCalculatorPath,
   type FormValues,
   type Inputs,
+  quantityChart,
 } from "./calculator.ts";
 
 const reference = readReferenceFiles(EXAMPLES_DIR);
@@ -869,5 +870,71 @@ describe("calculate", () => {
       min: next?.min,
       missing: (next?.min ?? 0) - 60,
     });
+  });
+});
+
+describe("quantityChart", () => {
+  const inputs: Inputs = {
+    load: 60,
+    added: 0,
+    reps: 8,
+    rir: 2,
+    e1rm: 0,
+    duration: 0,
+    bodyweight: 70,
+  };
+  const chartOf = (name: string, typed: Inputs) => {
+    const exercise = reference.exercises.get(name);
+    if (exercise === undefined) throw new Error("Missing exercise");
+    const d = data([]);
+    const result = calculate(d, exercise, "sets", typed, "2026-03-05");
+    if (result === undefined) throw new Error("Expected a result");
+    const chart = quantityChart(
+      d,
+      exercise,
+      "sets",
+      typed,
+      "2026-03-05",
+      result,
+      reference.emblems,
+    );
+    if (chart === undefined) throw new Error("Expected a chart");
+    return { result, chart };
+  };
+
+  it("states each rank in the load of the tiers and marks the typed load", () => {
+    const { result, chart } = chartOf("Bench press", inputs);
+    expect(chart.ranks.map((r) => r.shown)).toEqual(
+      result.tiers.map((t) => t.min ?? null),
+    );
+    expect(chart.current).toMatchObject({
+      value: 60,
+      rank: result.rank,
+      points: result.points,
+      index: result.current,
+    });
+    const next = result.tiers[result.current + 1];
+    expect(chart.next).toEqual({ rank: next?.rank, value: next?.min });
+    expect(chart.ranks[result.current + 1]?.toGo).toBe((next?.min ?? 0) - 60);
+    expect(chart.ranks[result.current]?.toGo).toBeNull();
+  });
+
+  it("draws a rising curve that meets each tier at the start of its rank", () => {
+    // Added load turns repetitions into a curve rather than a straight line.
+    const loaded = { ...inputs, added: 8, reps: 10, rir: 4, bodyweight: 68 };
+    const { result, chart } = chartOf("Push-up", loaded);
+    for (const [i, p] of chart.points.entries()) {
+      const before = chart.points[i - 1];
+      if (before === undefined) continue;
+      expect(p.x).toBeGreaterThan(before.x);
+      expect(p.value).toBeGreaterThanOrEqual(before.value);
+    }
+    // A tier is the first whole repetition at or above the start.
+    for (const [i, tier] of result.tiers.entries()) {
+      const start = chart.points.find((p) => p.x === i);
+      if (i === 0 || tier.min === undefined || start === undefined) continue;
+      expect(start.value).toBeLessThanOrEqual(tier.min);
+      if (tier.min > 1) expect(start.value).toBeGreaterThan(tier.min - 1);
+    }
   });
 });

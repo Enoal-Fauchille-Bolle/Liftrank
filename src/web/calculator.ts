@@ -18,6 +18,8 @@ import {
 import { compareFrench } from "./collate.ts";
 import { currentRanks } from "./current-ranks.ts";
 import { rankLadder } from "./history.ts";
+import { neededChart, type NeededChart } from "./needed.ts";
+import type { RankEmblem } from "../reference/types.ts";
 
 /** How a load exercise is entered: a set as logged, or an e1RM typed directly. */
 export type Mode = "sets" | "e1rm";
@@ -378,6 +380,92 @@ export interface Result {
 /** Steps beyond which a rank counts as out of reach. */
 const MAX_STEPS = 2 ** 20;
 
+/** Curve points drawn between two corners, for a quantity that is not a straight line of the performance. */
+const BETWEEN = 4;
+
+/**
+ * The chart of what each rank needs, moved from the exercise's measure to the quantity
+ * the tiers are stated in: each rank starts at its tier, the dot sits at the typed value.
+ * Between two corners the performance moves in a straight line; the quantity is found
+ * back from it, at a few points in between so a curved relation still draws right.
+ */
+export function quantityChart(
+  data: RankingData,
+  exercise: Exercise,
+  mode: Mode,
+  inputs: Inputs,
+  today: IsoDate,
+  result: Result,
+  emblems: ReadonlyMap<string, RankEmblem>,
+): NeededChart | undefined {
+  const chart = neededChart(
+    data,
+    exercise,
+    emblems,
+    result.value,
+    inputs.bodyweight,
+  );
+  if (chart?.current === undefined) return undefined;
+  const axis = axisOf(data, exercise, mode, inputs, today);
+  // The smallest quantity whose performance reaches `value`, the quantity rising with it.
+  const quantityOf = (value: number): number | undefined => {
+    const reaches = (x: number) => (axis.perform(x) ?? -Infinity) >= value;
+    if (reaches(0)) return 0;
+    let low = 0;
+    let high = 1;
+    while (!reaches(high)) {
+      if (high >= MAX_STEPS) return undefined;
+      low = high;
+      high *= 2;
+    }
+    for (let i = 0; i < 50; i++) {
+      const mid = (low + high) / 2;
+      if (reaches(mid)) high = mid;
+      else low = mid;
+    }
+    return high;
+  };
+  const corners = chart.points;
+  const points = corners.flatMap((p, i) => {
+    const after = corners[i + 1];
+    const spots = [p];
+    if (after !== undefined) {
+      for (let k = 1; k <= BETWEEN; k++) {
+        const t = k / (BETWEEN + 1);
+        spots.push({
+          x: p.x + t * (after.x - p.x),
+          value: p.value + t * (after.value - p.value),
+        });
+      }
+    }
+    return spots.flatMap((s) => {
+      const value = quantityOf(s.value);
+      return value === undefined ? [] : [{ x: s.x, value }];
+    });
+  });
+  const current = chart.current.index;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const ranks = chart.ranks.map((r, i) => {
+    const shown = result.tiers[i]?.min ?? null;
+    return {
+      ...r,
+      value: shown,
+      shown,
+      toGo: i <= current || shown === null ? null : round(shown - axis.typed),
+    };
+  });
+  const following = ranks[current + 1];
+  return {
+    measure: chart.measure,
+    ranks,
+    points,
+    current: { ...chart.current, value: axis.typed },
+    ...(following?.shown == null
+      ? {}
+      : { next: { rank: following.rank, value: following.shown } }),
+  };
+}
+
 /** Ranks a value as `rankAt` would, then finds the minimum of every rank by bisection. */
 export function calculate(
   data: RankingData,
@@ -714,6 +802,11 @@ export type CalculatorView =
       readonly effortCapped: boolean;
       readonly hint: LoadHint;
       readonly result: Result | undefined;
+      /**
+       * What each rank needs at the typed body weight, stated in the quantity of the
+       * tiers, the typed value marked; set with the result.
+       */
+      readonly needed: NeededChart | undefined;
       /** Set when the fields hold the best ranked set of the exercise. */
       readonly best:
         | {
@@ -801,6 +894,7 @@ export function buildCalculator(
   data: RankingData,
   query: Query,
   today: IsoDate,
+  emblems: ReadonlyMap<string, RankEmblem> = new Map(),
 ): CalculatorView {
   const groups = calculableExercises(data, today);
   const all = groups.flatMap((g) => g.exercises);
@@ -924,6 +1018,10 @@ export function buildCalculator(
       fields.includes("effort") && effortAboveCap(values.effort, unit),
     hint: loadHint(data, exercise.name, today),
     result,
+    needed:
+      result === undefined || inputs === undefined
+        ? undefined
+        : quantityChart(data, exercise, mode, inputs, today, result, emblems),
     best: holdsBest
       ? {
           date: best.set.date,

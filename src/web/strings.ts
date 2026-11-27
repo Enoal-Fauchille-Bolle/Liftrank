@@ -682,6 +682,12 @@ export const strings = {
     tiers: "Paliers de cet exercice",
     /** Spoken name of a row of the tiers, which puts its value in the form. */
     tryTier: (rank: string, value: string) => `Essayer ${rank} : ${value}`,
+    /** Last line of the box of a chart column that fills the field: one per input. */
+    pressTier: {
+      mouse: "Cliquer pour essayer ce palier",
+      touch: "Toucher à nouveau pour essayer ce palier",
+      key: "Entrée pour essayer ce palier",
+    },
     notes: {
       title: "Comment c'est calculé",
       epley:

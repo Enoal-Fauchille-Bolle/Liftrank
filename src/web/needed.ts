@@ -32,7 +32,7 @@ export interface NeededSpot {
   readonly value: number;
 }
 
-/** The performance each rank needs for one exercise at the latest body weight. */
+/** The performance each rank needs for one exercise at one body weight. */
 export interface NeededChart {
   readonly measure: Measure;
   /** The ladder, lowest rank first; the top rank has a column of its own. */
@@ -54,18 +54,20 @@ const STEPS_PER_UNIT: Record<Measure, number> = { "1rm": 10, reps: 1, time: 1 };
 
 /**
  * The chart data, or `undefined` when the exercise has no standard to read or no body
- * weight is known. Between two corners both the rank position and the performance move
- * in a straight line, so the corners are the rank starts and the thresholds.
+ * weight is known. The body weight is the latest recorded one unless one is given, as
+ * the calculator does with its field. Between two corners both the rank position and
+ * the performance move in a straight line, so the corners are the rank starts and the
+ * thresholds.
  */
 export function neededChart(
   data: RankingData,
   exercise: Exercise,
   emblems: ReadonlyMap<string, RankEmblem>,
   current: number | undefined,
+  bodyweight = latestBodyweight(data.bodyweights),
 ): NeededChart | undefined {
   const measure = exercise.measure;
   const rows = data.standards.get(exercise.standard) ?? [];
-  const bodyweight = latestBodyweight(data.bodyweights);
   if (measure === null || rows.length < 2 || bodyweight === undefined) {
     return undefined;
   }

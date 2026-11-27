@@ -44,11 +44,13 @@ function Copy({
   chart,
   emblems,
   copy,
+  press,
 }: {
   name: string;
   chart: NeededData;
   emblems: ReadonlyMap<string, RankEmblem>;
   copy: (typeof OVERALL_COPIES)[number];
+  press: string | undefined;
 }) {
   const { measure, ranks, points, current } = chart;
   const width = copy.width;
@@ -101,6 +103,7 @@ function Copy({
       class={`chart needed-chart ${copy.className}`}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
       data-needed={NEEDED_DATA}
+      data-press={press}
       data-plot={`${String(LEFT)} ${String(column)} ${String(TOP)} ${String(bottom)}`}
       role="img"
       aria-label={strings.exercise.neededLabel(
@@ -219,6 +222,7 @@ function Copy({
 function tipData(
   chart: NeededData,
   emblems: ReadonlyMap<string, RankEmblem>,
+  press: boolean,
 ): NeededTipData {
   const s = strings.exercise;
   const text = (value: number) => shortMeasureText(chart.measure, value);
@@ -237,18 +241,29 @@ function tipData(
           }),
     })),
     current: chart.current?.index ?? 0,
+    ...(press ? { press: strings.calculator.pressTier } : {}),
   };
 }
 
-/** The performance each rank needs, below the sessions of an exercise. */
+/**
+ * The performance each rank needs, below the sessions of an exercise and in the
+ * calculator. `script: false` leaves the chart script to the page, which the calculator
+ * loads once because its live script replaces this section. With `press`, a column
+ * presses the button of its rank, as a row of the calculator's tiers does.
+ */
 export function NeededSection({
   name,
   chart,
   emblems,
+  script = true,
+  press,
 }: {
   name: string;
   chart: NeededData;
   emblems: ReadonlyMap<string, RankEmblem>;
+  script?: boolean;
+  /** Start of the ids of the buttons a column presses, followed by its index. */
+  press?: string;
 }) {
   const s = strings.exercise;
   const { next, current } = chart;
@@ -261,7 +276,13 @@ export function NeededSection({
       </div>
       <div class="panel needed">
         {OVERALL_COPIES.map((copy) => (
-          <Copy name={name} chart={chart} emblems={emblems} copy={copy} />
+          <Copy
+            name={name}
+            chart={chart}
+            emblems={emblems}
+            copy={copy}
+            press={press}
+          />
         ))}
         {next !== undefined && (
           <p class="next-rank">
@@ -275,14 +296,13 @@ export function NeededSection({
         id={NEEDED_DATA}
         // "<" escaped so that no "</script>" inside a name can end the block.
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(tipData(chart, emblems)).replaceAll(
-            "<",
-            "\\u003c",
-          ),
+          __html: JSON.stringify(
+            tipData(chart, emblems, press !== undefined),
+          ).replaceAll("<", "\\u003c"),
         }}
       />
       {/* The charts above leave the script to this section. */}
-      <script type="module" src="/static/chart.js"></script>
+      {script && <script type="module" src="/static/chart.js"></script>}
     </section>
   );
 }

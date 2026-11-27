@@ -832,12 +832,14 @@ export function createApp(deps: AppDeps): Hono {
     }
     const query = c.req.query();
     const remembered = getCookie(c, CALCULATOR_EXERCISE_COOKIE);
+    const emblems = loadRankEmblems(db);
     const view = buildCalculator(
       loadRankingData(db),
       query["exercise"] === undefined && remembered !== undefined
         ? { ...query, exercise: remembered }
         : query,
       localIsoDate(now()),
+      emblems,
     );
     // The live script's requests set it too, so a change of exercise is kept.
     if (view.state === "ready") {
@@ -849,10 +851,7 @@ export function createApp(deps: AppDeps): Hono {
         maxAge: 365 * 24 * 60 * 60,
       });
     }
-    return page(
-      c,
-      <CalculatorPage view={view} emblems={loadRankEmblems(db)} />,
-    );
+    return page(c, <CalculatorPage view={view} emblems={emblems} />);
   });
 
   const s = strings.import;

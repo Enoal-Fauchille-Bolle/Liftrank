@@ -23,6 +23,7 @@ import { ERROR_ID, fieldAria } from "./fields.ts";
 import { Segments } from "./home.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
+import { NeededSection } from "./needed.tsx";
 
 type Emblems = ReadonlyMap<string, RankEmblem>;
 type Ready = Extract<CalculatorView, { state: "ready" }>;
@@ -31,6 +32,8 @@ type Ready = Extract<CalculatorView, { state: "ready" }>;
 const RESTORE_FORM = "calc-restore";
 /** The calculator form, which the rows of the tiers send from outside it. */
 const CALC_FORM = "calc-form";
+/** Start of the id of each row button of the tiers, followed by its index. */
+const TIER_ID = "tier-";
 
 const numberFormat = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 1,
@@ -482,7 +485,7 @@ function Tiers({
                 form={CALC_FORM}
                 name="tier"
                 value={String(i)}
-                id={`tier-${String(i)}`}
+                id={`${TIER_ID}${String(i)}`}
                 class="tier"
                 aria-label={s.tryTier(tier.rank, quantityText(view, tier.min))}
               >
@@ -555,6 +558,16 @@ export function CalculatorPage({
                   result={view.result}
                   emblems={emblems}
                 />
+                {view.needed !== undefined && (
+                  // A column presses the row of the tiers with the same rank.
+                  <NeededSection
+                    name={view.exercise.name}
+                    chart={view.needed}
+                    emblems={emblems}
+                    script={false}
+                    press={TIER_ID}
+                  />
+                )}
                 <Tiers view={view} result={view.result} emblems={emblems} />
                 <MethodNotes view={view} />
               </div>
@@ -563,6 +576,8 @@ export function CalculatorPage({
           {/* Filled by the live script, which replaces the result instead of reloading the page. */}
           <p id="calc-status" class="visually-hidden" role="status"></p>
           <script type="module" src="/static/calculator.js"></script>
+          {/* Loaded once here: the chart section comes and goes with each live update. */}
+          <script type="module" src="/static/chart.js"></script>
         </>
       )}
     </Layout>

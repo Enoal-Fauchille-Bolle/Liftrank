@@ -2887,6 +2887,12 @@ describe("the calculator page", () => {
     expect(page).toContain('<p class="rank-name">');
     expect(page).toContain("Votre meilleure série du 02/03/2026.");
     expect(page).toContain("<h2>Paliers de cet exercice</h2>");
+    // What each rank needs comes before the tiers, its columns pressing their rows.
+    expect(page).toMatch(
+      /<h2>Ce qu&#39;il faut pour chaque rang<\/h2>.*<h2>Paliers de cet exercice<\/h2>/s,
+    );
+    expect(page).toContain('data-press="tier-"');
+    expect(page).toContain("Cliquer pour essayer ce palier");
     // The notes explain the measure of this exercise, and name no source.
     expect(page).toMatch(
       /<section class="method-notes"><h2>Comment c&#39;est calculé<\/h2><p>1RM estimé = charge × \(1 \+ \(reps \+ RIR\) \/ 30\), la formule d&#39;Epley\..*?<\/p><p>Un RIR au-delà de 4 compte comme 4\.<\/p><p>Il sert à se comparer.*?<\/p><p>Plus fort que ~X % : .*?<\/p><\/section>/,

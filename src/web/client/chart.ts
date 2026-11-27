@@ -440,6 +440,13 @@ function dataOf(id: string): ChartData | null {
  */
 class ColumnTip {
   private index = -1;
+  private input: Input = "mouse";
+  /** The input the box was drawn for, since its last line depends on it. */
+  private drawnFor: Input = "mouse";
+  /** A finger touched the column the box already showed: its click presses the button. */
+  private again = false;
+  /** Start of the ids of the buttons the columns press, in the calculator. */
+  private readonly press: string | undefined;
   private readonly svg: SVGSVGElement;
   private readonly data: NeededTipData;
   private readonly tip: HTMLElement;
@@ -476,12 +483,16 @@ class ColumnTip {
     svg.append(this.guide, this.marker);
     this.hide();
 
+    this.press = svg.dataset["press"];
     svg.tabIndex = 0;
     svg.addEventListener("pointermove", (e) => {
       this.follow(e);
     });
     svg.addEventListener("pointerdown", (e) => {
+      const shown = this.index;
       this.follow(e);
+      this.again =
+        e.pointerType === "touch" && shown >= 0 && shown === this.index;
     });
     svg.addEventListener("pointerleave", (e) => {
       if (e.pointerType === "mouse" && document.activeElement !== svg) {
@@ -489,7 +500,10 @@ class ColumnTip {
       }
     });
     svg.addEventListener("focus", () => {
-      if (this.index < 0) this.show(this.data.current);
+      if (this.index < 0) {
+        this.input = "key";
+        this.show(this.data.current);
+      }
     });
     svg.addEventListener("blur", () => {
       this.hide();
@@ -497,9 +511,28 @@ class ColumnTip {
     svg.addEventListener("keydown", (e) => {
       this.key(e);
     });
+    // A browser sends a click for a tap but not for a finger that scrolls the page.
+    if (this.press !== undefined) {
+      svg.classList.add("opens");
+      svg.addEventListener("click", () => {
+        if (this.input !== "touch" || this.again) this.pressButton();
+      });
+    }
+  }
+
+  /** The button the shown column presses, absent for a rank its field cannot take. */
+  private button(index: number): HTMLButtonElement | undefined {
+    if (this.press === undefined || index < 0) return;
+    const button = document.getElementById(`${this.press}${String(index)}`);
+    return button instanceof HTMLButtonElement ? button : undefined;
+  }
+
+  private pressButton() {
+    this.button(this.index)?.click();
   }
 
   private follow(event: PointerEvent) {
+    this.input = event.pointerType === "touch" ? "touch" : "mouse";
     const matrix = this.svg.getScreenCTM();
     if (matrix === null) return;
     const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(
@@ -521,7 +554,11 @@ class ColumnTip {
     const next = moves[event.key];
     if (next !== undefined) {
       event.preventDefault();
+      this.input = "key";
       this.show(next);
+    } else if (event.key === "Enter" && this.button(this.index)) {
+      event.preventDefault();
+      this.pressButton();
     } else if (event.key === "Escape") {
       this.hide();
     }
@@ -543,8 +580,9 @@ class ColumnTip {
     if (column === undefined) return;
     if (SessionTip.active !== this) SessionTip.active?.hide();
     SessionTip.active = this;
-    if (index !== this.index) {
+    if (index !== this.index || this.input !== this.drawnFor) {
       this.index = index;
+      this.drawnFor = this.input;
       const score = element("p", "tip-score");
       const dot = element("span", "tip-dot");
       dot.style.background = column.color;
@@ -560,6 +598,9 @@ class ColumnTip {
             column.gap.text,
           ),
         );
+      }
+      if (this.data.press !== undefined && this.button(index)) {
+        lines.push(element("p", "tip-hint", this.data.press[this.input]));
       }
       this.tip.replaceChildren(...lines);
     }
@@ -594,38 +635,63 @@ class ColumnTip {
   }
 }
 
-const charts = document.querySelectorAll<SVGSVGElement>(
-  "svg.chart[data-curve]",
-);
-const columns = document.querySelectorAll<SVGSVGElement>(
-  "svg.chart[data-needed]",
-);
-if (charts.length + columns.length > 0) {
+/** Sent by the live calculator once it has put in a new chart, as `CHARTS_SWAPPED` there. */
+const CHARTS_SWAPPED = "charts-swapped";
+
+/** The one box all charts share, made with the first chart. */
+let sharedTip: HTMLElement | undefined;
+
+function tipBox(): HTMLElement {
+  if (sharedTip !== undefined) return sharedTip;
   const tip = element("div", "tip");
   tip.setAttribute("role", "status");
   tip.hidden = true;
   document.body.append(tip);
-  for (const svg of columns) {
-    const source = document.getElementById(
-      svg.dataset["needed"] ?? "",
-    )?.textContent;
-    if (source != null) {
-      new ColumnTip(svg, JSON.parse(source) as NeededTipData, tip);
-    }
-  }
-  for (const svg of charts) {
-    const data = dataOf(svg.dataset["chart"] ?? "chart-data");
-    const curve = data?.curves[Number(svg.dataset["curve"])];
-    if (data != null && curve !== undefined)
-      new SessionTip(svg, curve, data, tip);
-  }
   // The box stays where it was drawn, so it goes away once the page moves under it.
   for (const event of ["scroll", "resize"]) {
     window.addEventListener(event, () => SessionTip.active?.hide(), {
       passive: true,
     });
   }
+  sharedTip = tip;
+  return tip;
 }
+
+/** Charts already followed, so a second pass leaves them alone. */
+const bound = new WeakSet<SVGSVGElement>();
+
+function bindCharts() {
+  for (const svg of document.querySelectorAll<SVGSVGElement>(
+    "svg.chart[data-needed]",
+  )) {
+    if (bound.has(svg)) continue;
+    const source = document.getElementById(
+      svg.dataset["needed"] ?? "",
+    )?.textContent;
+    if (source != null) {
+      bound.add(svg);
+      new ColumnTip(svg, JSON.parse(source) as NeededTipData, tipBox());
+    }
+  }
+  for (const svg of document.querySelectorAll<SVGSVGElement>(
+    "svg.chart[data-curve]",
+  )) {
+    if (bound.has(svg)) continue;
+    const data = dataOf(svg.dataset["chart"] ?? "chart-data");
+    const curve = data?.curves[Number(svg.dataset["curve"])];
+    if (data != null && curve !== undefined) {
+      bound.add(svg);
+      new SessionTip(svg, curve, data, tipBox());
+    }
+  }
+}
+
+bindCharts();
+// The live calculator replaces its chart with each result: follow the new one.
+document.addEventListener(CHARTS_SWAPPED, () => {
+  SessionTip.active?.hide();
+  bindCharts();
+});
 
 // The switch above the two charts of an exercise, or above the history and what comes
 // next, shows one or the other in place, and keeps the choice in the address without a

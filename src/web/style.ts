@@ -403,6 +403,15 @@ svg.only-medium, svg.only-large, svg.only-wide, svg.fit-row { display: none; }
   svg.only-narrow { display: none; }
   svg.only-wide { display: block; }
 }
+/* From 900 px the calculator's chart sits in the right column: a copy sized for that column. */
+@media (min-width: 900px) and (max-width: 1099.98px) {
+  .calc-output svg.only-large { display: none; }
+  .calc-output svg.only-medium { display: block; }
+}
+@media (min-width: 1100px) {
+  .calc-output svg.only-wide { display: none; }
+  .calc-output svg.only-large { display: block; }
+}
 /* Each band takes a light tint of its rank colour; the current band a stronger one. */
 .chart .band { fill: color-mix(in srgb, var(--rank) 9%, transparent); }
 .chart .current { fill: color-mix(in srgb, var(--rank) 26%, transparent); }
@@ -441,7 +450,7 @@ svg.only-medium, svg.only-large, svg.only-wide, svg.fit-row { display: none; }
 /* The session box, drawn by the script: a finger sliding sideways moves along the line. */
 svg.chart[data-curve], svg.chart[data-needed] { touch-action: pan-y; cursor: crosshair; }
 /* A chart whose sessions open their page on a click. */
-svg.chart[data-curve].opens { cursor: pointer; }
+svg.chart[data-curve].opens, svg.chart[data-needed].opens { cursor: pointer; }
 .chart .level { stroke-width: 1.75; stroke-dasharray: 4 3; }
 .chart .column-focus { fill: var(--text); opacity: 0.08; }
 .chart .guide { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.5; }

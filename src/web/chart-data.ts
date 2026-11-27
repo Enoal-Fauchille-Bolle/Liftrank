@@ -115,4 +115,10 @@ export interface NeededTipData {
   }[];
   /** Column shown first from the keyboard: the current rank, else the first. */
   readonly current: number;
+  /** Last line of the box when a column presses its rank's button, by the input in use. */
+  readonly press?: {
+    readonly mouse: string;
+    readonly touch: string;
+    readonly key: string;
+  };
 }
