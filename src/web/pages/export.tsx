@@ -537,6 +537,8 @@ export function ExportDocumentPage({ view }: { view: ExportDocumentView }) {
           <Bodyweights weights={doc.bodyweights} />
         )}
       </article>
+      {/* The arrow goes back in history, so the export page keeps its choices. */}
+      <script type="module" src="/static/back.js"></script>
       <script type="module" src="/static/export.js"></script>
     </Layout>
   );

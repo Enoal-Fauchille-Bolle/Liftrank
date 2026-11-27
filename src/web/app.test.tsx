@@ -2357,6 +2357,8 @@ describe("the export page", () => {
     expect(page).toContain('<svg class="chart only-narrow"');
     expect(page).toContain(strings.export.doc.single("04/03/2026"));
     expect(page).toContain('<button type="button" data-print="">');
+    // The arrow back to the choices needs it, or the choices come back unticked.
+    expect(page).toContain('<script type="module" src="/static/back.js">');
     for (const rank of rankLadder(readReferenceFiles(EXAMPLES_DIR).scale)) {
       expect(page).not.toContain(rank);
     }
