@@ -215,6 +215,8 @@ export function ExportPage({ view }: { view: ExportView }) {
               <ExercisesCard groups={view.groups} />
             </div>
           </div>
+          {/* The arrow goes back in history, so the export page keeps its choices. */}
+          <script type="module" src="/static/back.js"></script>
           <script type="module" src="/static/export.js"></script>
         </form>
       )}

@@ -2325,6 +2325,8 @@ describe("the export page", () => {
     // No set is taken out of the ranking, so the box for them is absent.
     expect(page).not.toContain('name="removed"');
     expect(page).toContain('<input type="text" id="export-name" name="name"');
+    // The arrow back to the choices needs it, or the choices come back unticked.
+    expect(page).toContain('<script type="module" src="/static/back.js">');
   });
 
   it("prints the parts ticked, in their order, without any rank", async () => {
