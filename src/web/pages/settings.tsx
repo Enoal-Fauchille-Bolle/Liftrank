@@ -1,14 +1,15 @@
+import { ERASE_CHOICES, type EraseChoice } from "../../db/erase.ts";
 import { strings } from "../strings.ts";
 import { BodyweightCard, type BodyweightSection } from "./bodyweights.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FormCard, Layout, ThemeSwitch } from "./layout.tsx";
 
-/** The two forms of the page. */
-export type SettingsForm = "username" | "password";
+/** The forms of the page that ask for the current password. */
+export type SettingsForm = "username" | "password" | "erase";
 
 /** The field an error concerns. */
 export type SettingsErrorField =
-  "username" | "current" | "password" | "confirm";
+  "username" | "current" | "password" | "confirm" | "choice";
 
 /** A refused form: its message and the field to mark. */
 export interface SettingsError {
@@ -17,8 +18,12 @@ export interface SettingsError {
   readonly field: SettingsErrorField;
 }
 
-/** What the last saved form changed. */
-export type SettingsSaved = "username" | "password" | "password-others";
+/** What the last saved form changed; a full reset leaves the page, so it has none. */
+export type SettingsSaved =
+  | "username"
+  | "password"
+  | "password-others"
+  | `erased-${Exclude<EraseChoice, "everything">}`;
 
 const PASSWORD_HINT_ID = "new-password-hint";
 
@@ -28,6 +33,7 @@ const PASSWORD_CARD = "password-card";
 const THEME_CARD = "theme-card";
 const RANKING_CARD = "ranking-card";
 const EXPORT_CARD = "export-card";
+const ERASE_CARD = "erase-card";
 
 /** One switch per muscle that can be ranked; each sends its own form. */
 function RankingCard({
@@ -88,6 +94,62 @@ function ExportCard({ order }: { order: number }) {
   );
 }
 
+/**
+ * Erases data, each choice holding the one before it, after the current password. No
+ * choice is ticked at first, so the visitor always picks one on purpose.
+ */
+function EraseCard({
+  error,
+  saved,
+  choice,
+}: {
+  error: SettingsError | undefined;
+  saved: SettingsSaved | undefined;
+  /** The choice of a form refused for its password, ticked again. */
+  choice: EraseChoice | undefined;
+}) {
+  const e = strings.settings.erase;
+  const marked = (field: SettingsErrorField) =>
+    fieldAria(error?.form === "erase" && error.field === field);
+  return (
+    <FormCard id={ERASE_CARD} className="danger-card">
+      <h2>{e.title}</h2>
+      <p class="hint">{e.hint}</p>
+      <Outcome form="erase" error={error} saved={saved} />
+      <form method="post" action={`/settings/erase#${ERASE_CARD}`} data-swap="">
+        <fieldset class="erase-choices" role="radiogroup" {...marked("choice")}>
+          <legend>{e.legend}</legend>
+          {ERASE_CHOICES.map((option) => (
+            <label class="erase-choice">
+              <input
+                type="radio"
+                name="choice"
+                value={option}
+                checked={option === choice}
+                required
+              />
+              <span>{e.choices[option].label}</span>
+              <small>{e.choices[option].hint}</small>
+            </label>
+          ))}
+        </fieldset>
+        <label for="erase-current">{strings.settings.current}</label>
+        <input
+          id="erase-current"
+          name="current"
+          type="password"
+          autocomplete="current-password"
+          required
+          {...marked("current")}
+        />
+        <button type="submit" class="danger">
+          {e.submit}
+        </button>
+      </form>
+    </FormCard>
+  );
+}
+
 function Outcome({
   form,
   error,
@@ -105,16 +167,16 @@ function Outcome({
     );
   }
   const s = strings.settings;
-  const message =
-    form === "username"
-      ? saved === "username"
-        ? s.username.saved
-        : undefined
-      : saved === "password"
-        ? s.password.saved
-        : saved === "password-others"
-          ? s.password.savedOthers
-          : undefined;
+  const messages: Record<SettingsSaved, [SettingsForm, string]> = {
+    username: ["username", s.username.saved],
+    password: ["password", s.password.saved],
+    "password-others": ["password", s.password.savedOthers],
+    "erased-workouts": ["erase", s.erase.erased.workouts],
+    "erased-bodyweights": ["erase", s.erase.erased.bodyweights],
+    "erased-data": ["erase", s.erase.erased.data],
+  };
+  const entry = saved === undefined ? undefined : messages[saved];
+  const message = entry?.[0] === form ? entry[1] : undefined;
   return message === undefined ? null : (
     <p class="notice" role="status">
       {message}
@@ -123,8 +185,9 @@ function Outcome({
 }
 
 /**
- * Two forms, each confirmed by the current password: the username, and the password
- * with the choice to end the other sessions (ticked unless the visitor unticked it).
+ * Three forms, each confirmed by the current password: the username, the password
+ * with the choice to end the other sessions (ticked unless the visitor unticked it),
+ * and the danger zone that erases data.
  * The theme switch sits here too, to keep the top bar on one row, and the body weights.
  */
 export function SettingsPage({
@@ -134,6 +197,7 @@ export function SettingsPage({
   saved,
   typedUsername,
   logoutOthers = true,
+  eraseChoice,
   bodyweights,
   muscles,
 }: {
@@ -144,6 +208,7 @@ export function SettingsPage({
   /** The name typed in a refused username form, shown again. */
   typedUsername?: string;
   logoutOthers?: boolean;
+  eraseChoice?: EraseChoice | undefined;
   bodyweights: BodyweightSection;
   /** Muscles that can be ranked, absent before the reference data and the sets. */
   muscles?:
@@ -263,6 +328,7 @@ export function SettingsPage({
           )}
         </div>
       </div>
+      <EraseCard error={error} saved={saved} choice={eraseChoice} />
       {/* Sends the forms in the background instead of reloading the page. */}
       <script type="module" src="/static/swap.js"></script>
       <script type="module" src="/static/marks.js"></script>

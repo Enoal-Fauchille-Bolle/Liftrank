@@ -173,6 +173,37 @@ export const strings = {
       hint: "Un document à enregistrer en PDF : vos séances, records et performances, sans aucun rang.",
       open: "Préparer un export",
     },
+    /** The card that erases data, each choice holding the one before it. */
+    erase: {
+      title: "Zone de danger",
+      hint: "Ce qui est effacé ne revient pas.",
+      legend: "Que faut-il effacer ?",
+      choices: {
+        workouts: {
+          label: "Effacer les séances",
+          hint: "Les séances importées et ce qui est retiré du classement. Le barème, les exercices et les poids de corps restent.",
+        },
+        bodyweights: {
+          label: "Effacer les séances et les poids de corps",
+          hint: "Les séances, ce qui est retiré du classement et tous les poids de corps.",
+        },
+        data: {
+          label: "Effacer toutes les données",
+          hint: "Tout sauf le compte : il faudra réimporter les fichiers de référence.",
+        },
+        everything: {
+          label: "Tout effacer, compte compris",
+          hint: "Le site revient à la première visite. Un nouveau code s'affiche dans les journaux du serveur.",
+        },
+      },
+      submit: "Effacer",
+      noChoice: "Choisissez ce qu'il faut effacer.",
+      erased: {
+        workouts: "Séances effacées.",
+        bodyweights: "Séances et poids de corps effacés.",
+        data: "Toutes les données sont effacées. Le compte reste.",
+      },
+    },
   },
   /** The export page and the document it prepares, which never shows a rank. */
   export: {

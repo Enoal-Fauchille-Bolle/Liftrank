@@ -1,0 +1,48 @@
+import type { Db } from "./client.ts";
+import * as t from "./schema.ts";
+
+/** What a reset erases, each choice holding the one before it. */
+export const ERASE_CHOICES = [
+  "workouts",
+  "bodyweights",
+  "data",
+  "everything",
+] as const;
+export type EraseChoice = (typeof ERASE_CHOICES)[number];
+
+export const isEraseChoice = (value: string): value is EraseChoice =>
+  (ERASE_CHOICES as readonly string[]).includes(value);
+
+/**
+ * Erases the tables of `choice`, all or nothing: the sets with their ranking marks, then
+ * the body weights, then the reference data, then the account and its logins.
+ */
+export function eraseData(db: Db, choice: EraseChoice): void {
+  const level = ERASE_CHOICES.indexOf(choice);
+  db.transaction((tx) => {
+    tx.delete(t.rankingMarks).run();
+    tx.delete(t.sets).run();
+    if (level >= 1) {
+      tx.delete(t.bodyweights).run();
+      tx.delete(t.profile).run();
+    }
+    if (level >= 2) {
+      // Children first, because of the foreign keys.
+      tx.delete(t.standardThresholds).run();
+      tx.delete(t.standards).run();
+      tx.delete(t.exerciseNames).run();
+      tx.delete(t.loadRules).run();
+      tx.delete(t.exercises).run();
+      tx.delete(t.emptyWeights).run();
+      tx.delete(t.percentileAnchors).run();
+      tx.delete(t.rankEmblems).run();
+      tx.delete(t.scaleRanks).run();
+      tx.delete(t.scaleDivisions).run();
+      tx.delete(t.rankScale).run();
+    }
+    if (level >= 3) {
+      tx.delete(t.session).run();
+      tx.delete(t.user).run();
+    }
+  });
+}

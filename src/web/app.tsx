@@ -21,6 +21,7 @@ import {
   type SetValues,
 } from "../db/sets.ts";
 import { counts, markOf, saveMarks } from "../db/marks.ts";
+import { eraseData, isEraseChoice, type EraseChoice } from "../db/erase.ts";
 import {
   addBodyweight,
   bodyweightOn,
@@ -1279,6 +1280,7 @@ export function createApp(deps: AppDeps): Hono {
       saved?: SettingsSaved | undefined;
       typedUsername?: string;
       logoutOthers?: boolean;
+      eraseChoice?: EraseChoice;
       weightOutcome?: BodyweightOutcome | undefined;
       fill?: string | undefined;
     } = {},
@@ -1326,6 +1328,7 @@ export function createApp(deps: AppDeps): Hono {
     refused: Omit<SettingsError, "message" | "field"> & {
       readonly typedUsername?: string;
       readonly logoutOthers?: boolean;
+      readonly eraseChoice?: EraseChoice;
     },
   ): Promise<Response | undefined> => {
     const token = getCookie(c, SESSION_COOKIE) ?? "";
@@ -1365,6 +1368,9 @@ export function createApp(deps: AppDeps): Hono {
     "username",
     "password",
     "password-others",
+    "erased-workouts",
+    "erased-bodyweights",
+    "erased-data",
   ]);
 
   app.get("/settings", signedIn, (c) => {
@@ -1609,6 +1615,44 @@ export function createApp(deps: AppDeps): Hono {
       `/settings?saved=${logoutOthers ? "password-others" : "password"}`,
       303,
     );
+  });
+
+  // Named "erase", because "reset" is the password reset (`/reset`). A missing choice is
+  // refused before the password is checked, so it costs no try.
+  app.post("/settings/erase", signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const choice = field(body, "choice");
+    if (!isEraseChoice(choice)) {
+      return settingsPage(
+        c,
+        {
+          error: {
+            form: "erase",
+            message: strings.settings.erase.noChoice,
+            field: "choice",
+          },
+        },
+        400,
+      );
+    }
+    const refused = await checkCurrent(c, field(body, "current"), {
+      form: "erase",
+      eraseChoice: choice,
+    });
+    if (refused !== undefined) return refused;
+    eraseData(db, choice);
+    if (choice !== "everything") {
+      log(c, `data_erased choice=${choice}`);
+      return c.redirect(`/settings?saved=erased-${choice}`, 303);
+    }
+    // The account is gone with its sessions, so the site is back at the first visit,
+    // with a new code: the startup one may still sit in older logs.
+    log(c, "account_erased");
+    deleteCookie(c, SESSION_COOKIE, { path: "/" });
+    write(
+      `${now().toISOString()} setup_code ${setupCode.renew()} (valid until the server restarts, enter it on /setup)`,
+    );
+    return c.redirect("/setup", 303);
   });
 
   // The theme is a preference of the browser, so it needs no login.

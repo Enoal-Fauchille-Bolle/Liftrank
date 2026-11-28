@@ -19,6 +19,7 @@ const LIGHT = `
   --accent: #b03a0a;
   --accent-text: #ffffff;
   --error: #b3261e;
+  --error-text: #ffffff;
   --rim: #3d424a;
   --locked: #e1ded6;
   --locked-line: #8b8f96;
@@ -39,6 +40,7 @@ const DARK = `
   --accent: #ff6b2c;
   --accent-text: #170a03;
   --error: #ff8a80;
+  --error-text: #170a03;
   --rim: rgba(0, 0, 0, 0.45);
   --locked: #23272c;
   --locked-line: #5c636b;
@@ -337,6 +339,16 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .export-set { min-width: 0; margin: 0; padding: 0; border: 0; }
 .export-set legend { margin: 0 0 8px; padding: 0; font: 800 1.75rem var(--condensed); letter-spacing: 0.04em; text-transform: uppercase; }
 .export-set .check { margin-bottom: 0; }
+/* Settings: the card that erases data, under both columns, red so it never reads as routine. */
+.danger-card { margin-top: 16px; border: 2px solid var(--error); }
+.danger-card h2 { color: var(--error); }
+.erase-choices { min-width: 0; margin: 16px 0; padding: 0; border: 0; }
+.erase-choices legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.erase-choice { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 2px 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.erase-choice input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--error); }
+.erase-choice span { font-weight: 600; }
+.erase-choice small { grid-column: 2; color: var(--muted); font-size: 0.95rem; }
+button.danger { color: var(--error-text); background: var(--error); box-shadow: 0 3px 0 color-mix(in srgb, var(--error) 60%, #000); }
 .export-sub { margin-left: 30px; }
 .export-period div { flex-wrap: wrap; }
 .export-dates { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-top: 16px; }

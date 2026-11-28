@@ -6,7 +6,17 @@ import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
 import { loadBodyweights, mergeBodyweights } from "../db/bodyweights.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { profile, session, sets, user } from "../db/schema.ts";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import {
+  bodyweights,
+  exercises,
+  profile,
+  rankingMarks,
+  rankScale,
+  session,
+  sets,
+  user,
+} from "../db/schema.ts";
 import { importSets } from "../db/sets.ts";
 import { parseHevyExport, readHevyExportFile } from "../hevy/export.ts";
 import { parseWorkoutFile } from "../import/workouts.ts";
@@ -964,6 +974,158 @@ describe("the settings page", () => {
     expect(
       await (await h.get("/settings?saved=password", cookie)).text(),
     ).toContain("Mot de passe enregistré.");
+  });
+});
+
+describe("erasing data from the settings", () => {
+  const WRONG = "not the password"; // betterleaks:allow
+  const event = (name: string) =>
+    `2026-11-04T10:00:00.000Z ${name} remote=192.0.2.7 forwarded="-"`;
+  const erase = (h: Harness, cookie: string, fields: Record<string, string>) =>
+    h.form("/settings/erase", fields, { cookie });
+
+  /** An account with the example data, a muscle taken out and a typed weight. */
+  async function withData() {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    h.db
+      .insert(rankingMarks)
+      .values({ kind: "muscle", name: "Chest", counted: false })
+      .run();
+    h.db
+      .insert(bodyweights)
+      .values({ date: "2025-01-01", bodyweight: 70 })
+      .run();
+    return { h, cookie };
+  }
+  const count = (h: Harness, table: SQLiteTable) =>
+    h.db.select().from(table).all().length;
+
+  it("shows the four choices, none ticked, under both columns", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/settings", cookie)).text();
+    expect(page).toMatch(
+      /<\/div><\/div><section id="erase-card" class="form-card danger-card">/,
+    );
+    expect(page).toContain('action="/settings/erase#erase-card"');
+    for (const choice of ["workouts", "bodyweights", "data", "everything"]) {
+      expect(page).toContain(
+        `<input type="radio" name="choice" value="${choice}" required=""/>`,
+      );
+    }
+    expect(page).not.toMatch(/name="choice"[^>]*checked/);
+    expect(page).toContain(
+      '<button type="submit" class="danger">Effacer</button>',
+    );
+  });
+
+  it("needs a login", async () => {
+    const { h } = await withData();
+    const response = await erase(h, "", {
+      choice: "everything",
+      current: PASSWORD,
+    });
+    expect(response.headers.get("location")).toBe("/login");
+    expect(count(h, user)).toBe(1);
+    expect(count(h, sets)).toBeGreaterThan(0);
+  });
+
+  it("refuses a missing choice before the password, so it costs no try", async () => {
+    const { h, cookie } = await withData();
+    h.lines.length = 0;
+    const response = await erase(h, cookie, { current: WRONG });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(
+      "Choisissez ce qu&#39;il faut effacer.",
+    );
+    expect(h.lines).toEqual([]);
+    expect(count(h, sets)).toBeGreaterThan(0);
+  });
+
+  it("refuses a wrong password with the tries left, erasing nothing", async () => {
+    const { h, cookie } = await withData();
+    h.lines.length = 0;
+    const response = await erase(h, cookie, {
+      choice: "workouts",
+      current: WRONG,
+    });
+    expect(response.status).toBe(403);
+    const page = await response.text();
+    expect(page).toContain("Il reste 4 essais.");
+    // The choice stays ticked, so only the password is typed again.
+    expect(page).toContain(
+      '<input type="radio" name="choice" value="workouts" checked="" required=""/>',
+    );
+    expect(h.lines).toEqual([event("account_password_invalid")]);
+    expect(count(h, sets)).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [
+      "workouts",
+      "Séances effacées.",
+      [sets, rankingMarks],
+      [bodyweights, exercises, user],
+    ],
+    [
+      "bodyweights",
+      "Séances et poids de corps effacés.",
+      [sets, rankingMarks, bodyweights],
+      [exercises, user],
+    ],
+    [
+      "data",
+      "Toutes les données sont effacées. Le compte reste.",
+      [sets, rankingMarks, bodyweights, exercises, rankScale],
+      [user],
+    ],
+  ] as const)(
+    "%s erases its part, keeps the login and says so",
+    async (choice, message, gone, kept) => {
+      const { h, cookie } = await withData();
+      h.lines.length = 0;
+      const response = await erase(h, cookie, { choice, current: PASSWORD });
+      expect(response.status).toBe(303);
+      const location = response.headers.get("location") ?? "";
+      expect(location).toBe(`/settings?saved=erased-${choice}`);
+      expect(h.lines).toEqual([event(`data_erased choice=${choice}`)]);
+      for (const table of gone) expect(count(h, table)).toBe(0);
+      for (const table of kept) expect(count(h, table)).toBeGreaterThan(0);
+      expect(await (await h.get(location, cookie)).text()).toContain(message);
+    },
+  );
+
+  it("erases everything, logs a new setup code and opens the first visit", async () => {
+    const { h, cookie } = await withData();
+    const other = cookieOf(
+      await h.form("/login", { username: "Enoal", password: PASSWORD }),
+    );
+    h.lines.length = 0;
+    const response = await erase(h, cookie, {
+      choice: "everything",
+      current: PASSWORD,
+    });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/setup");
+    expect(response.headers.get("set-cookie")).toContain(`${SESSION_COOKIE}=;`);
+    for (const table of [sets, bodyweights, exercises, user, session]) {
+      expect(count(h, table)).toBe(0);
+    }
+    expect(h.lines[0]).toBe(event("account_erased"));
+    const logged =
+      /^2026-11-04T10:00:00\.000Z setup_code ([A-Z0-9-]{14}) \(valid until the server restarts, enter it on \/setup\)$/.exec(
+        h.lines[1] ?? "",
+      );
+    const code = logged?.[1] ?? "";
+    expect(code).not.toBe(CODE);
+    expect(h.lines).toHaveLength(2);
+    // Neither login survives, and only the new code opens the account form.
+    expect((await h.get("/", other)).headers.get("location")).toBe("/setup");
+    expect((await h.form("/setup", { code: CODE })).status).toBe(403);
+    expect((await h.form("/setup", { code })).status).toBe(200);
   });
 });
 

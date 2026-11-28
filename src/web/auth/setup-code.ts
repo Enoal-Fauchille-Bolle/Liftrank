@@ -32,10 +32,20 @@ export function codesMatch(input: string, code: string): boolean {
  * because it is only printed in the logs. It lives in memory: a restart makes a new one.
  */
 export class SetupCode {
-  readonly value: string;
+  private code: string;
 
   constructor(value: string = generateCode()) {
-    this.value = value;
+    this.code = value;
+  }
+
+  get value(): string {
+    return this.code;
+  }
+
+  /** Makes a new code, such as after the account is erased: the old one may be in old logs. */
+  renew(): string {
+    this.code = generateCode();
+    return this.code;
   }
 
   matches(input: string): boolean {

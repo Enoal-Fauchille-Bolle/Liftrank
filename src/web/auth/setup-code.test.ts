@@ -19,6 +19,15 @@ describe("SetupCode", () => {
     expect(code.matches("ABCDEFGHJKMN")).toBe(true);
   });
 
+  it("renews into a new code and refuses the old one", () => {
+    const code = new SetupCode("ABCD-EFGH-JKMN");
+    const renewed = code.renew();
+    expect(renewed).not.toBe("ABCD-EFGH-JKMN");
+    expect(code.value).toBe(renewed);
+    expect(code.matches("ABCD-EFGH-JKMN")).toBe(false);
+    expect(code.matches(renewed)).toBe(true);
+  });
+
   it.each(["", "ABCD-EFGH-JKMP", "ABCD-EFGH", "ABCD-EFGH-JKMN-QRST"])(
     "refuses %j",
     (input) => {
