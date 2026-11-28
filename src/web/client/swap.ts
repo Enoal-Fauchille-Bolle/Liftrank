@@ -218,9 +218,9 @@ class PageSwap {
   }
 
   /**
-   * Swaps in the `main` of a page, with its title and theme. A page of another layout,
-   * such as the login page after a session ended, replaces the whole body. Returns the
-   * new `main`, or undefined when the page has none.
+   * Swaps in the `main` of a page, with its title, theme and language. A page of another
+   * layout, such as the login page after a session ended, or in another language,
+   * replaces the whole body. Returns the new `main`, or undefined when the page has none.
    */
   private swap(html: string): Element | undefined {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -228,12 +228,18 @@ class PageSwap {
     const main = document.querySelector("main");
     if (fresh === null || main === null) return;
     const layout = (d: Document) => d.querySelector("header")?.className;
-    if (layout(doc) === layout(document)) {
+    // A new language also changes the top bar, so the whole body comes in.
+    const lang = doc.documentElement.lang;
+    if (
+      layout(doc) === layout(document) &&
+      lang === document.documentElement.lang
+    ) {
       main.replaceWith(document.adoptNode(fresh));
     } else {
       document.body.replaceWith(document.adoptNode(doc.body));
     }
     document.title = doc.title;
+    document.documentElement.lang = lang;
     const theme = doc.documentElement.dataset["theme"];
     if (theme === undefined) delete document.documentElement.dataset["theme"];
     else document.documentElement.dataset["theme"] = theme;

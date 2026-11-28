@@ -2,7 +2,12 @@ import { raw } from "hono/html";
 import { useContext, type PropsWithChildren } from "hono/jsx";
 import { PageContext, THEMES, type Theme } from "../theme.ts";
 import { BRAND_PLATE, Emblem, PlateDefs } from "./emblem.tsx";
-import { text } from "../language.ts";
+import {
+  language,
+  LANGUAGE_CHOICES,
+  text,
+  type LanguageChoice,
+} from "../language.ts";
 
 /** The signed-in pages reachable from the top bar: its links, and the settings icon. */
 export type NavPage =
@@ -195,6 +200,83 @@ export function ThemeSwitch({ anchor }: { anchor?: string }) {
   );
 }
 
+/** A globe for « Auto », a flag for each language. */
+function LanguageIcon({ choice }: { choice: LanguageChoice }) {
+  if (choice === "auto") {
+    return (
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c-2.5 2.5-3.5 5.5-3.5 9s1 6.5 3.5 9M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9" />
+      </svg>
+    );
+  }
+  if (choice === "en") {
+    // The Union Jack, without the offset of its red diagonals, which vanishes at this size.
+    return (
+      <svg
+        class="flag"
+        viewBox="0 0 60 40"
+        width="21"
+        height="14"
+        aria-hidden="true"
+      >
+        <rect width="60" height="40" fill="#012169" />
+        <path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8" />
+        <path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3" />
+        <path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="12" />
+        <path d="M30 0v40M0 20h60" stroke="#C8102E" stroke-width="7" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      class="flag"
+      viewBox="0 0 3 2"
+      width="21"
+      height="14"
+      aria-hidden="true"
+    >
+      <rect width="1" height="2" fill="#002654" />
+      <rect x="1" width="1" height="2" fill="#fff" />
+      <rect x="2" width="1" height="2" fill="#CE1126" />
+    </svg>
+  );
+}
+
+/**
+ * Three buttons: follow the browser, English or French. The language names stay in their
+ * own language, so a visitor who cannot read the page still finds theirs.
+ */
+export function LanguageSwitch({ anchor }: { anchor?: string }) {
+  const { languageChoice, path } = useContext(PageContext);
+  const s = text().language;
+  return (
+    <form
+      method="post"
+      action={anchor === undefined ? "/language" : `/language#${anchor}`}
+      class="theme language"
+      data-swap=""
+    >
+      <input type="hidden" name="back" value={path} />
+      <div role="group" aria-label={s.label}>
+        {LANGUAGE_CHOICES.map((l) => (
+          <button
+            type="submit"
+            name="language"
+            value={l}
+            aria-pressed={l === languageChoice ? "true" : "false"}
+            {...(l === "auto" ? {} : { lang: l })}
+          >
+            <span class="tile-name">
+              <LanguageIcon choice={l} />
+              {s[l]}
+            </span>
+          </button>
+        ))}
+      </div>
+    </form>
+  );
+}
+
 /** Content of the `color-scheme` meta tag: both themes unless one was picked. */
 const SCHEMES: Record<Theme, string> = {
   system: "light dark",
@@ -228,7 +310,10 @@ export function Layout({
   return (
     <>
       {raw("<!DOCTYPE html>")}
-      <html lang="fr" data-theme={theme === "system" ? undefined : theme}>
+      <html
+        lang={language()}
+        data-theme={theme === "system" ? undefined : theme}
+      >
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />

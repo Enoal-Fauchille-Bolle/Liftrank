@@ -187,7 +187,13 @@ import type {
 } from "./pages/bodyweights.tsx";
 import { STYLE } from "./style.ts";
 import { PageContext, parseTheme, THEME_COOKIE } from "./theme.ts";
-import { localized, text } from "./language.ts";
+import {
+  detectLanguage,
+  LANGUAGE_COOKIE,
+  localized,
+  parseLanguageChoice,
+  text,
+} from "./language.ts";
 
 export const SESSION_COOKIE = "liftrank_session";
 /** The exercise the calculator last showed, for an address that names none. */
@@ -220,6 +226,12 @@ const localMinute = (d: Date) =>
 const field = (body: Record<string, unknown>, name: string): string => {
   const value = body[name];
   return typeof value === "string" ? value : "";
+};
+
+/** The page a switch form came from, never another site ("//host" or "/\host"). */
+const backPage = (body: Record<string, unknown>): string => {
+  const back = field(body, "back");
+  return /^\/(?![/\\])/.test(back) ? back : "/";
 };
 
 /** What is wrong with a new password and its confirmation, if anything. */
@@ -258,7 +270,7 @@ function backPath(c: Context): string {
   return referer?.origin === url.origin ? referer.pathname : "/";
 }
 
-/** Renders a page with the theme from its cookie and the path to come back to. */
+/** Renders a page with the theme and language choice from their cookies, and the path back. */
 function page(
   c: Context,
   node: JSX.Element,
@@ -267,6 +279,7 @@ function page(
 ) {
   const info = {
     theme: parseTheme(getCookie(c, THEME_COOKIE)),
+    languageChoice: parseLanguageChoice(getCookie(c, LANGUAGE_COOKIE)),
     path: backPath(c),
   };
   return c.html(
@@ -703,6 +716,7 @@ export function createApp(deps: AppDeps): Hono {
 
   // Keeps the request at hand, so the text of a page follows the visitor's language.
   app.use(contextStorage());
+  app.use(detectLanguage());
 
   // Refuses form posts that do not come from this site.
   app.use(csrf());
@@ -1684,9 +1698,26 @@ export function createApp(deps: AppDeps): Hono {
         maxAge: 365 * 24 * 60 * 60,
       });
     }
-    // Back to the page of the form, never to another site ("//host" or "/\host").
-    const back = field(body, "back");
-    return c.redirect(/^\/(?![/\\])/.test(back) ? back : "/", 303);
+    return c.redirect(backPage(body), 303);
+  });
+
+  // The language is a preference of the browser too. « Auto » removes the cookie,
+  // so the browser's languages decide again.
+  app.post("/language", async (c) => {
+    const body = await c.req.parseBody();
+    const choice = parseLanguageChoice(field(body, "language"));
+    if (choice === "auto") {
+      deleteCookie(c, LANGUAGE_COOKIE, { path: "/" });
+    } else {
+      setCookie(c, LANGUAGE_COOKIE, choice, {
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: usesHttps(c),
+        path: "/",
+        maxAge: 365 * 24 * 60 * 60,
+      });
+    }
+    return c.redirect(backPage(body), 303);
   });
 
   app.post("/logout", (c) => {

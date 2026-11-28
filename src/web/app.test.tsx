@@ -35,7 +35,8 @@ import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { MessagePage } from "./pages/message.tsx";
 import type { ChartData, NeededTipData } from "./chart-data.ts";
-import { strings } from "./strings.ts";
+import { en } from "./strings-en.ts";
+import { fr as strings } from "./strings.ts";
 
 const open: OpenDatabase[] = [];
 afterEach(() => {
@@ -48,6 +49,8 @@ const RESET_CODE = "PQRS-TUVW-XYZ2";
 const RESET_CODES = [RESET_CODE, "3456-789A-BCDE"];
 const PASSWORD = "a long enough passphrase"; // betterleaks:allow
 const ORIGIN = "http://liftrank.lan";
+/** The existing tests read French; the language tests override it. */
+const FRENCH = { "accept-language": "fr-FR,fr;q=0.9" };
 
 // What @hono/node-server hands to the app for each connection.
 const CONNECTION = {
@@ -103,6 +106,7 @@ function setup() {
         headers: {
           "content-type": "application/x-www-form-urlencoded",
           origin: ORIGIN,
+          ...FRENCH,
           ...headers,
         },
         body: new URLSearchParams(fields).toString(),
@@ -122,7 +126,11 @@ function setup() {
       body.append(name, value);
     return app.request(
       `${ORIGIN}${path}`,
-      { method: "POST", headers: { origin: ORIGIN, ...headers }, body },
+      {
+        method: "POST",
+        headers: { origin: ORIGIN, ...FRENCH, ...headers },
+        body,
+      },
       CONNECTION,
     );
   };
@@ -135,10 +143,14 @@ function setup() {
     wait: (seconds: number) => {
       time += seconds * 1000;
     },
-    get: (path: string, cookie?: string) =>
+    get: (
+      path: string,
+      cookie?: string,
+      headers: Record<string, string> = {},
+    ) =>
       app.request(
         `${ORIGIN}${path}`,
-        cookie ? { headers: { cookie } } : {},
+        { headers: { ...FRENCH, ...(cookie ? { cookie } : {}), ...headers } },
         CONNECTION,
       ),
   };
@@ -2932,6 +2944,142 @@ describe("forms sent in the background", () => {
   });
 });
 
+describe("the language switch", () => {
+  const browser = (languages: string) => ({ "accept-language": languages });
+
+  it("follows the languages the browser asks for, in their order", async () => {
+    const h = setup();
+    const lang = async (languages: string) =>
+      (
+        await (await h.get("/setup", undefined, browser(languages))).text()
+      ).match(/<html lang="(\w+)"/)?.[1];
+    expect(await lang("fr-FR,fr;q=0.9")).toBe("fr");
+    expect(await lang("en-US,en;q=0.9")).toBe("en");
+    // A German browser that lists French second gets French.
+    expect(await lang("de-DE,de;q=0.9,fr;q=0.8,en;q=0.5")).toBe("fr");
+    // Neither French nor English: English.
+    expect(await lang("es")).toBe("en");
+    expect(await lang("")).toBe("en");
+    const page = await (
+      await h.get("/setup", undefined, browser("en-GB"))
+    ).text();
+    expect(page).toContain(`<h1>${en.setup.title}</h1>`);
+    // Detection alone writes no cookie, so « Auto » keeps following the browser.
+    const response = await h.get("/setup", undefined, browser("en"));
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("offers Auto, English and Français on the settings page", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/settings", cookie)).text();
+    expect(page).toContain(
+      '<section id="language-card" class="form-card" style="--order: 4">',
+    );
+    expect(page).toContain(
+      '<form method="post" action="/language#language-card" class="theme language" data-swap="">',
+    );
+    expect(page).toContain('<div role="group" aria-label="Langue">');
+    expect(page).toContain(
+      '<button type="submit" name="language" value="auto" aria-pressed="true"><span class="tile-name"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">',
+    );
+    expect(page).toContain(
+      '<button type="submit" name="language" value="en" aria-pressed="false" lang="en"><span class="tile-name"><svg class="flag" viewBox="0 0 60 40" width="21" height="14" aria-hidden="true">',
+    );
+    expect(page).toContain(
+      '<button type="submit" name="language" value="fr" aria-pressed="false" lang="fr"><span class="tile-name"><svg class="flag" viewBox="0 0 3 2" width="21" height="14" aria-hidden="true">',
+    );
+    for (const name of ["Auto", "English", "Français"]) {
+      expect(page).toContain(`</svg>${name}</span></button>`);
+    }
+    // English comes before Français.
+    const auto = page.indexOf('value="auto"');
+    const english = page.indexOf('value="en"');
+    expect(auto).toBeLessThan(english);
+    expect(english).toBeLessThan(page.indexOf('value="fr"'));
+  });
+
+  it("keeps the picked language in a cookie over the browser's", async () => {
+    const h = setup();
+    const session = await loggedIn(h);
+    const response = await h.form(
+      "/language",
+      { language: "en", back: "/settings" },
+      { cookie: session },
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/settings");
+    const set = response.headers.get("set-cookie") ?? "";
+    expect(set).toContain("liftrank_language=en;");
+    expect(set).toContain("Max-Age=31536000");
+    expect(set).toContain("HttpOnly");
+    expect(set).toContain("SameSite=Lax");
+    expect(set).not.toContain("Secure");
+
+    // The test browser asks for French; the cookie wins.
+    const page = await (
+      await h.get("/settings", `${session}; ${cookieOf(response)}`)
+    ).text();
+    expect(page).toContain('<html lang="en">');
+    expect(page).toContain(`<h1>${en.settings.title}</h1>`);
+    expect(page).toContain(`<span>${en.nav.ranking}</span>`);
+    expect(page).toContain('value="en" aria-pressed="true"');
+    expect(page).toContain('value="auto" aria-pressed="false"');
+    // Its own name stays in its own language.
+    expect(page).toContain("</svg>Français</span>");
+    // Signed-out pages follow it too.
+    expect(
+      await (
+        await h.get("/login", "liftrank_language=fr", browser("en"))
+      ).text(),
+    ).toContain('<html lang="fr">');
+  });
+
+  it("clears the cookie to follow the browser again, and never leaves the site", async () => {
+    const h = setup();
+    const auto = await h.form(
+      "/language",
+      { language: "auto", back: "/" },
+      { cookie: "liftrank_language=en" },
+    );
+    expect(auto.headers.get("set-cookie")).toContain("liftrank_language=;");
+    const odd = await h.form("/language", { language: "de", back: "/" });
+    expect(odd.headers.get("set-cookie")).toContain("liftrank_language=;");
+    for (const back of [
+      "//evil.example",
+      "/\\evil.example",
+      "https://evil.example",
+      "",
+    ]) {
+      const response = await h.form("/language", { language: "en", back });
+      expect(response.headers.get("location")).toBe("/");
+    }
+    // An unknown cookie reads as no choice: the browser decides.
+    expect(
+      await (
+        await h.get("/setup", "liftrank_language=de", browser("en"))
+      ).text(),
+    ).toContain('<html lang="en">');
+  });
+
+  it("writes numbers and dates in the British way in English", async () => {
+    const h = setup();
+    const session = await loggedIn(h);
+    const saved = await h.form(
+      "/settings/bodyweights",
+      { date: "2026-01-01", bodyweight: "68.5" },
+      { cookie: session },
+    );
+    const location = saved.headers.get("location") ?? "";
+    const french = await (await h.get(location, session)).text();
+    expect(french).toContain("Poids du 01/01/2026 ajouté : 68,5 kg.");
+    const english = await (
+      await h.get(location, `${session}; liftrank_language=en`)
+    ).text();
+    expect(english).toContain("Weight on 01/01/2026 added: 68.5 kg.");
+  });
+});
+
 describe("the theme switch", () => {
   it("follows the device until a theme is picked", async () => {
     const h = setup();
@@ -3533,7 +3681,7 @@ describe("the body weights on the settings page", () => {
     const cookie = await loggedIn(h);
     const page = await (await h.get("/settings", cookie)).text();
     expect(page).toContain(
-      '<section id="bodyweight-card" class="form-card bodyweight-card" style="--order: 4">',
+      '<section id="bodyweight-card" class="form-card bodyweight-card" style="--order: 5">',
     );
     expect(page).toContain('action="/settings/bodyweights#bodyweight-card"');
     expect(page).toMatch(
@@ -4053,6 +4201,7 @@ describe("changing ranking marks", () => {
           cookie,
           origin: ORIGIN,
           "content-type": "application/x-www-form-urlencoded",
+          ...FRENCH,
         },
         body: body.toString(),
       },
@@ -4103,7 +4252,7 @@ describe("changing ranking marks", () => {
     saveMarks(h.db, [{ kind: "muscle", name: "Chest", counted: false }]);
     const page = await (await h.get("/settings", cookie)).text();
     expect(page).toContain(
-      '<section id="ranking-card" class="form-card" style="--order: 5">',
+      '<section id="ranking-card" class="form-card" style="--order: 6">',
     );
     const muscles = [...page.matchAll(/name="name" value="([^"]+)"/g)].map(
       (m) => m[1],

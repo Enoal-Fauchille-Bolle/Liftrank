@@ -1,0 +1,909 @@
+// Every text shown to the user, in English. Same shape as the French text of
+// `strings.ts`, which the type checker enforces.
+
+import {
+  WINDOW_DAYS,
+  type MappingStatus,
+  type UnrankedReason,
+} from "../ranking/index.ts";
+import type { UncoveredSessions } from "./bodyweight-notice.ts";
+import type { Strings } from "./language.ts";
+
+const minutes = (seconds: number) => {
+  const count = Math.max(1, Math.ceil(seconds / 60));
+  return count === 1 ? "1 minute" : `${String(count)} minutes`;
+};
+
+/** "1 Point", "79 Points": the capital P is part of the vocabulary. */
+const points = (count: number) =>
+  `${String(count)} ${count === 1 ? "Point" : "Points"}`;
+
+const mappingNames: Record<MappingStatus, string> = {
+  exact: "exact",
+  close: "close",
+  to_verify: "to verify",
+  to_confirm: "to confirm",
+  none: "none",
+};
+
+/** "1 set", "0 sets": English takes the singular for 1 only. */
+const plural = (n: number, one: string, many: string) =>
+  `${String(n)} ${n === 1 ? one : many}`;
+
+/** "Step 1 / 2", above the title of a form in several steps. */
+const step = (current: number, total: number) =>
+  `Step ${String(current)} / ${String(total)}`;
+
+/** `YYYY-MM-DD` written `DD/MM/YYYY`, the British order. */
+const day = (iso: string) => iso.split("-").reverse().join("/");
+
+/** "a, b and c". */
+const list = (items: readonly string[]) =>
+  items.length < 2
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
+
+export const en: Strings = {
+  appName: "Liftrank",
+  nav: {
+    label: "Main navigation",
+    ranking: "Ranking",
+    history: "Progress",
+    sessions: "Sessions",
+    records: "Records",
+    calculator: "Calculate",
+    import: "Import",
+    settings: "Settings",
+    logout: "Log out",
+  },
+  theme: {
+    label: "Theme",
+    system: "Device",
+    light: "Light",
+    dark: "Dark",
+  },
+  language: {
+    label: "Language",
+    auto: "Auto",
+    fr: "Français",
+    en: "English",
+  },
+  login: {
+    title: "Log in",
+    username: "Username",
+    password: "Password", // betterleaks:allow
+    submit: "Log in",
+    invalid: "Wrong username or password.",
+    throttled: (seconds: number) =>
+      `Too many failed attempts. Try again in ${minutes(seconds)}.`,
+    forgot: "Forgot your password?",
+  },
+  setup: {
+    title: "First visit",
+    step,
+    codeIntro:
+      "Enter the setup code shown in the server log to create the only account of this instance.",
+    accountIntro:
+      "Code accepted. Choose the username and password of the only account of this instance.",
+    code: "Setup code",
+    codeSubmit: "Continue",
+    username: "Username",
+    password: "Password", // betterleaks:allow
+    confirm: "Confirm the password",
+    passwordHint: (min: number) => `At least ${String(min)} characters`,
+    submit: "Create the account",
+    codeInvalid: "Wrong setup code.",
+    usernameRequired: "The username is required.",
+    passwordTooShort: (min: number) =>
+      `The password must have at least ${String(min)} characters.`,
+    passwordTooLong: (max: number) =>
+      `The password must not exceed ${String(max)} characters.`,
+    mismatch: "The passwords do not match.",
+  },
+  reset: {
+    title: "Forgot password",
+    step,
+    back: "Back to login",
+    requestIntro: (minutes: number) =>
+      `A reset code will be shown in the server log. It proves that you run this instance and stays valid for ${String(minutes)} minutes.`,
+    requestSubmit: "Show a code",
+    codeIntro: (minutes: number) =>
+      `Enter the code shown in the server log. It stays valid for ${String(minutes)} minutes after it was created.`,
+    code: "Reset code",
+    codeSubmit: "Continue",
+    passwordIntro:
+      "Code accepted. Choose the new password: every logged-in device will be logged out.",
+    account: (username: string) => `Account: ${username}`,
+    password: "New password", // betterleaks:allow
+    confirm: "Confirm the password",
+    passwordHint: (min: number) => `At least ${String(min)} characters`,
+    submit: "Change the password",
+    wrong: (triesLeft: number) =>
+      `Wrong code. ${plural(triesLeft, "try", "tries")} left.`,
+    expired: "This code has expired. Ask for a new one.",
+    cancelled: "Too many tries: this code is cancelled. Ask for a new one.",
+    none: "No code in progress. Ask for one.",
+  },
+  settings: {
+    title: "Settings",
+    current: "Current password",
+    wrong: (triesLeft: number) =>
+      `Wrong password. ${plural(triesLeft, "try", "tries")} left.`,
+    sessionEnded:
+      "Too many wrong passwords: this session is closed. Log in again.",
+    username: {
+      title: "Username",
+      field: "New username",
+      submit: "Change the username",
+      saved: "Username saved.",
+    },
+    password: {
+      title: "Password", // betterleaks:allow
+      field: "New password",
+      hint: (min: number) => `At least ${String(min)} characters`,
+      confirm: "Confirm the password",
+      logoutOthers: "Log out the other devices",
+      submit: "Change the password",
+      saved: "Password saved.",
+      savedOthers: "Password saved. The other devices are logged out.",
+    },
+    /** The weights the ranking reads, each from its date to the next one. */
+    bodyweight: {
+      title: "Body weight",
+      date: "Date",
+      weight: "Weight (kg)",
+      add: "Add",
+      save: "Save",
+      delete: "Delete",
+      list: "Saved weights",
+      /** Name of a row's weight field, read by screen readers. */
+      rowWeight: (date: string) => `Weight on ${day(date)} (kg)`,
+      empty: "No weight saved.",
+      fill: "Add a weight on this date",
+      undated: (kg: string) =>
+        `A weight without a date (${kg} kg) does not count: give it a date.`,
+      undatedSubmit: "Date this weight",
+      added: (date: string, kg: string) =>
+        `Weight on ${day(date)} added: ${kg} kg.`,
+      edited: (date: string, kg: string) =>
+        `Weight on ${day(date)} saved: ${kg} kg.`,
+      deleted: (date: string, kg: string) =>
+        `Weight on ${day(date)} deleted (${kg} kg).`,
+      dated: (date: string, kg: string) =>
+        `Undated weight dated ${day(date)}: ${kg} kg.`,
+      taken: (date: string, kg: string) =>
+        `A weight already exists on ${day(date)} (${kg} kg): change it in the list.`,
+      missing: (date: string) => `No weight saved on ${day(date)}.`,
+      noUndated: "No undated weight to date.",
+      dateInvalid: "Invalid date.",
+      dateFuture: "The date cannot be in the future.",
+      weightInvalid:
+        "The weight must be between 1 and 500 kg, to the nearest tenth.",
+    },
+    /** The card that leads to the export page. */
+    export: {
+      title: "Export my performances",
+      hint: "A document to save as PDF: your sessions, records and performances, without any rank.",
+      open: "Prepare an export",
+    },
+    /** The card that erases data, each choice holding the one before it. */
+    erase: {
+      title: "Danger zone",
+      hint: "What is erased does not come back.",
+      legend: "What should be erased?",
+      choices: {
+        workouts: {
+          label: "Erase the sessions",
+          hint: "The imported sessions and what is taken out of the ranking. The scale, the exercises and the body weights stay.",
+        },
+        bodyweights: {
+          label: "Erase the sessions and the body weights",
+          hint: "The sessions, what is taken out of the ranking and every body weight.",
+        },
+        data: {
+          label: "Erase all the data",
+          hint: "Everything but the account: the reference files will need importing again.",
+        },
+        everything: {
+          label: "Erase everything, account included",
+          hint: "The site goes back to the first visit. A new code shows in the server logs.",
+        },
+      },
+      submit: "Erase",
+      noChoice: "Choose what to erase.",
+      erased: {
+        workouts: "Sessions erased.",
+        bodyweights: "Sessions and body weights erased.",
+        data: "All the data is erased. The account stays.",
+      },
+    },
+  },
+  /** The export page and the document it prepares, which never shows a rank. */
+  export: {
+    title: "Export my performances",
+    eyebrow: "Settings",
+    back: "Back to settings",
+    parts: {
+      legend: "Content",
+      bests: "Best performances",
+      evolution: "Performance over time",
+      sessions: "Sessions",
+      records: "Records",
+      bodyweight: "Body weight",
+    },
+    /** Under « Sessions », when some sets are taken out of the ranking. */
+    removed: "Include the sets taken out of the ranking",
+    /** Under « Performance over time ». */
+    charts: "Charts",
+    tables: "Tables",
+    period: {
+      legend: "Period",
+      "1m": "1 month",
+      "3m": "3 months",
+      "1y": "1 year",
+      all: "All",
+      custom: "Custom",
+      from: "From",
+      to: "To",
+    },
+    exercises: {
+      legend: "Exercises",
+      hint: "Untick a muscle to leave out all its exercises, or open it to pick some.",
+      /** The group of exercises the catalog does not know. */
+      other: "Other exercises",
+      count: (n: number) => plural(n, "exercise", "exercises"),
+    },
+    name: {
+      label: "Name shown",
+      hint: "Optional: left empty, the document carries no name.",
+    },
+    submit: "Prepare the document",
+    /** The printable page: the document, and above it what only the screen shows. */
+    doc: {
+      title: "Performances",
+      /** With the name typed on the export page. */
+      titleWith: (name: string) => `Performances · ${name}`,
+      edit: "Change the choices",
+      print: "Print / PDF",
+      printHint: "In the print window, choose “Save as PDF”.",
+      all: "All sessions",
+      between: (from: string, to: string) => `From ${from} to ${to}`,
+      since: (from: string) => `Since ${from}`,
+      until: (to: string) => `Until ${to}`,
+      noParts: "No part ticked: change the choices to tick one.",
+      empty: "Nothing in this period.",
+      /** In place of a chart, for an exercise done once in the period. */
+      single: (date: string) => `A single session in this period, on ${date}.`,
+      exercise: "Exercise",
+      best: "Best performance",
+      date: "Date",
+      performance: "Performance",
+      record: "Record",
+      previous: "Before",
+      /** The best before a record: "75 kg (estimated 1RM) on 03/11/2026". */
+      previousValue: (value: string, date: string) => `${value} on ${date}`,
+      weight: "Weight",
+      kg: (kg: string) => `${kg} kg`,
+    },
+  },
+  home: {
+    title: "Ranking",
+    // An empty state: a sentence, then a button to the import page.
+    noReference: {
+      text: "The reference data (exercises, strength standards and rank scale) is not loaded yet.",
+      action: "Load the reference data",
+    },
+    noSets: {
+      text: "No session imported yet.",
+      action: "Import sessions",
+    },
+    overallEyebrow: "Overall rank",
+    /** Follows the points of the rank, as in "79 / 100 Points". */
+    outOf: " / 100 Points",
+    topRank: "Top rank",
+    points,
+    pointsUnit: "Points",
+    progress: (count: number) => `${String(count)} Points out of 100`,
+    /** "21 Points to Silver 2", with the points emphasised. */
+    toNext: (missing: number, next: string) => ({
+      points: points(missing),
+      rest: ` to ${next}`,
+    }),
+    you: "You",
+    allRanks: (total: number) => `See the ${String(total)} ranks`,
+    strongest: "Strongest",
+    weakest: "Needs work",
+    /** "Platinum 1 · 30 pts", or the rank alone at the top of the scale. */
+    sideRank: (rank: string, points?: number) =>
+      points === undefined ? rank : `${rank} · ${String(points)} pts`,
+    unlocked: (reached: number, total: number) =>
+      `${String(reached)} / ${String(total)} unlocked`,
+    review: "To check",
+    noRanked: "No exercise is ranked yet.",
+    asOf: (date: string, days: number) =>
+      `As of ${date} · last ${String(days)} days`,
+    overall: "Overall",
+    muscles: "Muscles",
+    exerciseCount: (count: number) =>
+      count === 1 ? "1 exercise" : `${String(count)} exercises`,
+    rank: (name: string, count: number) => `${name} - ${points(count)}`,
+    units: { "1rm": "kg", reps: "reps" },
+    /** 112 seconds read "1 min 52 s". */
+    duration: (seconds: number) => {
+      const total = Math.round(seconds);
+      const min = Math.floor(total / 60);
+      const sec = total % 60;
+      if (min === 0) return `${String(sec)} s`;
+      return sec === 0
+        ? `${String(min)} min`
+        : `${String(min)} min ${String(sec)} s`;
+    },
+    unranked: (count: number) => `Unranked (${String(count)})`,
+    /** The exercise search; the script fills `{n}` in the count. */
+    search: {
+      label: "Search for an exercise",
+      placeholder: "Search for an exercise…",
+      clear: "Clear the search",
+      one: "1 exercise",
+      many: "{n} exercises",
+      none: "No exercise found",
+    },
+    /** In a muscle card, for an exercise with no set in the window. */
+    unrankedRow: "Unranked",
+    outOfWindow: (days: number, date: string) =>
+      `No set for ${String(days)} days · last one on ${date}`,
+    /** The same, in the list of unranked exercises. */
+    outOfWindowReason: (days: number, date: string) =>
+      `no set for ${String(days)} days (last one on ${date})`,
+    unknown: (count: number) => `Unknown exercises (${String(count)})`,
+    // The file name sits between the two parts, shown as code.
+    unknownHint: {
+      before:
+        "These exercises are linked to no known exercise, so they are not ranked. To rank them, add them to the file ",
+      file: "exercise-names.csv",
+      after: " of the reference data.",
+    },
+    reason: (reason: UnrankedReason): string => {
+      switch (reason.code) {
+        case "duration_missing":
+          return "duration missing";
+        case "reps_missing":
+          return "reps missing";
+        case "load_missing":
+          return "load missing";
+        case "load_not_comparable":
+          return reason.comment === null
+            ? "load not comparable"
+            : `load not comparable (${reason.comment})`;
+        case "unknown_empty_weight":
+          return `unknown empty weight for ${reason.equipment}`;
+        case "added_load_unsupported":
+          return "added load cannot be converted on this instance";
+        case "bodyweight_unknown_on_set_date":
+          return "no body weight known on that day";
+        case "bodyweight_unknown_on_rank_date":
+          return "no body weight known on this date";
+        case "mapping_uncertain":
+          return `match with the standard: ${mappingNames[reason.mapping]}`;
+        case "no_standard":
+          return "no strength standard";
+      }
+    },
+  },
+  history: {
+    title: "Rank progress",
+    /** Under the charts, when the current ranks use a weight entered since. */
+    weightGap: (
+      chartKg: string,
+      chartDate: string,
+      latestKg: string,
+      latestDate: string,
+    ) =>
+      `The chart ranks each session with that day's weight (${chartKg} kg on ${chartDate}). The current ranks use the latest weight, ${latestKg} kg on ${latestDate}.`,
+    chartLabel: (name: string, count: number, from: string, to: string) =>
+      `${name}: ${from}, then ${to} after ${String(count)} session${count === 1 ? "" : "s"}.`,
+    singleLabel: (name: string, rank: string) =>
+      `${name}: ${rank}, a single session.`,
+    /** Points mark on the axis of a chart showing a single rank. */
+    mark: (n: number) => `${String(n)} pts`,
+    since: (date: string) => `Since ${date}`,
+    sinceSession: (date: string) => `Since the session of ${date}`,
+    /** "+20 Points", "−5 Points" or "Stable". */
+    change: (n: number) =>
+      n === 0 ? "Stable" : `${n > 0 ? "+" : "−"}${points(Math.abs(n))}`,
+    single: (date: string) =>
+      `A single session so far, on ${date}. The line will appear after the next one.`,
+    /** The « Ahead » part: the rank if the next session comes later. */
+    future: {
+      show: "Show",
+      history: "History",
+      future: "Ahead",
+      eyebrow: "If the next session breaks no record",
+      legend: `Solid line: the last ${String(WINDOW_DAYS)} days. Dotted line: your overall rank depending on the date of your next session.`,
+      /** First line of the session box on a dashed step. */
+      tipDate: (date: string) => `Next session on ${date}`,
+      tipNone: "If it breaks no record",
+      listTitle: "If your next session is…",
+      listHint: "Overall rank if it breaks no record, and what moves it.",
+      /** Dates written short: "29 Nov". */
+      before: (date: string) => `before ${date}`,
+      on: (date: string) => `on ${date}`,
+      span: (from: string, to: string) => `from ${from} to ${to}`,
+      from: (date: string) => `from ${date} on`,
+      unranked: "Unranked",
+    },
+    /** Text of the session box, filled in the browser: `{n}`, `{rank}`… are holes. */
+    tip: {
+      sets: ["{n} set", "{n} sets"],
+      exercises: ["{n} exercise", "{n} exercises"],
+      score: "{rank} · {points}",
+      exercise: "{name} · {sets}",
+      gain: "+{n} pts",
+      loss: "−{n} pts",
+      same: "Stable",
+      rankUp: "Rank up · +{n} pts",
+      rankDown: "Rank down · −{n} pts",
+      first: "First session",
+      none: "No exercise for this muscle",
+      more: ["+ {n} other", "+ {n} others"],
+      withShare: "{line} · {share}",
+      fresh: "new",
+      causes: {
+        left: `left the ${String(WINDOW_DAYS)} days`,
+        worse: `best set left the ${String(WINDOW_DAYS)} days`,
+        weight: "new body weight",
+        better: "better set",
+      },
+      open: {
+        mouse: "Click to open the session",
+        touch: "Tap again to open the session",
+        key: "Enter to open the session",
+      },
+    },
+  },
+  sessions: {
+    title: "Sessions",
+    previous: "Previous month",
+    next: "Next month",
+    empty: "No session this month.",
+    /** Column heads of the calendar, Monday first: letter and full name. */
+    weekdays: [
+      ["M", "Monday"],
+      ["T", "Tuesday"],
+      ["W", "Wednesday"],
+      ["T", "Thursday"],
+      ["F", "Friday"],
+      ["S", "Saturday"],
+      ["S", "Sunday"],
+    ],
+    /** "2 sessions · 10:12 and 18:30", for a day with several workouts. */
+    workouts: (count: number, times: readonly string[]) =>
+      times.length === 0
+        ? `${String(count)} sessions`
+        : `${String(count)} sessions · ${list(times)}`,
+    records: (count: number) => plural(count, "record", "records"),
+    exercises: (count: number) => plural(count, "exercise", "exercises"),
+    sets: (count: number) => plural(count, "set", "sets"),
+    /** The overall change since the previous session, worded as in the chart box. */
+    change: (points: number | undefined, move: "up" | "down" | "same") => {
+      if (points === undefined) return "First session";
+      const text = `${points < 0 ? "−" : "+"}${String(Math.abs(points))} pts`;
+      if (move === "up") return `Rank up · ${text}`;
+      if (move === "down") return `Rank down · ${text}`;
+      return points === 0 ? "Stable" : text;
+    },
+    /** The change written in a calendar day: "+12", "−5", "0". */
+    dayChange: (points: number) =>
+      points === 0
+        ? "0"
+        : `${points < 0 ? "−" : "+"}${String(Math.abs(points))}`,
+    /** Whether the day still counts toward the current ranks (`DayKeep`). */
+    keep: {
+      /** `deadline` written short: "18 Dec". */
+      until: (deadline: string) => `Come back before ${deadline} to keep it`,
+      next: "Counts until your next session",
+      out: "No longer counts",
+    },
+    /** In a calendar day without an overall rank. */
+    noRank: "–",
+    unranked: "Unranked",
+    /** Under an exercise of a day page that no mapping links to a known exercise. */
+    unknownExercise: "Unranked · unknown exercise",
+    /** After an exercise's points on a day page: what they count for. */
+    shareOverall: "overall",
+    shareMuscle: "muscle",
+    /** Read aloud for a calendar day with a session. */
+    dayLabel: (rank: string | undefined, change: string) =>
+      rank === undefined ? `session, unranked` : `session, ${rank}, ${change}`,
+    back: "Back to sessions",
+    muscles: "Muscles",
+    exercisesTitle: "Exercises",
+    others: "Other changes",
+    /** Heading of each workout, on a day with several. */
+    workout: (time: string | undefined) =>
+      time === undefined ? "Session without a time" : `Session at ${time}`,
+    record: (value: string, previous: string) =>
+      `Record: ${value} (before ${previous})`,
+    /** Taking sets and workouts out of the ranking, or putting them back. */
+    edit: {
+      start: "Edit the ranking",
+      hint: "Untick a set or a session to take it out of the ranking, tick it to put it back. Nothing is deleted.",
+      workout: "Count this session",
+      set: "Count this set",
+      cancel: "Cancel",
+      save: "Save",
+    },
+  },
+  records: {
+    title: "Records",
+    intro:
+      "A record beats the best performance of every earlier session of the same exercise. The rank “before” is the one of the previous session.",
+    none: "No record yet: it takes a session that beats an earlier session of the same exercise.",
+    latestNone: (date: string) => `No record at the last session, on ${date}.`,
+    latest: (shown: number) =>
+      `The ${String(shown)} latest sessions with a record.`,
+    before: (value: string, date: string) => `before: ${value} on ${date}`,
+    groupBy: "Group by",
+    bySession: "Session",
+    byMuscle: "Muscle",
+    latestTitle: "Latest session with a record",
+    previous: "Earlier records",
+    count: (n: number) => `${String(n)} record${n === 1 ? "" : "s"}`,
+    newRank: "New rank",
+    noRank: "No rank",
+    /** Read by screen readers in place of the arrow. */
+    rankBefore: "Rank before:",
+    rankAfter: ", after:",
+  },
+  exercise: {
+    /** The arrow back to the previous page, or to the ranking without one. */
+    back: "Back",
+    current: "Current rank",
+    unranked: "Unranked",
+    stronger: (percent: number) => `Stronger than ~${String(percent)}%`,
+    best: "Best performance",
+    on: (date: string) => `on ${date}`,
+    /** Follows a load, which is an estimated one-repetition maximum. */
+    estimated: "(estimated 1RM)",
+    notInWindow: (days: number) =>
+      `No set in the last ${String(days)} days, so no rank for now.`,
+    /** Under it: the rank at the exercise's last session, as its chart gives it. */
+    lastRank: (date: string, rank: string) =>
+      `Last rank, as of ${date}: ${rank}`,
+    sessions: "Sessions",
+    /** Heading of the chart of the performance each rank needs. */
+    needed: "What each rank takes",
+    /** Beside the current performance on that chart: "Bronze 3 · 4", the rank alone at the top. */
+    neededRank: (rank: string, points?: number) =>
+      points === undefined ? rank : `${rank} · ${String(points)}`,
+    /** Under that chart: "Next rank: Silver 1 at 12.3 kg". */
+    nextRank: (rank: string, value: string) => `Next rank: ${rank} at ${value}`,
+    /** In the box of a column of that chart. */
+    neededFrom: (value: string) => `From ${value}`,
+    reached: "Reached",
+    toGo: (value: string) => `+${value}`,
+    /** Name of that chart, read by screen readers. */
+    neededLabel: (name: string, first: string, top: string, value: string) =>
+      `${name}: performance each rank takes, from ${first} to ${top}${value === "" ? "" : ` (${value})`}`,
+    /** The two links above the charts of a ranked exercise. */
+    chartSwitch: {
+      label: "Chart",
+      rank: "Rank",
+      performance: "Performance",
+    },
+    /** Read by screen readers after the set that gives the session its rank. */
+    bestSet: "(best set)",
+    /** The box shown over a set: the rank it gives alone, then its estimated maximum. */
+    setBox: {
+      eyebrow: "Rank of this set",
+      estimate: {
+        "1rm": (kg: string) => `Estimated 1RM: ${kg} kg`,
+        reps: (reps: string) => `Estimated max: ${reps} reps`,
+      },
+      /** Last line of the box, when the set opens the calculator: one per input. */
+      open: {
+        mouse: "Click to open the calculator",
+        touch: "Tap again to open the calculator",
+        key: "Enter to open the calculator",
+      },
+    },
+    latest: (shown: number) => `The ${String(shown)} most recent.`,
+    noSessions: "No set saved for this exercise.",
+    calculate: "Calculate for this exercise",
+    reps: (n: number) => (n === 1 ? "1 rep" : `${String(n)} reps`),
+    rir: (n: string) => `RIR ${n}`,
+    emptySet: "Set without values",
+    /** Beside a load the ranking counts differently, such as plates plus the bar. */
+    entered: (load: string) => `(${load} kg entered)`,
+    /** Name of the performance chart, read by screen readers. */
+    performanceLabel: (
+      name: string,
+      count: number,
+      first: string,
+      last: string,
+    ) => `${name}: ${String(count)} sessions, from ${first} to ${last}`,
+    /** Change since the previous session in the box of the performance chart. */
+    gain: (value: string) => `+${value}`,
+    loss: (value: string) => `−${value}`,
+  },
+  /** Sets, workouts, exercises and muscles taken out of the ranking, or put back. */
+  marks: {
+    unranked: "Unranked",
+    /** A workout taken out. */
+    unrankedWorkout: "Unranked",
+    /** What a thing taken out would be worth: "Silver 1 · 40 pts if counted". */
+    ifCounted: (rank: string, points?: number) =>
+      `${points === undefined ? rank : `${rank} · ${String(points)} pts`} if counted`,
+    /** The same, after « Unranked » on one line. */
+    unrankedIfCounted: (rank: string, points?: number) =>
+      `Unranked · ${points === undefined ? rank : `${rank} · ${String(points)} pts`} if counted`,
+    /** The reason in the list of unranked exercises. */
+    removed: "taken out of the ranking",
+    /** Beside a set. */
+    setOut: "Taken out by hand",
+    setBack: "Put back by hand",
+    setByWorkout: (time: string | undefined) =>
+      time === undefined
+        ? "Taken out with the session"
+        : `Taken out with the session at ${time}`,
+    setByExercise: "Taken out with the exercise",
+    setByMuscle: (muscle: string) => `Taken out with the muscle ${muscle}`,
+    /** Beside an exercise. */
+    exerciseOut: "Taken out by hand",
+    exerciseBack: "Put back by hand",
+    exerciseByMuscle: (muscle: string) => `Taken out with the muscle ${muscle}`,
+    exerciseBySets: "Sets taken out",
+    /** Beside a muscle. */
+    muscleOut: "Taken out by hand",
+    muscleByExercises: "Exercises taken out",
+    /** Beside a workout taken out. */
+    workoutOut: "Taken out of the ranking",
+    /** The card of the settings with one switch per muscle. */
+    settings: {
+      title: "Ranking",
+      hint: "Taking a muscle out takes it out of the ranking with all its exercises, without deleting anything. Sets and exercises are taken out from their own page.",
+      counted: "Counted",
+      out: "Out",
+      /** Read by screen readers on the switch. */
+      label: (muscle: string) => `Count the muscle ${muscle}`,
+    },
+    /** The button of an exercise page. */
+    takeOut: "Take out of the ranking",
+    putBack: "Put back in the ranking",
+    /** The confirmation shown before a change of marks is saved. */
+    preview: {
+      title: "Confirm the change",
+      asked: "What you change",
+      workout: (date: string, time: string | undefined, back: boolean) =>
+        `Session of ${date}${time === undefined ? "" : ` at ${time}`}: ${back ? "put back in the ranking" : "taken out of the ranking"}`,
+      exercise: (name: string, effect: "out" | "back" | "withMuscle") =>
+        `Exercise ${name}: ${effect === "out" ? "taken out of the ranking" : effect === "back" ? "put back in the ranking" : "taken out with its muscle"}`,
+      muscle: (name: string, back: boolean) =>
+        `Muscle ${name}: ${back ? "put back in the ranking" : "taken out of the ranking"}, with all its exercises`,
+      set: (
+        exercise: string,
+        date: string,
+        text: string,
+        effect: "out" | "back",
+      ) =>
+        `${exercise}, set ${text} of ${date}: ${effect === "out" ? "taken out of the ranking" : "put back in the ranking"}`,
+      out: "Sets that will no longer count",
+      back: "Sets that will count again",
+      group: (exercise: string, count: number, dates: readonly string[]) =>
+        `${exercise}: ${plural(count, "set", "sets")} (${dates.length > 3 ? `${dates.slice(0, 3).join(", ")} and ${plural(dates.length - 3, "other date", "other dates")}` : dates.join(", ")})`,
+      noSet:
+        "No set changes state: what they followed already gives this result.",
+      why: "A set taken out no longer counts for any rank, as if it had never been saved. It stays visible, greyed out, and can be put back at any time.",
+      cleared: (count: number) =>
+        `${plural(count, "item", "items")} put back by hand below will follow this change again: taking out or putting back a session, an exercise or a muscle cancels what had been put back by hand inside it. What had been taken out by hand stays out.`,
+      current: "Current ranks",
+      currentSame: "The current ranks do not change.",
+      onlyOld: (days: number) =>
+        `The sets concerned are more than ${String(days)} days old: only the last ${String(days)} days count for the current ranks. Only the history changes.`,
+      othersSame: "The other current ranks do not change.",
+      history: "History of the overall rank",
+      historySame: "The history does not change.",
+      historyWhy: (days: number) =>
+        `The rank of each date is computed from the sets of the ${String(days)} days before it, so one set can change several dates.`,
+      historyMore: (count: number) =>
+        `And ${plural(count, "other date", "other dates")}.`,
+      noPoint: "no point on that day",
+      overall: "Overall rank",
+      nothing: "Nothing changes: everything is already in this state.",
+      confirm: "Confirm",
+      cancel: "Cancel",
+    },
+  },
+  calculator: {
+    title: "Calculate a rank",
+    intro:
+      "The rank a set would give today, with the same calculations as the ranking.",
+    exercise: "Exercise",
+    mode: "Input",
+    modes: { sets: "Load × reps", e1rm: "e1RM" },
+    labels: {
+      load: "Load (kg)",
+      added: "Added weight (kg)",
+      reps: "Reps",
+      effort: "Effort",
+      e1rm: "e1RM (kg)",
+      duration: "Duration (seconds)",
+      bodyweight: "Body weight (kg)",
+    },
+    unit: "Effort unit",
+    units: { rir: "RIR", rpe: "RPE" },
+    /** Names of the − and + buttons beside each field, read by screen readers. */
+    stepDown: {
+      load: "Decrease the load",
+      added: "Decrease the added weight",
+      reps: "Decrease the reps",
+      effort: "Decrease the effort",
+      e1rm: "Decrease the e1RM",
+      duration: "Decrease the duration",
+      bodyweight: "Decrease the body weight",
+    },
+    stepUp: {
+      load: "Increase the load",
+      added: "Increase the added weight",
+      reps: "Increase the reps",
+      effort: "Increase the effort",
+      e1rm: "Increase the e1RM",
+      duration: "Increase the duration",
+      bodyweight: "Increase the body weight",
+    },
+    hints: {
+      added: (kg: string, equipment: string) =>
+        `${kg} kg of ${equipment} are added to the load.`,
+      noAdded: "Empty or 0: no added weight.",
+      rir: "Reps in reserve, from 0 to 10. Empty: to failure (RIR 0).",
+      rpe: "From 0 to 10, RPE = 10 − RIR. Empty: to failure (RPE 10).",
+      e1rm: "Comparable total load, computed by the site from a set: not a tested max.",
+      bodyweight: (kg: string) => `The one in the profile: ${kg} kg.`,
+      noBodyweight: "No weight saved in the settings.",
+    },
+    submit: "Calculate",
+    errorTitle: "Check these fields:",
+    errors: {
+      required: (field: string) => `${field}: required.`,
+      number: (field: string) => `${field}: a number, such as 82.5.`,
+      range: (field: string, min: string, max: string) =>
+        `${field}: between ${min} and ${max}.`,
+      whole: (field: string) => `${field}: a whole number.`,
+      half: (field: string) => `${field}: in steps of 0.5.`,
+    },
+    /** Under a field whose out-of-range value was set back to a limit. */
+    clamped: (value: string, bound: "min" | "max") =>
+      `Set back to ${value}, the ${bound === "max" ? "maximum" : "minimum"}.`,
+    /** Under the effort field, when the typed effort ranks as the cap (RIR 4, RPE 6). */
+    capped: {
+      rir: (cap: string) =>
+        `Counts as RIR ${cap}: above it, the ranking makes no difference.`,
+      rpe: (cap: string) =>
+        `Counts as RPE ${cap}: below it, the ranking makes no difference.`,
+    },
+    eyebrow: "Rank of this set",
+    next: (rank: string, at: string, missing: string) => ({
+      label: "Next tier: ",
+      rank,
+      rest: ` at ${at} (+${missing})`,
+    }),
+    best: (date: string) => `Your best set of ${date}.`,
+    restore: (date: string) => `Back to your best set of ${date}`,
+    bestConverted: (date: string, logged: string, today: string) =>
+      `Your best set of ${date}: ${logged} kg entered then, which is ${today} kg under today's load rule.`,
+    bodyweightChanged: (kg: string) =>
+      `Different from the profile: the site's ranking uses ${kg} kg.`,
+    tiers: "Tiers of this exercise",
+    /** Spoken name of a row of the tiers, which puts its value in the form. */
+    tryTier: (rank: string, value: string) => `Try ${rank}: ${value}`,
+    /** Last line of the box of a chart column that fills the field: one per input. */
+    pressTier: {
+      mouse: "Click to try this tier",
+      touch: "Tap again to try this tier",
+      key: "Enter to try this tier",
+    },
+    notes: {
+      title: "How it is calculated",
+      epley:
+        "Estimated 1RM = load × (1 + (reps + RIR) / 30), the Epley formula. Empty RIR: 0, to failure.",
+      comparison:
+        "It is for comparing, not for knowing your true max: beyond about 10 reps, it overestimates more and more.",
+      reps: "Estimated max = reps + RIR. Empty RIR: 0, to failure.",
+      rirCap: (max: number) =>
+        `A RIR above ${String(max)} counts as ${String(max)}.`,
+      added:
+        "With added weight: the Epley formula is applied to the body weight plus the added weight, then brought back to reps at body weight.",
+      time: "Seconds held until the position breaks. A fixed duration counts as a minimum.",
+      percentile:
+        "Stronger than ~X%: estimated share of lifters this performance beats, from the thresholds loaded on this site.",
+    },
+    tiersFor: {
+      sets: (reps: number, effort: string) =>
+        `Minimum load for ${plural(reps, "rep", "reps")} at ${effort}, rounded up to the next 0.5 kg.`,
+      e1rm: "Minimum e1RM, rounded up to the next 0.5 kg.",
+      reps: (effort: string, added: string | undefined) =>
+        added === undefined
+          ? `Minimum reps at ${effort}.`
+          : `Minimum reps with ${added} kg of added weight, at ${effort}.`,
+      time: "Minimum duration.",
+    },
+    unreachable: "Out of reach",
+    noExercises:
+      "No exercise can be ranked: the instance's strength standards are missing.",
+  },
+  import: {
+    title: "Import",
+    workouts: {
+      title: "Sessions",
+      help: "A Hevy CSV export, or a CSV file in the Liftrank format, one row per set. A new file can overlap the previous one: only new or changed sets change.",
+      file: "CSV file (Hevy or Liftrank)",
+      submit: "Import the sessions",
+    },
+    reference: {
+      title: "Reference data",
+      help: "The instance's files, all together: exercises.csv, load-rules.csv, empty-weights.csv and scale.json, plus exercise-names.csv, thresholds.csv, percentile-anchors.json and profile.json if you have them. They replace all the reference data at once, except the body weights of profile.json, which are added by date to the ones already saved.",
+      files: "CSV and JSON files",
+      submit: "Load the files",
+    },
+    /** Above the sets with a ranking mark whose values the import changed. */
+    toCheck:
+      "To check: these sets have a ranking mark and the import changed their values. The mark stays on the set; open the session to keep it or change it.",
+    /** "Bench Press (Barbell), 03/03/2026 at 18:30: stays unranked, changed from 60 kg × 5 to 100 kg × 5". */
+    markedChange: (
+      exercise: string,
+      date: string,
+      time: string | undefined,
+      counted: boolean,
+      before: string,
+      after: string,
+    ) =>
+      `${exercise}, ${date}${time === undefined ? "" : ` at ${time}`}: ${counted ? "stays put back by hand" : "stays unranked"}, changed from ${before} to ${after}`,
+    imported: (added: number, updated: number, unchanged: number) =>
+      `Import done: ${plural(added, "set added", "sets added")}, ${String(updated)} changed, ${String(unchanged)} already up to date.`,
+    unmapped:
+      "Unknown exercises, left out of the ranking until a row of exercise-names.csv links them:",
+    loaded: (exercises: number, names: number) =>
+      `Reference data loaded: ${plural(exercises, "exercise", "exercises")} and ${plural(names, "source name", "source names")}.`,
+    seeRanking: "See the ranking",
+    /** The label of a pressed import button until the answer comes. */
+    busy: "Importing…",
+    workoutsFailed: "The file could not be imported. Nothing changed. Details:",
+    referenceFailed: "The files could not be loaded. Nothing changed. Details:",
+    noFile: "Choose at least one file.",
+    tooLarge: "Upload too large: 32 MB at most.",
+    unexpected: (name: string) => `${name}: unexpected file name`,
+    bodyweights: {
+      title: "Body weights of profile.json",
+      added: "Added:",
+      replaced: "Replace a weight already saved:",
+      line: (date: string, kg: string) => `${day(date)}: ${kg} kg`,
+      replacedLine: (date: string, from: string, to: string) =>
+        `${day(date)}: ${from} kg → ${to} kg`,
+      confirm: "Confirm the import",
+      cancel: "Cancel",
+      conflict:
+        "These weights would replace weights already saved. Nothing changed. To replace them, tick “Replace these weights” and choose the files again:",
+      replace: "Replace these weights",
+      loaded: (added: number, replaced: number) =>
+        `Body weights: ${String(added)} added, ${String(replaced)} replaced.`,
+    },
+  },
+  bodyweight: {
+    /** Why the history ranks nothing on some sessions. */
+    uncovered: (u: UncoveredSessions) =>
+      u.kind === "no_weight"
+        ? "No body weight saved: no session is ranked."
+        : u.from === u.to
+          ? `Session of ${day(u.from)} unranked: no weight known before ${day(u.firstWeight)}.`
+          : `Sessions from ${day(u.from)} to ${day(u.to)} unranked: no weight known before ${day(u.firstWeight)}.`,
+  },
+  notFound: {
+    title: "Page not found",
+    message: "This address matches no page.",
+    back: "Back to the ranking",
+  },
+  error: {
+    title: "Error",
+    message: "Something went wrong.",
+  },
+};

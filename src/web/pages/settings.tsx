@@ -1,7 +1,7 @@
 import { ERASE_CHOICES, type EraseChoice } from "../../db/erase.ts";
 import { BodyweightCard, type BodyweightSection } from "./bodyweights.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
-import { FormCard, Layout, ThemeSwitch } from "./layout.tsx";
+import { FormCard, LanguageSwitch, Layout, ThemeSwitch } from "./layout.tsx";
 import { text } from "../language.ts";
 
 /** The forms of the page that ask for the current password. */
@@ -31,6 +31,7 @@ const PASSWORD_HINT_ID = "new-password-hint";
 const USERNAME_CARD = "username-card";
 const PASSWORD_CARD = "password-card";
 const THEME_CARD = "theme-card";
+const LANGUAGE_CARD = "language-card";
 const RANKING_CARD = "ranking-card";
 const EXPORT_CARD = "export-card";
 const ERASE_CARD = "erase-card";
@@ -188,7 +189,8 @@ function Outcome({
  * Three forms, each confirmed by the current password: the username, the password
  * with the choice to end the other sessions (ticked unless the visitor unticked it),
  * and the danger zone that erases data.
- * The theme switch sits here too, to keep the top bar on one row, and the body weights.
+ * The theme and language switches sit here too, to keep the top bar on one row, and the
+ * body weights.
  */
 export function SettingsPage({
   username,
@@ -257,8 +259,12 @@ export function SettingsPage({
             <h2>{text().theme.label}</h2>
             <ThemeSwitch anchor={THEME_CARD} />
           </FormCard>
-          <BodyweightCard section={bodyweights} order={4} />
-          <ExportCard order={6} />
+          <FormCard id={LANGUAGE_CARD} order={4}>
+            <h2>{text().language.label}</h2>
+            <LanguageSwitch anchor={LANGUAGE_CARD} />
+          </FormCard>
+          <BodyweightCard section={bodyweights} order={5} />
+          <ExportCard order={7} />
         </div>
         <div class="column">
           <FormCard id={PASSWORD_CARD} order={2}>
@@ -324,7 +330,7 @@ export function SettingsPage({
             </form>
           </FormCard>
           {muscles !== undefined && muscles.length > 0 && (
-            <RankingCard muscles={muscles} order={5} />
+            <RankingCard muscles={muscles} order={6} />
           )}
         </div>
       </div>

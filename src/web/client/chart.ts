@@ -19,8 +19,11 @@ const GAP = 12;
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
 
+/** The page's own rule: French takes the singular for 0 and 1, English for 1 only. */
+const pluralRules = new Intl.PluralRules(document.documentElement.lang || "fr");
+
 const plural = (pair: readonly [string, string], n: number) =>
-  fill(n < 2 ? pair[0] : pair[1], { n });
+  fill(pluralRules.select(n) === "one" ? pair[0] : pair[1], { n });
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,

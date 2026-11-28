@@ -114,6 +114,10 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 /* On phones the word alone fits the tile; the preview already shows the theme. */
 @media (max-width: 479.98px) { .tile-name svg { display: none; } }
 .theme svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* A language tile has no preview: the word alone, with the height of a button. */
+.language button { justify-content: center; padding: 14px 8px; }
+/* The outline keeps the white of a flag visible on a light tile. */
+.theme svg.flag { stroke: none; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
 /* Each drawing redefines the colour tokens, so it shows its theme whatever the page uses. */
 .preview { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 6px; }
 .mock { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8%; padding: 0 10% 10%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
@@ -755,6 +759,7 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
   .bar-tools { gap: 6px; }
   .theme [role="group"] { gap: 8px; }
   .theme button { padding: 6px 6px 10px; letter-spacing: 0.02em; }
+  .language button { padding: 12px 6px; }
   /* "Changer le mot de passe" stays on one line. */
   button, .button { padding-left: 8px; padding-right: 8px; letter-spacing: 0.04em; }
   /* A long rank name such as "Champion 1" stays inside the home and calculator cards. */

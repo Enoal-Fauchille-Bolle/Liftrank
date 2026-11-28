@@ -1,4 +1,5 @@
-// Every text shown to the user. The interface is in French only.
+// Every text shown to the user, in French. The English text of `strings-en.ts` has
+// the same shape.
 
 import {
   WINDOW_DAYS,
@@ -35,7 +36,7 @@ const step = (current: number, total: number) =>
 /** `YYYY-MM-DD` written `DD/MM/YYYY`. */
 const day = (iso: string) => iso.split("-").reverse().join("/");
 
-export const strings = {
+export const fr = {
   appName: "Liftrank",
   nav: {
     label: "Navigation principale",
@@ -53,6 +54,12 @@ export const strings = {
     system: "Appareil",
     light: "Clair",
     dark: "Sombre",
+  },
+  language: {
+    label: "Langue",
+    auto: "Auto",
+    fr: "Français",
+    en: "English",
   },
   login: {
     title: "Connexion",
