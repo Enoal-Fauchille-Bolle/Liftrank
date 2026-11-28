@@ -349,9 +349,23 @@ export const session = sqliteTable(
     // UTC, `YYYY-MM-DDTHH:MM:SSZ`.
     createdAt: text("created_at").notNull(),
     expiresAt: text("expires_at").notNull(),
+    // The User-Agent the browser sent, cut to 512 characters, so the owner can tell the
+    // devices apart. Empty when the browser sent none; null for a login made before the
+    // column existed, until its next request.
+    userAgent: text("user_agent"),
+    // UTC, `YYYY-MM-DDTHH:MM:SSZ`, saved at most once a minute.
+    lastSeenAt: text("last_seen_at"),
   },
   (t) => [
     check("session_id_set", sql`${t.id} <> ''`),
+    check(
+      "session_user_agent_short",
+      sql`${t.userAgent} IS NULL OR length(${t.userAgent}) <= 512`,
+    ),
+    check(
+      "session_last_seen_at_valid",
+      sql`${t.lastSeenAt} IS NULL OR ${t.lastSeenAt} GLOB ${sql.raw(ISO_DATE_TIME_UTC)}`,
+    ),
     check(
       "session_created_at_valid",
       sql`${t.createdAt} GLOB ${sql.raw(ISO_DATE_TIME_UTC)}`,

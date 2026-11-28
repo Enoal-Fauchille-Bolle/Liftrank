@@ -62,8 +62,9 @@ import {
   deleteAllSessions,
   deleteExpiredSessions,
   deleteSession,
-  isSessionValid,
+  findSession,
   SESSION_LIFETIME_DAYS,
+  touchSession,
 } from "./auth/sessions.ts";
 import {
   RESET_CODE_MINUTES,
@@ -222,6 +223,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** Local time, `YYYY-MM-DDTHH:MM`. */
 const localMinute = (d: Date) =>
   `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+const userAgentOf = (c: Context) => c.req.header("user-agent") ?? "";
 
 const field = (body: Record<string, unknown>, name: string): string => {
   const value = body[name];
@@ -695,7 +698,7 @@ export function createApp(deps: AppDeps): Hono {
 
   const startSession = (c: Context) => {
     deleteExpiredSessions(db, now());
-    setCookie(c, SESSION_COOKIE, createSession(db, now()), {
+    setCookie(c, SESSION_COOKIE, createSession(db, now(), userAgentOf(c)), {
       httpOnly: true,
       sameSite: "Lax",
       secure: usesHttps(c),
@@ -704,9 +707,13 @@ export function createApp(deps: AppDeps): Hono {
     });
   };
 
+  // Each request of a login also saves its last use, for the settings page.
   const isLoggedIn = (c: Context) => {
     const token = getCookie(c, SESSION_COOKIE);
-    return token !== undefined && isSessionValid(db, token, now());
+    const row = token === undefined ? undefined : findSession(db, token, now());
+    if (row === undefined) return false;
+    touchSession(db, row, userAgentOf(c), now());
+    return true;
   };
 
   const fonts = loadFonts();

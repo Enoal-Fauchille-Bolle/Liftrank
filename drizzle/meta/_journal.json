@@ -57,6 +57,13 @@
       "when": 1795302699424,
       "tag": "0007_ranking-marks",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795882209904,
+      "tag": "0008_session-devices",
+      "breakpoints": true
     }
   ]
 }

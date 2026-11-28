@@ -5,9 +5,16 @@ import {
   createSession,
   deleteAllSessions,
   deleteExpiredSessions,
+  deleteOtherSessions,
   deleteSession,
+  deleteSessionById,
+  findSession,
   isSessionValid,
+  listSessions,
   SESSION_LIFETIME_DAYS,
+  sessionIdOf,
+  touchSession,
+  USER_AGENT_MAX,
 } from "./sessions.ts";
 
 const open: OpenDatabase[] = [];
@@ -59,6 +66,8 @@ describe("sessions", () => {
     expect(rows[0]).toMatchObject({
       createdAt: "2026-11-04T10:00:00Z",
       expiresAt: "2026-11-11T10:00:00Z",
+      userAgent: "",
+      lastSeenAt: "2026-11-04T10:00:00Z",
     });
   });
 
@@ -94,5 +103,83 @@ describe("sessions", () => {
     expect(db.select().from(session).all()).toHaveLength(1);
     expect(isSessionValid(db, old, START)).toBe(false);
     expect(isSessionValid(db, recent, daysAfter(6))).toBe(true);
+  });
+
+  it("saves the browser's text at login, cut to its maximum", () => {
+    const db = memoryDb();
+    const token = createSession(db, START, `Firefox/133.0 ${"é".repeat(600)}`);
+    const saved = findSession(db, token, START)?.userAgent ?? "";
+    expect(Array.from(saved)).toHaveLength(USER_AGENT_MAX);
+    expect(saved.startsWith("Firefox/133.0 é")).toBe(true);
+  });
+
+  it("saves the last use at most once a minute", () => {
+    const db = memoryDb();
+    const token = createSession(db, START, "Firefox/133.0");
+    const seen = (at: Date) => {
+      const row = findSession(db, token, at);
+      if (row === undefined) throw new Error("session lost");
+      touchSession(db, row, "Firefox/133.0", at);
+      return findSession(db, token, at)?.lastSeenAt;
+    };
+    expect(seen(new Date(START.getTime() + 59_000))).toBe(
+      "2026-11-04T10:00:00Z",
+    );
+    expect(seen(new Date(START.getTime() + 60_000))).toBe(
+      "2026-11-04T10:01:00Z",
+    );
+  });
+
+  it("fills a login made before the browser and last use were recorded", () => {
+    const db = memoryDb();
+    const token = createSession(db, START);
+    db.update(session).set({ userAgent: null, lastSeenAt: null }).run();
+    const old = findSession(db, token, START);
+    if (old === undefined) throw new Error("session lost");
+    touchSession(db, old, "Firefox/133.0", daysAfter(1));
+    expect(findSession(db, token, daysAfter(1))).toMatchObject({
+      userAgent: "Firefox/133.0",
+      lastSeenAt: "2026-11-05T10:00:00Z",
+    });
+  });
+
+  it("keeps the text saved at login when a later request sends another", () => {
+    const db = memoryDb();
+    const token = createSession(db, START, "Firefox/133.0");
+    const row = findSession(db, token, daysAfter(1));
+    if (row === undefined) throw new Error("session lost");
+    touchSession(db, row, "Firefox/134.0", daysAfter(1));
+    expect(findSession(db, token, daysAfter(1))?.userAgent).toBe(
+      "Firefox/133.0",
+    );
+  });
+
+  it("lists the sessions that have not expired", () => {
+    const db = memoryDb();
+    createSession(db, START);
+    const recent = createSession(db, daysAfter(5));
+    const listed = listSessions(db, daysAfter(SESSION_LIFETIME_DAYS));
+    expect(listed.map((row) => row.id)).toEqual([sessionIdOf(recent)]);
+  });
+
+  it("ends one session by its id", () => {
+    const db = memoryDb();
+    const first = createSession(db, START);
+    const second = createSession(db, START);
+    expect(deleteSessionById(db, sessionIdOf(first))).toBe(true);
+    expect(deleteSessionById(db, sessionIdOf(first))).toBe(false);
+    expect(isSessionValid(db, first, START)).toBe(false);
+    expect(isSessionValid(db, second, START)).toBe(true);
+  });
+
+  it("ends every session but the current one", () => {
+    const db = memoryDb();
+    const current = createSession(db, START);
+    const others = [createSession(db, START), createSession(db, START)];
+    deleteOtherSessions(db, current);
+    expect(isSessionValid(db, current, START)).toBe(true);
+    for (const token of others) {
+      expect(isSessionValid(db, token, START)).toBe(false);
+    }
   });
 });

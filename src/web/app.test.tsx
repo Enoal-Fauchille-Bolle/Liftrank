@@ -4308,3 +4308,47 @@ describe("changing ranking marks", () => {
     expect(page).not.toContain("Confirmer</button>");
   });
 });
+
+describe("the logged-in devices", () => {
+  const FIREFOX =
+    "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0";
+  const loginFrom = async (h: Harness, userAgent: string) =>
+    cookieOf(
+      await h.form(
+        "/login",
+        { username: "Enoal", password: PASSWORD },
+        { "user-agent": userAgent },
+      ),
+    );
+
+  it("records the browser at login and the last use of each request", async () => {
+    const h = setup();
+    await createAccount(h);
+    const cookie = await loginFrom(h, FIREFOX);
+    const row = () =>
+      h.db
+        .select()
+        .from(session)
+        .all()
+        .find((s) => s.userAgent === FIREFOX);
+    expect(row()?.lastSeenAt).toBe("2026-11-04T10:00:00Z");
+    h.wait(3600);
+    expect((await h.get("/", cookie)).status).toBe(200);
+    expect(row()?.lastSeenAt).toBe("2026-11-04T11:00:00Z");
+  });
+
+  it("fills a login made before the update on its next request", async () => {
+    const h = setup();
+    await createAccount(h);
+    const cookie = await loginFrom(h, FIREFOX);
+    h.db.update(session).set({ userAgent: null, lastSeenAt: null }).run();
+    h.wait(120);
+    await h.get("/", cookie, { "user-agent": FIREFOX });
+    expect(h.db.select().from(session).all()).toContainEqual(
+      expect.objectContaining({
+        userAgent: FIREFOX,
+        lastSeenAt: "2026-11-04T10:02:00Z",
+      }),
+    );
+  });
+});
