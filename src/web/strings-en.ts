@@ -147,6 +147,31 @@ export const en: Strings = {
       saved: "Password saved.",
       savedOthers: "Password saved. The other devices are logged out.",
     },
+    /** The logins of the account, one line per browser. */
+    devices: {
+      title: "Logged-in devices",
+      current: "This device",
+      unknownBrowser: "Unknown browser",
+      unknownSystem: "unknown system",
+      unrecorded: "Browser not recorded",
+      raw: "Sent by the browser",
+      dates: (created: string, expires: string) =>
+        `Logged in on ${created} · expires on ${expires}`,
+      seen: (minutes: number) => {
+        if (minutes < 1) return "active just now";
+        if (minutes < 60) return `active ${String(minutes)} min ago`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return `active ${String(hours)} h ago`;
+        return `active ${plural(Math.floor(hours / 24), "day", "days")} ago`;
+      },
+      notSeen: "no activity since the update",
+      logout: "Log out",
+      logoutOthers: "Log out the other devices",
+      none: "No other device logged in.",
+      loggedOut: "Device logged out.",
+      loggedOutOthers: "The other devices are logged out.",
+      gone: "That device was already logged out.",
+    },
     /** The weights the ranking reads, each from its date to the next one. */
     bodyweight: {
       title: "Body weight",

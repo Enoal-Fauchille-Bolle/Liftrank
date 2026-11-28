@@ -795,7 +795,7 @@ describe("the settings page", () => {
     );
     expect(page).toContain('action="/theme#theme-card"');
     expect(page).toContain(
-      '<section id="theme-card" class="form-card" style="--order: 3">',
+      '<section id="theme-card" class="form-card" style="--order: 4">',
     );
     expect(page).toContain('value="Enoal"');
     expect(page).toMatch(
@@ -2919,7 +2919,7 @@ describe("forms sent in the background", () => {
       );
     }
     expect(settings).toContain(
-      '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script></main>',
+      '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/devices.js"></script></main>',
     );
     const page = await (await h.get("/import", cookie)).text();
     expect(
@@ -2974,7 +2974,7 @@ describe("the language switch", () => {
     const cookie = await loggedIn(h);
     const page = await (await h.get("/settings", cookie)).text();
     expect(page).toContain(
-      '<section id="language-card" class="form-card" style="--order: 4">',
+      '<section id="language-card" class="form-card" style="--order: 5">',
     );
     expect(page).toContain(
       '<form method="post" action="/language#language-card" class="theme language" data-swap="">',
@@ -3681,7 +3681,7 @@ describe("the body weights on the settings page", () => {
     const cookie = await loggedIn(h);
     const page = await (await h.get("/settings", cookie)).text();
     expect(page).toContain(
-      '<section id="bodyweight-card" class="form-card bodyweight-card" style="--order: 5">',
+      '<section id="bodyweight-card" class="form-card bodyweight-card" style="--order: 6">',
     );
     expect(page).toContain('action="/settings/bodyweights#bodyweight-card"');
     expect(page).toMatch(
@@ -4252,7 +4252,7 @@ describe("changing ranking marks", () => {
     saveMarks(h.db, [{ kind: "muscle", name: "Chest", counted: false }]);
     const page = await (await h.get("/settings", cookie)).text();
     expect(page).toContain(
-      '<section id="ranking-card" class="form-card" style="--order: 6">',
+      '<section id="ranking-card" class="form-card" style="--order: 7">',
     );
     const muscles = [...page.matchAll(/name="name" value="([^"]+)"/g)].map(
       (m) => m[1],
@@ -4350,5 +4350,229 @@ describe("the logged-in devices", () => {
         lastSeenAt: "2026-11-04T10:02:00Z",
       }),
     );
+  });
+
+  const CHROME_OS =
+    "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const SCRIPT = "LiftrankSync/1.0 (custom build; batch upload of workouts)";
+  const idOf = (h: Harness, userAgent: string) =>
+    h.db
+      .select()
+      .from(session)
+      .all()
+      .find((row) => row.userAgent === userAgent)?.id ?? "";
+  // Creating the account logs its browser in too; these tests start without it.
+  const freshAccount = async (h: Harness) => {
+    await createAccount(h);
+    h.db.delete(session).run();
+  };
+  const card = (page: string) =>
+    page.slice(
+      page.indexOf('<section id="devices-card"'),
+      page.indexOf("</section>", page.indexOf('<section id="devices-card"')),
+    );
+
+  it("lists this device first, then the others by last use", async () => {
+    const h = setup();
+    await freshAccount(h);
+    await loginFrom(h, CHROME_OS);
+    h.wait(60);
+    await loginFrom(h, SCRIPT);
+    h.wait(3600);
+    const cookie = await loginFrom(h, FIREFOX);
+    const page = await (await h.get("/settings", cookie)).text();
+    // Third on a phone, under the password card on wide screens.
+    expect(page).toContain(
+      '</form></div></section><section id="devices-card" class="form-card" style="--order: 3">',
+    );
+    const devices = card(page);
+    expect(devices).toContain("<h2>Appareils connectés</h2>");
+    const order = [
+      "Firefox · Android",
+      "LiftrankSync/1.0 (custom build; batch up…",
+      "Chrome · système inconnu",
+    ].map((name) => devices.indexOf(name));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(devices).toContain(
+      '<span>Firefox · Android</span><span class="device-here">Cet appareil</span>',
+    );
+    expect(devices).toContain(
+      html("Connecté le 04/11 · expire le 11/11 · actif à l'instant"),
+    );
+    expect(devices).toContain(
+      "Connecté le 04/11 · expire le 11/11 · actif il y a 1 h",
+    );
+    // One logout form per other device, none for this one.
+    expect(
+      devices.match(/action="\/settings\/devices\/logout#devices-card"/g),
+    ).toHaveLength(2);
+    expect(devices).not.toContain(`value="${idOf(h, FIREFOX)}"`);
+    expect(devices).toContain(
+      `<input type="hidden" name="id" value="${idOf(h, CHROME_OS)}"/><button type="submit" class="quiet">Déconnecter<span class="visually-hidden"> Chrome · système inconnu</span></button>`,
+    );
+    expect(devices).toContain(
+      '<form method="post" action="/settings/devices/logout-others#devices-card" data-swap=""><button type="submit">Déconnecter les autres appareils</button></form>',
+    );
+  });
+
+  it("shows the browser's own text where the name leaves part of it unread", async () => {
+    const h = setup();
+    await freshAccount(h);
+    // A minute apart, so the order and the box ids are known.
+    await loginFrom(h, CHROME_OS);
+    h.wait(60);
+    await loginFrom(h, SCRIPT);
+    h.wait(60);
+    const cookie = await loginFrom(h, FIREFOX);
+    const devices = card(await (await h.get("/settings", cookie)).text());
+    expect(devices).toContain(
+      `<button type="button" class="device-label" aria-describedby="device-tip-2" title="${CHROME_OS}">Chrome · système inconnu</button><span class="tip device-tip" id="device-tip-2" role="tooltip" hidden=""><span class="tip-date">Envoyé par le navigateur</span><span class="device-raw">${CHROME_OS}</span></span>`,
+    );
+    expect(devices).toContain(
+      `title="${SCRIPT}">LiftrankSync/1.0 (custom build; batch up…</button>`,
+    );
+    // A name read in full has no box.
+    expect(devices).not.toContain('title="Mozilla/5.0 (Android');
+  });
+
+  it("names a login made before the update until its next request", async () => {
+    const h = setup();
+    await freshAccount(h);
+    await loginFrom(h, CHROME_OS);
+    h.db.update(session).set({ userAgent: null, lastSeenAt: null }).run();
+    const cookie = await loginFrom(h, FIREFOX);
+    const devices = card(await (await h.get("/settings", cookie)).text());
+    expect(devices).toContain(
+      '<span>Navigateur non enregistré</span></p><p class="device-meta">Connecté le 04/11 · expire le 11/11 · aucune activité depuis la mise à jour</p>',
+    );
+  });
+
+  it("says when no other device is logged in", async () => {
+    const h = setup();
+    await freshAccount(h);
+    const cookie = await loginFrom(h, FIREFOX);
+    const devices = card(await (await h.get("/settings", cookie)).text());
+    expect(devices).toContain(
+      '<p class="hint devices-none">Aucun autre appareil connecté.</p>',
+    );
+    expect(devices).not.toContain("logout-others");
+    expect(devices).not.toContain('name="id"');
+  });
+
+  it("logs one device out without a password", async () => {
+    const h = setup();
+    await freshAccount(h);
+    const other = await loginFrom(h, CHROME_OS);
+    const kept = await loginFrom(h, SCRIPT);
+    const cookie = await loginFrom(h, FIREFOX);
+    const response = await h.form(
+      "/settings/devices/logout",
+      { id: idOf(h, CHROME_OS) },
+      { cookie },
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      "/settings?devices=logged-out",
+    );
+    expect((await h.get("/", other)).headers.get("location")).toBe("/login");
+    expect((await h.get("/", kept)).status).toBe(200);
+    const page = await (
+      await h.get("/settings?devices=logged-out", cookie)
+    ).text();
+    expect(card(page)).toContain(
+      '<p class="notice" role="status">Appareil déconnecté.</p>',
+    );
+    expect(
+      h.lines.filter((l) => l.includes(" account_device_logged_out ")),
+    ).toHaveLength(1);
+  });
+
+  it("says when the device was already logged out", async () => {
+    const h = setup();
+    await freshAccount(h);
+    const cookie = await loginFrom(h, FIREFOX);
+    const response = await h.form(
+      "/settings/devices/logout",
+      { id: "0".repeat(64) },
+      { cookie },
+    );
+    expect(response.headers.get("location")).toBe("/settings?devices=gone");
+    const page = await (await h.get("/settings?devices=gone", cookie)).text();
+    expect(card(page)).toContain("Cet appareil était déjà déconnecté.");
+    expect(h.lines.some((l) => l.includes("account_device_logged_out"))).toBe(
+      false,
+    );
+  });
+
+  it("logs this device out when a form names it", async () => {
+    const h = setup();
+    await freshAccount(h);
+    const cookie = await loginFrom(h, FIREFOX);
+    const response = await h.form(
+      "/settings/devices/logout",
+      { id: idOf(h, FIREFOX) },
+      { cookie },
+    );
+    expect(response.headers.get("location")).toBe("/login");
+    expect((await h.get("/", cookie)).headers.get("location")).toBe("/login");
+  });
+
+  it("logs every other device out and keeps this one", async () => {
+    const h = setup();
+    await freshAccount(h);
+    const others = [await loginFrom(h, CHROME_OS), await loginFrom(h, SCRIPT)];
+    const cookie = await loginFrom(h, FIREFOX);
+    const response = await h.form(
+      "/settings/devices/logout-others",
+      {},
+      { cookie },
+    );
+    expect(response.headers.get("location")).toBe(
+      "/settings?devices=logged-out-others",
+    );
+    for (const other of others) {
+      expect((await h.get("/", other)).headers.get("location")).toBe("/login");
+    }
+    const page = await (
+      await h.get("/settings?devices=logged-out-others", cookie)
+    ).text();
+    expect(card(page)).toContain("Les autres appareils sont déconnectés.");
+    expect(card(page)).toContain("Aucun autre appareil connecté.");
+    expect(
+      h.lines.filter((l) => l.includes(" account_other_devices_logged_out ")),
+    ).toHaveLength(1);
+  });
+
+  it("needs a login for both buttons", async () => {
+    const h = setup();
+    await freshAccount(h);
+    const kept = await loginFrom(h, FIREFOX);
+    for (const path of [
+      "/settings/devices/logout",
+      "/settings/devices/logout-others",
+    ]) {
+      const response = await h.form(path, { id: idOf(h, FIREFOX) });
+      expect(response.headers.get("location")).toBe("/login");
+    }
+    expect((await h.get("/", kept)).status).toBe(200);
+  });
+
+  it("writes the card in English", async () => {
+    const h = setup();
+    await freshAccount(h);
+    await loginFrom(h, CHROME_OS);
+    const cookie = await loginFrom(h, FIREFOX);
+    const page = await (
+      await h.get("/settings", cookie, { "accept-language": "en" })
+    ).text();
+    const devices = card(page);
+    expect(devices).toContain("<h2>Logged-in devices</h2>");
+    expect(devices).toContain("Chrome · unknown system");
+    expect(devices).toContain("This device");
+    expect(devices).toContain(
+      "Logged in on 04/11 · expires on 11/11 · active just now",
+    );
+    expect(devices).toContain("Log out the other devices");
   });
 });

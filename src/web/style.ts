@@ -311,6 +311,22 @@ button.quiet, .button.quiet { color: var(--text); background: var(--surface-2); 
 .weight-row .weight-unit { margin-right: auto; color: var(--muted); }
 .weight-row button { width: auto; padding: 8px 12px; font-size: 1rem; }
 .weights-empty { margin-top: 16px; }
+/* Logged-in devices: name and dates, then the button, which wraps under them on a phone. */
+.devices { margin: 8px 0 16px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.device { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.device-info { flex: 1 1 12rem; min-width: 0; }
+.device-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.device-meta { margin: 2px 0 0; color: var(--muted); font-size: 0.875rem; }
+.device form { margin: 0; }
+.device button.quiet { width: auto; padding: 8px 12px; font-size: 1rem; }
+.device-here { padding: 1px 8px; border: 1px solid var(--accent); border-radius: 999px; font: 700 0.75rem var(--condensed); letter-spacing: 0.06em; text-transform: uppercase; }
+.device-ua { position: relative; }
+button.device-label { display: inline; width: auto; padding: 0; font: inherit; letter-spacing: normal; text-transform: none; text-align: left; color: inherit; background: none; border: 0; border-radius: 0; box-shadow: none; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+/* Two classes, so it wins over the fixed position of the chart boxes' .tip rule. */
+.device-ua .device-tip { position: absolute; top: calc(100% + 6px); left: 0; font-weight: 400; }
+.device-tip .tip-date, .device-raw { display: block; }
+.device-raw { overflow-wrap: anywhere; }
+.devices-none { margin: 0; }
 .import-grid form button { margin-top: 16px; }
 /* A checkbox before its text, the whole line clickable. */
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 16px; }

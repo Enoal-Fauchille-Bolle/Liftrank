@@ -1,5 +1,6 @@
 import { ERASE_CHOICES, type EraseChoice } from "../../db/erase.ts";
 import { BodyweightCard, type BodyweightSection } from "./bodyweights.tsx";
+import { DevicesCard, type DevicesSection } from "./devices.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FormCard, LanguageSwitch, Layout, ThemeSwitch } from "./layout.tsx";
 import { text } from "../language.ts";
@@ -190,7 +191,7 @@ function Outcome({
  * with the choice to end the other sessions (ticked unless the visitor unticked it),
  * and the danger zone that erases data.
  * The theme and language switches sit here too, to keep the top bar on one row, and the
- * body weights.
+ * body weights and the logged-in devices.
  */
 export function SettingsPage({
   username,
@@ -201,6 +202,7 @@ export function SettingsPage({
   logoutOthers = true,
   eraseChoice,
   bodyweights,
+  devices,
   muscles,
 }: {
   username: string;
@@ -212,6 +214,7 @@ export function SettingsPage({
   logoutOthers?: boolean;
   eraseChoice?: EraseChoice | undefined;
   bodyweights: BodyweightSection;
+  devices: DevicesSection;
   /** Muscles that can be ranked, absent before the reference data and the sets. */
   muscles?:
     readonly { readonly muscle: string; readonly out: boolean }[] | undefined;
@@ -255,16 +258,16 @@ export function SettingsPage({
               <button type="submit">{s.username.submit}</button>
             </form>
           </FormCard>
-          <FormCard id={THEME_CARD} order={3}>
+          <FormCard id={THEME_CARD} order={4}>
             <h2>{text().theme.label}</h2>
             <ThemeSwitch anchor={THEME_CARD} />
           </FormCard>
-          <FormCard id={LANGUAGE_CARD} order={4}>
+          <FormCard id={LANGUAGE_CARD} order={5}>
             <h2>{text().language.label}</h2>
             <LanguageSwitch anchor={LANGUAGE_CARD} />
           </FormCard>
-          <BodyweightCard section={bodyweights} order={5} />
-          <ExportCard order={7} />
+          <BodyweightCard section={bodyweights} order={6} />
+          <ExportCard order={8} />
         </div>
         <div class="column">
           <FormCard id={PASSWORD_CARD} order={2}>
@@ -329,8 +332,9 @@ export function SettingsPage({
               <button type="submit">{s.password.submit}</button>
             </form>
           </FormCard>
+          <DevicesCard section={devices} order={3} />
           {muscles !== undefined && muscles.length > 0 && (
-            <RankingCard muscles={muscles} order={6} />
+            <RankingCard muscles={muscles} order={7} />
           )}
         </div>
       </div>
@@ -338,6 +342,7 @@ export function SettingsPage({
       {/* Sends the forms in the background instead of reloading the page. */}
       <script type="module" src="/static/swap.js"></script>
       <script type="module" src="/static/marks.js"></script>
+      <script type="module" src="/static/devices.js"></script>
     </Layout>
   );
 }

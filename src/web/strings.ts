@@ -141,6 +141,31 @@ export const fr = {
       savedOthers:
         "Mot de passe enregistré. Les autres appareils sont déconnectés.",
     },
+    /** The logins of the account, one line per browser. */
+    devices: {
+      title: "Appareils connectés",
+      current: "Cet appareil",
+      unknownBrowser: "Navigateur inconnu",
+      unknownSystem: "système inconnu",
+      unrecorded: "Navigateur non enregistré",
+      raw: "Envoyé par le navigateur",
+      dates: (created: string, expires: string) =>
+        `Connecté le ${created} · expire le ${expires}`,
+      seen: (minutes: number) => {
+        if (minutes < 1) return "actif à l'instant";
+        if (minutes < 60) return `actif il y a ${String(minutes)} min`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return `actif il y a ${String(hours)} h`;
+        return `actif il y a ${String(Math.floor(hours / 24))} j`;
+      },
+      notSeen: "aucune activité depuis la mise à jour",
+      logout: "Déconnecter",
+      logoutOthers: "Déconnecter les autres appareils",
+      none: "Aucun autre appareil connecté.",
+      loggedOut: "Appareil déconnecté.",
+      loggedOutOthers: "Les autres appareils sont déconnectés.",
+      gone: "Cet appareil était déjà déconnecté.",
+    },
     /** The weights the ranking reads, each from its date to the next one. */
     bodyweight: {
       title: "Poids de corps",

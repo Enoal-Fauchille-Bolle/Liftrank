@@ -61,9 +61,13 @@ import {
   createSession,
   deleteAllSessions,
   deleteExpiredSessions,
+  deleteOtherSessions,
   deleteSession,
+  deleteSessionById,
   findSession,
+  listSessions,
   SESSION_LIFETIME_DAYS,
+  sessionIdOf,
   touchSession,
 } from "./auth/sessions.ts";
 import {
@@ -118,6 +122,7 @@ import {
   type SettingsError,
   type SettingsSaved,
 } from "./pages/settings.tsx";
+import type { DevicesOutcome } from "./pages/devices.tsx";
 import { CalculatorPage } from "./pages/calculator.tsx";
 import {
   chartChoice,
@@ -223,6 +228,12 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** Local time, `YYYY-MM-DDTHH:MM`. */
 const localMinute = (d: Date) =>
   `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+const DEVICES_OUTCOMES: readonly DevicesOutcome[] = [
+  "logged-out",
+  "logged-out-others",
+  "gone",
+];
 
 const userAgentOf = (c: Context) => c.req.header("user-agent") ?? "";
 
@@ -1314,10 +1325,11 @@ export function createApp(deps: AppDeps): Hono {
       eraseChoice?: EraseChoice;
       weightOutcome?: BodyweightOutcome | undefined;
       fill?: string | undefined;
+      devicesOutcome?: DevicesOutcome | undefined;
     } = {},
     status?: ContentfulStatusCode,
   ) => {
-    const { weightOutcome, fill, ...rest } = props;
+    const { weightOutcome, fill, devicesOutcome, ...rest } = props;
     const weights = loadBodyweights(db);
     const loaded = rankingData();
     const muscles =
@@ -1341,6 +1353,12 @@ export function createApp(deps: AppDeps): Hono {
           today: localIsoDate(now()),
           fill: fill !== undefined && isIsoDate(fill) ? fill : undefined,
           outcome: weightOutcome,
+        }}
+        devices={{
+          sessions: listSessions(db, now()),
+          currentId: sessionIdOf(getCookie(c, SESSION_COOKIE) ?? ""),
+          now: now(),
+          outcome: devicesOutcome,
         }}
         muscles={muscles}
         {...rest}
@@ -1417,6 +1435,9 @@ export function createApp(deps: AppDeps): Hono {
         c.req.query("kg"),
       ),
       fill: c.req.query("fill"),
+      devicesOutcome: DEVICES_OUTCOMES.find(
+        (outcome) => outcome === c.req.query("devices"),
+      ),
     });
   });
 
@@ -1611,6 +1632,30 @@ export function createApp(deps: AppDeps): Hono {
     db.update(user).set({ username }).where(eq(user.id, 1)).run();
     log(c, "account_username_changed");
     return c.redirect("/settings?saved=username", 303);
+  });
+
+  // Logging a device out asks for no password: the owner can always log in again.
+  app.post("/settings/devices/logout", signedIn, async (c) => {
+    const id = field(await c.req.parseBody(), "id");
+    const token = getCookie(c, SESSION_COOKIE) ?? "";
+    // The current line has no button; a form naming it anyway logs out, as /logout.
+    if (id === sessionIdOf(token)) {
+      deleteSession(db, token);
+      deleteCookie(c, SESSION_COOKIE, { path: "/" });
+      return c.redirect("/login", 303);
+    }
+    const ended = deleteSessionById(db, id);
+    if (ended) log(c, "account_device_logged_out");
+    return c.redirect(
+      `/settings?devices=${ended ? "logged-out" : "gone"}`,
+      303,
+    );
+  });
+
+  app.post("/settings/devices/logout-others", signedIn, (c) => {
+    deleteOtherSessions(db, getCookie(c, SESSION_COOKIE) ?? "");
+    log(c, "account_other_devices_logged_out");
+    return c.redirect("/settings?devices=logged-out-others", 303);
   });
 
   app.post("/settings/password", signedIn, async (c) => {

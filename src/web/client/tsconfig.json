@@ -17,7 +17,8 @@
     "marks.ts",
     "sets.ts",
     "search.ts",
-    "export.ts"
+    "export.ts",
+    "devices.ts"
   ],
   "exclude": []
 }
