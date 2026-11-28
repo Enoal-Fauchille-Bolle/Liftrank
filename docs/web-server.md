@@ -20,7 +20,7 @@ While no account exists, every start prints a setup code in the logs:
 <ISO time> setup_code XXXX-XXXX-XXXX (valid until the server restarts, enter it on /setup)
 ```
 
-The first-visit page asks for this code alone. Once the code is accepted, a second form asks for a username and a password of at least 15 characters, and the code is checked again when that form is sent. The code proves that the visitor can read the logs. A restart prints a new one. A form left open across a restart asks for the code again. Once the account exists, `/setup` answers 404.
+The first-visit page asks for this code alone. Once the code is accepted, a second form asks for a username and a password of at least 15 characters, and the code is checked again when that form is sent. The code proves that the visitor can read the logs. A restart prints a new one, and so does erasing everything from the settings page, in the same format. A form left open across a restart asks for the code again. Once the account exists, `/setup` answers 404.
 
 ## Password reset
 
@@ -41,14 +41,15 @@ A successful reset replaces the password, ends every session, clears the login t
 
 ## Settings page
 
-`/settings`, reached from the gear icon of the top bar, has four cards:
+`/settings`, reached from the gear icon of the top bar, has seven cards, « Classement » only once sets and reference data are imported. The cards described here:
 
 - **Username**: the new name and the current password. The other sessions stay.
 - **Password**: the current password, then the new one twice under the same rules as the first visit. The box "Déconnecter les autres appareils", ticked by default, ends every session and logs the browser in again.
 - **Theme**: three tiles (device, light, dark), each with a small preview of the site in that theme. The device tile shows both, split along a diagonal.
 - **Body weight**: the dated weights, newest first, and a form to add one (date and kg, today by default). Each row changes its weight or deletes it; its date stays fixed, so a weight moves to another day by deleting it and adding it again. A date already holding a weight, a date after today and a weight outside 1 to 500 kg or finer than a tenth are refused. The weights need no password. An alert at the top names the sessions no weight covers, with a button "Ajouter un poids à cette date" that puts the first of them in the add form. A weight stored before weights had dates gets an alert of its own, with a date field to give it one.
+- **Danger zone** (« Zone de danger »), under both columns: one choice among four, then the current password. Each choice erases what the one before it erases, and more: « Effacer les séances » erases the sets and what is taken out of the ranking; « Effacer les séances et les poids de corps » adds every body weight, typed or imported; « Effacer toutes les données » adds the reference data, so nothing ranks until its files are imported again; « Tout effacer, compte compris » adds the account and every session, prints a new setup code in the logs and opens `/setup`. No choice is ticked at first, and a refused password keeps the choice ticked. Nothing erased can be brought back.
 
-A wrong current password shows the tries left. The 5th wrong one of a session, counted across both forms, ends that session and shows the login page. The counts live in memory and never touch the login throttle. A new value that breaks the rules is refused before the current password is checked, and costs no try.
+A wrong current password shows the tries left. The 5th wrong one of a session, counted across the three forms, ends that session and shows the login page. The counts live in memory and never touch the login throttle. A new value that breaks the rules, or a danger zone form sent without a choice, is refused before the current password is checked, and costs no try.
 
 ## Sessions and login throttle
 
@@ -64,7 +65,7 @@ Security events are one line each:
 <ISO time> <event> remote=<socket address> forwarded="<X-Forwarded-For as JSON string>"
 ```
 
-Events: `setup_code_invalid`, `setup_completed`, `login_throttled`, `login_failed`, `login_succeeded`, `reset_requested` (each press of the reset button), `reset_code_invalid` (each refused reset code), `reset_code_cancelled` (after the 5th wrong try), `reset_completed`, `account_username_changed`, `account_password_changed`, `account_password_invalid` (each wrong current password), `account_session_ended` (after the 5th). Errors print `server_error "<message as JSON string>"`.
+Events: `setup_code_invalid`, `setup_completed`, `login_throttled`, `login_failed`, `login_succeeded`, `reset_requested` (each press of the reset button), `reset_code_invalid` (each refused reset code), `reset_code_cancelled` (after the 5th wrong try), `reset_completed`, `account_username_changed`, `account_password_changed`, `account_password_invalid` (each wrong current password), `account_session_ended` (after the 5th), `data_erased choice=<workouts|bodyweights|data>`, `account_erased`. Errors print `server_error "<message as JSON string>"`.
 
 `remote` is the address of the connection and `forwarded` is the `X-Forwarded-For` header, both logged as received. Behind a reverse proxy, `remote` is the proxy and `forwarded` can be forged by the client unless the proxy overwrites it. A Fail2Ban filter has to match the field that the proxy sets reliably. The forwarded value is JSON-quoted, so a forged header cannot add fields to the line.
 
