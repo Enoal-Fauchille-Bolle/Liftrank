@@ -1,8 +1,8 @@
 import { raw } from "hono/html";
 import { useContext, type PropsWithChildren } from "hono/jsx";
-import { strings } from "../strings.ts";
 import { PageContext, THEMES, type Theme } from "../theme.ts";
 import { BRAND_PLATE, Emblem, PlateDefs } from "./emblem.tsx";
+import { text } from "../language.ts";
 
 /** The signed-in pages reachable from the top bar: its links, and the settings icon. */
 export type NavPage =
@@ -18,48 +18,41 @@ export type NavPage =
 const navLinks: readonly {
   page: NavPage;
   href: string;
-  label: string;
   icon: string;
 }[] = [
   {
     page: "ranking",
     href: "/",
-    label: strings.nav.ranking,
     // A trophy.
     icon: "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4",
   },
   {
     page: "history",
     href: "/history",
-    label: strings.nav.history,
     // A rising line chart.
     icon: "M4 4v16h16M7 15l4-4 3 3 5-6M15 8h4v4",
   },
   {
     page: "sessions",
     href: "/sessions",
-    label: strings.nav.sessions,
     // A wall calendar with its two rings.
     icon: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
   },
   {
     page: "records",
     href: "/records",
-    label: strings.nav.records,
     // A medal on its ribbon.
     icon: "M7 3l3 6M17 3l-3 6M12 9a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M12 12v5M10 14.5h4",
   },
   {
     page: "calculator",
     href: "/calculator",
-    label: strings.nav.calculator,
     // A pocket calculator.
     icon: "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 6h8v3H8zM8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01",
   },
   {
     page: "import",
     href: "/import",
-    label: strings.nav.import,
     // An arrow going down into a tray.
     icon: "M12 3v11M8 10l4 4 4-4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
   },
@@ -70,12 +63,12 @@ function Brand({ href }: { href?: string }) {
   return href === undefined ? (
     <span class="brand">
       {plate}
-      {strings.appName}
+      {text().appName}
     </span>
   ) : (
     <a class="brand" href={href}>
       {plate}
-      {strings.appName}
+      {text().appName}
     </a>
   );
 }
@@ -85,7 +78,7 @@ function TopBar({ current }: { current: NavPage }) {
     <header class="bar">
       <div class="bar-inner">
         <Brand href="/" />
-        <nav aria-label={strings.nav.label}>
+        <nav aria-label={text().nav.label}>
           {navLinks.map((link) => (
             <a
               href={link.href}
@@ -99,7 +92,7 @@ function TopBar({ current }: { current: NavPage }) {
               >
                 <path d={link.icon} />
               </svg>
-              <span>{link.label}</span>
+              <span>{text().nav[link.page]}</span>
             </a>
           ))}
         </nav>
@@ -113,7 +106,7 @@ function TopBar({ current }: { current: NavPage }) {
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M19 12h3M16.95 16.95l2.12 2.12M12 19v3M7.05 16.95l-2.12 2.12M5 12H2M7.05 7.05L4.93 4.93M12 5V2M16.95 7.05l2.12-2.12" />
             </svg>
-            <span class="settings-label">{strings.nav.settings}</span>
+            <span class="settings-label">{text().nav.settings}</span>
           </a>
           <form method="post" action="/logout">
             <button type="submit" class="logout">
@@ -126,7 +119,7 @@ function TopBar({ current }: { current: NavPage }) {
               >
                 <path d="M14 4H6v16h8M10 12h10M16 8l4 4-4 4" />
               </svg>
-              <span class="logout-label">{strings.nav.logout}</span>
+              <span class="logout-label">{text().nav.logout}</span>
             </button>
           </form>
         </div>
@@ -172,7 +165,7 @@ export function ThemeSwitch({ anchor }: { anchor?: string }) {
       data-swap=""
     >
       <input type="hidden" name="back" value={path} />
-      <div role="group" aria-label={strings.theme.label}>
+      <div role="group" aria-label={text().theme.label}>
         {THEMES.map((t) => (
           <button
             type="submit"
@@ -193,7 +186,7 @@ export function ThemeSwitch({ anchor }: { anchor?: string }) {
               >
                 <path d={THEME_ICONS[t]} />
               </svg>
-              {strings.theme[t]}
+              {text().theme[t]}
             </span>
           </button>
         ))}

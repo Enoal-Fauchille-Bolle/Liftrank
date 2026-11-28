@@ -1,13 +1,16 @@
 import type { ReplacedBodyweight } from "../../db/bodyweights.ts";
 import type { DatedBodyweight } from "../../ranking/index.ts";
-import { strings } from "../strings.ts";
 import { ERROR_ID } from "./fields.ts";
 import { FormCard, Layout } from "./layout.tsx";
+import { localized, text } from "../language.ts";
 
-const numberFormat = new Intl.NumberFormat("fr-FR", {
-  maximumFractionDigits: 2,
-});
-const format = (n: number) => numberFormat.format(n);
+const numberFormat = localized(
+  (locale) =>
+    new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 2,
+    }),
+);
+const format = (n: number) => numberFormat().format(n);
 
 /** What the weights of `profile.json` change, and the sessions left without one. */
 export interface WeightMerge {
@@ -23,7 +26,7 @@ export const needsConfirmation = (merge: WeightMerge) =>
   merge.warning !== undefined;
 
 function MergeLists({ merge }: { merge: WeightMerge }) {
-  const s = strings.import.bodyweights;
+  const s = text().import.bodyweights;
   return (
     <>
       {merge.added.length > 0 && (
@@ -55,7 +58,7 @@ function MergeLists({ merge }: { merge: WeightMerge }) {
 
 /** Read by the live script from the answer of a check, then shown over the page. */
 function CheckDialog({ merge }: { merge: WeightMerge }) {
-  const s = strings.import.bodyweights;
+  const s = text().import.bodyweights;
   return (
     <dialog
       id={CHECK_DIALOG}
@@ -119,7 +122,7 @@ function Outcome({ result }: { result: ImportResult }) {
       {result.merge !== undefined && <MergeLists merge={result.merge} />}
       {result.toCheck !== undefined && result.toCheck.length > 0 && (
         <>
-          <p>{strings.import.toCheck}</p>
+          <p>{text().import.toCheck}</p>
           <ul>
             {result.toCheck.map((line) => (
               <li>
@@ -131,7 +134,7 @@ function Outcome({ result }: { result: ImportResult }) {
       )}
       {result.ok && result.form === "workouts" && (
         <p>
-          <a href="/">{strings.import.seeRanking}</a>
+          <a href="/">{text().import.seeRanking}</a>
         </p>
       )}
     </div>
@@ -151,11 +154,11 @@ export function ImportPage({
   /** The answer of a check-only request: what the reference files would change. */
   check?: WeightMerge;
 }) {
-  const s = strings.import;
+  const s = text().import;
   const shown = (form: ImportResult["form"]) =>
     result?.form === form ? <Outcome result={result} /> : null;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} nav="import">
+    <Layout title={`${s.title} · ${text().appName}`} nav="import">
       <h1>{s.title}</h1>
       <div class="import-grid">
         <FormCard id={WORKOUTS_CARD}>

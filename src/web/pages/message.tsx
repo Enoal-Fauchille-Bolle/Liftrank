@@ -1,6 +1,6 @@
-import { strings } from "../strings.ts";
 import { LockedPlate } from "./emblem.tsx";
 import { Layout } from "./layout.tsx";
+import { text } from "../language.ts";
 
 /** A page that only says one thing: not found, or an error, with its status code. */
 export function MessagePage({
@@ -13,7 +13,7 @@ export function MessagePage({
   message: string;
 }) {
   return (
-    <Layout title={`${title} · ${strings.appName}`} center>
+    <Layout title={`${title} · ${text().appName}`} center>
       <div class="lost">
         <LockedPlate size={120} />
         <p class="big-code">{code}</p>
@@ -21,7 +21,7 @@ export function MessagePage({
       <h1>{title}</h1>
       <p class="muted">{message}</p>
       <a class="button" href="/">
-        {strings.notFound.back}
+        {text().notFound.back}
       </a>
     </Layout>
   );

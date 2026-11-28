@@ -14,7 +14,6 @@ import {
   type SessionDay,
   type SessionDetail,
 } from "../sessions.ts";
-import { strings } from "../strings.ts";
 import { Emblem, LockedPlate, rankStyle } from "./emblem.tsx";
 import {
   exercisePath,
@@ -24,6 +23,7 @@ import {
 } from "./exercise.tsx";
 import { BackLink, Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
+import { localized, text } from "../language.ts";
 
 /** What the sessions page can show: a month of sessions, or why there are none. */
 export type SessionsView =
@@ -46,32 +46,41 @@ export type SessionsView =
 type Emblems = ReadonlyMap<string, RankEmblem>;
 type Ready = Extract<SessionsView, { state: "ready" }>;
 
-const monthName = new Intl.DateTimeFormat("fr-FR", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const dayName = new Intl.DateTimeFormat("fr-FR", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
+const monthName = localized(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+);
+const dayName = localized(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }),
+);
 
-const shortDay = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
+const shortDay = localized(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }),
+);
 
 /** Whether the day still counts toward the current ranks. */
 function Keep({ keep }: { keep: DayKeep | undefined }) {
   if (keep === undefined) return null;
-  const s = strings.sessions.keep;
+  const s = text().sessions.keep;
   return (
     <p class={`entry-keep ${keep.state}`}>
       {keep.state === "until"
-        ? s.until(shortDay.format(new Date(`${keep.deadline}T00:00:00Z`)))
+        ? s.until(shortDay().format(new Date(`${keep.deadline}T00:00:00Z`)))
         : s[keep.state]}
     </p>
   );
@@ -79,19 +88,19 @@ function Keep({ keep }: { keep: DayKeep | undefined }) {
 
 /** "Novembre 2026". */
 function monthTitle(month: Month): string {
-  const text = monthName.format(new Date(`${month}-01T00:00:00Z`));
+  const text = monthName().format(new Date(`${month}-01T00:00:00Z`));
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** "lun. 17 nov.". */
 const dayTitle = (date: IsoDate) =>
-  dayName.format(new Date(`${date}T00:00:00Z`));
+  dayName().format(new Date(`${date}T00:00:00Z`));
 
 /** "Bronze 2 · 48 pts", or the rank alone at the top of the scale. */
 function rankText(day: SessionDay, ladder: readonly string[]): string {
   const overall = day.overall;
-  if (overall === undefined) return strings.sessions.unranked;
-  return strings.home.sideRank(
+  if (overall === undefined) return text().sessions.unranked;
+  return text().home.sideRank(
     overall.rank,
     ladder.at(-1) === overall.rank ? undefined : overall.points,
   );
@@ -143,7 +152,7 @@ function DayCell({
       </td>
     );
   }
-  const s = strings.sessions;
+  const s = text().sessions;
   const overall = day.overall;
   const change =
     overall === undefined
@@ -175,7 +184,7 @@ function DayCell({
 }
 
 function Calendar({ view }: { view: Ready }) {
-  const s = strings.sessions;
+  const s = text().sessions;
   const byDate = new Map(view.days.map((d) => [d.date, d]));
   const title = monthTitle(view.month);
   return (
@@ -233,7 +242,7 @@ function Entry({
   ladder: readonly string[];
   emblems: Emblems;
 }) {
-  const s = strings.sessions;
+  const s = text().sessions;
   const overall = day.overall;
   const when =
     day.workouts > 1
@@ -295,9 +304,9 @@ function Entry({
 }
 
 export function SessionsPage({ view }: { view: SessionsView }) {
-  const s = strings.sessions;
+  const s = text().sessions;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} nav="sessions">
+    <Layout title={`${s.title} · ${text().appName}`} nav="sessions">
       <h1>{s.title}</h1>
       {view.state !== "ready" && <MissingData state={view.state} />}
       {view.state === "ready" && (
@@ -335,32 +344,38 @@ export type SessionDayView =
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
 
-const longDay = new Intl.DateTimeFormat("fr-FR", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const longDay = localized(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+);
 
 /** "Mardi 17 novembre 2026". */
 function longTitle(date: IsoDate): string {
-  const text = longDay.format(new Date(`${date}T00:00:00Z`));
+  const text = longDay().format(new Date(`${date}T00:00:00Z`));
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-const numberFormat = new Intl.NumberFormat("fr-FR", {
-  maximumFractionDigits: 1,
-});
+const numberFormat = localized(
+  (locale) =>
+    new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+    }),
+);
 
 /** "93,3 kg", "17 rép.", "1 min 15 s". */
 function valueText(measure: Measure, value: number): string {
-  const home = strings.home;
+  const home = text().home;
   switch (measure) {
     case "1rm":
-      return `${numberFormat.format(value)} ${home.units["1rm"]}`;
+      return `${numberFormat().format(value)} ${home.units["1rm"]}`;
     case "reps":
-      return `${numberFormat.format(value)} ${home.units.reps}`;
+      return `${numberFormat().format(value)} ${home.units.reps}`;
     case "time":
       return home.duration(value);
   }
@@ -368,14 +383,14 @@ function valueText(measure: Measure, value: number): string {
 
 /** "+25 pts" or "−4 pts", coloured like a gain or a loss, then what they count for. */
 function ShareValue({ points, of }: { points: number; of?: string }) {
-  const tip = strings.history.tip;
-  const text =
+  const tip = text().history.tip;
+  const gain =
     points > 0
       ? tip.gain.replace("{n}", String(points))
       : tip.loss.replace("{n}", String(-points));
   return (
     <span class={points > 0 ? "delta up" : "delta down"}>
-      {of === undefined ? text : `${text} ${of}`}
+      {of === undefined ? gain : `${gain} ${of}`}
     </span>
   );
 }
@@ -393,11 +408,11 @@ function RankAndChange({
   would?: DayRank | undefined;
   ladder: readonly string[];
 }) {
-  const s = strings.sessions;
+  const s = text().sessions;
   if (rank === undefined && would !== undefined) {
     return (
       <span class="muted">
-        {strings.marks.unrankedIfCounted(
+        {text().marks.unrankedIfCounted(
           would.rank,
           ladder.at(-1) === would.rank ? undefined : would.points,
         )}
@@ -414,7 +429,7 @@ function RankAndChange({
   return (
     <>
       <span>
-        {strings.home.sideRank(
+        {text().home.sideRank(
           rank.rank,
           ladder.at(-1) === rank.rank ? undefined : rank.points,
         )}
@@ -433,7 +448,7 @@ function ExerciseItem({
   item: DayExercise;
   view: Extract<SessionDayView, { state: "ready" }>;
 }) {
-  const tip = strings.history.tip;
+  const tip = text().history.tip;
   const known = view.measures.has(item.exercise);
   const measure = view.measures.get(item.exercise) ?? null;
   const best = item.rank?.kind === "ranked" ? item.rank.best : -1;
@@ -462,7 +477,7 @@ function ExerciseItem({
             {item.share !== undefined && (
               <ShareValue
                 points={item.share.points}
-                of={strings.sessions.shareOverall}
+                of={text().sessions.shareOverall}
               />
             )}
             {item.share !== undefined &&
@@ -471,7 +486,7 @@ function ExerciseItem({
             {item.muscleShare !== undefined && (
               <ShareValue
                 points={item.muscleShare.points}
-                of={strings.sessions.shareMuscle}
+                of={text().sessions.shareMuscle}
               />
             )}
           </span>
@@ -483,9 +498,7 @@ function ExerciseItem({
           // An unknown exercise, or one the ranking cannot measure.
           <p class="session-rank unranked">
             <LockedPlate size={22} />
-            {known
-              ? strings.sessions.unranked
-              : strings.sessions.unknownExercise}
+            {known ? text().sessions.unranked : text().sessions.unknownExercise}
           </p>
         ) : (
           <SessionRankLine
@@ -496,7 +509,7 @@ function ExerciseItem({
         ))}
       {record !== undefined && measure !== null && (
         <p class="day-record">
-          {strings.sessions.record(
+          {text().sessions.record(
             valueText(measure, record.value),
             valueText(measure, record.previous),
           )}
@@ -533,7 +546,7 @@ function Workouts({
   view: Extract<SessionDayView, { state: "ready" }>;
   several: boolean;
 }) {
-  const s = strings.sessions;
+  const s = text().sessions;
   return (
     <>
       {view.detail.workouts.map((workout) => {
@@ -550,7 +563,7 @@ function Workouts({
                 {workout.out && (
                   <span class="muted">
                     {" · "}
-                    {strings.marks.unrankedWorkout}
+                    {text().marks.unrankedWorkout}
                   </span>
                 )}
               </h3>
@@ -568,7 +581,7 @@ function Workouts({
               </label>
             )}
             {workout.out && !switchable && (
-              <p class="mark-label">{strings.marks.workoutOut}</p>
+              <p class="mark-label">{text().marks.workoutOut}</p>
             )}
             <ol class="sessions">
               {workout.exercises.map((item) => (
@@ -583,7 +596,7 @@ function Workouts({
 }
 
 function OtherChange({ share }: { share: Share }) {
-  const tip = strings.history.tip;
+  const tip = text().history.tip;
   const why = share.cause === "new" ? tip.fresh : tip.causes[share.cause];
   return (
     <li>
@@ -594,10 +607,10 @@ function OtherChange({ share }: { share: Share }) {
 }
 
 export function SessionDayPage({ view }: { view: SessionDayView }) {
-  const s = strings.sessions;
+  const s = text().sessions;
   if (view.state !== "ready") {
     return (
-      <Layout title={`${s.title} · ${strings.appName}`} nav="sessions">
+      <Layout title={`${s.title} · ${text().appName}`} nav="sessions">
         <MissingData state={view.state} />
       </Layout>
     );
@@ -613,10 +626,7 @@ export function SessionDayPage({ view }: { view: SessionDayView }) {
   if (day.records > 0) facts.push(s.records(day.records));
   const several = detail.workouts.length > 1;
   return (
-    <Layout
-      title={`${longTitle(day.date)} · ${strings.appName}`}
-      nav="sessions"
-    >
+    <Layout title={`${longTitle(day.date)} · ${text().appName}`} nav="sessions">
       <div class="page-top">
         <BackLink
           href={`/sessions?month=${monthOf(day.date)}`}

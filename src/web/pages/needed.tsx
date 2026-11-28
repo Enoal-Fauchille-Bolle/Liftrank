@@ -2,10 +2,10 @@ import type { RankEmblem } from "../../reference/types.ts";
 import { valueAxis } from "../history.ts";
 import type { NeededTipData } from "../chart-data.ts";
 import type { NeededChart as NeededData, NeededRank } from "../needed.ts";
-import { strings } from "../strings.ts";
 import { rankColor, rankStyle } from "./emblem.tsx";
 import { shortMeasureText } from "./exercise.tsx";
 import { EndPoint, OVERALL_COPIES } from "./history.tsx";
+import { text } from "../language.ts";
 
 // Same left and right margins as the other charts of the page, so they line up.
 const LEFT = 78;
@@ -106,7 +106,7 @@ function Copy({
       data-press={press}
       data-plot={`${String(LEFT)} ${String(column)} ${String(TOP)} ${String(bottom)}`}
       role="img"
-      aria-label={strings.exercise.neededLabel(
+      aria-label={text().exercise.neededLabel(
         name,
         ranks[0]?.rank ?? "",
         top?.rank ?? "",
@@ -207,7 +207,7 @@ function Copy({
           y={y(current.value)}
           line={line}
           bottom={bottom}
-          text={strings.exercise.neededRank(
+          text={text().exercise.neededRank(
             current.rank,
             current.index === ranks.length - 1 ? undefined : current.points,
           )}
@@ -224,24 +224,26 @@ function tipData(
   emblems: ReadonlyMap<string, RankEmblem>,
   press: boolean,
 ): NeededTipData {
-  const s = strings.exercise;
-  const text = (value: number) => shortMeasureText(chart.measure, value);
+  const s = text().exercise;
+  const measureText = (value: number) => shortMeasureText(chart.measure, value);
   return {
     columns: chart.ranks.map((r) => ({
       rank: r.rank,
       color: rankColor(emblems.get(r.rank)),
-      ...(r.shown === null ? {} : { start: s.neededFrom(text(r.shown)) }),
+      ...(r.shown === null
+        ? {}
+        : { start: s.neededFrom(measureText(r.shown)) }),
       ...(r.toGo === undefined
         ? {}
         : {
             gap:
               r.toGo === null
                 ? { text: s.reached, up: false }
-                : { text: s.toGo(text(r.toGo)), up: true },
+                : { text: s.toGo(measureText(r.toGo)), up: true },
           }),
     })),
     current: chart.current?.index ?? 0,
-    ...(press ? { press: strings.calculator.pressTier } : {}),
+    ...(press ? { press: text().calculator.pressTier } : {}),
   };
 }
 
@@ -265,7 +267,7 @@ export function NeededSection({
   /** Start of the ids of the buttons a column presses, followed by its index. */
   press?: string;
 }) {
-  const s = strings.exercise;
+  const s = text().exercise;
   const { next, current } = chart;
   const atTop =
     current !== undefined && current.index === chart.ranks.length - 1;
@@ -289,7 +291,7 @@ export function NeededSection({
             {s.nextRank(next.rank, shortMeasureText(chart.measure, next.value))}
           </p>
         )}
-        {atTop && <p class="next-rank">{strings.home.topRank}</p>}
+        {atTop && <p class="next-rank">{text().home.topRank}</p>}
       </div>
       <script
         type="application/json"

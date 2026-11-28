@@ -17,7 +17,7 @@ import { currentRanks } from "./current-ranks.ts";
 import { frenchDate } from "./history.ts";
 import { canSwitch } from "./mark-form.ts";
 import { workoutTime } from "./marks.ts";
-import { strings } from "./strings.ts";
+import { localized, text } from "./language.ts";
 
 /** A rank before and after the change, as text. */
 export interface RankMove {
@@ -69,8 +69,8 @@ export function viewsWith(
 
 const rankText = (rank: { rank: string; points: number } | undefined) =>
   rank === undefined
-    ? strings.marks.unranked
-    : strings.home.sideRank(rank.rank, rank.points);
+    ? text().marks.unranked
+    : text().home.sideRank(rank.rank, rank.points);
 
 /** Overall, muscle and exercise ranks of a snapshot by a key, with their text. */
 function rankTexts(snapshot: RankingSnapshot): Map<string, RankMove> {
@@ -78,7 +78,7 @@ function rankTexts(snapshot: RankingSnapshot): Map<string, RankMove> {
   for (const row of snapshot.rows) {
     if (row.kind === "overall") {
       texts.set("0", {
-        name: strings.marks.preview.overall,
+        name: text().marks.preview.overall,
         before: rankText(row),
         after: "",
       });
@@ -111,8 +111,8 @@ function moves(before: RankingSnapshot, after: RankingSnapshot): RankMove[] {
   return keys.flatMap((key) => {
     const b = was.get(key);
     const a = now.get(key);
-    const beforeText = b?.before ?? strings.marks.unranked;
-    const afterText = a?.before ?? strings.marks.unranked;
+    const beforeText = b?.before ?? text().marks.unranked;
+    const afterText = a?.before ?? text().marks.unranked;
     return beforeText === afterText
       ? []
       : [{ name: (b ?? a)?.name ?? key, before: beforeText, after: afterText }];
@@ -148,22 +148,25 @@ function groups(sets: readonly MarkedSet[]): SetGroup[] {
     }));
 }
 
-const numberFormat = new Intl.NumberFormat("fr-FR", {
-  maximumFractionDigits: 1,
-});
+const numberFormat = localized(
+  (locale) =>
+    new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+    }),
+);
 
 /** "60 kg × 8", "15 rép.", "1 min 15 s": enough to tell the sets of a day apart. */
 function setText(set: MarkedSet["set"]): string {
   const parts: string[] = [];
-  if (set.load !== null) parts.push(`${numberFormat.format(set.load)} kg`);
+  if (set.load !== null) parts.push(`${numberFormat().format(set.load)} kg`);
   if (set.reps !== null) {
     parts.push(
       set.load === null
-        ? strings.exercise.reps(set.reps)
+        ? text().exercise.reps(set.reps)
         : `× ${String(set.reps)}`,
     );
   }
-  if (set.duration !== null) parts.push(strings.home.duration(set.duration));
+  if (set.duration !== null) parts.push(text().home.duration(set.duration));
   return parts.join(" ");
 }
 
@@ -173,7 +176,7 @@ function askedLines(
   before: RankingViews,
   after: RankingViews,
 ): string[] {
-  const p = strings.marks.preview;
+  const p = text().marks.preview;
   const byId = new Map(after.sets.map((s) => [s.id, s]));
   return changes.map((change) => {
     switch (change.kind) {
@@ -258,8 +261,8 @@ export function previewMarks(
     current: moves(was, is),
     onlyOld,
     history: dates.flatMap((date) => {
-      const b = historyBefore.get(date) ?? strings.marks.preview.noPoint;
-      const a = historyAfter.get(date) ?? strings.marks.preview.noPoint;
+      const b = historyBefore.get(date) ?? text().marks.preview.noPoint;
+      const a = historyAfter.get(date) ?? text().marks.preview.noPoint;
       return b === a ? [] : [{ name: frenchDate(date), before: b, after: a }];
     }),
   };

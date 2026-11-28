@@ -1,12 +1,12 @@
-import { strings } from "../strings.ts";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FormCard, Layout } from "./layout.tsx";
+import { text } from "../language.ts";
 
 /** Step 1: the setup code alone. An error always concerns the code. */
 export function SetupCodePage({ error }: { error?: string }) {
-  const s = strings.setup;
+  const s = text().setup;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`}>
+    <Layout title={`${s.title} · ${text().appName}`}>
       <FormCard>
         <p class="eyebrow step">{s.step(1, 2)}</p>
         <h1>{s.title}</h1>
@@ -59,9 +59,9 @@ export function SetupAccountPage({
   errorField?: AccountField;
   username?: string;
 }) {
-  const s = strings.setup;
+  const s = text().setup;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`}>
+    <Layout title={`${s.title} · ${text().appName}`}>
       <FormCard>
         <p class="eyebrow step">{s.step(2, 2)}</p>
         <h1>{s.title}</h1>

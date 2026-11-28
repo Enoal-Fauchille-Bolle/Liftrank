@@ -8,11 +8,11 @@ import type {
 import { compareFrench } from "../collate.ts";
 import { frenchDate } from "../history.ts";
 import type { RankChange, RankedRecord, RankedRecordDay } from "../records.ts";
-import { strings } from "../strings.ts";
 import { Emblem, LockedPlate, rankColor, rankStyle } from "./emblem.tsx";
 import { exercisePath, shortMeasureText } from "./exercise.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
+import { localized, text } from "../language.ts";
 
 /** Session dates listed; older records stay on the exercise pages. */
 export const RECORD_DAYS = 20;
@@ -38,18 +38,21 @@ export type RecordsView =
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
 
-const numberFormat = new Intl.NumberFormat("fr-FR", {
-  maximumFractionDigits: 1,
-});
+const numberFormat = localized(
+  (locale) =>
+    new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+    }),
+);
 
 /** "+2,5 kg", "+3 rép.", "+15 s". */
 function gainText(measure: Measure, gain: number): string {
-  const home = strings.home;
+  const home = text().home;
   switch (measure) {
     case "1rm":
-      return `+${numberFormat.format(gain)} ${home.units["1rm"]}`;
+      return `+${numberFormat().format(gain)} ${home.units["1rm"]}`;
     case "reps":
-      return `+${numberFormat.format(gain)} ${home.units.reps}`;
+      return `+${numberFormat().format(gain)} ${home.units.reps}`;
     case "time":
       return `+${home.duration(gain)}`;
   }
@@ -59,14 +62,14 @@ const fill = (text: string, n: number) => text.replace("{n}", String(n));
 
 /** The texts of the session box of the Évolution charts, so both pages read alike. */
 function changeText(change: RankChange): string | undefined {
-  const tip = strings.history.tip;
+  const tip = text().history.tip;
   switch (change.kind) {
     case "up":
       return fill(tip.rankUp, change.points);
     case "gain":
       return fill(tip.gain, change.points);
     case "new":
-      return strings.records.newRank;
+      return text().records.newRank;
     case "unranked":
     case "same":
       return undefined;
@@ -81,11 +84,11 @@ function summary(records: readonly RankedRecord[]) {
   const total = records.reduce((sum, r) => sum + changePoints(r.change), 0);
   return (
     <>
-      {strings.records.count(records.length)}
+      {text().records.count(records.length)}
       {total > 0 && (
         <>
           {" · "}
-          <span class="delta">{fill(strings.history.tip.gain, total)}</span>
+          <span class="delta">{fill(text().history.tip.gain, total)}</span>
         </>
       )}
     </>
@@ -117,7 +120,7 @@ function RankText({ label, ladder }: { label: RankLabel; ladder: Ladder }) {
       {ladder.at(-1) !== label.rank && (
         <b>
           {label.points}
-          <span class="visually-hidden"> {strings.home.pointsUnit}</span>
+          <span class="visually-hidden"> {text().home.pointsUnit}</span>
         </b>
       )}
     </span>
@@ -136,7 +139,7 @@ function RankMove({
   ladder: Ladder;
   plates: boolean;
 }) {
-  const s = strings.records;
+  const s = text().records;
   const { before, after } = record;
   if (after === undefined) {
     return (
@@ -153,7 +156,7 @@ function RankMove({
         {before === undefined ? (
           <>
             {plates && <LockedPlate size={18} />}
-            {strings.exercise.unranked}
+            {text().exercise.unranked}
           </>
         ) : (
           <>
@@ -258,7 +261,7 @@ function RecordTile({
           </span>{" "}
           {shortMeasureText(record.measure, record.value)}
           <small>
-            {strings.records.before(
+            {text().records.before(
               shortMeasureText(record.measure, record.previous),
               frenchDate(record.previousDate),
             )}
@@ -278,7 +281,7 @@ function BySession({
   emblems: Emblems;
   ladder: Ladder;
 }) {
-  const s = strings.records;
+  const s = text().records;
   const [latest, ...earlier] = days;
   if (latest === undefined) return null;
   const best = bestRank(ladder, latest.records);
@@ -382,7 +385,7 @@ function ByMuscle({
  * in place, without a reload.
  */
 function GroupSwitch({ by }: { by: RecordGrouping }) {
-  const s = strings.records;
+  const s = text().records;
   const options = [
     { value: "session", label: s.bySession, href: "/records" },
     { value: "muscle", label: s.byMuscle, href: "/records?by=muscle" },
@@ -408,10 +411,10 @@ function GroupSwitch({ by }: { by: RecordGrouping }) {
 }
 
 export function RecordsPage({ view }: { view: RecordsView }) {
-  const s = strings.records;
+  const s = text().records;
   if (view.state !== "ready") {
     return (
-      <Layout title={`${s.title} · ${strings.appName}`} nav="records">
+      <Layout title={`${s.title} · ${text().appName}`} nav="records">
         <h1>{s.title}</h1>
         <MissingData state={view.state} />
       </Layout>
@@ -420,7 +423,7 @@ export function RecordsPage({ view }: { view: RecordsView }) {
   const { by, days, latest, muscles, emblems, ladder } = view;
   const shown = days.slice(0, RECORD_DAYS);
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} nav="records">
+    <Layout title={`${s.title} · ${text().appName}`} nav="records">
       <h1>{s.title}</h1>
       <p class="muted">{s.intro}</p>
       {days.length === 0 ? (

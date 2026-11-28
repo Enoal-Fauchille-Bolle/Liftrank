@@ -13,7 +13,7 @@ import {
   type LoggedSet,
   type SessionRank,
 } from "./history.ts";
-import { strings } from "./strings.ts";
+import { text } from "./language.ts";
 
 // A file without times stores its sessions at midnight, so that hour means "no time".
 const UNTIMED = "00:00";
@@ -78,7 +78,7 @@ export function exerciseLabel(
   muscle: string,
   marks: Marks,
 ): string {
-  const s = strings.marks;
+  const s = text().marks;
   const own = marks.exercises.get(exercise);
   if (own === false) return s.exerciseOut;
   if (marks.muscles.has(muscle)) {
@@ -90,8 +90,8 @@ export function exerciseLabel(
 /** Why a muscle is taken out, beside its name. */
 export const muscleLabel = (muscle: string, marks: Marks) =>
   marks.muscles.has(muscle)
-    ? strings.marks.muscleOut
-    : strings.marks.muscleByExercises;
+    ? text().marks.muscleOut
+    : text().marks.muscleByExercises;
 
 /** `HH:MM` of a workout start, `undefined` for a workout imported without a time. */
 export const workoutTime = (startedAt: string) => {
@@ -108,7 +108,7 @@ export function setLabel(
   shown: { readonly workout: boolean; readonly exercise: boolean },
 ): string | undefined {
   if (mark === undefined) return undefined;
-  const s = strings.marks;
+  const s = text().marks;
   const { source } = mark;
   switch (source.by) {
     case "set":

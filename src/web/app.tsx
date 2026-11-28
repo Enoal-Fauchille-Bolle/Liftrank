@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { contextStorage } from "hono/context-storage";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { eq } from "drizzle-orm";
@@ -184,9 +185,9 @@ import type {
   BodyweightForm,
   BodyweightOutcome,
 } from "./pages/bodyweights.tsx";
-import { strings } from "./strings.ts";
 import { STYLE } from "./style.ts";
 import { PageContext, parseTheme, THEME_COOKIE } from "./theme.ts";
+import { localized, text } from "./language.ts";
 
 export const SESSION_COOKIE = "liftrank_session";
 /** The exercise the calculator last showed, for an address that names none. */
@@ -230,18 +231,18 @@ function passwordProblem(
   const length = Array.from(password).length;
   if (length < PASSWORD_MIN_LENGTH) {
     return {
-      error: strings.setup.passwordTooShort(PASSWORD_MIN_LENGTH),
+      error: text().setup.passwordTooShort(PASSWORD_MIN_LENGTH),
       field: "password",
     };
   }
   if (length > PASSWORD_MAX_LENGTH) {
     return {
-      error: strings.setup.passwordTooLong(PASSWORD_MAX_LENGTH),
+      error: text().setup.passwordTooLong(PASSWORD_MAX_LENGTH),
       field: "password",
     };
   }
   if (password !== confirm) {
-    return { error: strings.setup.mismatch, field: "confirm" };
+    return { error: text().setup.mismatch, field: "confirm" };
   }
   return undefined;
 }
@@ -292,18 +293,20 @@ function exerciseMark(
   return { to: own === true ? "follow" : "out", out };
 }
 
-const kgFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const kgFormat = localized(
+  (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }),
+);
 
 /** "60 kg × 5", "15 rép.", "1 min 15 s", "–" for a set without values. */
 function valuesText(v: SetValues): string {
   const parts: string[] = [];
-  if (v.load !== null) parts.push(`${kgFormat.format(v.load)} kg`);
+  if (v.load !== null) parts.push(`${kgFormat().format(v.load)} kg`);
   if (v.reps !== null) {
     parts.push(
-      v.load === null ? strings.exercise.reps(v.reps) : `× ${String(v.reps)}`,
+      v.load === null ? text().exercise.reps(v.reps) : `× ${String(v.reps)}`,
     );
   }
-  if (v.duration !== null) parts.push(strings.home.duration(v.duration));
+  if (v.duration !== null) parts.push(text().home.duration(v.duration));
   return parts.length === 0 ? "–" : parts.join(" ");
 }
 
@@ -698,6 +701,9 @@ export function createApp(deps: AppDeps): Hono {
   const favicon = faviconSvg();
   const app = new Hono();
 
+  // Keeps the request at hand, so the text of a page follows the visitor's language.
+  app.use(contextStorage());
+
   // Refuses form posts that do not come from this site.
   app.use(csrf());
 
@@ -783,7 +789,7 @@ export function createApp(deps: AppDeps): Hono {
           result={{
             form: c.req.path.endsWith("/reference") ? "reference" : "workouts",
             ok: false,
-            message: strings.import.tooLarge,
+            message: text().import.tooLarge,
           }}
         />,
         413,
@@ -889,7 +895,7 @@ export function createApp(deps: AppDeps): Hono {
     return page(c, <CalculatorPage view={view} emblems={emblems} />);
   });
 
-  const s = strings.import;
+  const s = () => text().import;
 
   app.get("/import", signedIn, (c) => page(c, <ImportPage />));
   app.get("/export", signedIn, (c) =>
@@ -905,7 +911,7 @@ export function createApp(deps: AppDeps): Hono {
       return page(
         c,
         <ImportPage
-          result={{ form: "workouts", ok: false, message: s.noFile }}
+          result={{ form: "workouts", ok: false, message: s().noFile }}
         />,
         400,
       );
@@ -921,7 +927,11 @@ export function createApp(deps: AppDeps): Hono {
           result={{
             form: "workouts",
             ok: true,
-            message: s.imported(report.added, report.updated, report.unchanged),
+            message: s().imported(
+              report.added,
+              report.updated,
+              report.unchanged,
+            ),
             details: [...report.unmapped]
               .sort(
                 (a, b) =>
@@ -929,9 +939,9 @@ export function createApp(deps: AppDeps): Hono {
                   compareFrench(a.name, b.name),
               )
               .map((u) => u.name),
-            detailsTitle: s.unmapped,
+            detailsTitle: s().unmapped,
             toCheck: report.marked.map((m) => ({
-              text: s.markedChange(
+              text: s().markedChange(
                 m.exercise,
                 frenchDate(m.startedAt.slice(0, 10)),
                 workoutTime(m.startedAt),
@@ -952,7 +962,7 @@ export function createApp(deps: AppDeps): Hono {
           result={{
             form: "workouts",
             ok: false,
-            message: s.workoutsFailed,
+            message: s().workoutsFailed,
             details: error.problems,
           }}
         />,
@@ -985,12 +995,12 @@ export function createApp(deps: AppDeps): Hono {
         />,
         400,
       );
-    if (files.length === 0) return fail(s.noFile);
+    if (files.length === 0) return fail(s().noFile);
     const unexpected = files.filter((f) => !REFERENCE_NAMES.has(f.name));
     if (unexpected.length > 0) {
       return fail(
-        s.referenceFailed,
-        unexpected.map((f) => s.unexpected(f.name)),
+        s().referenceFailed,
+        unexpected.map((f) => s().unexpected(f.name)),
       );
     }
     const texts = new Map(
@@ -1007,7 +1017,7 @@ export function createApp(deps: AppDeps): Hono {
         replaced: plan.replaced,
         ...(uncovered === undefined
           ? {}
-          : { warning: strings.bodyweight.uncovered(uncovered) }),
+          : { warning: text().bodyweight.uncovered(uncovered) }),
       };
       if (checking) return await page(c, <ImportPage check={merge} />);
       if (plan.replaced.length > 0 && !confirmed) {
@@ -1017,7 +1027,7 @@ export function createApp(deps: AppDeps): Hono {
             result={{
               form: "reference",
               ok: false,
-              message: s.bodyweights.conflict,
+              message: s().bodyweights.conflict,
               merge: { added: [], replaced: plan.replaced },
               askReplace: true,
             }}
@@ -1032,7 +1042,7 @@ export function createApp(deps: AppDeps): Hono {
           result={{
             form: "reference",
             ok: true,
-            message: `${s.loaded(data.exercises.size, data.exerciseNames.length)} ${s.bodyweights.loaded(plan.added.length, plan.replaced.length)}`,
+            message: `${s().loaded(data.exercises.size, data.exerciseNames.length)} ${s().bodyweights.loaded(plan.added.length, plan.replaced.length)}`,
             ...(merge.warning === undefined
               ? {}
               : { merge: { added: [], replaced: [], warning: merge.warning } }),
@@ -1041,7 +1051,7 @@ export function createApp(deps: AppDeps): Hono {
       );
     } catch (error) {
       if (!(error instanceof ReferenceDataError)) throw error;
-      return fail(s.referenceFailed, error.problems);
+      return fail(s().referenceFailed, error.problems);
     }
   });
 
@@ -1052,7 +1062,7 @@ export function createApp(deps: AppDeps): Hono {
 
   const refuseCode = (c: Context) => {
     log(c, "setup_code_invalid");
-    return page(c, <SetupCodePage error={strings.setup.codeInvalid} />, 403);
+    return page(c, <SetupCodePage error={text().setup.codeInvalid} />, 403);
   };
 
   // Step 1: the code alone. A valid code opens the account form, which carries it
@@ -1090,7 +1100,7 @@ export function createApp(deps: AppDeps): Hono {
 
     if (!setupCode.matches(code)) return refuseCode(c);
     if (username === "")
-      return refuse(strings.setup.usernameRequired, "username");
+      return refuse(text().setup.usernameRequired, "username");
     const problem = passwordProblem(password, confirm);
     if (problem !== undefined) return refuse(problem.error, problem.field);
 
@@ -1127,7 +1137,7 @@ export function createApp(deps: AppDeps): Hono {
     const wait = throttle.take();
     if (wait > 0) {
       log(c, "login_throttled");
-      return page(c, <LoginPage error={strings.login.throttled(wait)} />, 429, {
+      return page(c, <LoginPage error={text().login.throttled(wait)} />, 429, {
         "Retry-After": String(wait),
       });
     }
@@ -1147,7 +1157,7 @@ export function createApp(deps: AppDeps): Hono {
       log(c, "login_failed");
       return page(
         c,
-        <LoginPage error={strings.login.invalid} invalid username={username} />,
+        <LoginPage error={text().login.invalid} invalid username={username} />,
         401,
       );
     }
@@ -1181,7 +1191,7 @@ export function createApp(deps: AppDeps): Hono {
     c: Context,
     check: Exclude<ResetCheck, { status: "ok" }>,
   ) => {
-    const s = strings.reset;
+    const s = text().reset;
     log(c, "reset_code_invalid");
     if (check.status === "wrong" && check.triesLeft > 0) {
       return page(
@@ -1349,7 +1359,7 @@ export function createApp(deps: AppDeps): Hono {
         {
           error: {
             form,
-            message: strings.settings.wrong(left),
+            message: text().settings.wrong(left),
             field: "current",
           },
           ...rest,
@@ -1361,7 +1371,7 @@ export function createApp(deps: AppDeps): Hono {
     deleteSession(db, token);
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
     if (left === 0) log(c, "account_session_ended");
-    return page(c, <LoginPage error={strings.settings.sessionEnded} />, 403);
+    return page(c, <LoginPage error={text().settings.sessionEnded} />, 403);
   };
 
   const SAVED: ReadonlySet<string> = new Set<SettingsSaved>([
@@ -1391,13 +1401,14 @@ export function createApp(deps: AppDeps): Hono {
 
   // Body weights: each change is kept with its date, and ranks read them by date
   // (docs/methods.md, "Body weight"). They need no password: they are no login detail.
-  const WEIGHT_SAVED = {
-    added: strings.settings.bodyweight.added,
-    edited: strings.settings.bodyweight.edited,
-    deleted: strings.settings.bodyweight.deleted,
-    dated: strings.settings.bodyweight.dated,
-  } as const;
-  type WeightSaved = keyof typeof WEIGHT_SAVED;
+  const weightSavedText = () =>
+    ({
+      added: text().settings.bodyweight.added,
+      edited: text().settings.bodyweight.edited,
+      deleted: text().settings.bodyweight.deleted,
+      dated: text().settings.bodyweight.dated,
+    }) as const;
+  type WeightSaved = keyof ReturnType<typeof weightSavedText>;
 
   /** The message of a saved weight form, from the address it redirected to. */
   const weightSaved = (
@@ -1405,12 +1416,15 @@ export function createApp(deps: AppDeps): Hono {
     date: string | undefined,
     kg: string | undefined,
   ): BodyweightOutcome | undefined => {
-    if (kind === undefined || !Object.hasOwn(WEIGHT_SAVED, kind)) return;
+    if (kind === undefined || !Object.hasOwn(weightSavedText(), kind)) return;
     const weight = parseBodyweight(kg ?? "");
     if (date === undefined || !isIsoDate(date) || weight === "weight_invalid") {
       return;
     }
-    const message = WEIGHT_SAVED[kind as WeightSaved](date, kgText(weight));
+    const message = weightSavedText()[kind as WeightSaved](
+      date,
+      kgText(weight),
+    );
     return { kind: "saved", message };
   };
   const savedWeight = (
@@ -1424,11 +1438,11 @@ export function createApp(deps: AppDeps): Hono {
       303,
     );
 
-  const PROBLEM_TEXT: Record<BodyweightProblem, string> = {
-    date_invalid: strings.settings.bodyweight.dateInvalid,
-    date_future: strings.settings.bodyweight.dateFuture,
-    weight_invalid: strings.settings.bodyweight.weightInvalid,
-  };
+  const problemText = (): Record<BodyweightProblem, string> => ({
+    date_invalid: text().settings.bodyweight.dateInvalid,
+    date_future: text().settings.bodyweight.dateFuture,
+    weight_invalid: text().settings.bodyweight.weightInvalid,
+  });
   const refuseWeight = (
     c: Context,
     status: ContentfulStatusCode,
@@ -1453,7 +1467,7 @@ export function createApp(deps: AppDeps): Hono {
       return refuseWeight(c, 400, {
         form: "add",
         field: "date",
-        message: PROBLEM_TEXT[parsed.problem],
+        message: problemText()[parsed.problem],
         typed,
       });
     }
@@ -1463,7 +1477,7 @@ export function createApp(deps: AppDeps): Hono {
       return refuseWeight(c, 400, {
         form: "add",
         field: "weight",
-        message: PROBLEM_TEXT[bodyweight],
+        message: problemText()[bodyweight],
         typed,
       });
     }
@@ -1471,7 +1485,7 @@ export function createApp(deps: AppDeps): Hono {
       return refuseWeight(c, 409, {
         form: "add",
         field: "date",
-        message: strings.settings.bodyweight.taken(
+        message: text().settings.bodyweight.taken(
           date,
           kgText(bodyweightOn(db, date) ?? bodyweight),
         ),
@@ -1489,7 +1503,7 @@ export function createApp(deps: AppDeps): Hono {
       refuseWeight(c, 404, {
         form: "row",
         field: "weight",
-        message: strings.settings.bodyweight.missing(date),
+        message: text().settings.bodyweight.missing(date),
       });
     if (field(body, "intent") === "delete") {
       const deleted = deleteBodyweight(db, date);
@@ -1504,7 +1518,7 @@ export function createApp(deps: AppDeps): Hono {
         form: "row",
         field: "weight",
         row: date,
-        message: PROBLEM_TEXT[bodyweight],
+        message: problemText()[bodyweight],
         typed,
       });
     }
@@ -1521,7 +1535,7 @@ export function createApp(deps: AppDeps): Hono {
       return refuseWeight(c, 400, {
         form: "undated",
         field: "date",
-        message: PROBLEM_TEXT[parsed.problem],
+        message: problemText()[parsed.problem],
         typed,
       });
     }
@@ -1534,13 +1548,13 @@ export function createApp(deps: AppDeps): Hono {
         return refuseWeight(c, 409, {
           form: "undated",
           field: "date",
-          message: strings.settings.bodyweight.noUndated,
+          message: text().settings.bodyweight.noUndated,
         });
       case "taken":
         return refuseWeight(c, 409, {
           form: "undated",
           field: "date",
-          message: strings.settings.bodyweight.taken(
+          message: text().settings.bodyweight.taken(
             date,
             kgText(result.stored),
           ),
@@ -1559,7 +1573,7 @@ export function createApp(deps: AppDeps): Hono {
         {
           error: {
             form: "username",
-            message: strings.setup.usernameRequired,
+            message: text().setup.usernameRequired,
             field: "username",
           },
           typedUsername: username,
@@ -1628,7 +1642,7 @@ export function createApp(deps: AppDeps): Hono {
         {
           error: {
             form: "erase",
-            message: strings.settings.erase.noChoice,
+            message: text().settings.erase.noChoice,
             field: "choice",
           },
         },
@@ -1687,8 +1701,8 @@ export function createApp(deps: AppDeps): Hono {
       c,
       <MessagePage
         code={404}
-        title={strings.notFound.title}
-        message={strings.notFound.message}
+        title={text().notFound.title}
+        message={text().notFound.message}
       />,
       404,
     ),
@@ -1705,8 +1719,8 @@ export function createApp(deps: AppDeps): Hono {
       c,
       <MessagePage
         code={500}
-        title={strings.error.title}
-        message={strings.error.message}
+        title={text().error.title}
+        message={text().error.message}
       />,
       500,
     );

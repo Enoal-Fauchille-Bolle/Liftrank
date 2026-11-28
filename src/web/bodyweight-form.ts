@@ -1,4 +1,5 @@
 import type { IsoDate } from "../ranking/index.ts";
+import { localized } from "./language.ts";
 
 export const BODYWEIGHT_MIN = 1;
 export const BODYWEIGHT_MAX = 500;
@@ -35,6 +36,8 @@ export function parseBodyweight(text: string): number | "weight_invalid" {
   return kg >= BODYWEIGHT_MIN && kg <= BODYWEIGHT_MAX ? kg : "weight_invalid";
 }
 
-const kgFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const kgFormat = localized(
+  (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }),
+);
 /** "68", "68,5": a weight as the messages write it. */
-export const kgText = (kg: number) => kgFormat.format(kg);
+export const kgText = (kg: number) => kgFormat().format(kg);

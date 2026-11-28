@@ -1,7 +1,7 @@
 import { WINDOW_DAYS } from "../../ranking/index.ts";
 import type { MarkPreview, RankMove } from "../mark-preview.ts";
-import { strings } from "../strings.ts";
 import { Layout, type NavPage } from "./layout.tsx";
+import { text } from "../language.ts";
 
 /** Dates of the history listed before « Et n autres dates ». */
 export const HISTORY_LIMIT = 12;
@@ -23,7 +23,7 @@ function Moves({ moves }: { moves: readonly RankMove[] }) {
 
 /** What a change of marks changes, what it does not and why: the body of the window. */
 export function MarkPreviewSection({ preview }: { preview: MarkPreview }) {
-  const p = strings.marks.preview;
+  const p = text().marks.preview;
   const reached = preview.out.length + preview.back.length > 0;
   const shown = preview.history.slice(0, HISTORY_LIMIT);
   return (
@@ -103,9 +103,9 @@ export function MarkConfirmPage({
   back: string;
   nav: NavPage;
 }) {
-  const p = strings.marks.preview;
+  const p = text().marks.preview;
   return (
-    <Layout title={`${p.title} · ${strings.appName}`} nav={nav}>
+    <Layout title={`${p.title} · ${text().appName}`} nav={nav}>
       <h1>{p.title}</h1>
       {preview === undefined ? (
         <p>{p.nothing}</p>

@@ -1,8 +1,8 @@
 import { ERASE_CHOICES, type EraseChoice } from "../../db/erase.ts";
-import { strings } from "../strings.ts";
 import { BodyweightCard, type BodyweightSection } from "./bodyweights.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FormCard, Layout, ThemeSwitch } from "./layout.tsx";
+import { text } from "../language.ts";
 
 /** The forms of the page that ask for the current password. */
 export type SettingsForm = "username" | "password" | "erase";
@@ -43,7 +43,7 @@ function RankingCard({
   muscles: readonly { readonly muscle: string; readonly out: boolean }[];
   order: number;
 }) {
-  const m = strings.marks.settings;
+  const m = text().marks.settings;
   return (
     <FormCard id={RANKING_CARD} order={order}>
       <h2>{m.title}</h2>
@@ -82,7 +82,7 @@ function RankingCard({
 
 /** Leads to the export page, which prepares the document to save as a PDF. */
 function ExportCard({ order }: { order: number }) {
-  const e = strings.settings.export;
+  const e = text().settings.export;
   return (
     <FormCard id={EXPORT_CARD} order={order}>
       <h2>{e.title}</h2>
@@ -108,7 +108,7 @@ function EraseCard({
   /** The choice of a form refused for its password, ticked again. */
   choice: EraseChoice | undefined;
 }) {
-  const e = strings.settings.erase;
+  const e = text().settings.erase;
   const marked = (field: SettingsErrorField) =>
     fieldAria(error?.form === "erase" && error.field === field);
   return (
@@ -133,7 +133,7 @@ function EraseCard({
             </label>
           ))}
         </fieldset>
-        <label for="erase-current">{strings.settings.current}</label>
+        <label for="erase-current">{text().settings.current}</label>
         <input
           id="erase-current"
           name="current"
@@ -166,7 +166,7 @@ function Outcome({
       </p>
     );
   }
-  const s = strings.settings;
+  const s = text().settings;
   const messages: Record<SettingsSaved, [SettingsForm, string]> = {
     username: ["username", s.username.saved],
     password: ["password", s.password.saved],
@@ -214,11 +214,11 @@ export function SettingsPage({
   muscles?:
     readonly { readonly muscle: string; readonly out: boolean }[] | undefined;
 }) {
-  const s = strings.settings;
+  const s = text().settings;
   const marked = (form: SettingsForm, field: SettingsErrorField) =>
     fieldAria(error?.form === form && error.field === field);
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} nav="settings">
+    <Layout title={`${s.title} · ${text().appName}`} nav="settings">
       <h1>{s.title}</h1>
       {/* Two columns that stack on their own, so no card leaves a hole beside another. */}
       <div class="columns">
@@ -254,7 +254,7 @@ export function SettingsPage({
             </form>
           </FormCard>
           <FormCard id={THEME_CARD} order={3}>
-            <h2>{strings.theme.label}</h2>
+            <h2>{text().theme.label}</h2>
             <ThemeSwitch anchor={THEME_CARD} />
           </FormCard>
           <BodyweightCard section={bodyweights} order={4} />

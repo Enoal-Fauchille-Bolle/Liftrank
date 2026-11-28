@@ -1,11 +1,11 @@
-import { strings } from "../strings.ts";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { BackLink, FormCard, Layout } from "./layout.tsx";
+import { text } from "../language.ts";
 
 const STEPS = 3;
 
 function Head({ step, intro }: { step: number; intro: string }) {
-  const s = strings.reset;
+  const s = text().reset;
   return (
     <>
       <div class="form-top">
@@ -34,9 +34,9 @@ export function ResetRequestPage({
   minutes: number;
   error?: string | undefined;
 }) {
-  const s = strings.reset;
+  const s = text().reset;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`}>
+    <Layout title={`${s.title} · ${text().appName}`}>
       <FormCard>
         <Head step={1} intro={s.requestIntro(minutes)} />
         <ErrorMessage error={error} />
@@ -56,9 +56,9 @@ export function ResetCodePage({
   minutes: number;
   error?: string;
 }) {
-  const s = strings.reset;
+  const s = text().reset;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`}>
+    <Layout title={`${s.title} · ${text().appName}`}>
       <FormCard>
         <Head step={2} intro={s.codeIntro(minutes)} />
         <ErrorMessage error={error} />
@@ -105,9 +105,9 @@ export function ResetPasswordPage({
   error?: string;
   errorField?: PasswordField;
 }) {
-  const s = strings.reset;
+  const s = text().reset;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`}>
+    <Layout title={`${s.title} · ${text().appName}`}>
       <FormCard>
         <Head step={3} intro={s.passwordIntro} />
         <p class="account">{s.account(username)}</p>

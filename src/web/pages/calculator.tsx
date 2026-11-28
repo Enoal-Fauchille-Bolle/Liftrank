@@ -16,7 +16,6 @@ import {
   tierFits,
 } from "../calculator.ts";
 import { frenchDate } from "../history.ts";
-import { strings } from "../strings.ts";
 import { Emblem, rankColor, rankStyle } from "./emblem.tsx";
 import { measureText, strongerText } from "./exercise.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
@@ -24,6 +23,7 @@ import { Segments } from "./home.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 import { NeededSection } from "./needed.tsx";
+import { localized, text } from "../language.ts";
 
 type Emblems = ReadonlyMap<string, RankEmblem>;
 type Ready = Extract<CalculatorView, { state: "ready" }>;
@@ -35,17 +35,20 @@ const CALC_FORM = "calc-form";
 /** Start of the id of each row button of the tiers, followed by its index. */
 const TIER_ID = "tier-";
 
-const numberFormat = new Intl.NumberFormat("fr-FR", {
-  maximumFractionDigits: 1,
-});
-const format = (n: number) => numberFormat.format(n);
+const numberFormat = localized(
+  (locale) =>
+    new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+    }),
+);
+const format = (n: number) => numberFormat().format(n);
 
 function errorText(field: Field, error: FieldError, unit: EffortUnit): string {
-  const e = strings.calculator.errors;
+  const e = text().calculator.errors;
   const label =
     field === "effort"
-      ? strings.calculator.units[unit]
-      : strings.calculator.labels[field];
+      ? text().calculator.units[unit]
+      : text().calculator.labels[field];
   switch (error.kind) {
     case "required":
       return e.required(label);
@@ -64,9 +67,9 @@ function errorText(field: Field, error: FieldError, unit: EffortUnit): string {
 function quantityText(view: Ready, x: number): string {
   switch (view.exercise.measure) {
     case "time":
-      return strings.home.duration(x);
+      return text().home.duration(x);
     case "reps":
-      return `${format(x)} ${strings.home.units.reps}`;
+      return `${format(x)} ${text().home.units.reps}`;
     default:
       return `${format(x)} kg`;
   }
@@ -75,13 +78,13 @@ function quantityText(view: Ready, x: number): string {
 /** "RIR 2" or "RPE 8", blank meaning to failure. */
 function effortText(view: Ready): string {
   const typed = view.values.effort.trim();
-  const unit = strings.calculator.units[view.unit];
+  const unit = text().calculator.units[view.unit];
   if (typed !== "") return `${unit} ${typed}`;
   return `${unit} ${format(view.unit === "rir" ? 0 : 10)}`;
 }
 
 function tiersNote(view: Ready): string {
-  const t = strings.calculator.tiersFor;
+  const t = text().calculator.tiersFor;
   if (view.exercise.measure === "time") return t.time;
   if (view.exercise.measure === "reps") {
     // A blank lest reads as 0, which leaves it out of the note.
@@ -125,7 +128,7 @@ function Switch({
 }
 
 function hintOf(view: Ready, field: Field): string | undefined {
-  const h = strings.calculator.hints;
+  const h = text().calculator.hints;
   switch (field) {
     case "load":
       return view.hint.kind === "add_empty_weight"
@@ -149,7 +152,7 @@ function hintOf(view: Ready, field: Field): string | undefined {
 }
 
 function NumberField({ view, field }: { view: Ready; field: Field }) {
-  const s = strings.calculator;
+  const s = text().calculator;
   const id = `calc-${field}`;
   const hint = hintOf(view, field);
   const hintId = hint === undefined ? undefined : `${id}-hint`;
@@ -236,7 +239,7 @@ function NumberField({ view, field }: { view: Ready; field: Field }) {
 }
 
 function CalculatorForm({ view }: { view: Ready }) {
-  const s = strings.calculator;
+  const s = text().calculator;
   return (
     <form
       id={CALC_FORM}
@@ -352,8 +355,8 @@ function ResultCard({
   result: Result;
   emblems: Emblems;
 }) {
-  const s = strings.calculator;
-  const home = strings.home;
+  const s = text().calculator;
+  const home = text().home;
   const emblem = emblems.get(result.rank);
   const top = result.current === result.tiers.length - 1;
   const next =
@@ -442,7 +445,7 @@ function TierContent({
       <span class="name">{tier.rank}</span>
       <span class="min">
         {tier.min === undefined
-          ? strings.calculator.unreachable
+          ? text().calculator.unreachable
           : quantityText(view, tier.min)}
       </span>
     </>
@@ -458,7 +461,7 @@ function Tiers({
   result: Result;
   emblems: Emblems;
 }) {
-  const s = strings.calculator;
+  const s = text().calculator;
   const field = tierField(view.exercise.measure ?? "1rm", view.mode);
   return (
     <section class="tiers">
@@ -513,7 +516,7 @@ function Tiers({
 
 /** How the result is worked out, for the measure of the exercise only. */
 function MethodNotes({ view }: { view: Ready }) {
-  const n = strings.calculator.notes;
+  const n = text().calculator.notes;
   const lines =
     view.exercise.measure === "time"
       ? [n.time]
@@ -537,9 +540,9 @@ export function CalculatorPage({
   view: CalculatorView | { readonly state: "no-reference" };
   emblems: Emblems;
 }) {
-  const s = strings.calculator;
+  const s = text().calculator;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} nav="calculator">
+    <Layout title={`${s.title} · ${text().appName}`} nav="calculator">
       <h1>{s.title}</h1>
       {view.state === "no-reference" ? (
         <MissingData state="no-reference" />

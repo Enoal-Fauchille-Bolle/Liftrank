@@ -1,6 +1,6 @@
-import { strings } from "../strings.ts";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FormCard, Layout } from "./layout.tsx";
+import { text } from "../language.ts";
 
 /** `invalid` marks both fields when the username and password did not match. */
 export function LoginPage({
@@ -12,9 +12,9 @@ export function LoginPage({
   invalid?: boolean;
   username?: string;
 }) {
-  const s = strings.login;
+  const s = text().login;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`}>
+    <Layout title={`${s.title} · ${text().appName}`}>
       <FormCard>
         <h1>{s.title}</h1>
         {error !== undefined && (

@@ -15,10 +15,10 @@ import {
   type SessionExercise,
 } from "../history.ts";
 import { muscleAnchor, sessionPath } from "../sessions.ts";
-import { strings } from "../strings.ts";
 import { Emblem, GaugePlate, rankColor, rankStyle } from "./emblem.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
+import { localized, text } from "../language.ts";
 
 /** What the history page can show: the charts, or why there are none. */
 export type HistoryView =
@@ -139,7 +139,7 @@ export function Chart({
    */
   future?: { readonly steps: Curve; readonly endDay: number } | undefined;
 }) {
-  const s = strings.history;
+  const s = text().history;
   const { width, height } = copy;
   const { low, high } = range;
   const plotWidth = width - LEFT - RIGHT;
@@ -169,13 +169,13 @@ export function Chart({
 
   const first = curve[0];
   const last = curve.at(-1);
-  const text = (p: CurvePoint) => strings.home.rank(p.rank, p.points);
+  const rankText = (p: CurvePoint) => text().home.rank(p.rank, p.points);
   const label =
     first === undefined || last === undefined
       ? name
       : curve.length === 1
-        ? s.singleLabel(name, text(first))
-        : s.chartLabel(name, curve.length, text(first), text(last));
+        ? s.singleLabel(name, rankText(first))
+        : s.chartLabel(name, curve.length, rankText(first), rankText(last));
   const current = last === undefined ? -1 : history.ladder.indexOf(last.rank);
   const path = curve
     .map(
@@ -401,14 +401,14 @@ export function EndPoint({
 }
 
 export function SingleSession({ point }: { point: CurvePoint }) {
-  return <p class="single">{strings.history.single(frenchDate(point.date))}</p>;
+  return <p class="single">{text().history.single(frenchDate(point.date))}</p>;
 }
 
 /** "79 / 100 Points", or "Rang maximal" at the top of the scale. */
 function score(history: History, p: CurvePoint) {
   return isTop(history, p.rank)
-    ? strings.home.topRank
-    : `${String(p.points)}${strings.home.outOf}`;
+    ? text().home.topRank
+    : `${String(p.points)}${text().home.outOf}`;
 }
 
 export function HistoryPage({
@@ -418,11 +418,11 @@ export function HistoryPage({
   view: HistoryView;
   pane?: HistoryPane;
 }) {
-  const s = strings.history;
-  const home = strings.home;
+  const s = text().history;
+  const home = text().home;
   if (view.state !== "ready") {
     return (
-      <Layout title={`${s.title} · ${strings.appName}`} nav="history">
+      <Layout title={`${s.title} · ${text().appName}`} nav="history">
         <h1>{s.title}</h1>
         <MissingData state={view.state} />
       </Layout>
@@ -437,7 +437,7 @@ export function HistoryPage({
     </>
   );
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} nav="history">
+    <Layout title={`${s.title} · ${text().appName}`} nav="history">
       <h1>{s.title}</h1>
       {history.overall.length === 0 ? (
         <p>{home.noRanked}</p>
@@ -484,7 +484,7 @@ const FUTURE_DATA = "future-data";
  * place; without it, each link loads the page with that part shown.
  */
 function PaneSwitch({ pane }: { pane: HistoryPane }) {
-  const s = strings.history.future;
+  const s = text().history.future;
   const options = [
     { value: "history", label: s.history, href: "/history" },
     { value: "future", label: s.future, href: "/history?view=future" },
@@ -523,12 +523,16 @@ function futureHistory(history: History, future: Future): History {
   };
 }
 
-const shortDay = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-const short = (date: IsoDate) => shortDay.format(new Date(`${date}T00:00:00Z`));
+const shortDay = localized(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }),
+);
+const short = (date: IsoDate) =>
+  shortDay().format(new Date(`${date}T00:00:00Z`));
 
 /** The last 28 days, then the rank if the next session comes on each later date. */
 function FuturePanel({
@@ -540,7 +544,7 @@ function FuturePanel({
   history: History;
   emblems: Emblems;
 }) {
-  const s = strings.history.future;
+  const s = text().history.future;
   const shown = futureHistory(history, future);
   const curve = history.overall.filter((p) => p.date >= future.windowStart);
   const range = rangeOf([shown.overall], history.ladder.length);
@@ -556,7 +560,7 @@ function FuturePanel({
       </div>
       {OVERALL_COPIES.map((copy) => (
         <Chart
-          name={strings.home.overall}
+          name={text().home.overall}
           index={0}
           data={FUTURE_DATA}
           curve={curve}
@@ -579,8 +583,8 @@ function FutureList({
   future: Future;
   ladder: readonly string[];
 }) {
-  const s = strings.history.future;
-  const causes = strings.history.tip.causes;
+  const s = text().history.future;
+  const causes = text().history.tip.causes;
   const rows = [future.now, ...future.steps];
   const signed = (n: number) =>
     `${n < 0 ? "−" : "+"}${String(Math.abs(n))} pts`;
@@ -618,7 +622,7 @@ function FutureList({
               <p class="entry-rank">
                 {ladder.at(-1) === p.rank
                   ? p.rank
-                  : strings.home.sideRank(p.rank, p.points)}
+                  : text().home.sideRank(p.rank, p.points)}
               </p>
               {(p.split ?? []).length > 0 && (
                 <ul class="future-causes">
@@ -627,7 +631,7 @@ function FutureList({
                       <span>
                         {share.exercise} ·{" "}
                         {share.cause === "new"
-                          ? strings.history.tip.fresh
+                          ? text().history.tip.fresh
                           : causes[share.cause]}
                       </span>
                       <span class={share.points > 0 ? "up" : "down"}>
@@ -656,7 +660,7 @@ export function GapNote({ gap }: { gap: WeightGap | undefined }) {
   if (gap === undefined) return null;
   return (
     <p class="hint gap-note">
-      {strings.history.weightGap(
+      {text().history.weightGap(
         kgText(gap.chartWeight),
         frenchDate(gap.chartDate),
         kgText(gap.latestWeight),
@@ -674,7 +678,7 @@ function OverallPanel({
   history: History;
   emblems: Emblems;
 }) {
-  const home = strings.home;
+  const home = text().home;
   const curve = history.overall;
   const first = curve[0];
   const last = curve.at(-1);
@@ -700,15 +704,15 @@ function OverallPanel({
         </div>
         {curve.length > 1 && (
           <p class="since">
-            {strings.history.since(frenchDate(first.date))}{" "}
+            {text().history.since(frenchDate(first.date))}{" "}
             <strong>{`${first.rank} → ${last.rank}`}</strong>
           </p>
         )}
         {previous !== undefined && change !== undefined && (
           <p class="since">
-            {strings.history.sinceSession(frenchDate(previous.date))}{" "}
+            {text().history.sinceSession(frenchDate(previous.date))}{" "}
             <strong class={change > 0 ? "up" : change < 0 ? "down" : undefined}>
-              {strings.history.change(change)}
+              {text().history.change(change)}
             </strong>
           </p>
         )}
@@ -741,7 +745,7 @@ function MuscleCharts({
   emblems: Emblems;
 }) {
   if (history.muscles.length === 0) return null;
-  const home = strings.home;
+  const home = text().home;
   return (
     <section>
       <div class="section-head">
@@ -831,7 +835,7 @@ function chartData(
   /** Dates of a next session still to come: no session page, their own wording. */
   upcoming: ReadonlySet<IsoDate> = new Set(),
 ): ChartData {
-  const future = strings.history.future;
+  const future = text().history.future;
   const curves = [history.overall, ...history.muscles.map((m) => m.curve)];
   const dates = [...new Set(curves.flat().map((p) => p.date))].sort();
   const dateIndex = new Map(dates.map((date, i) => [date, i]));
@@ -854,8 +858,8 @@ function chartData(
   return {
     labels:
       upcoming.size === 0
-        ? strings.history.tip
-        : { ...strings.history.tip, none: future.tipNone },
+        ? text().history.tip
+        : { ...text().history.tip, none: future.tipNone },
     ladder: history.ladder,
     colors: ladderColors(history.ladder, emblems),
     dates: dates.map((d) =>

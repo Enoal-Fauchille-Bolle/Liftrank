@@ -11,7 +11,6 @@ import { compareFrench } from "../collate.ts";
 import type { OutOfWindowExercise } from "../current-ranks.ts";
 import { frenchDate } from "../history.ts";
 import { exerciseLabel, muscleLabel, type Retired } from "../marks.ts";
-import { strings } from "../strings.ts";
 import {
   Emblem,
   GaugePlate,
@@ -22,6 +21,7 @@ import {
 import { exercisePath } from "./exercise.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
+import { localized, text } from "../language.ts";
 
 /** What the home page can show: a ranking, or why there is none. */
 export type HomeRanking =
@@ -40,27 +40,36 @@ export type HomeRanking =
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
 
-const numberFormat = new Intl.NumberFormat("fr-FR", {
-  maximumFractionDigits: 1,
-});
+const numberFormat = localized(
+  (locale) =>
+    new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+    }),
+);
 
-const dayMonth = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-const dayMonthYear = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const dayMonth = localized(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }),
+);
+const dayMonthYear = localized(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+);
 
 /** "18 oct.", with the year when it differs from the reference date's. */
 function shortDate(iso: string, reference: string): string {
   const format =
     iso.slice(0, 4) === reference.slice(0, 4) ? dayMonth : dayMonthYear;
-  return format.format(new Date(`${iso}T00:00:00Z`));
+  return format().format(new Date(`${iso}T00:00:00Z`));
 }
 
 type Emblems = ReadonlyMap<string, RankEmblem>;
@@ -79,7 +88,7 @@ export function Segments({
   top: boolean;
   color: string;
 }) {
-  const s = strings.home;
+  const s = text().home;
   return (
     <div
       class="segments"
@@ -132,7 +141,7 @@ function SideMuscle({
   emblems: Emblems;
   ladder: Ladder;
 }) {
-  const s = strings.home;
+  const s = text().home;
   return (
     <div class="side-item">
       <Emblem rank={muscle.rank} emblem={emblems.get(muscle.rank)} size={44} />
@@ -163,7 +172,7 @@ function Hero({
   ladder: Ladder;
   muscles: readonly MuscleRow[];
 }) {
-  const s = strings.home;
+  const s = text().home;
   const index = ladder.indexOf(overall.rank);
   const next = index >= 0 ? ladder[index + 1] : undefined;
   const top = isTop(ladder, overall.rank);
@@ -235,7 +244,7 @@ function RankLadder({
   emblems: Emblems;
   ladder: Ladder;
 }) {
-  const s = strings.home;
+  const s = text().home;
   const reached = ladder.indexOf(current);
   if (reached < 0) return null;
   return (
@@ -270,7 +279,7 @@ function ExerciseLine({
   emblems: Emblems;
   ladder: Ladder;
 }) {
-  const s = strings.home;
+  const s = text().home;
   const emblem = emblems.get(row.rank);
   const top = isTop(ladder, row.rank);
   return (
@@ -281,7 +290,7 @@ function ExerciseLine({
           <small>
             {row.measure === "time"
               ? s.duration(row.value)
-              : `${numberFormat.format(row.value)} ${s.units[row.measure]}`}
+              : `${numberFormat().format(row.value)} ${s.units[row.measure]}`}
           </small>
         </span>
         <span class="ex-rank">
@@ -311,7 +320,7 @@ function OutOfWindowLine({
   row: OutOfWindowExercise;
   reference: string;
 }) {
-  const s = strings.home;
+  const s = text().home;
   return (
     <li class="paused">
       <a class="ex-link" href={exercisePath(row.exercise)}>
@@ -346,7 +355,7 @@ function RetiredLine({
         <span class="ex">
           <span>{row.exercise}</span>
           <small>
-            {strings.marks.ifCounted(
+            {text().marks.ifCounted(
               row.rank,
               isTop(ladder, row.rank) ? undefined : row.points,
             )}
@@ -355,7 +364,7 @@ function RetiredLine({
         </span>
         <span class="ex-rank">
           <LockedPlate size={22} />
-          <span>{strings.marks.unranked}</span>
+          <span>{text().marks.unranked}</span>
         </span>
       </a>
     </li>
@@ -379,7 +388,7 @@ function ReasonLine({
         </span>
         <span class="ex-rank">
           <LockedPlate size={22} />
-          <span>{strings.home.unrankedRow}</span>
+          <span>{text().home.unrankedRow}</span>
         </span>
       </a>
     </li>
@@ -391,7 +400,7 @@ function ReasonLine({
  * shows those whose name matches what is typed. Without the script the field stays hidden.
  */
 function ExerciseSearch({ lines }: { lines: readonly Child[] }) {
-  const s = strings.home.search;
+  const s = text().home.search;
   if (lines.length === 0) return null;
   return (
     <div
@@ -471,7 +480,7 @@ function RetiredMuscleCard({
   marks: Marks;
   ladder: Ladder;
 }) {
-  const m = strings.marks;
+  const m = text().marks;
   return (
     <details class="card retired">
       <summary>
@@ -520,7 +529,7 @@ function MuscleCard({
   emblems: Emblems;
   ladder: Ladder;
 }) {
-  const s = strings.home;
+  const s = text().home;
   const top = isTop(ladder, muscle.rank);
   return (
     <details
@@ -584,7 +593,7 @@ function Ranking({
   emblems: Emblems;
   ladder: Ladder;
 }) {
-  const s = strings.home;
+  const s = text().home;
   const pick = <K extends RankingRow["kind"]>(kind: K) =>
     snapshot.rows.flatMap((r): Extract<RankingRow, { kind: K }>[] =>
       r.kind === kind ? [r as Extract<RankingRow, { kind: K }>] : [],
@@ -621,7 +630,7 @@ function Ranking({
   const reference = snapshot.referenceDate;
   const reasons = [
     ...unranked.map((e) => ({ ...e, reason: s.reason(e.reason) })),
-    ...retiredExercises.map((e) => ({ ...e, reason: strings.marks.removed })),
+    ...retiredExercises.map((e) => ({ ...e, reason: text().marks.removed })),
     ...outOfWindow
       .filter((e) => !paused.includes(e))
       .map((e) => ({
@@ -734,7 +743,7 @@ function Review({
   unranked: readonly { exercise: string; muscle: string; reason: string }[];
   unknown: readonly string[];
 }) {
-  const s = strings.home;
+  const s = text().home;
   if (unranked.length === 0 && unknown.length === 0) return null;
   return (
     <section class="review">
@@ -774,9 +783,9 @@ function Review({
 }
 
 export function HomePage({ ranking }: { ranking: HomeRanking }) {
-  const s = strings.home;
+  const s = text().home;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} nav="ranking">
+    <Layout title={`${s.title} · ${text().appName}`} nav="ranking">
       <h1 class="visually-hidden">{s.title}</h1>
       {ranking.state === "ready" && (
         <Ranking

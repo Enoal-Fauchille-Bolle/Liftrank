@@ -1,9 +1,9 @@
 import type { DatedBodyweight, IsoDate } from "../../ranking/index.ts";
 import type { UncoveredSessions } from "../bodyweight-notice.ts";
 import { BODYWEIGHT_MAX, BODYWEIGHT_MIN, kgText } from "../bodyweight-form.ts";
-import { strings } from "../strings.ts";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FormCard } from "./layout.tsx";
+import { text } from "../language.ts";
 
 export const BODYWEIGHT_CARD = "bodyweight-card";
 
@@ -66,7 +66,7 @@ export function BodyweightCard({
   /** Its place on a phone (`FormCard`). */
   order?: number;
 }) {
-  const s = strings.settings.bodyweight;
+  const s = text().settings.bodyweight;
   const { weights, undated, uncovered, today, outcome } = section;
   const error = outcome?.kind === "error" ? outcome : undefined;
   const marked = (
@@ -107,7 +107,7 @@ export function BodyweightCard({
       )}
       {uncovered !== undefined && (
         <div class="alert">
-          <p>{strings.bodyweight.uncovered(uncovered)}</p>
+          <p>{text().bodyweight.uncovered(uncovered)}</p>
           <a
             class="button quiet"
             href={action(`/settings?fill=${uncovered.from}`)}

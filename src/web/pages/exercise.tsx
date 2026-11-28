@@ -23,7 +23,6 @@ import {
 import { calculatorPath } from "../calculator.ts";
 import { setLabel } from "../marks.ts";
 import { sessionPath } from "../sessions.ts";
-import { strings } from "../strings.ts";
 import { Emblem, LockedPlate, rankColor, rankStyle } from "./emblem.tsx";
 import type { ChartChange, ChartData } from "../chart-data.ts";
 import type { WeightGap } from "../current-ranks.ts";
@@ -41,6 +40,7 @@ import { BackLink, Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 import type { NeededChart } from "../needed.ts";
 import { NeededSection } from "./needed.tsx";
+import { localized, text } from "../language.ts";
 
 /** Sessions listed on the page; older ones stay in the history. */
 export const SESSION_LIMIT = 20;
@@ -79,21 +79,24 @@ export type ExerciseView =
 export const exercisePath = (name: string) =>
   `/exercise/${encodeURIComponent(name)}`;
 
-const numberFormat = new Intl.NumberFormat("fr-FR", {
-  maximumFractionDigits: 1,
-});
-const format = (n: number) => numberFormat.format(n);
+const numberFormat = localized(
+  (locale) =>
+    new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+    }),
+);
+const format = (n: number) => numberFormat().format(n);
 
 /** "60 kg × 10 · RIR 2", "12 rép.", "1 min 15 s". */
 export function setText(set: LoggedSet): string {
-  const s = strings.exercise;
+  const s = text().exercise;
   const parts: string[] = [];
   const load = set.counted ?? set.load;
   if (load !== null) parts.push(`${format(load)} kg`);
   if (set.reps !== null) {
     parts.push(load === null ? s.reps(set.reps) : `× ${String(set.reps)}`);
   }
-  if (set.duration !== null) parts.push(strings.home.duration(set.duration));
+  if (set.duration !== null) parts.push(text().home.duration(set.duration));
   const main = parts.join(" ");
   if (main === "") return s.emptySet;
   return set.rir === null ? main : `${main} · ${s.rir(format(set.rir))}`;
@@ -102,7 +105,7 @@ export function setText(set: LoggedSet): string {
 /** The load entered, when the ranking counts another one. */
 export const enteredText = (set: LoggedSet) =>
   set.counted !== undefined && set.load !== null
-    ? strings.exercise.entered(format(set.load))
+    ? text().exercise.entered(format(set.load))
     : undefined;
 
 /**
@@ -132,7 +135,7 @@ export function SetChip({
       {entered !== undefined && <small> {entered}</small>}
       {label !== undefined && <small> · {label}</small>}
       {best && !out && (
-        <span class="visually-hidden"> {strings.exercise.bestSet}</span>
+        <span class="visually-hidden"> {text().exercise.bestSet}</span>
       )}
       {worth !== undefined && (
         <SetBox
@@ -185,7 +188,7 @@ function SetBox({
   /** Whether the set opens the calculator, which the box's last line says. */
   opens: boolean;
 }) {
-  const s = strings.exercise.setBox;
+  const s = text().exercise.setBox;
   const { rank, estimate } = worth;
   return (
     <span class="set-box visually-hidden">
@@ -199,7 +202,7 @@ function SetBox({
               size={22}
             />
             <strong>
-              {strings.home.sideRank(
+              {text().home.sideRank(
                 rank.rank,
                 ladder.at(-1) === rank.rank ? undefined : rank.points,
               )}
@@ -277,12 +280,12 @@ export function SessionRankLine({
   emblems: ReadonlyMap<string, RankEmblem>;
 }) {
   if (rank === undefined) return null;
-  const home = strings.home;
+  const home = text().home;
   if (rank.kind === "unranked") {
     return (
       <p class="session-rank unranked">
         <LockedPlate size={22} />
-        {`${strings.exercise.unranked} · ${home.reason(rank.reason)}`}
+        {`${text().exercise.unranked} · ${home.reason(rank.reason)}`}
       </p>
     );
   }
@@ -290,7 +293,7 @@ export function SessionRankLine({
     return (
       <p class="session-rank unranked">
         <LockedPlate size={22} />
-        {strings.marks.unrankedIfCounted(
+        {text().marks.unrankedIfCounted(
           rank.rank,
           ladder.at(-1) === rank.rank ? undefined : rank.points,
         )}
@@ -341,7 +344,7 @@ export function exerciseChartData(
   const byDate = new Map(sessions.map((s) => [s.date, s.sets]));
   const rankIndex = new Map(ladder.map((rank, i) => [rank, i]));
   return {
-    labels: strings.history.tip,
+    labels: text().history.tip,
     ladder,
     colors: ladderColors(ladder, emblems),
     dates: curve.map((p) => frenchDate(p.date)),
@@ -368,10 +371,10 @@ export function exerciseChartData(
 
 /** A performance in its unit: "44 kg (1RM estimé)", "17 rép.". */
 export function measureText(measure: Measure, value: number) {
-  const home = strings.home;
+  const home = text().home;
   switch (measure) {
     case "1rm":
-      return `${format(value)} kg ${strings.exercise.estimated}`;
+      return `${format(value)} kg ${text().exercise.estimated}`;
     case "reps":
       return `${format(value)} ${home.units.reps}`;
     case "time":
@@ -381,14 +384,14 @@ export function measureText(measure: Measure, value: number) {
 
 /** "Plus fort que ~26 %", rounded and capped at 99 so it never reads as stronger than everyone. */
 export function strongerText(percentile: number) {
-  return strings.exercise.stronger(Math.min(99, Math.round(percentile)));
+  return text().exercise.stronger(Math.min(99, Math.round(percentile)));
 }
 
 /** A performance short enough for a chart, without "(1RM estimé)": "70 kg". */
 export function shortMeasureText(measure: Measure, value: number) {
   return measure === "time"
-    ? strings.home.duration(value)
-    : `${format(value)} ${strings.home.units[measure]}`;
+    ? text().home.duration(value)
+    : `${format(value)} ${text().home.units[measure]}`;
 }
 
 // Same frame as the rank charts of history.tsx, so both line up on the page.
@@ -448,7 +451,7 @@ export function PerformanceChart({
         `${i === 0 ? "M" : "L"}${String(x(p.day))} ${String(y(p.value))}`,
     )
     .join(" ");
-  const text = (p: PerformancePoint) => shortMeasureText(measure, p.value);
+  const valueText = (p: PerformancePoint) => shortMeasureText(measure, p.value);
   const endX = x(last.day);
   const endY = y(last.value);
   const left = endX - LEFT >= END_LABEL_SPACE;
@@ -460,11 +463,11 @@ export function PerformanceChart({
       data-curve={0}
       data-chart={data}
       role="img"
-      aria-label={strings.exercise.performanceLabel(
+      aria-label={text().exercise.performanceLabel(
         name,
         points.length,
-        text(first),
-        text(last),
+        valueText(first),
+        valueText(last),
       )}
     >
       {grid.map((value) => (
@@ -528,7 +531,7 @@ export function PerformanceChart({
         )}
         text-anchor={left ? "end" : "start"}
       >
-        {text(last)}
+        {valueText(last)}
       </text>
     </svg>
   );
@@ -540,14 +543,14 @@ function performanceChange(
   value: number,
   previous: number | undefined,
 ): ChartChange {
-  const tip = strings.history.tip;
+  const tip = text().history.tip;
   if (previous === undefined) return { text: tip.first, trend: "same" };
   const tenths = Math.round(value * 10) - Math.round(previous * 10);
   if (tenths === 0) return { text: tip.same, trend: "same" };
   const amount = shortMeasureText(measure, Math.abs(tenths) / 10);
   return tenths > 0
-    ? { text: strings.exercise.gain(amount), trend: "up" }
-    : { text: strings.exercise.loss(amount), trend: "down" };
+    ? { text: text().exercise.gain(amount), trend: "up" }
+    : { text: text().exercise.loss(amount), trend: "down" };
 }
 
 /** The performance curve, its texts and the sets of each day, for the session box. */
@@ -559,7 +562,7 @@ export function performanceChartData(
 ): ChartData {
   const byDate = new Map(sessions.map((s) => [s.date, s.sets]));
   return {
-    labels: strings.history.tip,
+    labels: text().history.tip,
     ladder: [],
     colors: ["var(--text)"],
     dates: points.map((p) => frenchDate(p.date)),
@@ -593,8 +596,8 @@ function Summary({
   ladder: readonly string[];
   emblems: ReadonlyMap<string, RankEmblem>;
 }) {
-  const s = strings.exercise;
-  const home = strings.home;
+  const s = text().exercise;
+  const home = text().home;
   const ranked = row?.kind === "exercise" ? row : undefined;
   return (
     <div class="panel-head">
@@ -631,7 +634,7 @@ function Summary({
         {retired !== undefined && (
           <>
             <p class="stronger">
-              {strings.marks.ifCounted(
+              {text().marks.ifCounted(
                 retired.would.rank,
                 ladder.at(-1) === retired.would.rank
                   ? undefined
@@ -662,7 +665,7 @@ export const chartChoice = (query: string | undefined): ChartChoice =>
  * place; without it, each link loads the page with that chart shown.
  */
 function ChartSwitch({ name, chart }: { name: string; chart: ChartChoice }) {
-  const s = strings.exercise.chartSwitch;
+  const s = text().exercise.chartSwitch;
   const options = [
     { value: "rank", label: s.rank, href: exercisePath(name) },
     {
@@ -697,12 +700,12 @@ export function ExercisePage({
 }) {
   if (view.state !== "ready") {
     return (
-      <Layout title={strings.appName} nav="ranking">
+      <Layout title={text().appName} nav="ranking">
         <MissingData state={view.state} />
       </Layout>
     );
   }
-  const s = strings.exercise;
+  const s = text().exercise;
   const { exercise, row, curve, performance, ladder, sessions, emblems } = view;
   const firstPerformance = performance[0];
   // Without a rank curve, the performance itself is drawn: kg, repetitions or seconds.
@@ -729,7 +732,7 @@ export function ExercisePage({
   const shown = sessions.slice(0, SESSION_LIMIT);
 
   return (
-    <Layout title={`${exercise.name} · ${strings.appName}`} nav="ranking">
+    <Layout title={`${exercise.name} · ${text().appName}`} nav="ranking">
       <div class="page-top">
         <BackLink href="/" label={s.back} history />
         <p class="eyebrow">{exercise.muscle}</p>
@@ -750,7 +753,7 @@ export function ExercisePage({
             name="to"
             value={view.mark.to}
           >
-            {view.mark.out ? strings.marks.putBack : strings.marks.takeOut}
+            {view.mark.out ? text().marks.putBack : text().marks.takeOut}
           </button>
         </form>
       )}
@@ -787,7 +790,7 @@ export function ExercisePage({
               <span>
                 {s.lastRank(
                   frenchDate(last.date),
-                  strings.home.sideRank(
+                  text().home.sideRank(
                     last.rank,
                     ladder.at(-1) === last.rank ? undefined : last.points,
                   ),
@@ -796,7 +799,7 @@ export function ExercisePage({
             </p>
           )}
         {row?.kind === "unranked_exercise" && view.retired === undefined && (
-          <p class="single">{strings.home.reason(row.reason)}</p>
+          <p class="single">{text().home.reason(row.reason)}</p>
         )}
         {/* After the rank and best performance the calculator starts from, before the charts. */}
         {view.calculable && (
@@ -873,7 +876,7 @@ export function ExercisePage({
           firstPerformance !== undefined &&
           (performance.length === 1 ? (
             <p class="single">
-              {strings.history.single(frenchDate(firstPerformance.date))}
+              {text().history.single(frenchDate(firstPerformance.date))}
             </p>
           ) : (
             <>

@@ -11,7 +11,6 @@ import {
   type MuscleGroup,
 } from "../export.ts";
 import { frenchDate } from "../history.ts";
-import { strings } from "../strings.ts";
 import {
   enteredText,
   measureText,
@@ -21,6 +20,7 @@ import {
 import { OVERALL_COPIES } from "./history.tsx";
 import { MissingData } from "./missing.tsx";
 import { BackLink, FormCard, Layout } from "./layout.tsx";
+import { localized, text } from "../language.ts";
 
 export type ExportView =
   | {
@@ -57,7 +57,7 @@ function Check({
 
 /** What the document holds; « Poids de corps » stays unticked, as it is personal. */
 function PartsCard({ marked }: { marked: boolean }) {
-  const p = strings.export.parts;
+  const p = text().export.parts;
   return (
     <FormCard order={1}>
       <fieldset class="export-set">
@@ -65,15 +65,15 @@ function PartsCard({ marked }: { marked: boolean }) {
         <Check name="part" value="bests" label={p.bests} />
         <Check name="part" value="evolution" label={p.evolution} />
         <div class="export-sub">
-          <Check name="charts" label={strings.export.charts} />
-          <Check name="tables" label={strings.export.tables} />
+          <Check name="charts" label={text().export.charts} />
+          <Check name="tables" label={text().export.tables} />
         </div>
         <Check name="part" value="sessions" label={p.sessions} />
         {marked && (
           <div class="export-sub">
             <Check
               name="removed"
-              label={strings.export.removed}
+              label={text().export.removed}
               checked={false}
             />
           </div>
@@ -92,7 +92,7 @@ function PartsCard({ marked }: { marked: boolean }) {
 
 /** The ready-made periods, then two dates that only « Personnalisé » shows. */
 function PeriodCard() {
-  const p = strings.export.period;
+  const p = text().export.period;
   return (
     <FormCard order={2}>
       <fieldset class="switch export-set export-period">
@@ -132,7 +132,7 @@ function ExercisesCard({
 }: {
   groups: readonly MuscleGroup<{ readonly exercise: string }>[];
 }) {
-  const e = strings.export.exercises;
+  const e = text().export.exercises;
   return (
     <FormCard order={3}>
       <fieldset class="export-set">
@@ -173,9 +173,9 @@ function ExercisesCard({
  * there sends the exercises left out instead of those kept, which keeps it short.
  */
 export function ExportPage({ view }: { view: ExportView }) {
-  const s = strings.export;
+  const s = text().export;
   return (
-    <Layout title={`${s.title} · ${strings.appName}`} nav="settings">
+    <Layout title={`${s.title} · ${text().appName}`} nav="settings">
       <div class="page-top">
         <BackLink href="/settings" label={s.back} history />
         <p class="eyebrow">{s.eyebrow}</p>
@@ -228,30 +228,36 @@ export type ExportDocumentView =
   | { readonly state: "ready"; readonly doc: ExportDocument }
   | { readonly state: "no-reference" | "no-sets" };
 
-const longDate = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const longDay = new Intl.DateTimeFormat("fr-FR", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const longDate = localized(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+);
+const longDay = localized(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+);
 const dateText = (date: IsoDate) =>
-  longDate.format(new Date(`${date}T00:00:00Z`));
+  longDate().format(new Date(`${date}T00:00:00Z`));
 /** "Mardi 17 novembre 2026", as the title of a day page. */
 function dayTitle(date: IsoDate): string {
-  const text = longDay.format(new Date(`${date}T00:00:00Z`));
+  const text = longDay().format(new Date(`${date}T00:00:00Z`));
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** "Du 27 octobre 2026 au 27 novembre 2026", or « Toutes les séances ». */
 function periodText({ from, to }: DateRange): string {
-  const d = strings.export.doc;
+  const d = text().export.doc;
   if (from !== undefined && to !== undefined) {
     return d.between(dateText(from), dateText(to));
   }
@@ -261,7 +267,7 @@ function periodText({ from, to }: DateRange): string {
 }
 
 const muscleName = (muscle: string) =>
-  muscle === "" ? strings.export.exercises.other : muscle;
+  muscle === "" ? text().export.exercises.other : muscle;
 
 /** A part of the document, with a line when the period holds nothing for it. */
 function Part({
@@ -272,15 +278,15 @@ function Part({
   return (
     <section class="export-part">
       <h2>{title}</h2>
-      {empty ? <p class="muted">{strings.export.doc.empty}</p> : children}
+      {empty ? <p class="muted">{text().export.doc.empty}</p> : children}
     </section>
   );
 }
 
 function Bests({ groups }: { groups: ExportDocument["bests"] & object }) {
-  const d = strings.export.doc;
+  const d = text().export.doc;
   return (
-    <Part title={strings.export.parts.bests} empty={groups.length === 0}>
+    <Part title={text().export.parts.bests} empty={groups.length === 0}>
       {groups.map((group) => (
         <div class="export-block">
           <h3>{muscleName(group.muscle)}</h3>
@@ -321,7 +327,7 @@ function Evolution({
   /** The muscle heading, on its first exercise, so the two print on one page. */
   muscle?: string | undefined;
 }) {
-  const d = strings.export.doc;
+  const d = text().export.doc;
   const { exercise, measure, points } = item;
   const first = points[0];
   return (
@@ -368,14 +374,14 @@ function Evolution({
 
 function Sessions({ days }: { days: readonly ExportDay[] }) {
   return (
-    <Part title={strings.export.parts.sessions} empty={days.length === 0}>
+    <Part title={text().export.parts.sessions} empty={days.length === 0}>
       {days.map((day) => (
         <div class="export-block">
           <h3>{dayTitle(day.date)}</h3>
           {day.workouts.map((workout) => (
             <>
               {(day.workouts.length > 1 || workout.time !== undefined) && (
-                <p class="eyebrow">{strings.sessions.workout(workout.time)}</p>
+                <p class="eyebrow">{text().sessions.workout(workout.time)}</p>
               )}
               <ul class="export-exercises">
                 {workout.exercises.map((exercise) => (
@@ -404,9 +410,9 @@ function Sessions({ days }: { days: readonly ExportDay[] }) {
 }
 
 function Records({ days }: { days: ExportDocument["records"] & object }) {
-  const d = strings.export.doc;
+  const d = text().export.doc;
   return (
-    <Part title={strings.export.parts.records} empty={days.length === 0}>
+    <Part title={text().export.parts.records} empty={days.length === 0}>
       {days.map((day) => (
         <div class="export-block">
           <h3>{dayTitle(day.date)}</h3>
@@ -444,9 +450,9 @@ function Bodyweights({
 }: {
   weights: ExportDocument["bodyweights"] & object;
 }) {
-  const d = strings.export.doc;
+  const d = text().export.doc;
   return (
-    <Part title={strings.export.parts.bodyweight} empty={weights.length === 0}>
+    <Part title={text().export.parts.bodyweight} empty={weights.length === 0}>
       <table class="export-table">
         <thead>
           <tr>
@@ -472,7 +478,7 @@ function Bodyweights({
  * the way back to the choices and the button that opens the print window.
  */
 export function ExportDocumentPage({ view }: { view: ExportDocumentView }) {
-  const s = strings.export;
+  const s = text().export;
   const d = s.doc;
   const title =
     view.state === "ready" && view.doc.name !== ""
@@ -486,7 +492,7 @@ export function ExportDocumentPage({ view }: { view: ExportDocumentView }) {
   );
   if (view.state !== "ready") {
     return (
-      <Layout title={`${title} · ${strings.appName}`} nav="settings">
+      <Layout title={`${title} · ${text().appName}`} nav="settings">
         {top}
         <h1>{title}</h1>
         <MissingData state={view.state} />
@@ -502,7 +508,7 @@ export function ExportDocumentPage({ view }: { view: ExportDocumentView }) {
     doc.bodyweights,
   ];
   return (
-    <Layout title={`${title} · ${strings.appName}`} nav="settings">
+    <Layout title={`${title} · ${text().appName}`} nav="settings">
       {top}
       <div class="export-actions no-print">
         <button type="button" data-print="">
