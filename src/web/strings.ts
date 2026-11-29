@@ -124,6 +124,16 @@ export const fr = {
       `Mot de passe incorrect. Il reste ${plural(triesLeft, "essai", "essais")}.`,
     sessionEnded:
       "Trop de mots de passe incorrects : cette session est fermée. Reconnectez-vous.",
+    /** The headings that group the cards, in their order on the page. */
+    groups: {
+      training: "Entraînement",
+      display: "Affichage",
+      account: "Compte",
+      data: "Mes données",
+    },
+    /** The folded rows of the account card. */
+    edit: "Modifier",
+    cancel: "Annuler",
     username: {
       title: "Nom d'utilisateur",
       field: "Nouveau nom d'utilisateur",

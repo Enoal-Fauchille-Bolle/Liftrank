@@ -131,6 +131,14 @@ export const en: Strings = {
       `Wrong password. ${plural(triesLeft, "try", "tries")} left.`,
     sessionEnded:
       "Too many wrong passwords: this session is closed. Log in again.",
+    groups: {
+      training: "Training",
+      display: "Display",
+      account: "Account",
+      data: "My data",
+    },
+    edit: "Change",
+    cancel: "Cancel",
     username: {
       title: "Username",
       field: "New username",

@@ -1,3 +1,4 @@
+import type { Child, PropsWithChildren } from "hono/jsx";
 import { ERASE_CHOICES, type EraseChoice } from "../../db/erase.ts";
 import { BodyweightCard, type BodyweightSection } from "./bodyweights.tsx";
 import { DevicesCard, type DevicesSection } from "./devices.tsx";
@@ -40,15 +41,13 @@ const ERASE_CARD = "erase-card";
 /** One switch per muscle that can be ranked; each sends its own form. */
 function RankingCard({
   muscles,
-  order,
 }: {
   muscles: readonly { readonly muscle: string; readonly out: boolean }[];
-  order: number;
 }) {
   const m = text().marks.settings;
   return (
-    <FormCard id={RANKING_CARD} order={order}>
-      <h2>{m.title}</h2>
+    <FormCard id={RANKING_CARD}>
+      <h3>{m.title}</h3>
       <p class="hint">{m.hint}</p>
       <ul class="muscle-switches">
         {muscles.map(({ muscle, out }) => (
@@ -83,11 +82,11 @@ function RankingCard({
 }
 
 /** Leads to the export page, which prepares the document to save as a PDF. */
-function ExportCard({ order }: { order: number }) {
+function ExportCard() {
   const e = text().settings.export;
   return (
-    <FormCard id={EXPORT_CARD} order={order}>
-      <h2>{e.title}</h2>
+    <FormCard id={EXPORT_CARD} className="group-wide">
+      <h3>{e.title}</h3>
       <p class="hint">{e.hint}</p>
       <a class="button quiet export-open" href="/export">
         {e.open}
@@ -114,8 +113,8 @@ function EraseCard({
   const marked = (field: SettingsErrorField) =>
     fieldAria(error?.form === "erase" && error.field === field);
   return (
-    <FormCard id={ERASE_CARD} className="danger-card">
-      <h2>{e.title}</h2>
+    <FormCard id={ERASE_CARD} className="danger-card group-wide">
+      <h3>{e.title}</h3>
       <p class="hint">{e.hint}</p>
       <Outcome form="erase" error={error} saved={saved} />
       <form method="post" action={`/settings/erase#${ERASE_CARD}`} data-swap="">
@@ -161,13 +160,28 @@ function Outcome({
   error: SettingsError | undefined;
   saved: SettingsSaved | undefined;
 }) {
-  if (error?.form === form) {
-    return (
-      <p class="error" role="alert" id={ERROR_ID}>
-        {error.message}
-      </p>
-    );
-  }
+  return error?.form === form ? (
+    <Refusal error={error} />
+  ) : (
+    <Saved form={form} saved={saved} />
+  );
+}
+
+function Refusal({ error }: { error: SettingsError }) {
+  return (
+    <p class="error" role="alert" id={ERROR_ID}>
+      {error.message}
+    </p>
+  );
+}
+
+function Saved({
+  form,
+  saved,
+}: {
+  form: SettingsForm;
+  saved: SettingsSaved | undefined;
+}) {
   const s = text().settings;
   const messages: Record<SettingsSaved, [SettingsForm, string]> = {
     username: ["username", s.username.saved],
@@ -186,12 +200,70 @@ function Outcome({
   );
 }
 
+/** A titled group of cards: one column on a phone, two cards per row on wide screens. */
+function Group({ title, children }: PropsWithChildren<{ title: string }>) {
+  return (
+    <section class="settings-group">
+      <h2 class="group-title">{title}</h2>
+      <div class="group-grid">{children}</div>
+    </section>
+  );
+}
+
 /**
- * Three forms, each confirmed by the current password: the username, the password
- * with the choice to end the other sessions (ticked unless the visitor unticked it),
- * and the danger zone that erases data.
- * The theme and language switches sit here too, to keep the top bar on one row, and the
- * body weights and the logged-in devices.
+ * One folded line of the account card, its form under it. It opens on its own when its
+ * form was refused, so the error shows; the saved message sits under the line, outside
+ * the fold, so it shows with the line folded. The id stays on the line, so the form's
+ * answer opens scrolled to it and `swap.js` focuses its message.
+ */
+function AccountRow({
+  id,
+  title,
+  value,
+  open,
+  saved,
+  children,
+}: PropsWithChildren<{
+  id: string;
+  title: string;
+  value?: string;
+  open: boolean;
+  saved: Child;
+}>) {
+  return (
+    <div class="account-row" id={id}>
+      <details open={open}>
+        <summary>
+          <span class="account-what">
+            <b>{title}</b>
+            {value !== undefined && <span>{value}</span>}
+          </span>
+          <span class="button quiet account-edit">{text().settings.edit}</span>
+        </summary>
+        {children}
+      </details>
+      {saved}
+    </div>
+  );
+}
+
+/** « Annuler », hidden until `settings.js` shows it, then the form's own button. */
+function RowActions({ submit }: { submit: string }) {
+  return (
+    <div class="row-actions">
+      <button type="button" class="quiet fold-cancel" data-fold="">
+        {text().settings.cancel}
+      </button>
+      <button type="submit">{submit}</button>
+    </div>
+  );
+}
+
+/**
+ * Four groups, the most used first and the danger zone last: training, display,
+ * account, data. The username and the password fold into one line each, and their
+ * forms, like the danger zone, ask for the current password.
+ * The theme and language switches sit here too, to keep the top bar on one row.
  */
 export function SettingsPage({
   username,
@@ -222,15 +294,37 @@ export function SettingsPage({
   const s = text().settings;
   const marked = (form: SettingsForm, field: SettingsErrorField) =>
     fieldAria(error?.form === form && error.field === field);
+  const refused = (form: SettingsForm) =>
+    error?.form === form ? <Refusal error={error} /> : null;
   return (
     <Layout title={`${s.title} · ${text().appName}`} nav="settings">
       <h1>{s.title}</h1>
-      {/* Two columns that stack on their own, so no card leaves a hole beside another. */}
-      <div class="columns">
-        <div class="column">
-          <FormCard id={USERNAME_CARD} order={1}>
-            <h2>{s.username.title}</h2>
-            <Outcome form="username" error={error} saved={saved} />
+      <Group title={s.groups.training}>
+        <BodyweightCard section={bodyweights} />
+        {muscles !== undefined && muscles.length > 0 && (
+          <RankingCard muscles={muscles} />
+        )}
+      </Group>
+      <Group title={s.groups.display}>
+        <FormCard id={THEME_CARD}>
+          <h3>{text().theme.label}</h3>
+          <ThemeSwitch anchor={THEME_CARD} />
+        </FormCard>
+        <FormCard id={LANGUAGE_CARD}>
+          <h3>{text().language.label}</h3>
+          <LanguageSwitch anchor={LANGUAGE_CARD} />
+        </FormCard>
+      </Group>
+      <Group title={s.groups.account}>
+        <FormCard className="account-card">
+          <AccountRow
+            id={USERNAME_CARD}
+            title={s.username.title}
+            value={username}
+            open={error?.form === "username"}
+            saved={<Saved form="username" saved={saved} />}
+          >
+            {refused("username")}
             <form
               method="post"
               action={`/settings/username#${USERNAME_CARD}`}
@@ -255,24 +349,16 @@ export function SettingsPage({
                 required
                 {...marked("username", "current")}
               />
-              <button type="submit">{s.username.submit}</button>
+              <RowActions submit={s.username.submit} />
             </form>
-          </FormCard>
-          <FormCard id={THEME_CARD} order={4}>
-            <h2>{text().theme.label}</h2>
-            <ThemeSwitch anchor={THEME_CARD} />
-          </FormCard>
-          <FormCard id={LANGUAGE_CARD} order={5}>
-            <h2>{text().language.label}</h2>
-            <LanguageSwitch anchor={LANGUAGE_CARD} />
-          </FormCard>
-          <BodyweightCard section={bodyweights} order={6} />
-          <ExportCard order={8} />
-        </div>
-        <div class="column">
-          <FormCard id={PASSWORD_CARD} order={2}>
-            <h2>{s.password.title}</h2>
-            <Outcome form="password" error={error} saved={saved} />
+          </AccountRow>
+          <AccountRow
+            id={PASSWORD_CARD}
+            title={s.password.title}
+            open={error?.form === "password"}
+            saved={<Saved form="password" saved={saved} />}
+          >
+            {refused("password")}
             <form
               method="post"
               action={`/settings/password#${PASSWORD_CARD}`}
@@ -329,20 +415,21 @@ export function SettingsPage({
                 />
                 {s.password.logoutOthers}
               </label>
-              <button type="submit">{s.password.submit}</button>
+              <RowActions submit={s.password.submit} />
             </form>
-          </FormCard>
-          <DevicesCard section={devices} order={3} />
-          {muscles !== undefined && muscles.length > 0 && (
-            <RankingCard muscles={muscles} order={7} />
-          )}
-        </div>
-      </div>
-      <EraseCard error={error} saved={saved} choice={eraseChoice} />
+          </AccountRow>
+        </FormCard>
+        <DevicesCard section={devices} />
+      </Group>
+      <Group title={s.groups.data}>
+        <ExportCard />
+        <EraseCard error={error} saved={saved} choice={eraseChoice} />
+      </Group>
       {/* Sends the forms in the background instead of reloading the page. */}
       <script type="module" src="/static/swap.js"></script>
       <script type="module" src="/static/marks.js"></script>
       <script type="module" src="/static/devices.js"></script>
+      <script type="module" src="/static/settings.js"></script>
     </Layout>
   );
 }

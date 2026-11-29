@@ -296,8 +296,41 @@ button.quiet, .button.quiet { color: var(--text); background: var(--surface-2); 
   .columns > .column { display: grid; gap: 16px; }
   .columns > .column > * { order: 0; }
 }
-/* The tall password card takes both rows, so the theme card fills the space under the username. */
 .import-grid h2, .columns h2 { margin-bottom: 8px; }
+/* Settings: cards in titled groups, the most used first. A group heading is muted, with an
+   accent mark before it and a rule after it; the cards keep their own, smaller headings. */
+.settings-group { margin-top: 28px; }
+.settings-group:first-of-type { margin-top: 8px; }
+.group-title { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; color: var(--muted); font-size: 1rem; letter-spacing: 0.14em; }
+.group-title::before { content: ""; flex: none; width: 6px; height: 1.1em; background: var(--accent); border-radius: 2px; }
+.group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.group-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.group-grid h3 { margin-bottom: 8px; font-size: 1.375rem; }
+@media (min-width: 800px) {
+  .group-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .group-grid > .group-wide { grid-column: 1 / -1; }
+  .muscle-switches { columns: 2; column-gap: 32px; }
+  .muscle-switches li { break-inside: avoid; }
+  .muscle-switches form { margin-top: 0; }
+}
+/* The account card: one folded line per login detail, its form opening under it. */
+.account-row { border-bottom: 1px solid var(--line); }
+.account-row:last-child { border-bottom: 0; }
+.account-row summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; list-style: none; cursor: pointer; }
+.account-row summary::-webkit-details-marker { display: none; }
+.account-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.account-what b { display: block; }
+.account-what span { color: var(--muted); }
+.account-row .account-edit { flex: none; width: auto; padding: 8px 16px; }
+.account-row details[open] .account-edit { display: none; }
+.account-row form { margin-top: 8px; padding-bottom: 12px; }
+.account-row .error { margin-top: 4px; }
+.account-row .notice { margin: 0 0 12px; }
+.row-actions { display: flex; gap: 12px; }
+.row-actions button { flex: 1; }
+/* « Annuler » works only with settings.js, which marks the page when it runs. */
+.fold-cancel { display: none; }
+:root[data-fold] .fold-cancel { display: block; }
 .alert { margin: 16px 0 0; padding: 10px 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); border-left: 4px solid var(--accent); border-radius: 4px; }
 .alert p { margin: 0 0 12px; font-weight: 600; }
 .alert input { background: var(--surface); }
@@ -354,14 +387,14 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .switch span { display: block; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
 .switch input:checked + span { color: var(--accent-text); background: var(--accent); }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* Export page: each card a fieldset, its legend set like the headings of the settings cards. */
+/* Export page: each card a fieldset, its legend set like a card heading (h2). */
 .export-form { margin-top: 0; }
 .export-set { min-width: 0; margin: 0; padding: 0; border: 0; }
 .export-set legend { margin: 0 0 8px; padding: 0; font: 800 1.75rem var(--condensed); letter-spacing: 0.04em; text-transform: uppercase; }
 .export-set .check { margin-bottom: 0; }
-/* Settings: the card that erases data, under both columns, red so it never reads as routine. */
-.danger-card { margin-top: 16px; border: 2px solid var(--error); }
-.danger-card h2 { color: var(--error); }
+/* Settings: the card that erases data, last and red so it never reads as routine. */
+.danger-card { border: 2px solid var(--error); }
+.danger-card h3 { color: var(--error); }
 .erase-choices { min-width: 0; margin: 16px 0; padding: 0; border: 0; }
 .erase-choices legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
 .erase-choice { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 2px 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }

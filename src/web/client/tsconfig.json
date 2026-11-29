@@ -18,7 +18,8 @@
     "sets.ts",
     "search.ts",
     "export.ts",
-    "devices.ts"
+    "devices.ts",
+    "settings.ts"
   ],
   "exclude": []
 }

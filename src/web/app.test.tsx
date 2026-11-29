@@ -793,18 +793,21 @@ describe("the settings page", () => {
     const page = await (await h.get("/settings", cookie)).text();
     // Each form sends to its card, so the answer opens scrolled to its message.
     expect(page).toContain('action="/settings/username#username-card"');
-    expect(page).toContain(
-      '<section id="username-card" class="form-card" style="--order: 1">',
-    );
     expect(page).toContain('action="/settings/password#password-card"');
-    // The password card heads the right column on wide screens, second on a phone.
+    // Both fold into one line each of the account card, closed until « Modifier ».
     expect(page).toContain(
-      '<div class="column"><section id="password-card" class="form-card" style="--order: 2">',
+      '<section class="form-card account-card"><div class="form-body"><div class="account-row" id="username-card"><details><summary><span class="account-what"><b>Nom d&#39;utilisateur</b><span>Enoal</span></span><span class="button quiet account-edit">Modifier</span></summary>',
+    );
+    expect(page).toContain(
+      '<div class="account-row" id="password-card"><details><summary><span class="account-what"><b>Mot de passe</b></span><span class="button quiet account-edit">Modifier</span></summary>',
+    );
+    expect(page).not.toContain("<details open");
+    // « Annuler » before each submit button, shown by settings.js.
+    expect(page).toContain(
+      '<div class="row-actions"><button type="button" class="quiet fold-cancel" data-fold="">Annuler</button><button type="submit">Changer le nom</button></div>',
     );
     expect(page).toContain('action="/theme#theme-card"');
-    expect(page).toContain(
-      '<section id="theme-card" class="form-card" style="--order: 4">',
-    );
+    expect(page).toContain('<section id="theme-card" class="form-card">');
     expect(page).toContain('value="Enoal"');
     expect(page).toMatch(
       /<input type="checkbox" name="logout" value="on" checked=""\/>Déconnecter les autres appareils/,
@@ -864,6 +867,49 @@ describe("the settings page", () => {
     );
     expect(await response.text()).toContain(
       '<input type="hidden" name="back" value="/settings"/>',
+    );
+  });
+
+  it("groups the cards, the most used first and the danger zone last", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/settings", cookie)).text();
+    const order = [
+      '<h2 class="group-title">Entraînement</h2>',
+      'id="bodyweight-card"',
+      '<h2 class="group-title">Affichage</h2>',
+      'id="theme-card"',
+      'id="language-card"',
+      '<h2 class="group-title">Compte</h2>',
+      'id="username-card"',
+      'id="password-card"',
+      'id="devices-card"',
+      '<h2 class="group-title">Mes données</h2>',
+      'id="export-card"',
+      'id="erase-card"',
+    ].map((part) => page.indexOf(part));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("opens the line of a refused form and leaves the other folded", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await rename(h, cookie, WRONG)).text();
+    expect(page).toMatch(
+      /<div class="account-row" id="username-card"><details open="">.*<\/summary><p class="error" role="alert"/,
+    );
+    expect(page).toContain(
+      '<div class="account-row" id="password-card"><details><summary>',
+    );
+  });
+
+  it("shows a saved message under its folded line", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/settings?saved=password", cookie)).text();
+    expect(page).toMatch(
+      /<div class="account-row" id="password-card"><details><summary>.*<\/details><p class="notice" role="status">Mot de passe enregistré\.<\/p><\/div>/,
     );
   });
 
@@ -1023,12 +1069,12 @@ describe("erasing data from the settings", () => {
   const count = (h: Harness, table: SQLiteTable) =>
     h.db.select().from(table).all().length;
 
-  it("shows the four choices, none ticked, under both columns", async () => {
+  it("shows the four choices, none ticked, last on the page", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const page = await (await h.get("/settings", cookie)).text();
-    expect(page).toMatch(
-      /<\/div><\/div><section id="erase-card" class="form-card danger-card">/,
+    expect(page).toContain(
+      '<section id="erase-card" class="form-card danger-card group-wide">',
     );
     expect(page).toContain('action="/settings/erase#erase-card"');
     for (const choice of ["workouts", "bodyweights", "data", "everything"]) {
@@ -2930,7 +2976,7 @@ describe("forms sent in the background", () => {
       );
     }
     expect(settings).toContain(
-      '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/devices.js"></script></main>',
+      '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/devices.js"></script><script type="module" src="/static/settings.js"></script></main>',
     );
     const page = await (await h.get("/import", cookie)).text();
     expect(
@@ -2984,9 +3030,7 @@ describe("the language switch", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const page = await (await h.get("/settings", cookie)).text();
-    expect(page).toContain(
-      '<section id="language-card" class="form-card" style="--order: 5">',
-    );
+    expect(page).toContain('<section id="language-card" class="form-card">');
     expect(page).toContain(
       '<form method="post" action="/language#language-card" class="theme language" data-swap="">',
     );
@@ -3692,7 +3736,7 @@ describe("the body weights on the settings page", () => {
     const cookie = await loggedIn(h);
     const page = await (await h.get("/settings", cookie)).text();
     expect(page).toContain(
-      '<section id="bodyweight-card" class="form-card bodyweight-card" style="--order: 6">',
+      '<section id="bodyweight-card" class="form-card bodyweight-card">',
     );
     expect(page).toContain('action="/settings/bodyweights#bodyweight-card"');
     expect(page).toMatch(
@@ -4262,9 +4306,7 @@ describe("changing ranking marks", () => {
     seed(h);
     saveMarks(h.db, [{ kind: "muscle", name: "Chest", counted: false }]);
     const page = await (await h.get("/settings", cookie)).text();
-    expect(page).toContain(
-      '<section id="ranking-card" class="form-card" style="--order: 7">',
-    );
+    expect(page).toContain('<section id="ranking-card" class="form-card">');
     const muscles = [...page.matchAll(/name="name" value="([^"]+)"/g)].map(
       (m) => m[1],
     );
@@ -4392,12 +4434,12 @@ describe("the logged-in devices", () => {
     h.wait(3600);
     const cookie = await loginFrom(h, FIREFOX);
     const page = await (await h.get("/settings", cookie)).text();
-    // Third on a phone, under the password card on wide screens.
+    // Beside the account card, in the « Compte » group.
     expect(page).toContain(
-      '</form></div></section><section id="devices-card" class="form-card" style="--order: 3">',
+      '</form></details></div></div></section><section id="devices-card" class="form-card">',
     );
     const devices = card(page);
-    expect(devices).toContain("<h2>Appareils connectés</h2>");
+    expect(devices).toContain("<h3>Appareils connectés</h3>");
     const order = [
       "Firefox · Android",
       "LiftrankSync/1.0 (custom build; batch up…",
@@ -4578,7 +4620,7 @@ describe("the logged-in devices", () => {
       await h.get("/settings", cookie, { "accept-language": "en" })
     ).text();
     const devices = card(page);
-    expect(devices).toContain("<h2>Logged-in devices</h2>");
+    expect(devices).toContain("<h3>Logged-in devices</h3>");
     expect(devices).toContain("Chrome · unknown system");
     expect(devices).toContain("This device");
     expect(devices).toContain(

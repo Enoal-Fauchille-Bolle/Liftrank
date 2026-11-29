@@ -13,6 +13,7 @@ export const CLIENT_SCRIPTS = [
   "search",
   "export",
   "devices",
+  "settings",
 ] as const;
 export type ClientScript = (typeof CLIENT_SCRIPTS)[number];
 

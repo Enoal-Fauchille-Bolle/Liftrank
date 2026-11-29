@@ -141,13 +141,7 @@ function Line({
  * its browser out, and one button logs out all of them; neither asks for the password,
  * since a login can always be made again.
  */
-export function DevicesCard({
-  section,
-  order,
-}: {
-  section: DevicesSection;
-  order: number;
-}) {
+export function DevicesCard({ section }: { section: DevicesSection }) {
   const s = text().settings.devices;
   const rows = orderDevices(section.sessions, section.currentId);
   const others = rows.some((row) => row.id !== section.currentId);
@@ -160,8 +154,8 @@ export function DevicesCard({
           gone: s.gone,
         }[section.outcome];
   return (
-    <FormCard id={DEVICES_CARD} order={order}>
-      <h2>{s.title}</h2>
+    <FormCard id={DEVICES_CARD}>
+      <h3>{s.title}</h3>
       {outcome !== undefined && (
         <p class="notice" role="status">
           {outcome}
