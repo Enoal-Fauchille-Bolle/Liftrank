@@ -34,7 +34,7 @@ import { kgText } from "./bodyweight-form.ts";
 import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { MessagePage } from "./pages/message.tsx";
-import type { ChartData, NeededTipData } from "./chart-data.ts";
+import type { ChartData, CompareData, NeededTipData } from "./chart-data.ts";
 import { en } from "./strings-en.ts";
 import { fr as strings } from "./strings.ts";
 
@@ -1572,8 +1572,10 @@ describe("the ranks over time page", () => {
     expect(page).toContain("Évolution des rangs");
     // The overall chart comes in four sizes. In the example, Abs and Biceps have one
     // session each, so only Chest has a chart, in two sizes. The four others draw what
-    // comes next, under « À venir ».
-    expect(page.match(/<svg class="chart /g)).toHaveLength(10);
+    // comes next, under « À venir ». « Comparer » draws four sizes of each of its
+    // views: every muscle, then each of the three muscles.
+    expect(page.match(/<svg class="chart (?!compare-chart)/g)).toHaveLength(10);
+    expect(page.match(/<svg class="chart compare-chart /g)).toHaveLength(16);
     expect(page.match(/data-chart="future-data"/g)).toHaveLength(4);
     for (const [name, box] of [
       ["only-narrow", "360 210"],
@@ -1609,7 +1611,7 @@ describe("the ranks over time page", () => {
     seed(h);
     const page = await (await h.get("/history", cookie)).text();
     expect(page).toContain(
-      '<a href="/history" aria-current="true" data-pane="history"><span>Historique</span></a><a href="/history?view=future" data-pane="future"><span>À venir</span></a>',
+      '<a href="/history" aria-current="true" data-pane="history"><span>Historique</span></a><a href="/history?view=compare" data-pane="compare"><span>Comparer</span></a><a href="/history?view=future" data-pane="future"><span>À venir</span></a>',
     );
     expect(page).toContain('<div class="chart-pane" data-pane="history">');
     expect(page).toContain(
@@ -1632,6 +1634,78 @@ describe("the ranks over time page", () => {
     expect(data).toContain(
       '"links":["/sessions/2026-03-02","/sessions/2026-03-04",null]',
     );
+  });
+
+  it("compares every muscle on one chart, then one muscle and its exercises", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/history?view=compare", cookie)).text();
+    expect(page).toContain('<div class="chart-pane" data-pane="compare">');
+    expect(page).toContain(
+      '<a href="/history?view=compare" data-group="0" aria-current="true">Muscles</a><a href="/history?view=compare&amp;muscle=Abs" data-group="1">Abs</a>',
+    );
+    // « Muscles » shows first; each muscle's view waits, hidden.
+    expect(page).toContain('<div class="compare-group" data-group="0">');
+    expect(page).toContain(
+      '<div class="compare-group" data-group="3" hidden="">',
+    );
+    expect(page).toContain('aria-label="Tous les muscles et le rang global"');
+    // The muscles take the colours in order; the overall line is the thick one.
+    expect(page).toContain('<path class="compare-line" d="M78 ');
+    expect(page).toMatch(
+      /<path class="compare-line" d="[^"]*" style="--series:var\(--series-1\)" data-line="0"/,
+    );
+    expect(page).toMatch(
+      /<path class="compare-line strong" d="[^"]*" data-line="3"/,
+    );
+    expect(page).toContain(
+      '<li class="strong" data-line="3"><span class="compare-swatch strong"></span><span class="compare-name">Global</span><span class="compare-rank">Gold 1 · 55 pts</span></li>',
+    );
+
+    const chest = await (
+      await h.get("/history?view=compare&muscle=Chest", cookie)
+    ).text();
+    expect(chest).toContain(
+      '<a href="/history?view=compare&amp;muscle=Chest" data-group="3" aria-current="true">Chest</a>',
+    );
+    expect(chest).toContain('<div class="compare-group" data-group="3">');
+    expect(chest).toContain(
+      '<div class="compare-group" data-group="0" hidden="">',
+    );
+    expect(chest).toContain('aria-label="Chest et ses exercices"');
+    expect(chest).toContain(
+      "Toucher un exercice pour le voir sur la courbe, puis à nouveau pour ouvrir sa page",
+    );
+
+    const json =
+      /<script type="application\/json" id="compare-data">(.*?)<\/script>/s.exec(
+        chest,
+      )?.[1];
+    const data = JSON.parse(json ?? "null") as CompareData;
+    expect(data.groups.map((g) => g.at(-1)?.name)).toEqual([
+      "Global",
+      "Abs",
+      "Biceps",
+      "Chest",
+    ]);
+    // A muscle line of « Muscles » opens that muscle's view, an exercise its page.
+    expect(data.groups[0]?.[2]).toMatchObject({ name: "Chest", group: 3 });
+    expect(data.groups[3]?.[0]?.href).toMatch(/^\/exercise\//);
+    expect(data.groups[3]?.at(-1)).not.toHaveProperty("href");
+    expect(data.dates).toEqual(["02/03/2026", "04/03/2026"]);
+
+    // An unknown muscle falls back to « Muscles ».
+    const unknown = await (
+      await h.get("/history?view=compare&muscle=Nope", cookie)
+    ).text();
+    expect(unknown).toContain('<div class="compare-group" data-group="0">');
+
+    const english = await (
+      await h.get("/history?view=compare", `${cookie}; liftrank_language=en`)
+    ).text();
+    expect(english).toContain("<span>Compare</span>");
+    expect(english).toContain('aria-label="Every muscle and the overall rank"');
   });
 
   it("draws one dot per session and hands the sessions to the chart script", async () => {

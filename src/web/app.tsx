@@ -828,7 +828,11 @@ export function createApp(deps: AppDeps): Hono {
     if (!isLoggedIn(c)) return c.redirect("/login");
     return page(
       c,
-      <HistoryPage view={history()} pane={historyPane(c.req.query("view"))} />,
+      <HistoryPage
+        view={history()}
+        pane={historyPane(c.req.query("view"))}
+        muscle={c.req.query("muscle")}
+      />,
     );
   });
 

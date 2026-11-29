@@ -3,7 +3,7 @@ import { addDays, WINDOW_DAYS, type IsoDate } from "../../ranking/index.ts";
 import type { RankEmblem } from "../../reference/types.ts";
 import { kgText } from "../bodyweight-form.ts";
 import { ofMuscle, type CardExercises } from "../card-exercises.ts";
-import type { ChartData } from "../chart-data.ts";
+import type { ChartData, CompareData, CompareLine } from "../chart-data.ts";
 import type { WeightGap } from "../current-ranks.ts";
 import type { Future } from "../future.ts";
 import {
@@ -34,6 +34,7 @@ import { shortDate } from "./home.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 import { localized, text } from "../language.ts";
+import { compareFrench } from "../collate.ts";
 
 /** What the history page can show: the charts, or why there are none. */
 export type HistoryView =
@@ -61,9 +62,9 @@ type Emblems = ReadonlyMap<string, RankEmblem>;
 type Sessions = ReadonlyMap<IsoDate, readonly SessionExercise[]>;
 
 /** The part of the page shown first, read from `?view=`. */
-export type HistoryPane = "history" | "future";
+export type HistoryPane = "history" | "compare" | "future";
 export const historyPane = (query: string | undefined): HistoryPane =>
-  query === "future" ? "future" : "history";
+  query === "future" || query === "compare" ? query : "history";
 
 /** One copy of a chart, and the class that tells which window widths show it. */
 interface Copy {
@@ -117,9 +118,9 @@ export function rangeOf(curves: readonly Curve[], rungs: number): Range {
   return { low, high };
 }
 
-/** Exactly the whole ranks the curve passes through, each from 0 to 100 points. */
-export function wholeRanksOf(curve: Curve, rungs: number): Range {
-  const heights = curve.map((p) => p.height);
+/** Exactly the whole ranks the curves pass through, each from 0 to 100 points. */
+export function wholeRanksOf(curves: readonly Curve[], rungs: number): Range {
+  const heights = curves.flatMap((curve) => curve.map((p) => p.height));
   const low = Math.floor(Math.min(...heights));
   return { low, high: Math.min(rungs, Math.floor(Math.max(...heights)) + 1) };
 }
@@ -134,48 +135,46 @@ const isTop = (history: History, rank: string) =>
 const endText = (history: History, p: CurvePoint) =>
   isTop(history, p.rank) ? p.rank : `${p.rank} · ${String(p.points)}`;
 
-export function Chart({
-  name,
-  index,
-  data,
-  curve,
-  history,
-  emblems,
-  range,
-  copy,
-  future,
-}: {
-  name: string;
-  /** Position of the curve in the chart data that the script reads, if any. */
-  index?: number;
-  /** Id of that chart data, when the page holds more than one. */
-  data?: string;
-  curve: Curve;
-  history: History;
-  emblems: Emblems;
-  range: Range;
-  copy: Copy;
-  /**
-   * Drawn after the curve as a dashed line of steps: each rank holds until the next
-   * step, then the line runs flat to `endDay`, where nothing is ranked any more.
-   */
-  future?: { readonly steps: Curve; readonly endDay: number } | undefined;
-}) {
-  const s = text().history;
+/** Where a day and a ladder height fall in one copy of a chart, `range` filling its height. */
+function plotScale(history: History, range: Range, copy: Copy) {
   const { width, height } = copy;
   const { low, high } = range;
   const plotWidth = width - LEFT - RIGHT;
   const plotHeight = height - TOP - BOTTOM;
-  const bandHeight = plotHeight / (high - low);
+  const span = Math.max(1, history.lastDay - history.firstDay);
+  return {
+    plotWidth,
+    bandHeight: plotHeight / (high - low),
+    x: (day: number) =>
+      round(LEFT + ((day - history.firstDay) / span) * plotWidth),
+    y: (h: number) => round(TOP + ((high - h) / (high - low)) * plotHeight),
+  };
+}
+
+/**
+ * The bands of the ranks in `range`, their names, and the dates along the bottom; the
+ * band of the ladder index `current` stands out.
+ */
+function Grid({
+  history,
+  emblems,
+  range,
+  copy,
+  current,
+}: {
+  history: History;
+  emblems: Emblems;
+  range: Range;
+  copy: Copy;
+  current: number;
+}) {
+  const s = text().history;
+  const { width, height } = copy;
+  const { low, high } = range;
+  const { plotWidth, bandHeight, x, y } = plotScale(history, range, copy);
   // A single rank reads in points: marks on the axis, the rank name inside the band.
   const single = high - low === 1;
   const step = Math.ceil(LABEL_SPACE / bandHeight);
-  const span = Math.max(1, history.lastDay - history.firstDay);
-  const x = (day: number) =>
-    round(LEFT + ((day - history.firstDay) / span) * plotWidth);
-  const y = (h: number) =>
-    round(TOP + ((high - h) / (high - low)) * plotHeight);
-
   const bands = Array.from({ length: high - low }, (_, i) => low + i);
   const ticks =
     history.lastDay === history.firstDay
@@ -188,33 +187,8 @@ export function Chart({
           },
           { day: history.lastDay, anchor: "end" },
         ];
-
-  const first = curve[0];
-  const last = curve.at(-1);
-  const rankText = (p: CurvePoint) => text().home.rank(p.rank, p.points);
-  const label =
-    first === undefined || last === undefined
-      ? name
-      : curve.length === 1
-        ? s.singleLabel(name, rankText(first))
-        : s.chartLabel(name, curve.length, rankText(first), rankText(last));
-  const current = last === undefined ? -1 : history.ladder.indexOf(last.rank);
-  const path = curve
-    .map(
-      (p, i) =>
-        `${i === 0 ? "M" : "L"}${String(x(p.day))} ${String(y(p.height))}`,
-    )
-    .join(" ");
-
   return (
-    <svg
-      class={`chart ${copy.className}`}
-      viewBox={`0 0 ${String(width)} ${String(height)}`}
-      data-curve={index}
-      data-chart={data}
-      role="img"
-      aria-label={label}
-    >
+    <>
       {bands.map((i) => {
         const rank = history.ladder[i] ?? "";
         return (
@@ -291,6 +265,75 @@ export function Chart({
           {frenchDate(dateOf(tick.day))}
         </text>
       ))}
+    </>
+  );
+}
+
+export function Chart({
+  name,
+  index,
+  data,
+  curve,
+  history,
+  emblems,
+  range,
+  copy,
+  future,
+}: {
+  name: string;
+  /** Position of the curve in the chart data that the script reads, if any. */
+  index?: number;
+  /** Id of that chart data, when the page holds more than one. */
+  data?: string;
+  curve: Curve;
+  history: History;
+  emblems: Emblems;
+  range: Range;
+  copy: Copy;
+  /**
+   * Drawn after the curve as a dashed line of steps: each rank holds until the next
+   * step, then the line runs flat to `endDay`, where nothing is ranked any more.
+   */
+  future?: { readonly steps: Curve; readonly endDay: number } | undefined;
+}) {
+  const s = text().history;
+  const { width, height } = copy;
+  const { low } = range;
+  const { x, y } = plotScale(history, range, copy);
+
+  const first = curve[0];
+  const last = curve.at(-1);
+  const rankText = (p: CurvePoint) => text().home.rank(p.rank, p.points);
+  const label =
+    first === undefined || last === undefined
+      ? name
+      : curve.length === 1
+        ? s.singleLabel(name, rankText(first))
+        : s.chartLabel(name, curve.length, rankText(first), rankText(last));
+  const current = last === undefined ? -1 : history.ladder.indexOf(last.rank);
+  const path = curve
+    .map(
+      (p, i) =>
+        `${i === 0 ? "M" : "L"}${String(x(p.day))} ${String(y(p.height))}`,
+    )
+    .join(" ");
+
+  return (
+    <svg
+      class={`chart ${copy.className}`}
+      viewBox={`0 0 ${String(width)} ${String(height)}`}
+      data-curve={index}
+      data-chart={data}
+      role="img"
+      aria-label={label}
+    >
+      <Grid
+        history={history}
+        emblems={emblems}
+        range={range}
+        copy={copy}
+        current={current}
+      />
       {first !== undefined && last !== undefined && curve.length > 1 && (
         <>
           <path
@@ -436,9 +479,12 @@ function score(history: History, p: CurvePoint) {
 export function HistoryPage({
   view,
   pane = "history",
+  muscle,
 }: {
   view: HistoryView;
   pane?: HistoryPane;
+  /** The muscle « Comparer » shows first, from `?muscle=`; « Muscles » otherwise. */
+  muscle?: string | undefined;
 }) {
   const s = text().history;
   const home = text().home;
@@ -451,6 +497,13 @@ export function HistoryPage({
     );
   }
   const { history, sessions, emblems, future } = view;
+  // « Comparer » needs a muscle, « À venir » a session still to come.
+  const panes: HistoryPane[] = [
+    "history",
+    ...(history.muscles.length > 0 ? (["compare"] as const) : []),
+    ...(future !== undefined ? (["future"] as const) : []),
+  ];
+  const shown = panes.includes(pane) ? pane : "history";
   const past = (
     <>
       <OverallPanel history={history} emblems={emblems} />
@@ -463,36 +516,64 @@ export function HistoryPage({
       <h1>{s.title}</h1>
       {history.overall.length === 0 ? (
         <p>{home.noRanked}</p>
-      ) : future === undefined ? (
+      ) : panes.length === 1 ? (
         <>
           {past}
           <ChartScript data={chartData(history, sessions, emblems)} />
         </>
       ) : (
         <>
-          <PaneSwitch pane={pane} />
+          <PaneSwitch panes={panes} pane={shown} />
           <div
             class="chart-pane"
             data-pane="history"
-            hidden={pane !== "history"}
+            hidden={shown !== "history"}
           >
             {past}
           </div>
-          <div class="chart-pane" data-pane="future" hidden={pane !== "future"}>
-            <FuturePanel future={future} history={history} emblems={emblems} />
-            <FutureList future={future} ladder={history.ladder} />
-          </div>
+          {panes.includes("compare") && (
+            <div
+              class="chart-pane"
+              data-pane="compare"
+              hidden={shown !== "compare"}
+            >
+              <ComparePane view={view} muscle={muscle} />
+            </div>
+          )}
+          {future !== undefined && (
+            <div
+              class="chart-pane"
+              data-pane="future"
+              hidden={shown !== "future"}
+            >
+              <FuturePanel
+                future={future}
+                history={history}
+                emblems={emblems}
+              />
+              <FutureList future={future} ladder={history.ladder} />
+            </div>
+          )}
           <ChartScript data={chartData(history, sessions, emblems)} />
-          <ChartScript
-            id={FUTURE_DATA}
-            loader={false}
-            data={chartData(
-              futureHistory(history, future),
-              sessions,
-              emblems,
-              new Set(future.steps.map((p) => p.date)),
-            )}
-          />
+          {panes.includes("compare") && (
+            <ChartScript
+              id={COMPARE_DATA}
+              loader={false}
+              data={compareData(view)}
+            />
+          )}
+          {future !== undefined && (
+            <ChartScript
+              id={FUTURE_DATA}
+              loader={false}
+              data={chartData(
+                futureHistory(history, future),
+                sessions,
+                emblems,
+                new Set(future.steps.map((p) => p.date)),
+              )}
+            />
+          )}
         </>
       )}
     </Layout>
@@ -500,17 +581,30 @@ export function HistoryPage({
 }
 
 const FUTURE_DATA = "future-data";
+const COMPARE_DATA = "compare-data";
 
 /**
- * Two links that show the history or what comes next. The chart script switches them in
- * place; without it, each link loads the page with that part shown.
+ * Links that show the history, the comparison or what comes next. The chart script
+ * switches them in place; without it, each link loads the page with that part shown.
  */
-function PaneSwitch({ pane }: { pane: HistoryPane }) {
+function PaneSwitch({
+  panes,
+  pane,
+}: {
+  panes: readonly HistoryPane[];
+  pane: HistoryPane;
+}) {
   const s = text().history.future;
-  const options = [
+  const all = [
     { value: "history", label: s.history, href: "/history" },
+    {
+      value: "compare",
+      label: text().history.compare.pane,
+      href: "/history?view=compare",
+    },
     { value: "future", label: s.future, href: "/history?view=future" },
   ] as const;
+  const options = all.filter((o) => panes.includes(o.value));
   return (
     <nav class="switch pane-switch" aria-labelledby="pane-label">
       <p id="pane-label" class="switch-label">
@@ -809,7 +903,7 @@ function MuscleCharts({
                     curve={m.curve}
                     history={history}
                     emblems={emblems}
-                    range={wholeRanksOf(m.curve, history.ladder.length)}
+                    range={wholeRanksOf([m.curve], history.ladder.length)}
                     copy={copy}
                   />
                 ))
@@ -1011,7 +1105,7 @@ export function ChartScript({
   id = "chart-data",
   loader = true,
 }: {
-  data: ChartData;
+  data: ChartData | CompareData;
   id?: string;
   loader?: boolean;
 }) {
@@ -1091,5 +1185,409 @@ function chartData(
         (p.split ?? []).map((s) => [indexOf(s), s.points, s.cause] as const),
       ),
     })),
+  };
+}
+
+// « Comparer »: every muscle and the overall rank on one chart, or one muscle and its
+// exercises. Each view is a group of the page; the chart script shows one at a time.
+
+/** Lines take the colours `--series-1` to `--series-8` in order, then again dashed. */
+const SERIES = 8;
+
+const COMPARE_COPIES: readonly Copy[] = [
+  { className: "only-narrow", width: 360, height: 300 },
+  { className: "only-medium", width: 540, height: 320 },
+  { className: "only-large", width: 740, height: 340 },
+  { className: "only-wide", width: 1000, height: 360 },
+];
+
+type ReadyView = Extract<HistoryView, { state: "ready" }>;
+
+/** One line of a « Comparer » chart. */
+interface CompareSeries {
+  readonly name: string;
+  readonly curve: Curve;
+  /** Its place in the colour list; none for the thick line in the text colour. */
+  readonly series?: number;
+  /** An exercise line: its page. */
+  readonly href?: string;
+  /** A muscle line of « Muscles »: the group of that muscle. */
+  readonly group?: number;
+}
+
+interface CompareGroup {
+  /** None for « Muscles ». */
+  readonly muscle?: string;
+  /** The exercises of the muscle, in row order: lines 0 to n − 1 of the group. */
+  readonly rows: readonly {
+    readonly exercise: string;
+    readonly paused: boolean;
+  }[];
+  /** In drawing order, the thick line last so it stays on top. */
+  readonly lines: readonly CompareSeries[];
+}
+
+/** « Muscles » first, then one group per muscle in page order. */
+function compareGroups(view: ReadyView): CompareGroup[] {
+  const { history, curves, cards } = view;
+  const all: CompareGroup = {
+    rows: [],
+    lines: [
+      ...history.muscles.map((m, i) => ({
+        name: m.muscle,
+        curve: m.curve,
+        series: i,
+        group: i + 1,
+      })),
+      { name: text().home.overall, curve: history.overall },
+    ],
+  };
+  return [
+    all,
+    ...history.muscles.map((m) => {
+      const lists = ofMuscle(cards, m.muscle);
+      // Exercises no longer in the window keep their line, as « Non classé » rows.
+      const rows = [
+        ...lists.ranked.map((e) => ({ exercise: e.exercise, paused: false })),
+        ...lists.paused.map((e) => ({ exercise: e.exercise, paused: true })),
+      ]
+        .filter((r) => (curves.get(r.exercise) ?? []).length > 0)
+        .sort((a, b) => compareFrench(a.exercise, b.exercise));
+      return {
+        muscle: m.muscle,
+        rows,
+        lines: [
+          ...rows.map((r, i) => ({
+            name: r.exercise,
+            curve: curves.get(r.exercise) ?? [],
+            series: i,
+            href: exercisePath(r.exercise),
+          })),
+          { name: m.muscle, curve: m.curve },
+        ],
+      };
+    }),
+  ];
+}
+
+/** The class and colour of a line, its key and its row. */
+export function seriesLook(series: number | undefined): {
+  class: string;
+  style: string | undefined;
+} {
+  if (series === undefined) return { class: "strong", style: undefined };
+  return {
+    class: series >= SERIES ? "dashed" : "",
+    style: `--series:var(--series-${String((series % SERIES) + 1)})`,
+  };
+}
+
+const classes = (...names: string[]) => names.filter((n) => n !== "").join(" ");
+
+/** "Silver 2 · 23 pts", or the rank alone at the top of the scale. */
+const sideRank = (history: History, p: CurvePoint) =>
+  isTop(history, p.rank) ? p.rank : text().home.sideRank(p.rank, p.points);
+
+const compareHref = (muscle: string | undefined) =>
+  muscle === undefined
+    ? "/history?view=compare"
+    : `/history?view=compare&muscle=${encodeURIComponent(muscle)}`;
+
+function ComparePane({
+  view,
+  muscle,
+}: {
+  view: ReadyView;
+  muscle: string | undefined;
+}) {
+  const groups = compareGroups(view);
+  const found = groups.findIndex(
+    (g) => g.muscle !== undefined && g.muscle === muscle,
+  );
+  const picked = Math.max(0, found);
+  return (
+    <section class="panel compare">
+      <nav class="compare-picks" aria-label={text().history.compare.pane}>
+        {groups.map((g, i) => (
+          <a
+            href={compareHref(g.muscle)}
+            data-group={i}
+            aria-current={i === picked ? "true" : undefined}
+          >
+            {g.muscle ?? text().home.muscles}
+          </a>
+        ))}
+      </nav>
+      {groups.map((g, i) => (
+        <div class="compare-group" data-group={i} hidden={i !== picked}>
+          {COMPARE_COPIES.map((copy) => (
+            <CompareChart
+              group={g}
+              index={i}
+              history={view.history}
+              emblems={view.emblems}
+              copy={copy}
+            />
+          ))}
+          {g.muscle === undefined ? (
+            <CompareKey group={g} history={view.history} order="strong-first" />
+          ) : (
+            <>
+              <CompareKey
+                group={g}
+                history={view.history}
+                order="strong-only"
+              />
+              {g.rows.length > 0 && <CompareRows group={g} view={view} />}
+            </>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function CompareChart({
+  group,
+  index,
+  history,
+  emblems,
+  copy,
+}: {
+  group: CompareGroup;
+  /** Position of the group in the data the script reads. */
+  index: number;
+  history: History;
+  emblems: Emblems;
+  copy: Copy;
+}) {
+  const s = text().history.compare;
+  const range = wholeRanksOf(
+    group.lines.map((l) => l.curve),
+    history.ladder.length,
+  );
+  const { x, y } = plotScale(history, range, copy);
+  const now = group.lines.at(-1)?.curve.at(-1);
+  return (
+    <svg
+      class={`chart compare-chart ${copy.className}`}
+      viewBox={`0 0 ${String(copy.width)} ${String(copy.height)}`}
+      data-compare={index}
+      role="img"
+      aria-label={
+        group.muscle === undefined ? s.chartAll : s.chartMuscle(group.muscle)
+      }
+    >
+      <Grid
+        history={history}
+        emblems={emblems}
+        range={range}
+        copy={copy}
+        current={now === undefined ? -1 : history.ladder.indexOf(now.rank)}
+      />
+      {group.lines.map((line, i) => {
+        const look = seriesLook(line.series);
+        const last = line.curve.at(-1);
+        return (
+          <>
+            <path
+              class={classes("compare-line", look.class)}
+              d={line.curve
+                .map(
+                  (p, j) =>
+                    `${j === 0 ? "M" : "L"}${String(x(p.day))} ${String(y(p.height))}`,
+                )
+                .join(" ")}
+              style={look.style}
+              data-line={i}
+            />
+            {last !== undefined && (
+              <circle
+                class={classes("compare-end", look.class)}
+                cx={x(last.day)}
+                cy={y(last.height)}
+                r={line.series === undefined ? 5 : 3.5}
+                style={look.style}
+                data-line={i}
+              />
+            )}
+          </>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** The key under the chart: every line, the thick one first, or the thick one alone. */
+function CompareKey({
+  group,
+  history,
+  order,
+}: {
+  group: CompareGroup;
+  history: History;
+  order: "strong-first" | "strong-only";
+}) {
+  const strong = group.lines.length - 1;
+  const shown =
+    order === "strong-only"
+      ? [strong]
+      : [strong, ...group.lines.slice(0, -1).map((_, i) => i)];
+  return (
+    <ul class="compare-key">
+      {shown.map((i) => {
+        const line = group.lines[i];
+        if (line === undefined) return null;
+        const look = seriesLook(line.series);
+        const last = line.curve.at(-1);
+        return (
+          <li
+            class={look.class === "strong" ? "strong" : undefined}
+            data-line={i}
+          >
+            <span
+              class={classes("compare-swatch", look.class)}
+              style={look.style}
+            ></span>
+            <span class="compare-name">{line.name}</span>
+            {last !== undefined && (
+              <span class="compare-rank">{sideRank(history, last)}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** A muscle's exercises under its chart, each in the colour of its line. */
+function CompareRows({
+  group,
+  view,
+}: {
+  group: CompareGroup;
+  view: ReadyView;
+}) {
+  const s = text().history;
+  const home = text().home;
+  const ladder = view.history.ladder;
+  return (
+    <>
+      <p class="hint compare-hint">
+        <span class="by-mouse">{s.compare.hint.mouse}</span>
+        <span class="by-touch">{s.compare.hint.touch}</span>
+      </p>
+      <ul class="trends compare-rows">
+        {group.rows.map((row, i) => {
+          const look = seriesLook(group.lines[i]?.series);
+          const swatch = (
+            <span
+              class={classes("compare-swatch", look.class)}
+              style={look.style}
+            ></span>
+          );
+          if (row.paused) {
+            return (
+              <li class="paused" data-line={i}>
+                <a
+                  class="ex-link trend compare-row"
+                  href={exercisePath(row.exercise)}
+                >
+                  {swatch}
+                  <span class="ex">
+                    <span>{row.exercise}</span>
+                    <span class="trend-rank">
+                      <LockedPlate size={20} />
+                      <span>{home.unrankedRow}</span>
+                    </span>
+                  </span>
+                </a>
+              </li>
+            );
+          }
+          const curve = view.curves.get(row.exercise) ?? [];
+          const now = curve.at(-1);
+          if (now === undefined) return null;
+          const change = lastChange(
+            curve,
+            doneDates(view.sessions, row.exercise),
+            ladder,
+          );
+          return (
+            <li data-line={i}>
+              <a
+                class="ex-link trend compare-row"
+                href={exercisePath(row.exercise)}
+              >
+                {swatch}
+                <span class="ex">
+                  <span>{row.exercise}</span>
+                  <span class="trend-rank">
+                    <Emblem
+                      rank={now.rank}
+                      emblem={view.emblems.get(now.rank)}
+                      size={20}
+                    />
+                    <span>{now.rank}</span>
+                    {ladder.at(-1) !== now.rank && (
+                      <b>
+                        {now.points}
+                        <span class="visually-hidden"> {home.pointsUnit}</span>
+                      </b>
+                    )}
+                    {change !== undefined && (
+                      <span
+                        class={`trend-change ${change.points > 0 ? "up" : change.points < 0 ? "down" : "same"}`}
+                      >
+                        {s.compare.since(
+                          change.points === 0
+                            ? s.tip.same
+                            : s.trend.change(change.points),
+                          frenchDate(change.before.date).slice(0, 5),
+                        )}
+                      </span>
+                    )}
+                  </span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+/** The lines of every « Comparer » group, for the box the chart script draws. */
+function compareData(view: ReadyView): CompareData {
+  const { history } = view;
+  const groups = compareGroups(view);
+  const dates = [
+    ...new Set(
+      groups.flatMap((g) => g.lines.flatMap((l) => l.curve.map((p) => p.date))),
+    ),
+  ].sort();
+  const dateIndex = new Map(dates.map((date, i) => [date, i]));
+  const rankIndex = new Map(history.ladder.map((rank, i) => [rank, i]));
+  return {
+    ladder: history.ladder,
+    dates: dates.map(frenchDate),
+    score: text().history.compare.score,
+    open: text().history.compare.open,
+    groups: groups.map((g) =>
+      g.lines.map((l): CompareLine => ({
+        name: l.name,
+        ...(l.href === undefined ? {} : { href: l.href }),
+        ...(l.group === undefined ? {} : { group: l.group }),
+        points: l.curve.map(
+          (p) =>
+            [
+              dateIndex.get(p.date) ?? 0,
+              rankIndex.get(p.rank) ?? 0,
+              p.points,
+            ] as const,
+        ),
+      })),
+    ),
   };
 }

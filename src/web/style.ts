@@ -24,6 +24,15 @@ const LIGHT = `
   --locked: #e1ded6;
   --locked-line: #8b8f96;
   --track: #dcd8cf;
+  /* Lines of the « Comparer » chart, in order: contrast of 4 or more on the cards. */
+  --series-1: #1f66d1;
+  --series-2: #c8342f;
+  --series-3: #1d8046;
+  --series-4: #8344d4;
+  --series-5: #a86b00;
+  --series-6: #0b7f8c;
+  --series-7: #c42f86;
+  --series-8: #5f7f0f;
   /* 0 in the light theme, 1 in the dark one: picks the glow strength of a ranked card. */
   --dark: 0;
 `;
@@ -45,6 +54,14 @@ const DARK = `
   --locked: #23272c;
   --locked-line: #5c636b;
   --track: #2c3137;
+  --series-1: #5b9cf0;
+  --series-2: #f0676b;
+  --series-3: #3dbd6f;
+  --series-4: #b18af5;
+  --series-5: #e2a82a;
+  --series-6: #2bbfcc;
+  --series-7: #ee6db6;
+  --series-8: #9cc83a;
   --dark: 1;
 `;
 
@@ -592,6 +609,54 @@ svg.chart[data-curve], svg.chart[data-needed] { touch-action: pan-y; cursor: cro
 svg.chart[data-curve].opens, svg.chart[data-needed].opens { cursor: pointer; }
 .chart .level { stroke-width: 1.75; stroke-dasharray: 4 3; }
 .chart .column-focus { fill: var(--text); opacity: 0.08; }
+/* « Comparer »: pills that pick the view, one chart, then its key or the exercises. */
+.compare-picks { display: flex; flex-wrap: wrap; gap: 6px; padding: 16px 24px 4px; }
+.compare-picks a { padding: 6px 12px; color: var(--text); font: 700 0.9375rem var(--condensed); letter-spacing: 0.04em; text-transform: uppercase; text-decoration: none; background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 99px; }
+.compare-picks a:hover:not([aria-current]) { color: var(--accent); }
+/* The picked pill as the picked side of .chart-switch: tinted and outlined. */
+.compare-picks a[aria-current] { background: color-mix(in srgb, var(--rank, var(--accent)) 30%, var(--surface)); border-color: var(--rank, var(--accent)); box-shadow: inset 0 0 0 1px var(--rank, var(--accent)); }
+.compare-picks a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg.compare-chart { touch-action: pan-y; cursor: crosshair; }
+.chart .compare-line { fill: none; stroke: var(--series, var(--text)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .compare-line.strong { stroke-width: 3.5; }
+.chart .compare-line.dashed { stroke-dasharray: 6 4; stroke-linecap: butt; }
+.chart .compare-end { fill: var(--series, var(--text)); stroke: var(--surface); stroke-width: 1.5; }
+.compare-group.has-pick .compare-line:not(.is-picked), .compare-group.has-pick .compare-end:not(.is-picked) { opacity: 0.12; }
+.chart .compare-line.is-picked { stroke-width: 4; }
+.chart .compare-line.strong.is-picked { stroke-width: 4.5; }
+.compare-swatch { flex: none; border-radius: 2px; background: var(--series, var(--text)); }
+.compare-swatch.dashed { background: repeating-linear-gradient(var(--dash-dir, to right), var(--series) 0 6px, transparent 6px 10px); }
+.compare-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0 24px 18px; list-style: none; font-size: 0.875rem; }
+.compare-group:has(.compare-rows) .compare-key { padding-bottom: 6px; }
+.compare-key li { display: flex; align-items: center; gap: 6px; }
+.compare-key .compare-swatch { width: 14px; height: 4px; }
+.compare-key li.strong .compare-swatch { height: 6px; }
+.compare-key .compare-name { font-weight: 700; }
+.compare-key .compare-rank { color: var(--muted); font: 0.8125rem var(--condensed); text-transform: uppercase; }
+.compare-group.has-pick .compare-key li:not(.is-picked) { opacity: 0.4; }
+.compare-hint { padding: 4px 24px; font-size: 0.8125rem; }
+.compare-hint .by-touch { display: none; }
+@media (hover: none) {
+  .compare-hint .by-touch { display: inline; }
+  .compare-hint .by-mouse { display: none; }
+}
+/* Two short lines per exercise: the name, then rank, points and change. */
+.compare-rows { margin: 0; padding: 0 24px 8px; list-style: none; }
+.compare-rows li + li { border-top: 1px solid var(--line); }
+.ex-link.compare-row { grid-template-columns: auto 1fr; margin: 0 -8px; padding: 5px 8px; border-radius: 8px; }
+.compare-row .compare-swatch { --dash-dir: to bottom; align-self: stretch; width: 5px; border-radius: 3px; }
+.compare-row .ex { gap: 0; }
+.compare-row .ex > span:first-child { font-size: 0.9375rem; line-height: 1.25; }
+.compare-row .trend-rank { font-size: 0.9375rem; line-height: 1.2; }
+.compare-row .trend-change { font-size: 0.8125rem; }
+.compare-rows li.is-picked .compare-row { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line); }
+.compare-group.has-pick .compare-rows li:not(.is-picked) { opacity: 0.55; }
+/* Wide screens: the rows in columns under the chart. */
+@media (min-width: 1000px) {
+  .compare-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); column-gap: 24px; }
+  .compare-rows li + li { border-top: 0; }
+  .compare-rows li { border-bottom: 1px solid var(--line); }
+}
 .chart .guide { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.5; }
 .chart .focus { stroke: var(--text); stroke-width: 2.5; }
 .tip { position: fixed; z-index: 10; width: max-content; max-width: min(17rem, calc(100vw - 24px)); padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); pointer-events: none; font-size: 0.875rem; line-height: 1.35; }

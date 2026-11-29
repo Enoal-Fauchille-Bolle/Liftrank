@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endLabelY } from "./history.tsx";
+import { endLabelY, seriesLook } from "./history.tsx";
 
 // An end point at x 346, y 100, on a plot whose bottom edge is at y 176.
 const at = (y: number, ...before: number[]) => {
@@ -28,5 +28,30 @@ describe("endLabelY", () => {
     // Too close to the bottom edge to go below, too close to the top to go above.
     expect(at(170, 40, 60)).toBe(160);
     expect(at(15, 160, 140)).toBe(35);
+  });
+});
+
+describe("seriesLook", () => {
+  it("gives the eight colours in order, then the same again dashed", () => {
+    expect(seriesLook(0)).toEqual({
+      class: "",
+      style: "--series:var(--series-1)",
+    });
+    expect(seriesLook(7)).toEqual({
+      class: "",
+      style: "--series:var(--series-8)",
+    });
+    expect(seriesLook(8)).toEqual({
+      class: "dashed",
+      style: "--series:var(--series-1)",
+    });
+    expect(seriesLook(15).style).toBe("--series:var(--series-8)");
+  });
+
+  it("draws the line without a colour place thick, in the text colour", () => {
+    expect(seriesLook(undefined)).toEqual({
+      class: "strong",
+      style: undefined,
+    });
   });
 });

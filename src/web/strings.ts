@@ -453,6 +453,36 @@ export const fr = {
         `Séance du ${after} vs ${before}`,
       single: "Une seule séance",
     },
+    /** The « Comparer » part: every muscle on one chart, or one muscle and its exercises. */
+    compare: {
+      pane: "Comparer",
+      /** Rank and points in the chart box: "Silver 2 · 23 pts". */
+      score: "{rank} · {points} pts",
+      chartAll: "Tous les muscles et le rang global",
+      chartMuscle: (muscle: string) => `${muscle} et ses exercices`,
+      /** "+389 pts depuis le 03/11": the change at the exercise's last session. */
+      since: (change: string, date: string) => `${change} depuis le ${date}`,
+      /** Above the rows of a muscle's exercises, by the device's main input. */
+      hint: {
+        mouse:
+          "Pointer un exercice pour le voir sur la courbe, cliquer pour ouvrir sa page",
+        touch:
+          "Toucher un exercice pour le voir sur la courbe, puis à nouveau pour ouvrir sa page",
+      },
+      /** Last line of the chart box, by the input in use. */
+      open: {
+        exercise: {
+          mouse: "Cliquer pour ouvrir l'exercice",
+          touch: "Toucher à nouveau pour ouvrir l'exercice",
+          key: "Entrée pour ouvrir l'exercice",
+        },
+        muscle: {
+          mouse: "Cliquer pour voir ses exercices",
+          touch: "Toucher à nouveau pour voir ses exercices",
+          key: "Entrée pour voir ses exercices",
+        },
+      },
+    },
     /** The « À venir » part: the rank if the next session comes later. */
     future: {
       show: "Afficher",

@@ -1,10 +1,12 @@
 // A box with the details of the session nearest the pointer or finger on each chart of
 // the history and exercise pages, and of the rank column under it on the chart of what
 // each rank needs. On the history page, a click, a second tap or Enter opens the page of
-// that session. The charts read fine without it.
+// that session; on its « Comparer » charts, the box gives the rank of the nearest line
+// and opens that exercise or muscle. The charts read fine without it.
 import type {
   ChartCurve,
   ChartData,
+  CompareData,
   NeededTipData,
   ShareCause,
   TipLabels,
@@ -42,6 +44,11 @@ function element<K extends keyof HTMLElementTagNameMap>(
  */
 function linePoints(svg: SVGSVGElement): { x: number; y: number }[] {
   const path = svg.querySelector(".hover-path") ?? svg.querySelector(".line");
+  return pathPoints(path);
+}
+
+/** The corners of a path drawn with M and L only, in the units of its viewBox. */
+function pathPoints(path: Element | null): { x: number; y: number }[] {
   const d = path?.getAttribute("d") ?? "";
   const numbers = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
   const points: { x: number; y: number }[] = [];
@@ -638,6 +645,363 @@ class ColumnTip {
   }
 }
 
+// « Comparer » on the history page: one view at a time, and one line picked from the
+// chart or from its row while the others fade.
+
+/** The data block of the « Comparer » charts, read again once a page is drawn in place. */
+const compareBlocks = new WeakMap<Element, CompareData>();
+function compareData(): CompareData | undefined {
+  const block = document.getElementById("compare-data");
+  if (block === null) return;
+  let data = compareBlocks.get(block);
+  if (data === undefined) {
+    data = JSON.parse(block.textContent) as CompareData;
+    compareBlocks.set(block, data);
+  }
+  return data;
+}
+
+/** Picks one line of a view, or none: the chart, the key and the rows mark it. */
+function pickLine(group: Element | null, line: number | undefined) {
+  if (group === null) return;
+  group.classList.toggle("has-pick", line !== undefined);
+  for (const part of group.querySelectorAll("[data-line]")) {
+    part.classList.toggle(
+      "is-picked",
+      part.getAttribute("data-line") === String(line),
+    );
+  }
+}
+
+/** Follows the pointer, a finger or the keys over the lines of one copy of a chart. */
+class CompareTip {
+  private line = -1;
+  private index = -1;
+  private input: Input = "mouse";
+  /** The input the box was drawn for, since its last line depends on it. */
+  private drawnFor: Input = "mouse";
+  /** A finger touched the line the box already showed: its click opens it. */
+  private again = false;
+  private readonly svg: SVGSVGElement;
+  private readonly data: CompareData;
+  private readonly lines: readonly CompareData["groups"][number][number][];
+  private readonly tip: HTMLElement;
+  /** The corners of each line, in the units of the viewBox. */
+  private readonly points: { x: number; y: number }[][];
+  private readonly paths: SVGPathElement[];
+  private readonly marker = document.createElementNS(SVG_NS, "circle");
+
+  constructor(
+    svg: SVGSVGElement,
+    data: CompareData,
+    lines: CompareData["groups"][number],
+    tip: HTMLElement,
+  ) {
+    this.svg = svg;
+    this.data = data;
+    this.lines = lines;
+    this.tip = tip;
+    this.paths = [...svg.querySelectorAll<SVGPathElement>("path.compare-line")];
+    this.points = this.paths.map((path) => pathPoints(path));
+    this.marker.setAttribute("class", "focus");
+    this.marker.setAttribute("r", "6");
+    svg.append(this.marker);
+    this.marker.setAttribute("visibility", "hidden");
+
+    svg.tabIndex = 0;
+    svg.addEventListener("pointermove", (e) => {
+      this.follow(e);
+    });
+    svg.addEventListener("pointerdown", (e) => {
+      const shown = this.line;
+      this.follow(e);
+      this.again =
+        e.pointerType === "touch" && shown >= 0 && shown === this.line;
+    });
+    svg.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "mouse" && document.activeElement !== svg) {
+        this.hide();
+      }
+    });
+    svg.addEventListener("focus", () => {
+      // Reached with Tab: the thick line, at its last session.
+      if (this.line < 0) {
+        this.input = "key";
+        const strong = this.points.length - 1;
+        this.show(strong, (this.points[strong]?.length ?? 1) - 1);
+      }
+    });
+    svg.addEventListener("blur", () => {
+      this.hide();
+    });
+    svg.addEventListener("keydown", (e) => {
+      this.key(e);
+    });
+    // A browser sends a click for a tap but not for a finger that scrolls the page.
+    svg.addEventListener("click", () => {
+      if (this.input !== "touch" || this.again) this.open();
+    });
+  }
+
+  private group() {
+    return this.svg.closest(".compare-group");
+  }
+
+  /** An exercise opens its page, a muscle of « Muscles » its own view; others nothing. */
+  private hint(line: number): string | undefined {
+    const target = this.lines[line];
+    if (target?.href !== undefined) return this.data.open.exercise[this.input];
+    if (target?.group !== undefined) return this.data.open.muscle[this.input];
+    return undefined;
+  }
+
+  private open() {
+    const target = this.lines[this.line];
+    if (target?.href !== undefined) {
+      window.location.assign(target.href);
+    } else if (target?.group !== undefined) {
+      this.svg
+        .closest(".compare")
+        ?.querySelector<HTMLAnchorElement>(
+          `${PICK_LINK}[data-group="${String(target.group)}"]`,
+        )
+        ?.click();
+    }
+  }
+
+  /** The line nearest the pointer, then its session nearest the pointer's date. */
+  private follow(event: PointerEvent) {
+    this.input = event.pointerType === "touch" ? "touch" : "mouse";
+    const matrix = this.svg.getScreenCTM();
+    if (matrix === null) return;
+    const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+      matrix.inverse(),
+    );
+    let best = { line: -1, distance: Infinity };
+    this.points.forEach((points, line) => {
+      const distance = distanceTo(points, at);
+      if (distance < best.distance) best = { line, distance };
+    });
+    const points = this.points[best.line];
+    if (points === undefined) return;
+    let nearest = 0;
+    points.forEach((p, i) => {
+      const old = points[nearest];
+      if (old !== undefined && Math.abs(p.x - at.x) < Math.abs(old.x - at.x)) {
+        nearest = i;
+      }
+    });
+    this.show(best.line, nearest);
+  }
+
+  private key(event: KeyboardEvent) {
+    const points = this.points[this.line] ?? [];
+    const last = points.length - 1;
+    const moves: Record<string, number> = {
+      ArrowLeft: Math.max(0, this.index - 1),
+      ArrowRight: Math.min(last, this.index + 1),
+      Home: 0,
+      End: last,
+    };
+    const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+    const next = moves[event.key];
+    if (next !== undefined && this.line >= 0) {
+      event.preventDefault();
+      this.input = "key";
+      this.show(this.line, next);
+    } else if (step !== undefined && this.line >= 0) {
+      // Up and Down go through the lines, at the session nearest the same date.
+      event.preventDefault();
+      this.input = "key";
+      const count = this.points.length;
+      const line = (this.line + step + count) % count;
+      const x = points[this.index]?.x ?? 0;
+      const other = this.points[line] ?? [];
+      let nearest = 0;
+      other.forEach((p, i) => {
+        const old = other[nearest];
+        if (old !== undefined && Math.abs(p.x - x) < Math.abs(old.x - x)) {
+          nearest = i;
+        }
+      });
+      this.show(line, nearest);
+    } else if (event.key === "Enter" && this.line >= 0) {
+      event.preventDefault();
+      this.open();
+    } else if (event.key === "Escape") {
+      this.hide();
+    }
+  }
+
+  private show(line: number, index: number) {
+    const point = this.points[line]?.[index];
+    const target = this.lines[line];
+    const value = target?.points[index];
+    if (point === undefined || target === undefined || value === undefined) {
+      return;
+    }
+    if (SessionTip.active !== this) SessionTip.active?.hide();
+    SessionTip.active = this;
+    const color = getComputedStyle(this.paths[line] ?? this.svg).stroke;
+    if (line !== this.line) pickLine(this.group(), line);
+    if (
+      line !== this.line ||
+      index !== this.index ||
+      this.input !== this.drawnFor
+    ) {
+      this.line = line;
+      this.index = index;
+      this.drawnFor = this.input;
+      const [date, rank, points] = value;
+      const name = this.data.ladder[rank] ?? "";
+      const top = rank === this.data.ladder.length - 1;
+      const score = element("p", "tip-score");
+      const dot = element("span", "tip-dot");
+      dot.style.background = color;
+      score.append(
+        dot,
+        element("strong", "", target.name),
+        element(
+          "span",
+          "tip-delta",
+          top ? name : fill(this.data.score, { rank: name, points }),
+        ),
+      );
+      const hint = this.hint(line);
+      this.tip.replaceChildren(
+        element("p", "tip-date", this.data.dates[date] ?? ""),
+        score,
+        ...(hint === undefined ? [] : [element("p", "tip-hint", hint)]),
+      );
+    }
+    this.marker.setAttribute("cx", String(point.x));
+    this.marker.setAttribute("cy", String(point.y));
+    this.marker.style.fill = color;
+    this.marker.removeAttribute("visibility");
+    this.tip.hidden = false;
+    placeTip(this.tip, this.svg, point.x, point.y);
+  }
+
+  hide() {
+    if (this.line >= 0) pickLine(this.group(), undefined);
+    this.line = -1;
+    this.index = -1;
+    if (SessionTip.active === this) {
+      this.tip.hidden = true;
+      SessionTip.active = undefined;
+    }
+    this.marker.setAttribute("visibility", "hidden");
+  }
+}
+
+/** Distance from `at` to the nearest part of a line, in the units of the viewBox. */
+function distanceTo(
+  points: readonly { x: number; y: number }[],
+  at: { x: number; y: number },
+): number {
+  let best = Infinity;
+  points.forEach((b, i) => {
+    const a = points[i - 1] ?? b;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = dx * dx + dy * dy;
+    const t =
+      length === 0
+        ? 0
+        : Math.max(
+            0,
+            Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / length),
+          );
+    best = Math.min(
+      best,
+      Math.hypot(at.x - (a.x + t * dx), at.y - (a.y + t * dy)),
+    );
+  });
+  return best;
+}
+
+/**
+ * The rows under a muscle's chart: a mouse pointing at a row picks its line and a click
+ * opens its page; a first tap picks it and a second tap on the same row opens it.
+ */
+function followRows(list: HTMLElement) {
+  const group = list.closest(".compare-group");
+  const rowOf = (target: EventTarget | null) =>
+    target instanceof Element
+      ? target.closest<HTMLElement>("li[data-line]")
+      : null;
+  const pick = (row: HTMLElement | null) => {
+    if (row === null) return;
+    SessionTip.active?.hide();
+    pickLine(group, Number(row.dataset["line"]));
+  };
+  list.addEventListener("pointerover", (e) => {
+    if (e.pointerType === "mouse") pick(rowOf(e.target));
+  });
+  list.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "mouse") pickLine(group, undefined);
+  });
+  // From the keyboard only: a tap also focuses the link, and must not count as a tap.
+  list.addEventListener("focusin", (e) => {
+    if (e.target instanceof Element && e.target.matches(":focus-visible")) {
+      pick(rowOf(e.target));
+    }
+  });
+  list.addEventListener("focusout", (e) => {
+    if (!(e.relatedTarget instanceof Node && list.contains(e.relatedTarget))) {
+      pickLine(group, undefined);
+    }
+  });
+  // Whether it is the second tap is read when the finger touches down, before the link
+  // takes the focus.
+  let touch = false;
+  let again = false;
+  list.addEventListener("pointerdown", (e) => {
+    touch = e.pointerType === "touch";
+    again = touch && rowOf(e.target)?.classList.contains("is-picked") === true;
+  });
+  list.addEventListener("keydown", () => {
+    touch = false;
+  });
+  list.addEventListener("click", (e) => {
+    if (!touch || again) return;
+    const row = rowOf(e.target);
+    if (row === null) return;
+    e.preventDefault();
+    pick(row);
+  });
+}
+
+const PICK_LINK = ".compare-picks a[data-group]";
+
+// The pills above the « Comparer » chart show one view in place, and keep it in the
+// address without a new history entry, as the pane switch does.
+document.addEventListener("click", (event) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
+    return;
+  if (!(event.target instanceof Element)) return;
+  const link = event.target.closest<HTMLAnchorElement>(PICK_LINK);
+  const section = link?.closest(".compare");
+  if (link == null || section == null) return;
+  event.preventDefault();
+  SessionTip.active?.hide();
+  const group = link.dataset["group"];
+  for (const other of section.querySelectorAll<HTMLAnchorElement>(PICK_LINK)) {
+    if (other === link) other.setAttribute("aria-current", "true");
+    else other.removeAttribute("aria-current");
+  }
+  for (const view of section.querySelectorAll<HTMLElement>(".compare-group")) {
+    view.hidden = view.dataset["group"] !== group;
+    pickLine(view, undefined);
+  }
+  history.replaceState(history.state, "", link.href);
+  // Back on « Comparer » from another pane, the same view shows.
+  const pane = document.querySelector<HTMLAnchorElement>(
+    '.pane-switch a[data-pane="compare"]',
+  );
+  if (pane !== null) pane.href = link.href;
+});
+
 /**
  * Sent once a new chart is in: by the live calculator, and by `swap.ts` and `marks.ts`
  * after they draw a page in place, as `CHARTS_SWAPPED` there.
@@ -663,8 +1027,8 @@ function tipBox(): HTMLElement {
   return tip;
 }
 
-/** Charts already followed, so a second pass leaves them alone. */
-const bound = new WeakSet<SVGSVGElement>();
+/** Charts and lists already followed, so a second pass leaves them alone. */
+const bound = new WeakSet<Element>();
 
 function bindCharts() {
   for (const svg of document.querySelectorAll<SVGSVGElement>(
@@ -689,6 +1053,22 @@ function bindCharts() {
       bound.add(svg);
       new SessionTip(svg, curve, data, tipBox());
     }
+  }
+  for (const svg of document.querySelectorAll<SVGSVGElement>(
+    "svg.chart[data-compare]",
+  )) {
+    if (bound.has(svg)) continue;
+    const data = compareData();
+    const lines = data?.groups[Number(svg.dataset["compare"])];
+    if (data != null && lines !== undefined) {
+      bound.add(svg);
+      new CompareTip(svg, data, lines, tipBox());
+    }
+  }
+  for (const list of document.querySelectorAll<HTMLElement>(".compare-rows")) {
+    if (bound.has(list)) continue;
+    bound.add(list);
+    followRows(list);
   }
 }
 

@@ -455,6 +455,36 @@ export const en: Strings = {
         `Session of ${after} vs ${before}`,
       single: "Only one session",
     },
+    /** The « Compare » part: every muscle on one chart, or one muscle and its exercises. */
+    compare: {
+      pane: "Compare",
+      /** Rank and points in the chart box: "Silver 2 · 23 pts". */
+      score: "{rank} · {points} pts",
+      chartAll: "Every muscle and the overall rank",
+      chartMuscle: (muscle: string) => `${muscle} and its exercises`,
+      /** "+389 pts since 03/11": the change at the exercise's last session. */
+      since: (change: string, date: string) => `${change} since ${date}`,
+      /** Above the rows of a muscle's exercises, by the device's main input. */
+      hint: {
+        mouse:
+          "Point at an exercise to see it on the chart, click to open its page",
+        touch:
+          "Tap an exercise to see it on the chart, then again to open its page",
+      },
+      /** Last line of the chart box, by the input in use. */
+      open: {
+        exercise: {
+          mouse: "Click to open the exercise",
+          touch: "Tap again to open the exercise",
+          key: "Enter to open the exercise",
+        },
+        muscle: {
+          mouse: "Click to show its exercises",
+          touch: "Tap again to show its exercises",
+          key: "Enter to show its exercises",
+        },
+      },
+    },
     /** The « Ahead » part: the rank if the next session comes later. */
     future: {
       show: "Show",
