@@ -38,6 +38,14 @@ import type { ChartData, NeededTipData } from "./chart-data.ts";
 import { en } from "./strings-en.ts";
 import { fr as strings } from "./strings.ts";
 
+/** A history page view with no exercise under the muscle charts. */
+const NO_TRENDS = {
+  cards: { ranked: [], retired: [], paused: [] },
+  curves: new Map(),
+  marks: NO_MARKS,
+  reference: "2026-01-01",
+} as const;
+
 const open: OpenDatabase[] = [];
 afterEach(() => {
   for (const database of open.splice(0)) database.close();
@@ -1648,6 +1656,7 @@ describe("the ranks over time page", () => {
           sessions: new Map([
             [date, [{ exercise: "</script><b>x", muscle: "", sets: 1 }]],
           ]),
+          ...NO_TRENDS,
           emblems: loadRankEmblems(h.db),
         },
       }),
@@ -1688,6 +1697,7 @@ describe("the ranks over time page", () => {
           state: "ready",
           history,
           sessions: new Map(),
+          ...NO_TRENDS,
           emblems: loadRankEmblems(h.db),
         },
       }),
@@ -1765,6 +1775,7 @@ describe("the ranks over time page", () => {
           state: "ready",
           history,
           sessions: new Map(),
+          ...NO_TRENDS,
           emblems: loadRankEmblems(h.db),
         },
       }),

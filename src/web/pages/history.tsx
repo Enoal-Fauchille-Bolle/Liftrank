@@ -1,21 +1,36 @@
-import { addDays, type IsoDate } from "../../ranking/index.ts";
+import type { Marks } from "../../db/marks.ts";
+import { addDays, WINDOW_DAYS, type IsoDate } from "../../ranking/index.ts";
 import type { RankEmblem } from "../../reference/types.ts";
 import { kgText } from "../bodyweight-form.ts";
+import { ofMuscle, type CardExercises } from "../card-exercises.ts";
 import type { ChartData } from "../chart-data.ts";
 import type { WeightGap } from "../current-ranks.ts";
 import type { Future } from "../future.ts";
 import {
   dateOf,
   dayOf,
+  doneDates,
   frenchDate,
+  lastChange,
   pointsChange,
+  sparkline,
   type Curve,
   type CurvePoint,
   type History,
   type SessionExercise,
+  type Sparkline as SparklineData,
 } from "../history.ts";
+import { exerciseLabel } from "../marks.ts";
 import { muscleAnchor, sessionPath } from "../sessions.ts";
-import { Emblem, GaugePlate, rankColor, rankStyle } from "./emblem.tsx";
+import {
+  Emblem,
+  GaugePlate,
+  LockedPlate,
+  rankColor,
+  rankStyle,
+} from "./emblem.tsx";
+import { exercisePath } from "./exercise.tsx";
+import { shortDate } from "./home.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 import { localized, text } from "../language.ts";
@@ -31,6 +46,13 @@ export type HistoryView =
       readonly gap?: WeightGap | undefined;
       /** The rank if the next session comes later, shown under « À venir ». */
       readonly future?: Future | undefined;
+      /** The exercises of each muscle card, as « Classement » lists them. */
+      readonly cards: CardExercises;
+      /** The rank curve of each listed exercise. */
+      readonly curves: ReadonlyMap<string, Curve>;
+      readonly marks: Marks;
+      /** Date of the current ranks: the last session. */
+      readonly reference: IsoDate;
     }
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
@@ -433,7 +455,7 @@ export function HistoryPage({
     <>
       <OverallPanel history={history} emblems={emblems} />
       <GapNote gap={view.gap} />
-      <MuscleCharts history={history} emblems={emblems} />
+      <MuscleCharts history={history} emblems={emblems} trends={view} />
     </>
   );
   return (
@@ -740,9 +762,11 @@ function OverallPanel({
 function MuscleCharts({
   history,
   emblems,
+  trends,
 }: {
   history: History;
   emblems: Emblems;
+  trends: Trends;
 }) {
   if (history.muscles.length === 0) return null;
   const home = text().home;
@@ -790,11 +814,194 @@ function MuscleCharts({
                   />
                 ))
               )}
+              <ExerciseTrends
+                lists={ofMuscle(trends.cards, m.muscle)}
+                trends={trends}
+                ladder={history.ladder}
+                emblems={emblems}
+              />
             </details>
           );
         })}
       </div>
     </section>
+  );
+}
+
+type Trends = Pick<
+  Extract<HistoryView, { state: "ready" }>,
+  "cards" | "curves" | "sessions" | "marks" | "reference"
+>;
+
+/**
+ * Under a muscle chart, its exercises as « Classement » lists them, each with its rank,
+ * the change at its last session and its last 28 days. Each opens the exercise page.
+ */
+function ExerciseTrends({
+  lists,
+  trends,
+  ladder,
+  emblems,
+}: {
+  lists: CardExercises;
+  trends: Trends;
+  ladder: readonly string[];
+  emblems: Emblems;
+}) {
+  const s = text().history.trend;
+  const home = text().home;
+  const { curves, sessions, marks, reference } = trends;
+  const curveOf = (exercise: string) => curves.get(exercise) ?? [];
+  if (lists.ranked.length + lists.retired.length + lists.paused.length === 0) {
+    return null;
+  }
+  return (
+    <ul class="trends">
+      {lists.ranked.map((row) => {
+        const curve = curveOf(row.exercise);
+        // The curve's last point, as the card above, unless the curve has none.
+        const now = curve.at(-1) ?? row;
+        const emblem = emblems.get(now.rank);
+        const change = lastChange(
+          curve,
+          doneDates(sessions, row.exercise),
+          ladder,
+        );
+        return (
+          <li>
+            <a class="ex-link trend" href={exercisePath(row.exercise)}>
+              <span class="ex">
+                <span>{row.exercise}</span>
+                <span class="trend-rank">
+                  <Emblem rank={now.rank} emblem={emblem} size={20} />
+                  <span>{now.rank}</span>
+                  {ladder.at(-1) !== now.rank && (
+                    <b>
+                      {now.points}
+                      <span class="visually-hidden"> {home.pointsUnit}</span>
+                    </b>
+                  )}
+                  {change !== undefined && (
+                    <span
+                      class={`trend-change ${change.points > 0 ? "up" : change.points < 0 ? "down" : "same"}`}
+                    >
+                      {s.change(change.points)}
+                    </span>
+                  )}
+                </span>
+                <small class="trend-dates">
+                  {change === undefined
+                    ? s.single
+                    : s.sessions(
+                        frenchDate(change.after.date),
+                        frenchDate(change.before.date),
+                      )}
+                </small>
+              </span>
+              <Sparkline
+                line={sparkline(curve, reference)}
+                color={rankColor(emblem)}
+              />
+            </a>
+          </li>
+        );
+      })}
+      {lists.retired.map((e) => (
+        <PausedTrend
+          exercise={e.exercise}
+          reason={exerciseLabel(e.exercise, e.muscle, marks)}
+          curve={curveOf(e.exercise)}
+          reference={reference}
+        />
+      ))}
+      {lists.paused.map((e) => (
+        <PausedTrend
+          exercise={e.exercise}
+          reason={home.outOfWindow(
+            WINDOW_DAYS,
+            shortDate(e.lastSetDate, reference),
+          )}
+          curve={curveOf(e.exercise)}
+          reference={reference}
+        />
+      ))}
+    </ul>
+  );
+}
+
+/** An exercise that does not count: padlock, « Non classé », the reason, a grey curve. */
+function PausedTrend({
+  exercise,
+  reason,
+  curve,
+  reference,
+}: {
+  exercise: string;
+  reason: string;
+  curve: Curve;
+  reference: IsoDate;
+}) {
+  return (
+    <li class="paused">
+      <a class="ex-link trend" href={exercisePath(exercise)}>
+        <span class="ex">
+          <span>{exercise}</span>
+          <span class="trend-rank">
+            <LockedPlate size={20} />
+            <span>{text().home.unrankedRow}</span>
+          </span>
+          <small class="trend-dates">{reason}</small>
+        </span>
+        <Sparkline line={sparkline(curve, reference)} color="var(--muted)" />
+      </a>
+    </li>
+  );
+}
+
+const SPARK = { width: 120, height: 36, pad: 4 };
+
+/** A small curve with no axis, striped at the rank edges it crosses. */
+function Sparkline({ line, color }: { line: SparklineData; color: string }) {
+  const { width, height, pad } = SPARK;
+  const x = (v: number) => pad + v * (width - 2 * pad);
+  const y = (v: number) => height - pad - v * (height - 2 * pad);
+  const bounds = [0, ...line.edges, 1];
+  const last = line.points.at(-1);
+  return (
+    <svg
+      class="spark"
+      viewBox={`0 0 ${String(width)} ${String(height)}`}
+      aria-hidden="true"
+    >
+      <rect class="spark-bg" width={width} height={height} rx="4" />
+      {bounds
+        .slice(1)
+        .map((top, i) =>
+          i % 2 === 1 ? (
+            <rect
+              class="spark-band"
+              x="0"
+              width={width}
+              y={y(top)}
+              height={y(bounds[i] ?? 0) - y(top)}
+            />
+          ) : null,
+        )}
+      {line.points.length > 1 && (
+        <polyline
+          points={line.points
+            .map((p) => `${x(p.x).toFixed(1)},${y(p.y).toFixed(1)}`)
+            .join(" ")}
+          fill="none"
+          stroke={color}
+          stroke-width="2"
+          stroke-linejoin="round"
+        />
+      )}
+      {last !== undefined && (
+        <circle cx={x(last.x)} cy={y(last.y)} r="3.5" fill={color} />
+      )}
+    </svg>
   );
 }
 

@@ -13,6 +13,7 @@ import {
   type RankScale,
   type UnrankedReason,
   type WorkoutSet,
+  WINDOW_DAYS,
 } from "../ranking/index.ts";
 import type { SetMark } from "../db/marks.ts";
 import type { ShareCause } from "./chart-data.ts";
@@ -320,6 +321,74 @@ export function exerciseCurve(
       },
     ];
   });
+}
+
+/** The dates an exercise was done, from the sets the ranking counts. */
+export const doneDates = (
+  sessions: ReadonlyMap<IsoDate, readonly SessionExercise[]>,
+  exercise: string,
+): ReadonlySet<IsoDate> =>
+  new Set(
+    [...sessions].flatMap(([date, done]) =>
+      done.some((e) => e.exercise === exercise) ? [date] : [],
+    ),
+  );
+
+/** How an exercise's rank moved between the last two sessions it was done and ranked. */
+export interface LastChange {
+  readonly before: CurvePoint;
+  readonly after: CurvePoint;
+  readonly points: number;
+}
+
+export function lastChange(
+  curve: Curve,
+  done: ReadonlySet<IsoDate>,
+  ladder: readonly string[],
+): LastChange | undefined {
+  const sessions = curve.filter((p) => done.has(p.date));
+  const before = sessions.at(-2);
+  const after = sessions.at(-1);
+  return before === undefined || after === undefined
+    ? undefined
+    : { before, after, points: pointsChange(ladder, before, after) };
+}
+
+/** A small curve, each coordinate from 0 to 1 (`y` 0 at the bottom). */
+export interface Sparkline {
+  readonly points: readonly { readonly x: number; readonly y: number }[];
+  /** Heights of the rank edges the curve crosses, to stripe its box. */
+  readonly edges: readonly number[];
+}
+
+/**
+ * The window of days ending on `end`, as the ranking counts it, fitted to the lowest and
+ * highest point; a flat curve sits in the middle. The window opens on the level of the
+ * last point before it, if the curve has points inside.
+ */
+export function sparkline(curve: Curve, end: IsoDate): Sparkline {
+  const last = dayOf(end);
+  const first = last - (WINDOW_DAYS - 1);
+  const inside = curve.filter((p) => p.day >= first && p.day <= last);
+  const before = curve.filter((p) => p.day < first).at(-1);
+  const shown =
+    inside.length === 0 || before === undefined
+      ? inside
+      : [{ ...before, day: first }, ...inside];
+  const heights = shown.map((p) => p.height);
+  const low = Math.min(...heights);
+  const high = Math.max(...heights);
+  const y = (height: number) =>
+    high === low ? 0.5 : (height - low) / (high - low);
+  const edges: number[] = [];
+  for (let edge = Math.floor(low) + 1; edge < high; edge++) edges.push(y(edge));
+  return {
+    points: shown.map((p) => ({
+      x: (p.day - first) / (WINDOW_DAYS - 1),
+      y: y(p.height),
+    })),
+    edges,
+  };
 }
 
 /** A set as recorded, with the load the ranking counts when the load rules change it. */

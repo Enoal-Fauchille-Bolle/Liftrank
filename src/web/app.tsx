@@ -155,6 +155,7 @@ import {
   type RecordsView,
 } from "./pages/records.tsx";
 import { findRecords, rankRecords } from "./records.ts";
+import { cardExercises } from "./card-exercises.ts";
 import { buildExport, exerciseGroups, parseExportChoices } from "./export.ts";
 import {
   ExportDocumentPage,
@@ -392,20 +393,26 @@ export function createApp(deps: AppDeps): Hono {
       : { state: "ready", data: views.counted, views };
   };
 
+  /** The current ranks, with what the marks take out and what left the window. */
+  const current = (data: RankingData, views: RankingViews) => {
+    const snapshot = currentRanks(data);
+    return {
+      snapshot,
+      retired: hasMarks(views)
+        ? retired(snapshot, currentRanks(views.all))
+        : { muscles: [], exercises: [] },
+      outOfWindow: outOfWindow(data, snapshot),
+    };
+  };
+
   const ranking = (): HomeRanking => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
     const { views } = loaded;
-    const snapshot = currentRanks(loaded.data);
-    const marked = hasMarks(views);
     return {
       state: "ready",
-      snapshot,
-      retired: marked
-        ? retired(snapshot, currentRanks(views.all))
-        : { muscles: [], exercises: [] },
+      ...current(loaded.data, views),
       marks: views.marks,
-      outOfWindow: outOfWindow(loaded.data, snapshot),
       emblems: loadRankEmblems(db),
       ladder: rankLadder(loaded.data.scale),
     };
@@ -414,8 +421,12 @@ export function createApp(deps: AppDeps): Hono {
   const history = (): HistoryView => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
-    const built = buildHistory(rankHistory(loaded.data), loaded.data.scale);
+    const snapshots = rankHistory(loaded.data);
+    const built = buildHistory(snapshots, loaded.data.scale);
     const chartEnd = built?.overall.at(-1)?.date;
+    const now = current(loaded.data, loaded.views);
+    const cards = cardExercises(now.snapshot, now.retired, now.outOfWindow);
+    const ladder = rankLadder(loaded.data.scale);
     return built === null
       ? { state: "no-sets" }
       : {
@@ -426,6 +437,15 @@ export function createApp(deps: AppDeps): Hono {
               ? undefined
               : weightGap(loaded.data.bodyweights, chartEnd),
           sessions: buildSessions(loaded.data.sets, loaded.data.exercises),
+          cards,
+          curves: new Map(
+            [...cards.ranked, ...cards.retired, ...cards.paused].map((e) => [
+              e.exercise,
+              exerciseCurve(snapshots, ladder, e.exercise),
+            ]),
+          ),
+          marks: loaded.views.marks,
+          reference: now.snapshot.referenceDate,
           emblems: loadRankEmblems(db),
           future: future(loaded.data) ?? undefined,
         };

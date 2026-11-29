@@ -434,6 +434,15 @@ export const fr = {
       n === 0 ? "Stable" : `${n > 0 ? "+" : "−"}${points(Math.abs(n))}`,
     single: (date: string) =>
       `Une seule séance pour l'instant, au ${date}. La courbe apparaîtra après la prochaine.`,
+    /** A muscle's exercises under its chart: the change at the exercise's last session. */
+    trend: {
+      /** "+32 pts", "−5 pts" or "=". */
+      change: (n: number) =>
+        n === 0 ? "=" : `${n > 0 ? "+" : "−"}${String(Math.abs(n))} pts`,
+      sessions: (after: string, before: string) =>
+        `Séance du ${after} vs ${before}`,
+      single: "Une seule séance",
+    },
     /** The « À venir » part: the rank if the next session comes later. */
     future: {
       show: "Afficher",

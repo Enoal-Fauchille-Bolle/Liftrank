@@ -67,7 +67,7 @@ const dayMonthYear = localized(
 );
 
 /** "18 oct.", with the year when it differs from the reference date's. */
-function shortDate(iso: string, reference: string): string {
+export function shortDate(iso: string, reference: string): string {
   const format =
     iso.slice(0, 4) === reference.slice(0, 4) ? dayMonth : dayMonthYear;
   return format().format(new Date(`${iso}T00:00:00Z`));

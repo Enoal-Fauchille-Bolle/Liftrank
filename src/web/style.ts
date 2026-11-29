@@ -469,15 +469,29 @@ main.center .button { display: inline-block; width: auto; margin-top: 8px; }
 .since strong.up { color: var(--accent); }
 .since strong.down { color: var(--error); }
 .panel .chart { padding: 0 12px 12px; }
-/* One column up to 799 px, two up to 1099 px, then as many 360 px columns as fit. */
-.chart-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
-@media (min-width: 800px) { .chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1100px) { .chart-grid { grid-template-columns: repeat(auto-fill, minmax(22.5rem, 1fr)); } }
+/* One column up to 799 px, two up to 1099 px, then as many 360 px columns as fit. Stacked
+   as the « Classement » cards, so cards of different heights leave no hole. */
+.chart-grid { column-gap: 16px; }
+.chart-grid > .card { margin-bottom: 16px; break-inside: avoid; }
+@media (min-width: 800px) { .chart-grid { column-count: 2; } }
+@media (min-width: 1100px) { .chart-grid { column-count: auto; column-width: 22.5rem; } }
 .chart-card summary { gap: 12px; padding: 14px 16px; }
 .chart-card h3 { font-size: 1.375rem; }
 .chart-card .card-rank { margin: 2px 0 0; font-size: 1.0625rem; }
 .chart-card .card-rank span { font-size: 0.875rem; }
 .chart-card .chart { padding: 8px 8px 4px; }
+.chart-card .trends { border-top: 1px solid var(--line); }
+.trend .ex { gap: 3px; }
+.trend-rank { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font: 700 1.0625rem var(--condensed); text-transform: uppercase; }
+.trend-rank > * { white-space: nowrap; }
+.trend-rank b { color: var(--muted); font-weight: 600; }
+.trend-change { color: var(--muted); font-size: 0.875rem; }
+.trend-change.up { color: var(--accent); }
+.trend-change.down { color: var(--error); }
+.ex small.trend-dates { font-size: 0.6875rem; }
+.spark { width: 120px; height: 36px; }
+.spark-bg { fill: var(--track); opacity: 0.45; }
+.spark-band { fill: var(--track); }
 .single { margin: 0; padding: 32px 24px; color: var(--muted); text-align: center; }
 .last-rank { display: flex; align-items: center; justify-content: center; gap: 8px; margin: -16px 0 0; padding: 0 24px 16px; font-weight: 600; text-align: center; }
 /* One copy of the overall chart per range of widths, so its text keeps a steady size. */

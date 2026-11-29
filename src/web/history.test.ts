@@ -13,15 +13,19 @@ import {
   buildSessions,
   dateOf,
   dayOf,
+  doneDates,
   exerciseCurve,
   exerciseSessions,
+  lastChange,
   performanceCurve,
   pointsChange,
   rankLadder,
   sessionRank,
   setWorth,
+  sparkline,
   splitChange,
   valueAxis,
+  type CurvePoint,
 } from "./history.ts";
 
 const percentile: PercentileScale = {
@@ -267,6 +271,101 @@ describe("exerciseSessions", () => {
       ["2026-03-09", [70]],
       ["2026-03-02", [60, 65]],
     ]);
+  });
+});
+
+describe("lastChange", () => {
+  const ladder = ["Bronze 1", "Bronze 2", "Bronze 3"];
+  const point = (date: string, rank: string, points: number): CurvePoint => ({
+    date,
+    day: dayOf(date),
+    rank,
+    points,
+    height: ladder.indexOf(rank) + points / 100,
+  });
+  const curve = [
+    point("2026-11-08", "Bronze 1", 40),
+    point("2026-11-15", "Bronze 1", 80),
+    point("2026-11-17", "Bronze 2", 5),
+    point("2026-11-20", "Bronze 2", 12),
+  ];
+
+  it("compares the last two sessions the exercise was done, across ranks", () => {
+    const done = new Set(["2026-11-08", "2026-11-15", "2026-11-20"]);
+    expect(lastChange(curve, done, ladder)).toEqual({
+      before: curve[1],
+      after: curve[3],
+      points: 32,
+    });
+  });
+
+  it("skips a session the exercise has no rank on", () => {
+    const done = new Set(["2026-11-08", "2026-11-15", "2026-11-22"]);
+    expect(lastChange(curve, done, ladder)?.after).toEqual(curve[1]);
+  });
+
+  it("gives nothing with a single session", () => {
+    expect(lastChange(curve, new Set(["2026-11-20"]), ladder)).toBeUndefined();
+  });
+
+  it("reads the dates from the sessions", () => {
+    const sessions = new Map([
+      ["2026-11-15", [{ exercise: "Curl", muscle: "Biceps", sets: 3 }]],
+      ["2026-11-17", [{ exercise: "Squat", muscle: "Jambes", sets: 3 }]],
+      ["2026-11-20", [{ exercise: "Curl", muscle: "Biceps", sets: 2 }]],
+    ]);
+    expect([...doneDates(sessions, "Curl")]).toEqual([
+      "2026-11-15",
+      "2026-11-20",
+    ]);
+  });
+});
+
+describe("sparkline", () => {
+  const point = (date: string, height: number): CurvePoint => ({
+    date,
+    day: dayOf(date),
+    rank: "Bronze 1",
+    points: 0,
+    height,
+  });
+
+  it("fits the last 28 days to the lowest and highest point", () => {
+    const line = sparkline(
+      [point("2026-11-01", 2.5), point("2026-11-27", 3.5)],
+      "2026-11-27",
+    );
+    expect(line.points).toEqual([
+      { x: 1 / 27, y: 0 },
+      { x: 1, y: 1 },
+    ]);
+    expect(line.edges).toEqual([0.5]);
+  });
+
+  it("opens the window on the level of the point before it", () => {
+    const line = sparkline(
+      [point("2026-10-20", 1), point("2026-11-20", 2)],
+      "2026-11-27",
+    );
+    expect(line.points).toEqual([
+      { x: 0, y: 0 },
+      { x: 20 / 27, y: 1 },
+    ]);
+  });
+
+  it("puts a flat curve in the middle", () => {
+    const line = sparkline(
+      [point("2026-11-10", 4.2), point("2026-11-20", 4.2)],
+      "2026-11-27",
+    );
+    expect(line.points.map((p) => p.y)).toEqual([0.5, 0.5]);
+    expect(line.edges).toEqual([]);
+  });
+
+  it("is empty when no point falls in the window", () => {
+    expect(sparkline([point("2026-10-01", 1)], "2026-11-27").points).toEqual(
+      [],
+    );
   });
 });
 
