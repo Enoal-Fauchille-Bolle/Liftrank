@@ -651,6 +651,8 @@ export const en: Strings = {
     },
     latest: (shown: number) => `The ${String(shown)} most recent.`,
     noSessions: "No set saved for this exercise.",
+    editHint:
+      "Untick a set to take it out of the ranking, tick it to put it back. Nothing is deleted.",
     calculate: "Calculate for this exercise",
     reps: (n: number) => (n === 1 ? "1 rep" : `${String(n)} reps`),
     rir: (n: string) => `RIR ${n}`,

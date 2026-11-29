@@ -56,6 +56,11 @@ export type ExerciseView =
       readonly mark?:
         | { readonly to: "out" | "back" | "follow"; readonly out: boolean }
         | undefined;
+      /**
+       * The « Séances » list: `true` in its edit mode, `false` with the button that opens
+       * it, absent when no listed set can be switched.
+       */
+      readonly edit?: boolean | undefined;
       /** Taken out by the marks: the rank it would have with every set, and why. */
       readonly retired?:
         { readonly would: RankedExercise; readonly label: string } | undefined;
@@ -655,6 +660,79 @@ function Summary({
   );
 }
 
+/** The address of an exercise page with its chart choice, and its edit mode when asked. */
+export function chartPath(name: string, chart: ChartChoice, edit = false) {
+  const query = [
+    ...(edit ? ["edit=1"] : []),
+    ...(chart === "performance" ? ["chart=performance"] : []),
+  ];
+  return query.length === 0
+    ? exercisePath(name)
+    : `${exercisePath(name)}?${query.join("&")}`;
+}
+
+/**
+ * The sessions of the exercise, newest first, each with its sets: chips, or in the edit
+ * mode a switch on each set the ranking could rank.
+ */
+function SessionList({
+  sessions,
+  edit,
+  ladder,
+  emblems,
+}: {
+  sessions: readonly ExerciseSession[];
+  edit: boolean;
+  ladder: readonly string[];
+  emblems: ReadonlyMap<string, RankEmblem>;
+}) {
+  return (
+    <ol class="sessions">
+      {sessions.map((session) => {
+        const best = session.rank?.kind === "ranked" ? session.rank.best : -1;
+        return (
+          <li
+            style={
+              session.rank?.kind === "ranked"
+                ? rankStyle(emblems.get(session.rank.rank))
+                : undefined
+            }
+          >
+            <div class="session-head">
+              <a class="session-date" href={sessionPath(session.date)}>
+                {frenchDate(session.date)}
+              </a>
+              <SessionRankLine
+                rank={session.rank}
+                ladder={ladder}
+                emblems={emblems}
+              />
+            </div>
+            <ul class="set-list">
+              {session.sets.map((set, i) =>
+                edit && set.edit !== undefined ? (
+                  <SetSwitch
+                    set={set}
+                    id={set.edit.id}
+                    followOn={set.edit.followOn}
+                  />
+                ) : (
+                  <SetChip
+                    set={set}
+                    best={i === best}
+                    ladder={ladder}
+                    emblems={emblems}
+                  />
+                ),
+              )}
+            </ul>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** The chart shown first when an exercise has both, read from `?chart=`. */
 export type ChartChoice = "rank" | "performance";
 export const chartChoice = (query: string | undefined): ChartChoice =>
@@ -662,16 +740,25 @@ export const chartChoice = (query: string | undefined): ChartChoice =>
 
 /**
  * Two links that show one chart or the other. The client script switches them in
- * place; without it, each link loads the page with that chart shown.
+ * place; without it, each link loads the page with that chart shown. Both keep the
+ * edit mode of the « Séances » list when it is open.
  */
-function ChartSwitch({ name, chart }: { name: string; chart: ChartChoice }) {
+function ChartSwitch({
+  name,
+  chart,
+  edit,
+}: {
+  name: string;
+  chart: ChartChoice;
+  edit: boolean;
+}) {
   const s = text().exercise.chartSwitch;
   const options = [
-    { value: "rank", label: s.rank, href: exercisePath(name) },
+    { value: "rank", label: s.rank, href: chartPath(name, "rank", edit) },
     {
       value: "performance",
       label: s.performance,
-      href: `${exercisePath(name)}?chart=performance`,
+      href: chartPath(name, "performance", edit),
     },
   ] as const;
   return (
@@ -816,7 +903,11 @@ export function ExercisePage({
           ) : (
             <>
               {load !== null && (
-                <ChartSwitch name={exercise.name} chart={chart} />
+                <ChartSwitch
+                  name={exercise.name}
+                  chart={chart}
+                  edit={view.edit === true}
+                />
               )}
               {/* With both charts, only the chosen one shows. */}
               <div
@@ -908,47 +999,62 @@ export function ExercisePage({
         </div>
         {sessions.length === 0 ? (
           <p>{s.noSessions}</p>
-        ) : (
-          <>
+        ) : view.edit === true ? (
+          <form method="post" action="/marks" data-marks="">
+            <input
+              type="hidden"
+              name="back"
+              value={chartPath(exercise.name, chart)}
+              data-keep-chart=""
+            />
+            <p class="muted">{s.editHint}</p>
             {sessions.length > SESSION_LIMIT && (
               <p class="muted">{s.latest(SESSION_LIMIT)}</p>
             )}
-            <ol class="sessions">
-              {shown.map((session) => {
-                const best =
-                  session.rank?.kind === "ranked" ? session.rank.best : -1;
-                return (
-                  <li
-                    style={
-                      session.rank?.kind === "ranked"
-                        ? rankStyle(emblems.get(session.rank.rank))
-                        : undefined
-                    }
-                  >
-                    <div class="session-head">
-                      <a class="session-date" href={sessionPath(session.date)}>
-                        {frenchDate(session.date)}
-                      </a>
-                      <SessionRankLine
-                        rank={session.rank}
-                        ladder={ladder}
-                        emblems={emblems}
-                      />
-                    </div>
-                    <ul class="set-list">
-                      {session.sets.map((set, i) => (
-                        <SetChip
-                          set={set}
-                          best={i === best}
-                          ladder={ladder}
-                          emblems={emblems}
-                        />
-                      ))}
-                    </ul>
-                  </li>
-                );
-              })}
-            </ol>
+            <SessionList
+              sessions={shown}
+              edit
+              ladder={ladder}
+              emblems={emblems}
+            />
+            <div class="mark-actions">
+              <a
+                class="button quiet"
+                href={chartPath(exercise.name, chart)}
+                data-swap=""
+                data-keep-chart=""
+              >
+                {text().sessions.edit.cancel}
+              </a>
+              <button type="submit" class="button">
+                {text().sessions.edit.save}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            {view.edit === false && (
+              <p class="day-edit-link">
+                {/* Drawn as a button; a link, so it opens in place with swap.js and without it. */}
+                <a
+                  class="button quiet"
+                  href={chartPath(exercise.name, chart, true)}
+                  data-swap=""
+                  data-keep-chart=""
+                >
+                  {text().sessions.edit.start}
+                </a>
+              </p>
+            )}
+            {sessions.length > SESSION_LIMIT && (
+              <p class="muted">{s.latest(SESSION_LIMIT)}</p>
+            )}
+            <SessionList
+              sessions={shown}
+              edit={false}
+              ladder={ladder}
+              emblems={emblems}
+            />
           </>
         )}
       </section>
@@ -961,6 +1067,7 @@ export function ExercisePage({
       )}
       {/* Turns the back arrow into the browser's Back when a page of this site came before. */}
       <script type="module" src="/static/back.js"></script>
+      <script type="module" src="/static/swap.js"></script>
       <script type="module" src="/static/marks.js"></script>
       <script type="module" src="/static/sets.js"></script>
     </Layout>

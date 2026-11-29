@@ -653,6 +653,8 @@ export const fr = {
     },
     latest: (shown: number) => `Les ${String(shown)} plus récentes.`,
     noSessions: "Aucune série enregistrée pour cet exercice.",
+    editHint:
+      "Décochez une série pour la retirer du classement, cochez-la pour l'y remettre. Rien n'est supprimé.",
     calculate: "Calculer pour cet exercice",
     reps: (n: number) => `${String(n)} rép.`,
     rir: (n: string) => `RIR ${n}`,

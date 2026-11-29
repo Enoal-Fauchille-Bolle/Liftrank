@@ -28,6 +28,33 @@ export function canSwitch(set: WorkoutSet, data: RankingData): boolean {
   );
 }
 
+/**
+ * The switch of a stored set in an edit mode: its row, and whether it counts once its
+ * workout counts, which the switch of the workout gives it back. None when the ranking
+ * could not rank it.
+ */
+export function setSwitch(
+  s: MarkedSet,
+  views: RankingViews,
+): { readonly id: number; readonly followOn: boolean } | undefined {
+  if (!canSwitch(s.set, views.all)) return undefined;
+  // What the set gets back when its workout counts: its own removal, or its wholes.
+  const workouts = new Set(views.marks.workouts);
+  workouts.delete(s.startedAt);
+  const followOn = counts(
+    markOf(
+      {
+        own: s.own === false ? false : null,
+        startedAt: s.startedAt,
+        exercise: s.set.exercise,
+        muscle: views.all.exercises.get(s.set.exercise)?.muscle,
+      },
+      { ...views.marks, workouts },
+    ),
+  );
+  return { id: s.id, followOn };
+}
+
 /** Whether an exercise of the catalog can be ranked at all, so it gets a switch. */
 export function canSwitchExercise(name: string, data: RankingData): boolean {
   const exercise = data.exercises.get(name);

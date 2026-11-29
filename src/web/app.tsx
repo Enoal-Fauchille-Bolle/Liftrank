@@ -21,7 +21,7 @@ import {
   sessionDates,
   type SetValues,
 } from "../db/sets.ts";
-import { counts, markOf, saveMarks } from "../db/marks.ts";
+import { saveMarks } from "../db/marks.ts";
 import { eraseData, isEraseChoice, type EraseChoice } from "../db/erase.ts";
 import {
   addBodyweight,
@@ -108,10 +108,10 @@ import {
   workoutTime,
 } from "./marks.ts";
 import {
-  canSwitch,
   canSwitchExercise,
   markChanges,
   parseMarkRequest,
+  setSwitch,
   switchableMuscles,
 } from "./mark-form.ts";
 import { previewMarks } from "./mark-preview.ts";
@@ -128,6 +128,7 @@ import {
   chartChoice,
   ExercisePage,
   type ExerciseView,
+  SESSION_LIMIT,
 } from "./pages/exercise.tsx";
 import { future } from "./future.ts";
 import {
@@ -501,26 +502,10 @@ export function createApp(deps: AppDeps): Hono {
             ? {}
             : setLinks(views.all, exercise, s.set)),
         };
-        if (!edit || !canSwitch(s.set, views.all)) {
-          return { startedAt: s.startedAt, set };
-        }
-        // What the set gets back when its workout counts: its own removal, or its wholes.
-        const workouts = new Set(marks.workouts);
-        workouts.delete(s.startedAt);
-        const followOn = counts(
-          markOf(
-            {
-              own: s.own === false ? false : null,
-              startedAt: s.startedAt,
-              exercise: s.set.exercise,
-              muscle: data.exercises.get(s.set.exercise)?.muscle,
-            },
-            { ...marks, workouts },
-          ),
-        );
+        const switched = edit ? setSwitch(s, views) : undefined;
         return {
           startedAt: s.startedAt,
-          set: { ...set, edit: { id: s.id, followOn } },
+          set: switched === undefined ? set : { ...set, edit: switched },
         };
       });
     if (timed.length === 0) return undefined;
@@ -637,7 +622,10 @@ export function createApp(deps: AppDeps): Hono {
     calculator: setCalculatorPath(data, exercise, set, localIsoDate(now())),
   });
 
-  const exerciseView = (name: string): ExerciseView | undefined => {
+  const exerciseView = (
+    name: string,
+    edit = false,
+  ): ExerciseView | undefined => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
     const { data, views } = loaded;
@@ -656,9 +644,22 @@ export function createApp(deps: AppDeps): Hono {
         : currentRanks(views.all).rows.find(
             (r) => r.kind === "exercise" && r.exercise === name,
           );
+    // The switches of the sets the ranking could rank, shown in the edit mode.
+    const switches = new Map(
+      views.sets.flatMap((s) => {
+        const switched =
+          s.set.exercise === name ? setSwitch(s, views) : undefined;
+        return switched === undefined ? [] : [[s, switched] as const];
+      }),
+    );
     // Loads are shown as the ranking counts them, such as plates plus the bar.
     const sessions = exerciseSessions(
-      views.sets.map(loggedSet),
+      views.sets.map((s) => {
+        const switched = edit ? switches.get(s) : undefined;
+        return switched === undefined
+          ? loggedSet(s)
+          : { ...loggedSet(s), edit: switched };
+      }),
       name,
       (set) => {
         if (exercise.measure !== "1rm" || set.load === null) return undefined;
@@ -675,6 +676,7 @@ export function createApp(deps: AppDeps): Hono {
       })),
       rank: markedSessionRank(views, exercise, session),
     }));
+    const listed = new Set(sessions.slice(0, SESSION_LIMIT).map((s) => s.date));
     // One point per session of this exercise, not per session of any exercise.
     const done = new Set(sessions.map((s) => s.date));
     const snapshots = rankHistory(data).filter((s) =>
@@ -691,6 +693,10 @@ export function createApp(deps: AppDeps): Hono {
           ? row
           : undefined,
       mark: exerciseMark(exercise, views),
+      // The button only when a listed session has a set to switch.
+      edit: [...switches.keys()].some((s) => listed.has(s.set.date))
+        ? edit
+        : undefined,
       retired:
         would?.kind === "exercise"
           ? {
@@ -903,7 +909,7 @@ export function createApp(deps: AppDeps): Hono {
 
   // Hono hands the name decoded. A name outside the catalog has no page.
   app.get("/exercise/:name", signedIn, (c) => {
-    const view = exerciseView(c.req.param("name"));
+    const view = exerciseView(c.req.param("name"), c.req.query("edit") === "1");
     return view === undefined
       ? c.notFound()
       : page(

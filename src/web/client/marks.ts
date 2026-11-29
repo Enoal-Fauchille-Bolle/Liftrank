@@ -160,6 +160,33 @@ function dimSet(event: Event) {
   input.closest("li")?.classList.toggle("off", !input.checked);
 }
 
+/**
+ * On an exercise page the chart switch changes `?chart=` in place: the links and the
+ * return address of the « Séances » edit mode follow it before they are used. It runs in
+ * the capture phase, so before the scripts that load or send them.
+ */
+function keepChart() {
+  const chart = new URLSearchParams(window.location.search).get("chart");
+  const follow = (path: string) => {
+    const url = new URL(path, window.location.href);
+    if (chart === null) url.searchParams.delete("chart");
+    else url.searchParams.set("chart", chart);
+    return url.pathname + url.search;
+  };
+  for (const link of document.querySelectorAll<HTMLAnchorElement>(
+    "a[data-keep-chart]",
+  )) {
+    link.setAttribute("href", follow(link.getAttribute("href") ?? ""));
+  }
+  for (const field of document.querySelectorAll<HTMLInputElement>(
+    "input[data-keep-chart]",
+  )) {
+    field.value = follow(field.value);
+  }
+}
+
 new MarksWindow();
 document.addEventListener("change", followWorkout);
 document.addEventListener("change", dimSet);
+document.addEventListener("click", keepChart, true);
+document.addEventListener("submit", keepChart, true);

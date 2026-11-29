@@ -1932,7 +1932,7 @@ describe("the exercise page", () => {
       '<div class="page-top"><a class="back" href="/" title="Retour" data-back=""><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg><span class="visually-hidden">Retour</span></a><p class="eyebrow">Chest</p></div><h1>Bench press</h1>',
     );
     expect(page).toContain(
-      '<script type="module" src="/static/back.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/sets.js"></script></main>',
+      '<script type="module" src="/static/back.js"></script><script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/sets.js"></script></main>',
     );
     expect(page).toMatch(
       /<p class="panel-rank">Gold 1 <span>58 \/ 100 Points<\/span><\/p>/,
@@ -4298,6 +4298,99 @@ describe("changing ranking marks", () => {
     seed(h);
     const page = await (await h.get("/exercise/Running", cookie)).text();
     expect(page).not.toContain('class="mark-form"');
+  });
+
+  it("offers switches on the exercise page sessions only in edit mode", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const plain = await (await h.get("/exercise/Bench%20press", cookie)).text();
+    expect(plain).toContain(
+      '<a class="button quiet" href="/exercise/Bench%20press?edit=1" data-swap="" data-keep-chart="">Modifier le classement</a>',
+    );
+    expect(plain).not.toContain('name="set-on"');
+    expect(plain).toContain('<script type="module" src="/static/swap.js">');
+    const page = await (
+      await h.get("/exercise/Bench%20press?edit=1", cookie)
+    ).text();
+    expect(page).toContain(
+      '<input type="hidden" name="back" value="/exercise/Bench%20press" data-keep-chart=""/>',
+    );
+    expect(page).toContain(
+      "Décochez une série pour la retirer du classement, cochez-la pour l&#39;y remettre.",
+    );
+    // Two working sets; the warm-up gets no switch, and no workout has one.
+    expect(page.match(/name="set-on"/g)).toHaveLength(2);
+    expect(page).not.toContain('name="workout-on"');
+    expect(page).toContain(
+      '<a class="button quiet" href="/exercise/Bench%20press" data-swap="" data-keep-chart="">Annuler</a>',
+    );
+    expect(page).not.toContain("?edit=1");
+  });
+
+  it("keeps the chart choice in the addresses of the edit mode", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const plain = await (
+      await h.get("/exercise/Bench%20press?chart=performance", cookie)
+    ).text();
+    expect(plain).toContain(
+      'href="/exercise/Bench%20press?edit=1&amp;chart=performance"',
+    );
+    const page = await (
+      await h.get("/exercise/Bench%20press?edit=1&chart=performance", cookie)
+    ).text();
+    expect(page).toContain(
+      'name="back" value="/exercise/Bench%20press?chart=performance"',
+    );
+  });
+
+  it("offers no edit mode on an exercise without a set to switch", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const page = await (await h.get("/exercise/Running?edit=1", cookie)).text();
+    expect(page).not.toContain("Modifier le classement");
+    expect(page).not.toContain('name="set-on"');
+  });
+
+  it("takes a set out from the exercise page form", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    seed(h);
+    const [kept, out] = loadRankingViews(h.db)
+      .sets.filter((s) => s.set.exercise === "Bench press" && !s.set.warmup)
+      .map((s) => String(s.id));
+    if (kept === undefined || out === undefined) throw new Error("no sets");
+    const body = new URLSearchParams({
+      back: "/exercise/Bench%20press",
+      confirm: "1",
+    });
+    body.append("set", `${kept}:1`);
+    body.append("set-on", kept);
+    body.append("set", `${out}:1`);
+    const response = await h.app.request(
+      `${ORIGIN}/marks`,
+      {
+        method: "POST",
+        headers: {
+          cookie,
+          origin: ORIGIN,
+          "content-type": "application/x-www-form-urlencoded",
+          ...FRENCH,
+        },
+        body: body.toString(),
+      },
+      CONNECTION,
+    );
+    expect(response.headers.get("location")).toBe("/exercise/Bench%20press");
+    const views = loadRankingViews(h.db);
+    expect(
+      views.sets.flatMap((s) =>
+        s.own === null ? [] : [[String(s.id), s.own]],
+      ),
+    ).toEqual([[out, false]]);
   });
 
   it("lists a switch per muscle that can be ranked in the settings", async () => {
