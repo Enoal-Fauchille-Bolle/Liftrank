@@ -7,7 +7,9 @@ import {
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import * as schema from "./schema.ts";
 
-export type Db = BetterSQLite3Database<typeof schema>;
+export type Db = BetterSQLite3Database<typeof schema> & {
+  readonly $client: BetterSqlite3.Database;
+};
 
 /**
  * Written at offset 68 of the file header, so a file can be told apart as a Liftrank
@@ -15,7 +17,7 @@ export type Db = BetterSQLite3Database<typeof schema>;
  */
 export const LIFTRANK_APPLICATION_ID = 0x4c46524b;
 
-const MIGRATIONS_FOLDER = fileURLToPath(
+export const MIGRATIONS_FOLDER = fileURLToPath(
   new URL("../../drizzle", import.meta.url),
 );
 

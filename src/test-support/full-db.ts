@@ -1,0 +1,32 @@
+import type { Db } from "../db/client.ts";
+import { saveReferenceData } from "../db/reference.ts";
+import * as t from "../db/schema.ts";
+import { importSets } from "../db/sets.ts";
+import { readHevyExportFile } from "../hevy/export.ts";
+import { readReferenceFiles } from "../reference/files.ts";
+import { createSession } from "../web/auth/sessions.ts";
+import { EXAMPLES_DIR } from "./paths.ts";
+
+/** Puts at least one row in every table, from the examples. */
+export function fillEveryTable(db: Db): void {
+  saveReferenceData(db, readReferenceFiles(EXAMPLES_DIR));
+  importSets(db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+  db.insert(t.rankingMarks)
+    .values({ kind: "muscle", name: "Chest", counted: false })
+    .run();
+  db.insert(t.bodyweights).values({ date: "2025-01-01", bodyweight: 70 }).run();
+  db.insert(t.profile).values({ id: 1, bodyweight: 70 }).run();
+  // The example scale is a percentile one, which has no divisions.
+  db.insert(t.scaleDivisions)
+    .values({ level: 1, position: 1, name: "Level 1" })
+    .run();
+  db.insert(t.user)
+    .values({
+      id: 1,
+      username: "me",
+      passwordHash: "hash",
+      createdAt: "2026-01-01T10:00",
+    })
+    .run();
+  createSession(db);
+}
