@@ -7,6 +7,7 @@ import {
   type RankingRow,
   type RankingSnapshot,
 } from "../../ranking/index.ts";
+import { cardExercises, ofMuscle } from "../card-exercises.ts";
 import { compareFrench } from "../collate.ts";
 import type { OutOfWindowExercise } from "../current-ranks.ts";
 import { frenchDate } from "../history.ts";
@@ -605,10 +606,10 @@ function Ranking({
   const muscles = pick("muscle").sort((a, b) =>
     compareFrench(a.muscle, b.muscle),
   );
-  const exercises = pick("exercise").sort(byName);
-  // An exercise the marks take out shows as such, not by what its other sets give.
-  const removed = new Set(retired.exercises.map((e) => e.exercise));
-  const retiredExercises = [...retired.exercises].sort(byName);
+  const lists = cardExercises(snapshot, retired, allOutOfWindow);
+  const exercises = lists.ranked;
+  const retiredExercises = lists.retired;
+  const removed = new Set(retiredExercises.map((e) => e.exercise));
   const retiredMuscles = [...retired.muscles].sort((a, b) =>
     compareFrench(a.muscle, b.muscle),
   );
@@ -619,14 +620,11 @@ function Ranking({
   const unknown = [...snapshot.unknownExercises].sort(compareFrench);
   // In its muscle's card when there is one, otherwise with the unranked exercises.
   // Those a new set would not rank either keep the ranking's reason, in the list.
-  const carded = new Set(muscles.map((m) => m.muscle));
   const cards = [
     ...muscles.map((m) => ({ row: m, retired: false })),
     ...retiredMuscles.map((m) => ({ row: m, retired: true })),
   ].sort((a, b) => compareFrench(a.row.muscle, b.row.muscle));
-  const paused = outOfWindow
-    .filter((e) => e.reason === null && carded.has(e.muscle))
-    .sort(byName);
+  const paused = lists.paused;
   const reference = snapshot.referenceDate;
   const reasons = [
     ...unranked.map((e) => ({ ...e, reason: s.reason(e.reason) })),
@@ -701,26 +699,22 @@ function Ranking({
           </div>
           <div class="cards">
             {cards.map(({ row: muscle, retired: out }) => {
-              const own = retiredExercises.filter(
-                (e) => e.muscle === muscle.muscle,
-              );
+              const own = ofMuscle(lists, muscle.muscle);
               return out ? (
                 <RetiredMuscleCard
                   muscle={muscle}
                   label={muscleLabel(muscle.muscle, marks)}
-                  exercises={own}
+                  exercises={own.retired}
                   marks={marks}
                   ladder={ladder}
                 />
               ) : (
                 <MuscleCard
                   muscle={muscle}
-                  exercises={exercises.filter(
-                    (e) => e.muscle === muscle.muscle,
-                  )}
-                  retired={own}
+                  exercises={own.ranked}
+                  retired={own.retired}
                   marks={marks}
-                  paused={paused.filter((e) => e.muscle === muscle.muscle)}
+                  paused={own.paused}
                   reference={reference}
                   emblems={emblems}
                   ladder={ladder}
