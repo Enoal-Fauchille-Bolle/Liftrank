@@ -9,6 +9,12 @@ import * as schema from "./schema.ts";
 
 export type Db = BetterSQLite3Database<typeof schema>;
 
+/**
+ * Written at offset 68 of the file header, so a file can be told apart as a Liftrank
+ * database: the letters `LFRK` read as a big-endian 32-bit integer.
+ */
+export const LIFTRANK_APPLICATION_ID = 0x4c46524b;
+
 const MIGRATIONS_FOLDER = fileURLToPath(
   new URL("../../drizzle", import.meta.url),
 );
@@ -26,6 +32,7 @@ export interface OpenDatabase {
 export function openDatabase(path: string): OpenDatabase {
   const sqlite = new BetterSqlite3(path);
   sqlite.pragma("foreign_keys = ON");
+  sqlite.pragma(`application_id = ${String(LIFTRANK_APPLICATION_ID)}`);
   if (path !== ":memory:") sqlite.pragma("journal_mode = WAL");
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
