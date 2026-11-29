@@ -221,8 +221,10 @@ export const fr = {
       hint: "Une copie de toutes vos données, sauf le compte, dans un fichier à garder en lieu sûr.",
       download: "Télécharger une sauvegarde",
       restoreTitle: "Restaurer une sauvegarde",
+      restoreWarning:
+        "Vos données actuelles seront effacées. Téléchargez d'abord une sauvegarde.",
       restoreHint:
-        "Remplace toutes vos données par celles du fichier. Le compte et les appareils connectés restent.",
+        "Elles sont remplacées par celles du fichier. Le compte et les appareils connectés restent.",
       file: "Fichier de sauvegarde",
       submit: "Restaurer",
       busy: "Restauration en cours…",

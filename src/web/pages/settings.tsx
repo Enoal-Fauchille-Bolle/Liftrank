@@ -122,37 +122,41 @@ function BackupCard({
       >
         {b.download}
       </a>
-      <h4 class="backup-restore">{b.restoreTitle}</h4>
-      <p class="hint">{b.restoreHint}</p>
-      <Outcome form="restore" error={error} saved={saved} />
-      <form
-        method="post"
-        action={`/settings/restore#${BACKUP_CARD}`}
-        enctype="multipart/form-data"
-        data-swap=""
-      >
-        <label for="restore-file">{b.file}</label>
-        <input
-          id="restore-file"
-          name="file"
-          type="file"
-          accept=".db,application/vnd.sqlite3,application/x-sqlite3"
-          required
-          {...marked("file")}
-        />
-        <label for="restore-current">{text().settings.current}</label>
-        <input
-          id="restore-current"
-          name="current"
-          type="password"
-          autocomplete="current-password"
-          required
-          {...marked("current")}
-        />
-        <button type="submit" class="danger" data-busy={b.busy}>
-          {b.submit}
-        </button>
-      </form>
+      {/* Red like the danger zone: a restore erases the current data. */}
+      <div class="restore-zone">
+        <h4>{b.restoreTitle}</h4>
+        <p class="restore-warning">{b.restoreWarning}</p>
+        <p class="hint">{b.restoreHint}</p>
+        <Outcome form="restore" error={error} saved={saved} />
+        <form
+          method="post"
+          action={`/settings/restore#${BACKUP_CARD}`}
+          enctype="multipart/form-data"
+          data-swap=""
+        >
+          <label for="restore-file">{b.file}</label>
+          <input
+            id="restore-file"
+            name="file"
+            type="file"
+            accept=".db,application/vnd.sqlite3,application/x-sqlite3"
+            required
+            {...marked("file")}
+          />
+          <label for="restore-current">{text().settings.current}</label>
+          <input
+            id="restore-current"
+            name="current"
+            type="password"
+            autocomplete="current-password"
+            required
+            {...marked("current")}
+          />
+          <button type="submit" class="danger" data-busy={b.busy}>
+            {b.submit}
+          </button>
+        </form>
+      </div>
     </FormCard>
   );
 }

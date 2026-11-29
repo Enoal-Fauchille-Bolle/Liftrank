@@ -225,8 +225,10 @@ export const en: Strings = {
       hint: "A copy of all your data, except the account, in a file to keep somewhere safe.",
       download: "Download a backup",
       restoreTitle: "Restore a backup",
+      restoreWarning:
+        "Your current data will be erased. Download a backup first.",
       restoreHint:
-        "Replaces all your data with the file's. The account and the signed-in devices stay.",
+        "It is replaced with the file's. The account and the signed-in devices stay.",
       file: "Backup file",
       submit: "Restore",
       busy: "Restoring…",

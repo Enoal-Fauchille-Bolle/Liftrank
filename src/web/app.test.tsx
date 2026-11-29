@@ -1239,6 +1239,10 @@ describe("backing up and restoring from the settings", () => {
     expect(page).toContain(
       'action="/settings/restore#backup-card" enctype="multipart/form-data"',
     );
+    // The restore sits in a red block, since it erases the current data.
+    expect(page).toContain(
+      `<div class="restore-zone"><h4>Restaurer une sauvegarde</h4><p class="restore-warning">${html("Vos données actuelles seront effacées. Téléchargez d'abord une sauvegarde.")}</p>`,
+    );
   });
 
   it("needs a login for both", async () => {

@@ -418,7 +418,9 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .erase-choice input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--error); }
 .erase-choice span { font-weight: 600; }
 .erase-choice small { grid-column: 2; color: var(--muted); font-size: 0.95rem; }
-.backup-restore { margin: 20px 0 4px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 1.125rem; font-weight: 700; }
+.restore-zone { margin-top: 20px; padding: 16px; border: 2px solid var(--error); border-radius: 12px; }
+.restore-zone h4 { margin: 0 0 6px; color: var(--error); font-size: 1.125rem; font-weight: 700; }
+.restore-warning { margin: 0 0 4px; color: var(--error); font-weight: 700; }
 button.danger { color: var(--error-text); background: var(--error); box-shadow: 0 3px 0 color-mix(in srgb, var(--error) 60%, #000); }
 .export-sub { margin-left: 30px; }
 .export-period div { flex-wrap: wrap; }
