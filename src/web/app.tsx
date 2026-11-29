@@ -22,6 +22,7 @@ import {
   type SetValues,
 } from "../db/sets.ts";
 import { saveMarks } from "../db/marks.ts";
+import { makeBackup, RestoreError, restoreBackup } from "../db/backup.ts";
 import { eraseData, isEraseChoice, type EraseChoice } from "../db/erase.ts";
 import {
   addBodyweight,
@@ -120,6 +121,7 @@ import type { NavPage } from "./pages/layout.tsx";
 import {
   SettingsPage,
   type SettingsError,
+  type SettingsErrorField,
   type SettingsSaved,
 } from "./pages/settings.tsx";
 import type { DevicesOutcome } from "./pages/devices.tsx";
@@ -1447,6 +1449,7 @@ export function createApp(deps: AppDeps): Hono {
     "username",
     "password",
     "password-others",
+    "restored",
     "erased-workouts",
     "erased-bodyweights",
     "erased-data",
@@ -1725,6 +1728,61 @@ export function createApp(deps: AppDeps): Hono {
       `/settings?saved=${logoutOthers ? "password-others" : "password"}`,
       303,
     );
+  });
+
+  // A copy of the database without the account, named by the day it was made.
+  app.get("/settings/backup", signedIn, (c) => {
+    const file = makeBackup(db);
+    log(c, "backup_downloaded");
+    return c.body(new Uint8Array(file), 200, {
+      "Content-Type": "application/vnd.sqlite3",
+      "Content-Disposition": `attachment; filename="liftrank-${localIsoDate(now())}.db"`,
+      "Cache-Control": "no-store",
+    });
+  });
+
+  const restoreRefused = (
+    c: Context,
+    message: string,
+    field: SettingsErrorField,
+  ) => settingsPage(c, { error: { form: "restore", message, field } }, 400);
+
+  const restoreLimit = bodyLimit({
+    maxSize: deps.importMaxBytes ?? IMPORT_MAX_BYTES,
+    onError: (c) =>
+      restoreRefused(
+        c,
+        text().settings.backup.tooLarge(
+          Math.floor((deps.importMaxBytes ?? IMPORT_MAX_BYTES) / 1024 / 1024),
+        ),
+        "file",
+      ),
+  });
+
+  // A missing file is refused before the password is checked, so it costs no try. The
+  // file is checked after it: nothing changes when it is refused.
+  app.post("/settings/restore", signedIn, restoreLimit, async (c) => {
+    const body = await c.req.parseBody();
+    const file = body["file"];
+    if (!(file instanceof File) || file.size === 0) {
+      return restoreRefused(c, text().settings.backup.noFile, "file");
+    }
+    const refused = await checkCurrent(c, field(body, "current"), {
+      form: "restore",
+    });
+    if (refused !== undefined) return refused;
+    try {
+      restoreBackup(db, new Uint8Array(await file.arrayBuffer()));
+    } catch (error) {
+      if (!(error instanceof RestoreError)) throw error;
+      return restoreRefused(
+        c,
+        text().settings.backup.refused[error.reason],
+        "file",
+      );
+    }
+    log(c, "data_restored");
+    return c.redirect("/settings?saved=restored", 303);
   });
 
   // Named "erase", because "reset" is the password reset (`/reset`). A missing choice is

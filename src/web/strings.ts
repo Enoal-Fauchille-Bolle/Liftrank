@@ -215,6 +215,29 @@ export const fr = {
       hint: "Un document à enregistrer en PDF : vos séances, records et performances, sans aucun rang.",
       open: "Préparer un export",
     },
+    /** The card that downloads a copy of the database and puts one back. */
+    backup: {
+      title: "Sauvegarde",
+      hint: "Une copie de toutes vos données, sauf le compte, dans un fichier à garder en lieu sûr.",
+      download: "Télécharger une sauvegarde",
+      restoreTitle: "Restaurer une sauvegarde",
+      restoreHint:
+        "Remplace toutes vos données par celles du fichier. Le compte et les appareils connectés restent.",
+      file: "Fichier de sauvegarde",
+      submit: "Restaurer",
+      busy: "Restauration en cours…",
+      noFile: "Choisissez un fichier de sauvegarde.",
+      tooLarge: (mb: number) => `Fichier trop gros : ${String(mb)} Mo au plus.`,
+      refused: {
+        "not-liftrank": "Ce fichier n'est pas une sauvegarde Liftrank.",
+        damaged: "Fichier endommagé. Rien n'a changé.",
+        newer:
+          "Sauvegarde faite par une version plus récente : mettez Liftrank à jour.",
+        rules:
+          "Sauvegarde refusée : des données ne respectent pas les règles. Rien n'a changé.",
+      },
+      restored: "Sauvegarde restaurée.",
+    },
     /** The card that erases data, each choice holding the one before it. */
     erase: {
       title: "Zone de danger",

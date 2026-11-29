@@ -418,6 +418,7 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 .erase-choice input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--error); }
 .erase-choice span { font-weight: 600; }
 .erase-choice small { grid-column: 2; color: var(--muted); font-size: 0.95rem; }
+.backup-restore { margin: 20px 0 4px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 1.125rem; font-weight: 700; }
 button.danger { color: var(--error-text); background: var(--error); box-shadow: 0 3px 0 color-mix(in srgb, var(--error) 60%, #000); }
 .export-sub { margin-left: 30px; }
 .export-period div { flex-wrap: wrap; }
@@ -431,7 +432,7 @@ button.danger { color: var(--error-text); background: var(--error); box-shadow: 
 /* The same chevron as « Tous les rangs », down when closed and up when open. */
 .export-muscles summary::after { content: ""; width: 7px; height: 7px; margin-bottom: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
 .export-muscles details[open] summary::after { margin: 4px 0 0; transform: rotate(-135deg); }
-.export-open { display: inline-block; width: auto; margin-top: 12px; }
+.export-open, .backup-download { display: inline-block; width: auto; margin-top: 12px; }
 /* The printable document: plain headings and tables, nothing about ranks. */
 .export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 24px; }
 .export-actions button { width: auto; }

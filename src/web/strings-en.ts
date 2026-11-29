@@ -220,6 +220,26 @@ export const en: Strings = {
       open: "Prepare an export",
     },
     /** The card that erases data, each choice holding the one before it. */
+    backup: {
+      title: "Backup",
+      hint: "A copy of all your data, except the account, in a file to keep somewhere safe.",
+      download: "Download a backup",
+      restoreTitle: "Restore a backup",
+      restoreHint:
+        "Replaces all your data with the file's. The account and the signed-in devices stay.",
+      file: "Backup file",
+      submit: "Restore",
+      busy: "Restoring…",
+      noFile: "Choose a backup file.",
+      tooLarge: (mb: number) => `File too large: ${String(mb)} MB at most.`,
+      refused: {
+        "not-liftrank": "This file is not a Liftrank backup.",
+        damaged: "Damaged file. Nothing changed.",
+        newer: "Backup made by a newer version: update Liftrank.",
+        rules: "Backup refused: some data breaks the rules. Nothing changed.",
+      },
+      restored: "Backup restored.",
+    },
     erase: {
       title: "Danger zone",
       hint: "What is erased does not come back.",

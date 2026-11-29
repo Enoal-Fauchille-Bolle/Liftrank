@@ -7,11 +7,11 @@ import { FormCard, LanguageSwitch, Layout, ThemeSwitch } from "./layout.tsx";
 import { text } from "../language.ts";
 
 /** The forms of the page that ask for the current password. */
-export type SettingsForm = "username" | "password" | "erase";
+export type SettingsForm = "username" | "password" | "restore" | "erase";
 
 /** The field an error concerns. */
 export type SettingsErrorField =
-  "username" | "current" | "password" | "confirm" | "choice";
+  "username" | "current" | "password" | "confirm" | "choice" | "file";
 
 /** A refused form: its message and the field to mark. */
 export interface SettingsError {
@@ -25,6 +25,7 @@ export type SettingsSaved =
   | "username"
   | "password"
   | "password-others"
+  | "restored"
   | `erased-${Exclude<EraseChoice, "everything">}`;
 
 const PASSWORD_HINT_ID = "new-password-hint";
@@ -36,6 +37,7 @@ const THEME_CARD = "theme-card";
 const LANGUAGE_CARD = "language-card";
 const RANKING_CARD = "ranking-card";
 const EXPORT_CARD = "export-card";
+const BACKUP_CARD = "backup-card";
 const ERASE_CARD = "erase-card";
 
 /** One switch per muscle that can be ranked; each sends its own form. */
@@ -91,6 +93,66 @@ function ExportCard() {
       <a class="button quiet export-open" href="/export">
         {e.open}
       </a>
+    </FormCard>
+  );
+}
+
+/**
+ * Downloads a copy of the database without the account, and puts one back after the
+ * current password, since a restore erases what is there.
+ */
+function BackupCard({
+  error,
+  saved,
+}: {
+  error: SettingsError | undefined;
+  saved: SettingsSaved | undefined;
+}) {
+  const b = text().settings.backup;
+  const marked = (field: SettingsErrorField) =>
+    fieldAria(error?.form === "restore" && error.field === field);
+  return (
+    <FormCard id={BACKUP_CARD} className="group-wide">
+      <h3>{b.title}</h3>
+      <p class="hint">{b.hint}</p>
+      <a
+        class="button quiet backup-download"
+        href="/settings/backup"
+        download=""
+      >
+        {b.download}
+      </a>
+      <h4 class="backup-restore">{b.restoreTitle}</h4>
+      <p class="hint">{b.restoreHint}</p>
+      <Outcome form="restore" error={error} saved={saved} />
+      <form
+        method="post"
+        action={`/settings/restore#${BACKUP_CARD}`}
+        enctype="multipart/form-data"
+        data-swap=""
+      >
+        <label for="restore-file">{b.file}</label>
+        <input
+          id="restore-file"
+          name="file"
+          type="file"
+          accept=".db,application/vnd.sqlite3,application/x-sqlite3"
+          required
+          {...marked("file")}
+        />
+        <label for="restore-current">{text().settings.current}</label>
+        <input
+          id="restore-current"
+          name="current"
+          type="password"
+          autocomplete="current-password"
+          required
+          {...marked("current")}
+        />
+        <button type="submit" class="danger" data-busy={b.busy}>
+          {b.submit}
+        </button>
+      </form>
     </FormCard>
   );
 }
@@ -187,6 +249,7 @@ function Saved({
     username: ["username", s.username.saved],
     password: ["password", s.password.saved],
     "password-others": ["password", s.password.savedOthers],
+    restored: ["restore", s.backup.restored],
     "erased-workouts": ["erase", s.erase.erased.workouts],
     "erased-bodyweights": ["erase", s.erase.erased.bodyweights],
     "erased-data": ["erase", s.erase.erased.data],
@@ -423,6 +486,7 @@ export function SettingsPage({
       </Group>
       <Group title={s.groups.data}>
         <ExportCard />
+        <BackupCard error={error} saved={saved} />
         <EraseCard error={error} saved={saved} choice={eraseChoice} />
       </Group>
       {/* Sends the forms in the background instead of reloading the page. */}

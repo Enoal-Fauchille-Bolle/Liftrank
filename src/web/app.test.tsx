@@ -23,6 +23,7 @@ import { parseWorkoutFile } from "../import/workouts.ts";
 import { FILES, readReferenceFiles } from "../reference/files.ts";
 import { latestSetDate, rankAt, rankHistory } from "../ranking/index.ts";
 import type { ReferenceData } from "../reference/types.ts";
+import { fillEveryTable } from "../test-support/full-db.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { createApp, SESSION_COOKIE } from "./app.tsx";
 import { PasswordTries } from "./auth/password-tries.ts";
@@ -82,7 +83,7 @@ const withoutBoxes = (page: string) =>
     .replace(SET_LINK, "$1</li>")
     .replaceAll(' data-set-box="" tabindex="0"', "");
 
-function setup() {
+function setup(options: { readonly importMaxBytes?: number } = {}) {
   const database = openDatabase(":memory:");
   open.push(database);
   let time = Date.parse("2026-11-04T10:00:00Z");
@@ -100,7 +101,7 @@ function setup() {
     log: (line) => lines.push(line),
     now: () => new Date(time),
     passwordParams: { N: 2 ** 10, r: 8, p: 1 },
-    importMaxBytes: 64 * 1024,
+    importMaxBytes: options.importMaxBytes ?? 64 * 1024,
   });
   const form = (
     path: string,
@@ -1192,6 +1193,160 @@ describe("erasing data from the settings", () => {
     expect((await h.get("/", other)).headers.get("location")).toBe("/setup");
     expect((await h.form("/setup", { code: CODE })).status).toBe(403);
     expect((await h.form("/setup", { code })).status).toBe(200);
+  });
+});
+
+describe("backing up and restoring from the settings", () => {
+  const WRONG = "not the password"; // betterleaks:allow
+  const event = (name: string) =>
+    `2026-11-04T10:00:00.000Z ${name} remote=192.0.2.7 forwarded="-"`;
+  const BIG = 1024 * 1024;
+
+  /** A signed-in account whose database holds a row in every table. */
+  async function withData(importMaxBytes = BIG) {
+    const h = setup({ importMaxBytes });
+    // The examples' own account makes way for one this harness can sign in to.
+    fillEveryTable(h.db);
+    h.db.delete(session).run();
+    h.db.delete(user).run();
+    const cookie = await loggedIn(h);
+    return { h, cookie };
+  }
+  const count = (h: Harness, table: SQLiteTable) =>
+    h.db.select().from(table).all().length;
+  const restore = (
+    h: Harness,
+    cookie: string,
+    files: readonly File[],
+    current: string,
+  ) => h.upload("/settings/restore", "file", files, { cookie }, { current });
+  const backupOf = async (h: Harness, cookie: string) =>
+    new File(
+      [await (await h.get("/settings/backup", cookie)).arrayBuffer()],
+      "liftrank-2026-11-04.db",
+    );
+
+  it("shows the card between the export and the danger zone", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const page = await (await h.get("/settings", cookie)).text();
+    const at = (text: string) => page.indexOf(text);
+    expect(at('id="export-card"')).toBeLessThan(at('id="backup-card"'));
+    expect(at('id="backup-card"')).toBeLessThan(at('id="erase-card"'));
+    expect(page).toContain(
+      '<a class="button quiet backup-download" href="/settings/backup" download="">Télécharger une sauvegarde</a>',
+    );
+    expect(page).toContain(
+      'action="/settings/restore#backup-card" enctype="multipart/form-data"',
+    );
+  });
+
+  it("needs a login for both", async () => {
+    const h = setup();
+    await loggedIn(h);
+    expect((await h.get("/settings/backup")).headers.get("location")).toBe(
+      "/login",
+    );
+    const response = await h.upload("/settings/restore", "file", [
+      new File(["x"], "a.db"),
+    ]);
+    expect(response.headers.get("location")).toBe("/login");
+  });
+
+  it("downloads a copy named by the day, without the account", async () => {
+    const { h, cookie } = await withData();
+    h.lines.length = 0;
+    const response = await h.get("/settings/backup", cookie);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe(
+      "application/vnd.sqlite3",
+    );
+    expect(response.headers.get("content-disposition")).toBe(
+      'attachment; filename="liftrank-2026-11-04.db"',
+    );
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const file = Buffer.from(await response.arrayBuffer());
+    expect(file.toString("latin1", 68, 72)).toBe("LFRK");
+    expect(file.includes("scrypt")).toBe(false);
+    expect(h.lines).toEqual([event("backup_downloaded")]);
+  });
+
+  it("restores the copy and keeps the account of this instance", async () => {
+    const { h, cookie } = await withData();
+    const file = await backupOf(h, cookie);
+    const again = setup({ importMaxBytes: BIG });
+    const other = await loggedIn(again);
+    const users = again.db.select().from(user).all();
+    again.lines.length = 0;
+    const response = await restore(again, other, [file], PASSWORD);
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/settings?saved=restored");
+    expect(again.lines).toEqual([event("data_restored")]);
+    expect(count(again, sets)).toBe(count(h, sets));
+    expect(count(again, rankingMarks)).toBe(count(h, rankingMarks));
+    expect(count(again, bodyweights)).toBe(count(h, bodyweights));
+    expect(again.db.select().from(user).all()).toEqual(users);
+    expect((await again.get("/", other)).status).toBe(200);
+    expect(
+      await (await again.get("/settings?saved=restored", other)).text(),
+    ).toContain("Sauvegarde restaurée.");
+  });
+
+  it("refuses a missing file before the password, so it costs no try", async () => {
+    const { h, cookie } = await withData();
+    h.lines.length = 0;
+    const response = await h.upload(
+      "/settings/restore",
+      "file",
+      [],
+      { cookie },
+      { current: WRONG },
+    );
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(
+      "Choisissez un fichier de sauvegarde.",
+    );
+    expect(h.lines).toEqual([]);
+  });
+
+  it("refuses a wrong password with the tries left, changing nothing", async () => {
+    const { h, cookie } = await withData();
+    const before = count(h, sets);
+    const empty = setup();
+    const file = await backupOf(empty, await loggedIn(empty));
+    h.lines.length = 0;
+    const response = await restore(h, cookie, [file], WRONG);
+    expect(response.status).toBe(403);
+    expect(await response.text()).toContain("Il reste 4 essais.");
+    expect(h.lines).toEqual([event("account_password_invalid")]);
+    expect(count(h, sets)).toBe(before);
+  });
+
+  it("refuses a file that is not a backup, changing nothing", async () => {
+    const { h, cookie } = await withData();
+    const before = count(h, sets);
+    const response = await restore(
+      h,
+      cookie,
+      [new File(["date,exercise\n"], "workouts.csv")],
+      PASSWORD,
+    );
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(
+      html("Ce fichier n'est pas une sauvegarde Liftrank."),
+    );
+    expect(count(h, sets)).toBe(before);
+  });
+
+  it("refuses a file over the size limit", async () => {
+    const { h, cookie } = await withData(64 * 1024);
+    const file = await backupOf(h, cookie);
+    expect(file.size).toBeGreaterThan(64 * 1024);
+    const response = await restore(h, cookie, [file], PASSWORD);
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(
+      "Fichier trop gros : 0 Mo au plus.",
+    );
   });
 });
 
