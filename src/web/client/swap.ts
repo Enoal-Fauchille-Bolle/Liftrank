@@ -5,6 +5,8 @@
 
 const LINK = "a[data-swap]";
 const FORM = "form[data-swap]";
+/** Tells the chart script new charts may be in, as `CHARTS_SWAPPED` in `chart.ts`. */
+const CHARTS_SWAPPED = "charts-swapped";
 
 /** Marks the history entries this script can swap back to. */
 interface SwapState {
@@ -246,6 +248,7 @@ class PageSwap {
     const scheme = doc.querySelector('meta[name="color-scheme"]');
     const current = document.querySelector('meta[name="color-scheme"]');
     if (scheme !== null && current !== null) current.replaceWith(scheme);
+    document.dispatchEvent(new Event(CHARTS_SWAPPED));
     return fresh;
   }
 }

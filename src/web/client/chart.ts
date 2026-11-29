@@ -638,7 +638,10 @@ class ColumnTip {
   }
 }
 
-/** Sent by the live calculator once it has put in a new chart, as `CHARTS_SWAPPED` there. */
+/**
+ * Sent once a new chart is in: by the live calculator, and by `swap.ts` and `marks.ts`
+ * after they draw a page in place, as `CHARTS_SWAPPED` there.
+ */
 const CHARTS_SWAPPED = "charts-swapped";
 
 /** The one box all charts share, made with the first chart. */
@@ -690,35 +693,35 @@ function bindCharts() {
 }
 
 bindCharts();
-// The live calculator replaces its chart with each result: follow the new one.
+// A new chart came in (a calculator result, a page drawn in place): follow it.
 document.addEventListener(CHARTS_SWAPPED, () => {
   SessionTip.active?.hide();
   bindCharts();
 });
 
+const PANE_LINK = ".chart-switch a[data-pane], .pane-switch a[data-pane]";
+
 // The switch above the two charts of an exercise, or above the history and what comes
 // next, shows one or the other in place, and keeps the choice in the address without a
-// new history entry, so Back still leaves.
-for (const link of document.querySelectorAll<HTMLAnchorElement>(
-  ".chart-switch a[data-pane], .pane-switch a[data-pane]",
-)) {
-  link.addEventListener("click", (event) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
-      return;
-    event.preventDefault();
-    SessionTip.active?.hide();
-    const pane = link.dataset["pane"];
-    for (const other of document.querySelectorAll<HTMLAnchorElement>(
-      ".chart-switch a[data-pane], .pane-switch a[data-pane]",
-    )) {
-      if (other === link) other.setAttribute("aria-current", "true");
-      else other.removeAttribute("aria-current");
-    }
-    for (const div of document.querySelectorAll<HTMLElement>(
-      ".chart-pane[data-pane]",
-    )) {
-      div.hidden = div.dataset["pane"] !== pane;
-    }
-    history.replaceState(history.state, "", link.href);
-  });
-}
+// new history entry, so Back still leaves. The listener sits on the document, so a
+// switch drawn in place works too.
+document.addEventListener("click", (event) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
+    return;
+  if (!(event.target instanceof Element)) return;
+  const link = event.target.closest<HTMLAnchorElement>(PANE_LINK);
+  if (link === null) return;
+  event.preventDefault();
+  SessionTip.active?.hide();
+  const pane = link.dataset["pane"];
+  for (const other of document.querySelectorAll<HTMLAnchorElement>(PANE_LINK)) {
+    if (other === link) other.setAttribute("aria-current", "true");
+    else other.removeAttribute("aria-current");
+  }
+  for (const div of document.querySelectorAll<HTMLElement>(
+    ".chart-pane[data-pane]",
+  )) {
+    div.hidden = div.dataset["pane"] !== pane;
+  }
+  history.replaceState(history.state, "", link.href);
+});

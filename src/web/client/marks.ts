@@ -4,6 +4,8 @@
 // place. Without it, the server answers with a confirmation page holding the same text.
 
 const FORM = "form[data-marks]";
+/** Tells the chart script new charts are in, as `CHARTS_SWAPPED` in `chart.ts`. */
+const CHARTS_SWAPPED = "charts-swapped";
 
 /** The fields of a form as the browser would send them, with the button pressed. */
 function fields(form: HTMLFormElement, submitter: HTMLElement | null) {
@@ -115,6 +117,7 @@ class MarksWindow {
         return;
       }
       document.querySelector("main")?.replaceWith(main);
+      document.dispatchEvent(new Event(CHARTS_SWAPPED));
       document.title = page.title;
       window.history.replaceState(window.history.state, "", response.url);
       this.dialog.close();
