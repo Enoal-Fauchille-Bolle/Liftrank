@@ -17,8 +17,12 @@ const SQLITE_HEADER = "SQLite format 3\0";
 export type RestoreRefusal = "not-liftrank" | "damaged" | "newer" | "rules";
 
 export class RestoreError extends Error {
-  constructor(readonly reason: RestoreRefusal) {
+  readonly reason: RestoreRefusal;
+
+  constructor(reason: RestoreRefusal) {
     super(`backup refused: ${reason}`);
+    this.name = "RestoreError";
+    this.reason = reason;
   }
 }
 
