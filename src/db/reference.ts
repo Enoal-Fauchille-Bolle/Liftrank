@@ -1,10 +1,16 @@
 import { asc, count, inArray, sql } from "drizzle-orm";
-import type { RankScale } from "../ranking/index.ts";
+import type { DatedBodyweight, RankScale } from "../ranking/index.ts";
 import { FILES, REQUIRED_FILES, type StoredFile } from "../reference/enums.ts";
-import type { RankEmblem, ReferenceData } from "../reference/types.ts";
+import type {
+  RankEmblem,
+  ReferenceData,
+  ReferenceParts,
+} from "../reference/types.ts";
 import { loadBodyweights, mergeBodyweights } from "./bodyweights.ts";
 import type { Db } from "./client.ts";
 import * as t from "./schema.ts";
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 // Keeps a single INSERT well under SQLite's limit on bound variables.
 const CHUNK = 500;
@@ -17,83 +23,99 @@ function chunks<T>(items: readonly T[]) {
   return out;
 }
 
+/** The file each part of the reference data comes from. */
+const PART_FILES = {
+  exercises: FILES.exercises,
+  exerciseNames: FILES.exerciseNames,
+  loadRules: FILES.loadRules,
+  emptyWeights: FILES.emptyWeights,
+  standards: FILES.standards,
+  percentileAnchors: FILES.percentileAnchors,
+  scale: FILES.scale,
+} as const satisfies Record<keyof ReferenceParts, StoredFile>;
+
+/** The optional files a person can remove from the Import page. */
+export type RemovableFile =
+  | typeof FILES.exerciseNames
+  | typeof FILES.standards
+  | typeof FILES.percentileAnchors;
+
 /**
- * Replaces every reference table with `data`, all or nothing. The files are the
- * source of truth, so a reload never merges with what was stored before, except for
- * body weights: the site records them too, so the file's weights are merged by date.
+ * Replaces every reference table with `parts`, and records which files they come
+ * from. Each table is written whole, in the order of its file, so the rows come back
+ * in that order.
  */
-export function saveReferenceData(db: Db, data: ReferenceData): void {
-  db.transaction((tx) => {
-    // Children first, because of the foreign keys.
-    tx.delete(t.standardThresholds).run();
-    tx.delete(t.standards).run();
-    tx.delete(t.exerciseNames).run();
-    tx.delete(t.loadRules).run();
-    tx.delete(t.exercises).run();
-    tx.delete(t.emptyWeights).run();
-    tx.delete(t.percentileAnchors).run();
-    tx.delete(t.rankEmblems).run();
-    tx.delete(t.scaleRanks).run();
-    tx.delete(t.scaleDivisions).run();
-    tx.delete(t.rankScale).run();
-    tx.delete(t.referenceFiles).run();
+function writeParts(tx: Tx, parts: ReferenceParts): void {
+  // Children first, because of the foreign keys.
+  tx.delete(t.standardThresholds).run();
+  tx.delete(t.standards).run();
+  tx.delete(t.exerciseNames).run();
+  tx.delete(t.loadRules).run();
+  tx.delete(t.exercises).run();
+  tx.delete(t.emptyWeights).run();
+  tx.delete(t.percentileAnchors).run();
+  tx.delete(t.rankEmblems).run();
+  tx.delete(t.scaleRanks).run();
+  tx.delete(t.scaleDivisions).run();
+  tx.delete(t.rankScale).run();
+  tx.delete(t.referenceFiles).run();
 
-    for (const rows of chunks([...data.exercises.values()])) {
-      tx.insert(t.exercises).values(rows).run();
-    }
-    for (const rows of chunks([...data.exerciseNames])) {
-      tx.insert(t.exerciseNames).values(rows).run();
-    }
-    for (const rows of chunks(
-      data.loadRules.map((r) => ({
-        exercise: r.exercise,
-        fromDate: r.from,
-        untilDate: r.until,
-        kind: r.entry.kind,
-        equipment:
-          r.entry.kind === "add_empty_weight" ? r.entry.equipment : null,
-        comment: r.entry.kind === "not_comparable" ? r.entry.comment : null,
-      })),
-    )) {
-      tx.insert(t.loadRules).values(rows).run();
-    }
-    for (const rows of chunks(
-      [...data.emptyWeights].map(([equipment, weightKg]) => ({
-        equipment,
-        weightKg,
-      })),
-    )) {
-      tx.insert(t.emptyWeights).values(rows).run();
-    }
+  for (const rows of chunks([...(parts.exercises?.values() ?? [])])) {
+    tx.insert(t.exercises).values(rows).run();
+  }
+  for (const rows of chunks([...(parts.exerciseNames ?? [])])) {
+    tx.insert(t.exerciseNames).values(rows).run();
+  }
+  for (const rows of chunks(
+    (parts.loadRules ?? []).map((r) => ({
+      exercise: r.exercise,
+      fromDate: r.from,
+      untilDate: r.until,
+      kind: r.entry.kind,
+      equipment: r.entry.kind === "add_empty_weight" ? r.entry.equipment : null,
+      comment: r.entry.kind === "not_comparable" ? r.entry.comment : null,
+    })),
+  )) {
+    tx.insert(t.loadRules).values(rows).run();
+  }
+  for (const rows of chunks(
+    [...(parts.emptyWeights ?? [])].map(([equipment, weightKg]) => ({
+      equipment,
+      weightKg,
+    })),
+  )) {
+    tx.insert(t.emptyWeights).values(rows).run();
+  }
 
-    for (const rows of chunks(
-      [...data.standards.keys()].map((key) => ({ key })),
-    )) {
-      tx.insert(t.standards).values(rows).run();
-    }
-    const thresholds = [...data.standards].flatMap(([standard, rows]) =>
-      rows.flatMap((row) =>
-        row.thresholds.map((value, i) => ({
-          standard,
-          bodyweight: row.bodyweight,
-          level: i + 1,
-          value,
-        })),
-      ),
-    );
-    for (const rows of chunks(thresholds)) {
-      tx.insert(t.standardThresholds).values(rows).run();
-    }
-    for (const rows of chunks(
-      data.percentileAnchors.map((percentile, position) => ({
-        position,
-        percentile,
+  const standards: NonNullable<ReferenceParts["standards"]> =
+    parts.standards ?? new Map();
+  for (const rows of chunks([...standards.keys()].map((key) => ({ key })))) {
+    tx.insert(t.standards).values(rows).run();
+  }
+  const thresholds = [...standards].flatMap(([standard, rows]) =>
+    rows.flatMap((row) =>
+      row.thresholds.map((value, i) => ({
+        standard,
+        bodyweight: row.bodyweight,
+        level: i + 1,
+        value,
       })),
-    )) {
-      tx.insert(t.percentileAnchors).values(rows).run();
-    }
+    ),
+  );
+  for (const rows of chunks(thresholds)) {
+    tx.insert(t.standardThresholds).values(rows).run();
+  }
+  for (const rows of chunks(
+    (parts.percentileAnchors ?? []).map((percentile, position) => ({
+      position,
+      percentile,
+    })),
+  )) {
+    tx.insert(t.percentileAnchors).values(rows).run();
+  }
 
-    const { scale } = data;
+  if (parts.scale) {
+    const { scale, emblems } = parts.scale;
     tx.insert(t.rankScale)
       .values({
         id: 1,
@@ -112,26 +134,78 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
       );
       tx.insert(t.scaleDivisions).values(divisions).run();
     }
+    const rows = [...emblems].map(([name, e]) => ({ name, ...e }));
+    if (rows.length > 0) tx.insert(t.rankEmblems).values(rows).run();
+  }
 
-    const emblems = [...data.emblems].map(([name, e]) => ({ name, ...e }));
-    if (emblems.length > 0) tx.insert(t.rankEmblems).values(emblems).run();
+  const files = (Object.keys(PART_FILES) as (keyof ReferenceParts)[])
+    .filter((key) => parts[key] !== undefined)
+    .map((key) => ({ file: PART_FILES[key] }));
+  if (files.length > 0) tx.insert(t.referenceFiles).values(files).run();
+}
 
-    // A folder holds every file: an optional one without rows was absent or empty.
-    const loaded: StoredFile[] = [...REQUIRED_FILES];
-    if (data.exerciseNames.length > 0) loaded.push(FILES.exerciseNames);
-    if (data.percentileAnchors.length > 0) {
-      loaded.push(FILES.standards, FILES.percentileAnchors);
-    }
-    tx.insert(t.referenceFiles)
-      .values(loaded.map((file) => ({ file })))
-      .run();
-
+/**
+ * Replaces every reference table with `data`, all or nothing: a folder holds every
+ * file, so a reload never merges with what was stored before, except for body
+ * weights: the site records them too, so the file's weights are merged by date. An
+ * optional file without rows counts as absent.
+ */
+export function saveReferenceData(db: Db, data: ReferenceData): void {
+  db.transaction((tx) => {
+    writeParts(tx, {
+      exercises: data.exercises,
+      loadRules: data.loadRules,
+      emptyWeights: data.emptyWeights,
+      scale: { scale: data.scale, emblems: data.emblems },
+      ...(data.exerciseNames.length > 0
+        ? { exerciseNames: data.exerciseNames }
+        : {}),
+      ...(data.percentileAnchors.length > 0
+        ? {
+            standards: data.standards,
+            percentileAnchors: data.percentileAnchors,
+          }
+        : {}),
+    });
     mergeBodyweights(tx, data.bodyweights);
   });
 }
 
+/**
+ * Saves the parts of the files sent over the saved ones, all or nothing: a part left
+ * out keeps its saved data. The weights of `profile.json` are merged by date.
+ */
+export function saveReferenceParts(
+  db: Db,
+  parts: ReferenceParts,
+  bodyweights: readonly DatedBodyweight[] = [],
+): void {
+  db.transaction((tx) => {
+    writeParts(tx, { ...loadReferenceParts(tx), ...parts });
+    mergeBodyweights(tx, bodyweights);
+  });
+}
+
+/** Removes an optional file's data; the thresholds and the anchors go together. */
+export function removeReferenceFile(db: Db, file: RemovableFile): void {
+  db.transaction((tx) => {
+    const { exerciseNames, standards, percentileAnchors, ...kept } =
+      loadReferenceParts(tx);
+    writeParts(
+      tx,
+      file === FILES.exerciseNames
+        ? {
+            ...kept,
+            ...(standards ? { standards } : {}),
+            ...(percentileAnchors ? { percentileAnchors } : {}),
+          }
+        : { ...kept, ...(exerciseNames ? { exerciseNames } : {}) },
+    );
+  });
+}
+
 /** The reference files whose data is saved. */
-export function loadedReferenceFiles(db: Db): ReadonlySet<StoredFile> {
+export function loadedReferenceFiles(db: Db | Tx): ReadonlySet<StoredFile> {
   return new Set(
     db
       .select()
@@ -151,11 +225,10 @@ export function referenceReady(db: Db): boolean {
   return row?.n === REQUIRED_FILES.length;
 }
 
-/** Rebuilds what the ranking module needs, in the order the files listed it. */
-export function loadReferenceData(db: Db): ReferenceData {
-  const rowid = sql`rowid`;
+const rowid = sql`rowid`;
 
-  const exercises = new Map(
+function loadExercises(db: Db | Tx) {
+  return new Map(
     db
       .select()
       .from(t.exercises)
@@ -163,10 +236,14 @@ export function loadReferenceData(db: Db): ReferenceData {
       .all()
       .map((e) => [e.name, e]),
   );
+}
 
-  const exerciseNames = db.select().from(t.exerciseNames).orderBy(rowid).all();
+function loadExerciseNames(db: Db | Tx) {
+  return db.select().from(t.exerciseNames).orderBy(rowid).all();
+}
 
-  const loadRules = db
+function loadLoadRules(db: Db | Tx): ReferenceData["loadRules"] {
+  return db
     .select()
     .from(t.loadRules)
     .orderBy(asc(t.loadRules.id))
@@ -182,8 +259,10 @@ export function loadReferenceData(db: Db): ReferenceData {
             ? { kind: r.kind, comment: r.comment }
             : { kind: r.kind },
     }));
+}
 
-  const emptyWeights = new Map(
+function loadEmptyWeights(db: Db | Tx) {
+  return new Map(
     db
       .select()
       .from(t.emptyWeights)
@@ -191,7 +270,9 @@ export function loadReferenceData(db: Db): ReferenceData {
       .all()
       .map((w) => [w.equipment, w.weightKg]),
   );
+}
 
+function loadStandards(db: Db | Tx) {
   const standards = new Map<
     string,
     { bodyweight: number; thresholds: number[] }[]
@@ -217,21 +298,23 @@ export function loadReferenceData(db: Db): ReferenceData {
       list?.push({ bodyweight: row.bodyweight, thresholds: [row.value] });
     }
   }
+  return standards;
+}
 
-  const percentileAnchors = db
+function loadPercentileAnchors(db: Db | Tx) {
+  return db
     .select()
     .from(t.percentileAnchors)
     .orderBy(asc(t.percentileAnchors.position))
     .all()
     .map((a) => a.percentile);
+}
 
+function loadScale(db: Db | Tx): RankScale | undefined {
   const scaleRow = db.select().from(t.rankScale).get();
-  if (!scaleRow) {
-    throw new Error("Reference data is not loaded: no rank scale");
-  }
-  let scale: RankScale;
+  if (!scaleRow) return undefined;
   if (scaleRow.basis === "percentile") {
-    scale = {
+    return {
       basis: "percentile",
       ceiling: scaleRow.ceiling,
       ranks: db
@@ -241,34 +324,61 @@ export function loadReferenceData(db: Db): ReferenceData {
         .all()
         .map((r) => ({ name: r.name, share: r.share })),
     };
-  } else {
-    const levels: { divisions: string[] }[] = [];
-    const divisions = db
-      .select()
-      .from(t.scaleDivisions)
-      .orderBy(asc(t.scaleDivisions.level), asc(t.scaleDivisions.position))
-      .all();
-    for (const d of divisions) {
-      (levels[d.level] ??= { divisions: [] }).divisions.push(d.name);
-    }
-    scale = { basis: "level", levels, top: scaleRow.top ?? "" };
   }
+  const levels: { divisions: string[] }[] = [];
+  const divisions = db
+    .select()
+    .from(t.scaleDivisions)
+    .orderBy(asc(t.scaleDivisions.level), asc(t.scaleDivisions.position))
+    .all();
+  for (const d of divisions) {
+    (levels[d.level] ??= { divisions: [] }).divisions.push(d.name);
+  }
+  return { basis: "level", levels, top: scaleRow.top ?? "" };
+}
 
+/** The saved data of each loaded file, in the order the files listed it. */
+export function loadReferenceParts(db: Db | Tx): ReferenceParts {
+  const loaded = loadedReferenceFiles(db);
+  const scale = loaded.has(FILES.scale) ? loadScale(db) : undefined;
   return {
-    exercises,
-    exerciseNames,
+    ...(loaded.has(FILES.exercises) ? { exercises: loadExercises(db) } : {}),
+    ...(loaded.has(FILES.exerciseNames)
+      ? { exerciseNames: loadExerciseNames(db) }
+      : {}),
+    ...(loaded.has(FILES.loadRules) ? { loadRules: loadLoadRules(db) } : {}),
+    ...(loaded.has(FILES.emptyWeights)
+      ? { emptyWeights: loadEmptyWeights(db) }
+      : {}),
+    ...(loaded.has(FILES.standards) ? { standards: loadStandards(db) } : {}),
+    ...(loaded.has(FILES.percentileAnchors)
+      ? { percentileAnchors: loadPercentileAnchors(db) }
+      : {}),
+    ...(scale ? { scale: { scale, emblems: loadRankEmblems(db) } } : {}),
+  };
+}
+
+/** Rebuilds what the ranking module needs, in the order the files listed it. */
+export function loadReferenceData(db: Db): ReferenceData {
+  const scale = loadScale(db);
+  if (!scale) {
+    throw new Error("Reference data is not loaded: no rank scale");
+  }
+  return {
+    exercises: loadExercises(db),
+    exerciseNames: loadExerciseNames(db),
     emblems: loadRankEmblems(db),
-    loadRules,
-    emptyWeights,
-    standards,
-    percentileAnchors,
+    loadRules: loadLoadRules(db),
+    emptyWeights: loadEmptyWeights(db),
+    standards: loadStandards(db),
+    percentileAnchors: loadPercentileAnchors(db),
     scale,
     bodyweights: loadBodyweights(db),
   };
 }
 
 /** Emblems by rank name; empty when the scale file declared none. */
-export function loadRankEmblems(db: Db): ReadonlyMap<string, RankEmblem> {
+export function loadRankEmblems(db: Db | Tx): ReadonlyMap<string, RankEmblem> {
   return new Map(
     db
       .select()

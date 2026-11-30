@@ -26,8 +26,11 @@ import {
   loadedReferenceFiles,
   loadRankEmblems,
   loadReferenceData,
+  loadReferenceParts,
   referenceReady,
+  removeReferenceFile,
   saveReferenceData,
+  saveReferenceParts,
 } from "./reference.ts";
 
 const open: OpenDatabase[] = [];
@@ -175,6 +178,110 @@ describe("reference data in the database", () => {
     }).toThrow();
     expect(loadReferenceData(db)).toEqual(data);
   });
+});
+
+describe("saving some files", () => {
+  const required = new Set([
+    FILES.exercises,
+    FILES.loadRules,
+    FILES.emptyWeights,
+    FILES.scale,
+  ]);
+
+  it("replaces only the parts sent", () => {
+    const db = memoryDb();
+    const data = readReferenceFiles(VALID_DIR);
+    saveReferenceData(db, data);
+    const names = data.exerciseNames.slice(0, 1);
+
+    saveReferenceParts(db, { exerciseNames: names });
+
+    expect(loadReferenceData(db)).toEqual({ ...data, exerciseNames: names });
+    expect(loadedReferenceFiles(db)).toEqual(new Set(STORED_FILES));
+  });
+
+  it("builds, piece by piece, what a full load saves", () => {
+    const db = memoryDb();
+    const data = readReferenceFiles(VALID_DIR);
+
+    saveReferenceParts(db, { exercises: data.exercises });
+    expect(loadedReferenceFiles(db)).toEqual(new Set([FILES.exercises]));
+    expect(referenceReady(db)).toBe(false);
+    saveReferenceParts(db, {
+      scale: { scale: data.scale, emblems: data.emblems },
+    });
+    saveReferenceParts(db, {
+      loadRules: data.loadRules,
+      emptyWeights: data.emptyWeights,
+    });
+    expect(loadedReferenceFiles(db)).toEqual(required);
+    expect(referenceReady(db)).toBe(true);
+    saveReferenceParts(
+      db,
+      {
+        exerciseNames: data.exerciseNames,
+        standards: data.standards,
+        percentileAnchors: data.percentileAnchors,
+      },
+      data.bodyweights,
+    );
+
+    expect(loadReferenceData(db)).toEqual(data);
+    expect(loadedReferenceFiles(db)).toEqual(new Set(STORED_FILES));
+  });
+
+  it("gives back each loaded part, and nothing for the others", () => {
+    const db = memoryDb();
+    const data = readReferenceFiles(VALID_DIR);
+    expect(loadReferenceParts(db)).toEqual({});
+    saveReferenceParts(db, { exercises: data.exercises });
+    expect(loadReferenceParts(db)).toEqual({ exercises: data.exercises });
+  });
+
+  it("keeps the saved data when a save fails", () => {
+    const db = memoryDb();
+    const data = readReferenceFiles(VALID_DIR);
+    saveReferenceData(db, data);
+    expect(() => {
+      saveReferenceParts(db, {
+        exerciseNames: [{ source: "hevy", name: "Dips", exercise: "Dip" }],
+      });
+    }).toThrow();
+    expect(loadReferenceData(db)).toEqual(data);
+  });
+
+  it("removes the exercise names alone", () => {
+    const db = memoryDb();
+    const data = readReferenceFiles(VALID_DIR);
+    saveReferenceData(db, data);
+
+    removeReferenceFile(db, FILES.exerciseNames);
+
+    expect(loadReferenceData(db)).toEqual({ ...data, exerciseNames: [] });
+    expect(loadedReferenceFiles(db)).toEqual(
+      new Set([...required, FILES.standards, FILES.percentileAnchors]),
+    );
+  });
+
+  it.each([FILES.standards, FILES.percentileAnchors] as const)(
+    "removes the thresholds and the anchors together, from %s",
+    (file) => {
+      const db = memoryDb();
+      const data = readReferenceFiles(VALID_DIR);
+      saveReferenceData(db, data);
+
+      removeReferenceFile(db, file);
+
+      expect(loadReferenceData(db)).toEqual({
+        ...data,
+        standards: new Map(),
+        percentileAnchors: [],
+      });
+      expect(loadedReferenceFiles(db)).toEqual(
+        new Set([...required, FILES.exerciseNames]),
+      );
+    },
+  );
 });
 
 describe("loaded files", () => {
