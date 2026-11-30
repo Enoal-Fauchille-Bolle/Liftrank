@@ -1,5 +1,13 @@
 import type { ReplacedBodyweight } from "../../db/bodyweights.ts";
+import type { RemovableFile } from "../../db/reference.ts";
 import type { DatedBodyweight } from "../../ranking/index.ts";
+import {
+  FILES,
+  REQUIRED_FILES,
+  type StoredFile,
+} from "../../reference/enums.ts";
+import type { ReferenceParts } from "../../reference/types.ts";
+import { BODYWEIGHT_CARD } from "./bodyweights.tsx";
 import { ERROR_ID } from "./fields.ts";
 import { FormCard, Layout } from "./layout.tsx";
 import { localized, text } from "../language.ts";
@@ -81,6 +89,11 @@ function CheckDialog({ merge }: { merge: WeightMerge }) {
 
 export const CHECK_DIALOG = "import-check";
 
+/** What one reference file of the last load became. */
+export type FileOutcome =
+  | { readonly state: "updated"; readonly detail: string }
+  | { readonly state: "refused"; readonly problems: readonly string[] };
+
 /** What the last form sent did, shown in its own card. */
 export interface ImportResult {
   readonly form: "workouts" | "reference";
@@ -99,9 +112,278 @@ export interface ImportResult {
     readonly text: string;
     readonly href: string;
   }[];
+  /** Each reference file sent, by name, in the order of the tiles. */
+  readonly files?: ReadonlyMap<string, FileOutcome>;
+}
+
+type PartKey = keyof typeof FILES;
+
+/** The rows each saved file holds, as its tile counts them. */
+export function savedCounts(
+  parts: ReferenceParts,
+): ReadonlyMap<StoredFile, number> {
+  const counts = new Map<StoredFile, number>();
+  if (parts.exercises) counts.set(FILES.exercises, parts.exercises.size);
+  if (parts.exerciseNames) {
+    counts.set(FILES.exerciseNames, parts.exerciseNames.length);
+  }
+  if (parts.loadRules) counts.set(FILES.loadRules, parts.loadRules.length);
+  if (parts.emptyWeights) {
+    counts.set(FILES.emptyWeights, parts.emptyWeights.size);
+  }
+  if (parts.standards) counts.set(FILES.standards, parts.standards.size);
+  if (parts.percentileAnchors) {
+    counts.set(FILES.percentileAnchors, parts.percentileAnchors.length);
+  }
+  if (parts.scale) {
+    const { scale } = parts.scale;
+    counts.set(
+      FILES.scale,
+      scale.basis === "percentile"
+        ? scale.ranks.length
+        : scale.levels.reduce((n, l) => n + l.divisions.length, 0) + 1,
+    );
+  }
+  return counts;
+}
+
+/** How many rows a file holds, in words: « 48 exercices ». */
+export function countText(file: string, n: number): string {
+  const parts = text().import.reference.parts;
+  const key = TILES.find((t) => t.file === file)?.key;
+  return key === undefined || key === "profile" ? "" : parts[key].count(n);
+}
+
+const required: ReadonlySet<string> = new Set(REQUIRED_FILES);
+
+/** One tile per file, in this order; `icon` is the path of a 24 × 24 drawing. */
+const TILES: readonly { key: PartKey; file: string; icon: string }[] = [
+  {
+    key: "exercises",
+    file: FILES.exercises,
+    icon: "M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12",
+  },
+  {
+    key: "exerciseNames",
+    file: FILES.exerciseNames,
+    icon: "M4 7h10M4 12h7M4 17h10M15 14l3 3 3-3M18 17V7",
+  },
+  {
+    key: "loadRules",
+    file: FILES.loadRules,
+    icon: "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
+  },
+  {
+    key: "emptyWeights",
+    file: FILES.emptyWeights,
+    icon: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4",
+  },
+  {
+    key: "standards",
+    file: FILES.standards,
+    icon: "M4 20h16M6 20v-5M10 20V10M14 20v-8M18 20V5",
+  },
+  {
+    key: "percentileAnchors",
+    file: FILES.percentileAnchors,
+    icon: "M4 18c4-1 6-12 8-12s4 11 8 12M4 21h16",
+  },
+  {
+    key: "scale",
+    file: FILES.scale,
+    icon: "M12 3l3 6 6 .9-4.5 4.3 1 6.3L12 17.6 6.5 20.5l1-6.3L3 9.9 9 9z",
+  },
+  {
+    key: "profile",
+    file: FILES.profile,
+    icon: "M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6",
+  },
+];
+
+const PAIR: Readonly<Record<string, string>> = {
+  [FILES.standards]: FILES.percentileAnchors,
+  [FILES.percentileAnchors]: FILES.standards,
+};
+
+const REMOVABLE: ReadonlySet<string> = new Set<RemovableFile>([
+  FILES.exerciseNames,
+  FILES.standards,
+  FILES.percentileAnchors,
+]);
+
+export const isRemovable = (file: string): file is RemovableFile =>
+  REMOVABLE.has(file);
+
+function Icon({ d, size = 22 }: { d: string; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <path d={d}></path>
+    </svg>
+  );
+}
+
+const CROSS = "M6 6l12 12M18 6L6 18";
+const UPLOAD = "M12 15V4M8 8l4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4";
+
+/** The ✕ that takes a picked file out; shown by the live script. */
+function TakeOut({
+  label,
+  file,
+  hidden = true,
+}: {
+  label: string;
+  file?: string;
+  hidden?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      class="icon-button"
+      aria-label={label}
+      data-take-out={file ?? ""}
+      hidden={hidden}
+    >
+      <Icon d={CROSS} size={18} />
+    </button>
+  );
+}
+
+function Tile({
+  tile,
+  count,
+  outcome,
+}: {
+  tile: (typeof TILES)[number];
+  count: number | undefined;
+  outcome: FileOutcome | undefined;
+}) {
+  const s = text().import.reference;
+  const { file, key } = tile;
+  const loaded = count !== undefined;
+  const isRequired = required.has(file);
+  const state =
+    outcome?.state ?? (loaded ? "loaded" : isRequired ? "missing" : "empty");
+  const status =
+    outcome?.state === "updated"
+      ? outcome.detail
+      : outcome?.state === "refused"
+        ? loaded
+          ? s.refusedKept
+          : s.refusedNone
+        : loaded
+          ? countText(file, count)
+          : key === "profile"
+            ? ""
+            : isRequired
+              ? s.missing
+              : s.notLoaded;
+  const pair = PAIR[file];
+  const note =
+    key === "profile"
+      ? s.profileNote
+      : pair === undefined
+        ? undefined
+        : s.pairNote(pair);
+  return (
+    <li class={`slot ${state}`} data-file={file}>
+      <div class="slot-top">
+        <span class="slot-icon">
+          <Icon d={tile.icon} />
+        </span>
+        {state === "loaded" && (
+          <span class="badge ok" aria-hidden="true">
+            ✓
+          </span>
+        )}
+        {state === "updated" && <span class="badge ok">{s.updated}</span>}
+        {state === "refused" && <span class="badge bad">{s.refused}</span>}
+        <span class="badge new" data-picked hidden>
+          {s.picked}
+        </span>
+      </div>
+      <h3 class="slot-title">{s.parts[key].title}</h3>
+      <code>{file}</code>
+      {status !== "" && (
+        <p class="slot-state" data-status>
+          {status}
+        </p>
+      )}
+      {outcome?.state === "refused" && outcome.problems[0] !== undefined && (
+        <p class="slot-problem" data-status>
+          {outcome.problems[0]}
+        </p>
+      )}
+      <p class="slot-state" data-waiting hidden>
+        {s.waiting}
+      </p>
+      {note !== undefined && <p class="slot-note">{note}</p>}
+      <div class="slot-foot">
+        <span class="slot-tag">{isRequired ? s.required : s.optional}</span>
+        {key === "profile" && (
+          <a class="button quiet small" href={`/settings#${BODYWEIGHT_CARD}`}>
+            {s.settings}
+          </a>
+        )}
+        {loaded && isRemovable(file) && (
+          <form
+            method="post"
+            action={`/import/reference/remove#${REFERENCE_CARD}`}
+            data-swap=""
+          >
+            <input type="hidden" name="file" value={file} />
+            <button type="submit" class="quiet small">
+              {s.remove}
+            </button>
+          </form>
+        )}
+        <TakeOut label={s.takeOut(file)} file={file} />
+      </div>
+    </li>
+  );
+}
+
+function ReferenceOutcome({ result }: { result: ImportResult }) {
+  const s = text().import.reference;
+  const files = [...(result.files ?? [])];
+  return (
+    <div
+      class={result.ok ? "notice" : "error"}
+      role={result.ok ? "status" : "alert"}
+      id={result.ok ? undefined : ERROR_ID}
+    >
+      <p>{result.message}</p>
+      {files.length > 0 && (
+        <ul class="outcome">
+          {files.map(([file, outcome]) =>
+            outcome.state === "updated" ? (
+              <li class="ok-line">✓ {s.fileLoaded(file, outcome.detail)}</li>
+            ) : (
+              <li class="bad-line">
+                ✗ {file}
+                <ul>
+                  {outcome.problems.map((problem) => (
+                    <li>{problem}</li>
+                  ))}
+                </ul>
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+      {result.details !== undefined && result.details.length > 0 && (
+        <ul>
+          {result.details.map((line) => (
+            <li>{line}</li>
+          ))}
+        </ul>
+      )}
+      {result.merge !== undefined && <MergeLists merge={result.merge} />}
+    </div>
+  );
 }
 
 function Outcome({ result }: { result: ImportResult }) {
+  if (result.form === "reference") return <ReferenceOutcome result={result} />;
   return (
     <div
       class={result.ok ? "notice" : "error"}
@@ -119,7 +401,6 @@ function Outcome({ result }: { result: ImportResult }) {
           </ul>
         </>
       )}
-      {result.merge !== undefined && <MergeLists merge={result.merge} />}
       {result.toCheck !== undefined && result.toCheck.length > 0 && (
         <>
           <p>{text().import.toCheck}</p>
@@ -132,7 +413,7 @@ function Outcome({ result }: { result: ImportResult }) {
           </ul>
         </>
       )}
-      {result.ok && result.form === "workouts" && (
+      {result.ok && (
         <p>
           <a href="/">{text().import.seeRanking}</a>
         </p>
@@ -141,22 +422,61 @@ function Outcome({ result }: { result: ImportResult }) {
   );
 }
 
+/** Asks before removing the thresholds and the anchors, which go together. */
+function ConfirmPair({ file }: { file: RemovableFile }) {
+  const s = text().import.reference;
+  return (
+    <div class="notice" role="alert" id={ERROR_ID}>
+      <p>{s.confirmPair}</p>
+      <form
+        method="post"
+        action={`/import/reference/remove#${REFERENCE_CARD}`}
+        data-swap=""
+      >
+        <input type="hidden" name="file" value={file} />
+        <input type="hidden" name="confirm" value="1" />
+        <div class="row-actions">
+          <a
+            class="button quiet"
+            href={`/import#${REFERENCE_CARD}`}
+            data-swap=""
+          >
+            {s.cancel}
+          </a>
+          <button type="submit">{s.confirmRemove}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 // Each form sends to its own card, so the answer opens scrolled to it (FormCard).
 const WORKOUTS_CARD = "workouts-card";
 const REFERENCE_CARD = "reference-card";
 
-/** Two forms: the sessions exported by Hevy, and the reference files of the instance. */
+/**
+ * Two cards: the sessions exported by Hevy, and the reference files of the instance,
+ * one tile per file above the form that sends them.
+ */
 export function ImportPage({
+  saved,
   result,
   check,
+  confirmRemove,
 }: {
+  /** The rows of each loaded reference file. */
+  saved: ReadonlyMap<StoredFile, number>;
   result?: ImportResult;
   /** The answer of a check-only request: what the reference files would change. */
   check?: WeightMerge;
+  /** A removal of the thresholds or the anchors waiting for confirmation. */
+  confirmRemove?: RemovableFile;
 }) {
   const s = text().import;
+  const r = s.reference;
   const shown = (form: ImportResult["form"]) =>
     result?.form === form ? <Outcome result={result} /> : null;
+  const outcomes = result?.form === "reference" ? result.files : undefined;
   return (
     <Layout title={`${s.title} · ${text().appName}`} nav="import">
       <h1>{s.title}</h1>
@@ -185,35 +505,68 @@ export function ImportPage({
           {shown("workouts")}
         </FormCard>
         <FormCard id={REFERENCE_CARD}>
-          <h2>{s.reference.title}</h2>
-          <p class="muted">{s.reference.help}</p>
+          <h2>{r.title}</h2>
+          <p class="muted">{r.help}</p>
+          <ul class="slots">
+            {TILES.map((tile) => (
+              <Tile
+                tile={tile}
+                count={saved.get(tile.file as StoredFile)}
+                outcome={outcomes?.get(tile.file)}
+              />
+            ))}
+          </ul>
+          {confirmRemove !== undefined && <ConfirmPair file={confirmRemove} />}
+          {shown("reference")}
           <form
             method="post"
             action={`/import/reference#${REFERENCE_CARD}`}
             enctype="multipart/form-data"
             data-swap=""
             data-check=""
+            data-pick=""
           >
-            <label for="reference">{s.reference.files}</label>
-            <input
-              id="reference"
-              name="files"
-              type="file"
-              accept=".csv,.json,text/csv,application/json"
-              multiple
-              required
-            />
+            <div class="drop" data-drop="">
+              <Icon d={UPLOAD} size={32} />
+              <p>
+                <strong>{r.drop}</strong>
+                <br />
+                <span class="muted">{r.dropHint}</span>
+              </p>
+              <button type="button" class="quiet small pick" data-choose="">
+                {r.choose}
+              </button>
+              <label for="reference" class="pick-fallback">
+                {r.files}
+              </label>
+              <input
+                id="reference"
+                name="files"
+                type="file"
+                accept=".csv,.json,text/csv,application/json"
+                multiple
+                required
+              />
+            </div>
+            <p class="drop-warn" data-unknown={r.unknownPicked} hidden>
+              <span></span>
+              <TakeOut label={r.dismiss} hidden={false} />
+            </p>
             {result?.askReplace === true && (
               <label class="check">
                 <input type="checkbox" name="confirm" value="1" />
                 {s.bodyweights.replace}
               </label>
             )}
-            <button type="submit" data-busy={s.busy}>
-              {s.reference.submit}
+            <button
+              type="submit"
+              data-busy={s.busy}
+              data-one={r.submitOne}
+              data-many={r.submitMany}
+            >
+              {r.submit}
             </button>
           </form>
-          {shown("reference")}
         </FormCard>
       </div>
       {check !== undefined && needsConfirmation(check) && (

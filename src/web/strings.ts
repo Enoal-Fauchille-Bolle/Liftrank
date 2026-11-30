@@ -942,9 +942,85 @@ export const fr = {
     },
     reference: {
       title: "Données de référence",
-      help: "Les fichiers de l'instance, tous ensemble : exercises.csv, load-rules.csv, empty-weights.csv et scale.json, plus exercise-names.csv, thresholds.csv, percentile-anchors.json et profile.json si vous les avez. Ils remplacent toutes les données de référence d'un coup, sauf les poids de corps de profile.json, ajoutés par date à ceux déjà enregistrés.",
+      help: "Chaque fichier contient une partie des données de référence. Envoyez-en un ou plusieurs : chacun remplace seulement sa partie, les autres restent tels quels.",
+      /** The file field, named for screen readers and shown without the live script. */
       files: "Fichiers CSV et JSON",
+      drop: "Déposez des fichiers ici",
+      dropHint:
+        "Depuis n'importe quel dossier, en autant de fois que nécessaire",
+      choose: "Choisir des fichiers",
       submit: "Charger les fichiers",
+      /** The button once files are picked; the live script puts the count in `{n}`. */
+      submitOne: "Charger 1 fichier",
+      submitMany: "Charger {n} fichiers",
+      required: "Obligatoire",
+      optional: "Facultatif",
+      /** Badge of a picked file, until it is sent. */
+      picked: "Nouveau",
+      waiting: "En attente d'envoi",
+      takeOut: (file: string) => `Retirer ${file} de l'envoi`,
+      notLoaded: "Pas chargé",
+      missing: "Pas chargé : le classement en a besoin",
+      updated: "Mis à jour",
+      refused: "Refusé",
+      refusedKept: "Refusé, la version enregistrée reste.",
+      refusedNone: "Refusé.",
+      /** Picked files whose name is not a reference file; `{names}` is filled in by the live script. */
+      unknownPicked: "{names} : nom de fichier inconnu, laissé de côté.",
+      dismiss: "Fermer",
+      remove: "Supprimer",
+      /** Its weights are only removed on the settings page. */
+      settings: "Paramètres",
+      profileNote: "S'ajoute aux poids de la page Paramètres",
+      pairNote: (other: string) => `Va avec ${other}`,
+      parts: {
+        exercises: {
+          title: "Exercices",
+          count: (n: number) => plural(n, "exercice", "exercices"),
+        },
+        exerciseNames: {
+          title: "Noms d'exercices",
+          count: (n: number) => plural(n, "nom", "noms"),
+        },
+        loadRules: {
+          title: "Règles de charge",
+          count: (n: number) => plural(n, "règle", "règles"),
+        },
+        emptyWeights: {
+          title: "Poids à vide",
+          count: (n: number) => plural(n, "équipement", "équipements"),
+        },
+        standards: {
+          title: "Standards de force",
+          count: (n: number) => plural(n, "standard", "standards"),
+        },
+        percentileAnchors: {
+          title: "Percentiles des niveaux",
+          count: (n: number) => plural(n, "valeur", "valeurs"),
+        },
+        scale: {
+          title: "Échelle des rangs",
+          count: (n: number) => plural(n, "rang", "rangs"),
+        },
+        profile: { title: "Poids de corps" },
+      },
+      /** After a load: how many files were saved and refused. */
+      summary: (loaded: number, refused: number) =>
+        refused === 0
+          ? `${plural(loaded, "fichier chargé", "fichiers chargés")}.`
+          : `${plural(loaded, "fichier chargé", "fichiers chargés")}, ${plural(refused, "refusé", "refusés")}. Le reste n'a pas changé.`,
+      weightsDetail: (added: number, replaced: number) =>
+        `${plural(added, "poids ajouté", "poids ajoutés")}, ${plural(replaced, "remplacé", "remplacés")}`,
+      fileLoaded: (file: string, detail: string) => `${file} : ${detail}`,
+      fileRefused: (file: string, kept: boolean) =>
+        `${file} : refusé${kept ? ", la version enregistrée reste" : ""}.`,
+      confirmPair:
+        "thresholds.csv et percentile-anchors.json vont ensemble : les deux seront supprimés, et plus aucun exercice ne sera classé.",
+      confirmRemove: "Supprimer les deux",
+      cancel: "Annuler",
+      removed: (file: string) => `${file} supprimé.`,
+      removedPair: "thresholds.csv et percentile-anchors.json supprimés.",
+      notRemovable: "Ce fichier ne peut pas être supprimé ici.",
     },
     /** Above the sets with a ranking mark whose values the import changed. */
     toCheck:
@@ -963,15 +1039,11 @@ export const fr = {
       `Import terminé : ${plural(added, "série ajoutée", "séries ajoutées")}, ${plural(updated, "modifiée", "modifiées")}, ${plural(unchanged, "déjà à jour", "déjà à jour")}.`,
     unmapped:
       "Exercices inconnus, hors du classement tant qu'aucune ligne de exercise-names.csv ne les associe :",
-    loaded: (exercises: number, names: number) =>
-      `Données de référence chargées : ${plural(exercises, "exercice", "exercices")} et ${plural(names, "nom de source", "noms de source")}.`,
     seeRanking: "Voir le classement",
     /** The label of a pressed import button until the answer comes. */
     busy: "Import en cours…",
     workoutsFailed:
       "Le fichier n'a pas pu être importé. Rien n'a changé. Détails :",
-    referenceFailed:
-      "Les fichiers n'ont pas pu être chargés. Rien n'a changé. Détails :",
     noFile: "Choisissez au moins un fichier.",
     tooLarge: "Envoi trop volumineux : 32 Mo au maximum.",
     unexpected: (name: string) => `${name} : nom de fichier inattendu`,
@@ -987,8 +1059,6 @@ export const fr = {
       conflict:
         "Ces poids remplaceraient des poids déjà enregistrés. Rien n'a changé. Pour les remplacer, cochez « Remplacer ces poids » et choisissez de nouveau les fichiers :",
       replace: "Remplacer ces poids",
-      loaded: (added: number, replaced: number) =>
-        `Poids de corps : ${plural(added, "ajouté", "ajoutés")}, ${plural(replaced, "remplacé", "remplacés")}.`,
     },
   },
   bodyweight: {

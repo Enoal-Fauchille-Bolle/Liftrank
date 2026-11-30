@@ -20,6 +20,9 @@ const LIGHT = `
   --accent-text: #ffffff;
   --error: #b3261e;
   --error-text: #ffffff;
+  /* A loaded or updated reference file: 4.5:1 or more with --ok-text on it. */
+  --ok: #1d7a43;
+  --ok-text: #ffffff;
   --rim: #3d424a;
   --locked: #e1ded6;
   --locked-line: #8b8f96;
@@ -50,6 +53,8 @@ const DARK = `
   --accent-text: #170a03;
   --error: #ff8a80;
   --error-text: #170a03;
+  --ok: #3dbd6f;
+  --ok-text: #04150a;
   --rim: rgba(0, 0, 0, 0.45);
   --locked: #23272c;
   --locked-line: #5c636b;
@@ -301,8 +306,8 @@ input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error);
 button.quiet, .button.quiet { color: var(--text); background: var(--surface-2); border: 1px solid var(--input-border); box-shadow: none; }
 .check { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-weight: 600; }
 /* Import and settings: one card per form, side by side on wide screens. */
-.import-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
-@media (min-width: 800px) { .import-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Import: one column, so the reference tiles get the width of four. */
+.import-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; max-width: 60rem; }
 /* Settings and export: two columns from 800 px, each stacking its own cards, so a tall card
    leaves no hole beside a short one. On a phone the columns merge and --order sets the order. */
 .columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -378,6 +383,57 @@ button.device-label { display: inline; width: auto; padding: 0; font: inherit; l
 .device-raw { overflow-wrap: anywhere; }
 .devices-none { margin: 0; }
 .import-grid form button { margin-top: 16px; }
+/* Reference files: one tile per file, its state in its border and badge. An empty tile is
+   dashed like a locked plate, a picked one glows in the accent colour until it is sent. */
+.slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.slot { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; background: var(--surface-2); border: 2px solid var(--line); border-radius: 12px; }
+.slot [hidden] { display: none; }
+.slot-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; }
+.slot-icon { display: inline-flex; color: var(--muted); }
+.slot svg, .drop svg, .icon-button svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.slot-title { margin: 4px 0 0; font-size: 1.15rem; line-height: 1.1; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.slot code { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+.slot p { margin: 0; font-size: 0.9rem; }
+.slot .slot-note { margin-top: 4px; color: var(--muted); font-size: 0.8125rem; line-height: 1.3; overflow-wrap: anywhere; }
+/* The first problem only; the full list is under the tiles. */
+.slot-problem { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; color: var(--error); font-weight: 600; overflow-wrap: anywhere; }
+.slot-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 8px; }
+.slot-tag { font-family: var(--condensed); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.slot form { margin: 0; }
+.slot.empty, .slot.missing { background: var(--locked); border-style: dashed; border-color: var(--locked-line); }
+.slot.empty .slot-state, .slot.missing .slot-state { color: var(--muted); }
+.slot.missing .slot-state { color: var(--error); font-weight: 600; }
+.slot.updated { border-color: var(--ok); box-shadow: 0 0 16px color-mix(in srgb, var(--ok) 35%, transparent); }
+.slot.refused { border-color: var(--error); background: color-mix(in srgb, var(--error) 8%, var(--surface-2)); }
+.slot.picked { border-style: solid; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent); }
+.badge { padding: 1px 8px; border-radius: 999px; font-family: var(--condensed); font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.badge.ok { color: var(--ok-text); background: var(--ok); }
+.badge.new { color: var(--accent-text); background: var(--accent); }
+.badge.bad { color: var(--error-text); background: var(--error); }
+button.small, .button.small { display: inline-block; width: auto; margin: 0; padding: 6px 12px; font-size: 0.95rem; }
+.import-grid form .small { margin-top: 0; }
+.icon-button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; color: var(--muted); background: none; border: 1px solid var(--input-border); border-radius: 8px; box-shadow: none; }
+.icon-button:hover { color: var(--text); }
+.import-grid form .icon-button { margin-top: 0; }
+/* Where files are dropped or picked. Without the live script, the browser's own field. */
+.drop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px; color: var(--muted); border: 2px dashed var(--input-border); border-radius: 12px; }
+.drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.drop p { flex: 1; min-width: 12rem; margin: 0; color: var(--text); }
+.drop input { margin: 0; }
+.drop .pick { display: none; }
+.drop .pick-fallback { flex-basis: 100%; margin: 0; }
+:root[data-pick] .drop .pick { display: inline-block; }
+:root[data-pick] .drop .pick-fallback, :root[data-pick] .drop input[type="file"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.drop-warn { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 0; padding: 8px 12px; font-weight: 600; background: var(--surface-2); border-left: 4px solid var(--accent); border-radius: 4px; }
+.drop-warn[hidden] { display: none; }
+.notice .outcome, .error .outcome { padding-left: 0; list-style: none; }
+.outcome > li { margin-top: 6px; }
+.outcome ul { margin: 4px 0 0; padding-left: 20px; font-weight: 400; }
+.ok-line { color: var(--ok); }
+.bad-line { color: var(--error); }
+.notice .row-actions { margin-top: 12px; }
+.notice .row-actions .button { flex: 1; }
 /* A checkbox before its text, the whole line clickable. */
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 16px; }
 .check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }

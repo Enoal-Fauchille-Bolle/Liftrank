@@ -16,8 +16,10 @@ import {
 } from "../db/ranking-data.ts";
 import {
   loadRankEmblems,
+  loadReferenceParts,
   referenceReady,
-  saveReferenceData,
+  removeReferenceFile,
+  saveReferenceParts,
 } from "../db/reference.ts";
 import {
   importSets,
@@ -40,12 +42,12 @@ import {
 } from "../db/bodyweights.ts";
 import { parseWorkoutFile } from "../import/workouts.ts";
 import { ImportError } from "../import/types.ts";
+import type { StoredFile } from "../reference/enums.ts";
 import {
+  checkReferenceUpdate,
   FILES,
   memorySource,
-  parseReferenceFiles,
 } from "../reference/files.ts";
-import { ReferenceDataError } from "../reference/types.ts";
 import { user } from "../db/schema.ts";
 import {
   comparableLoad,
@@ -171,7 +173,13 @@ import {
   type ExportView,
 } from "./pages/export.tsx";
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
-import { ImportPage } from "./pages/import.tsx";
+import {
+  countText,
+  type FileOutcome,
+  ImportPage,
+  isRemovable,
+  savedCounts,
+} from "./pages/import.tsx";
 import { LoginPage } from "./pages/login.tsx";
 import { MessagePage } from "./pages/message.tsx";
 import {
@@ -848,12 +856,16 @@ export function createApp(deps: AppDeps): Hono {
     if (!isLoggedIn(c)) return c.redirect("/login", 303);
     await next();
   };
+  /** The import page, with what each reference file holds now. */
+  const Import = (props: Omit<Parameters<typeof ImportPage>[0], "saved">) => (
+    <ImportPage {...props} saved={savedCounts(loadReferenceParts(db))} />
+  );
   const importLimit = bodyLimit({
     maxSize: deps.importMaxBytes ?? IMPORT_MAX_BYTES,
     onError: (c) =>
       page(
         c,
-        <ImportPage
+        <Import
           result={{
             form: c.req.path.endsWith("/reference") ? "reference" : "workouts",
             ok: false,
@@ -965,7 +977,7 @@ export function createApp(deps: AppDeps): Hono {
 
   const s = () => text().import;
 
-  app.get("/import", signedIn, (c) => page(c, <ImportPage />));
+  app.get("/import", signedIn, (c) => page(c, <Import />));
   app.get("/export", signedIn, (c) =>
     page(c, <ExportPage view={exportView()} />),
   );
@@ -978,7 +990,7 @@ export function createApp(deps: AppDeps): Hono {
     if (!(file instanceof File) || file.size === 0) {
       return page(
         c,
-        <ImportPage
+        <Import
           result={{ form: "workouts", ok: false, message: s().noFile }}
         />,
         400,
@@ -991,7 +1003,7 @@ export function createApp(deps: AppDeps): Hono {
       );
       return await page(
         c,
-        <ImportPage
+        <Import
           result={{
             form: "workouts",
             ok: true,
@@ -1026,7 +1038,7 @@ export function createApp(deps: AppDeps): Hono {
       if (!(error instanceof ImportError)) throw error;
       return page(
         c,
-        <ImportPage
+        <Import
           result={{
             form: "workouts",
             ok: false,
@@ -1050,77 +1062,134 @@ export function createApp(deps: AppDeps): Hono {
     const files = (Array.isArray(value) ? value : [value]).filter(
       (f): f is File => f instanceof File && f.size > 0,
     );
-    const fail = (message: string, details?: readonly string[]) =>
-      page(
+    if (files.length === 0) {
+      return page(
         c,
-        <ImportPage
-          result={{
-            form: "reference",
-            ok: false,
-            message,
-            ...(details === undefined ? {} : { details }),
-          }}
+        <Import
+          result={{ form: "reference", ok: false, message: s().noFile }}
         />,
         400,
       );
-    if (files.length === 0) return fail(s().noFile);
-    const unexpected = files.filter((f) => !REFERENCE_NAMES.has(f.name));
-    if (unexpected.length > 0) {
-      return fail(
-        s().referenceFailed,
-        unexpected.map((f) => s().unexpected(f.name)),
-      );
     }
+    const known = files.filter((f) => REFERENCE_NAMES.has(f.name));
     const texts = new Map(
       await Promise.all(
-        files.map(async (f) => [f.name, await f.text()] as const),
+        known.map(async (f) => [f.name, await f.text()] as const),
       ),
     );
-    try {
-      const data = parseReferenceFiles(memorySource(texts));
-      const plan = planBodyweightMerge(loadBodyweights(db), data.bodyweights);
-      const uncovered = uncoveredSessions(sessionDates(db), plan.merged);
-      const merge = {
-        added: plan.added,
-        replaced: plan.replaced,
-        ...(uncovered === undefined
-          ? {}
-          : { warning: text().bodyweight.uncovered(uncovered) }),
-      };
-      if (checking) return await page(c, <ImportPage check={merge} />);
-      if (plan.replaced.length > 0 && !confirmed) {
-        return await page(
-          c,
-          <ImportPage
-            result={{
-              form: "reference",
-              ok: false,
-              message: s().bodyweights.conflict,
-              merge: { added: [], replaced: plan.replaced },
-              askReplace: true,
-            }}
-          />,
-          409,
-        );
-      }
-      saveReferenceData(db, data);
+    const update = checkReferenceUpdate(
+      memorySource(texts),
+      loadReferenceParts(db),
+    );
+    const weights = update.bodyweights ?? [];
+    const plan = planBodyweightMerge(loadBodyweights(db), weights);
+    const uncovered = uncoveredSessions(sessionDates(db), plan.merged);
+    const merge = {
+      added: plan.added,
+      replaced: plan.replaced,
+      ...(uncovered === undefined
+        ? {}
+        : { warning: text().bodyweight.uncovered(uncovered) }),
+    };
+    if (checking) return await page(c, <Import check={merge} />);
+    if (plan.replaced.length > 0 && !confirmed) {
       return await page(
         c,
-        <ImportPage
+        <Import
           result={{
             form: "reference",
-            ok: true,
-            message: `${s().loaded(data.exercises.size, data.exerciseNames.length)} ${s().bodyweights.loaded(plan.added.length, plan.replaced.length)}`,
-            ...(merge.warning === undefined
-              ? {}
-              : { merge: { added: [], replaced: [], warning: merge.warning } }),
+            ok: false,
+            message: s().bodyweights.conflict,
+            merge: { added: [], replaced: plan.replaced },
+            askReplace: true,
           }}
         />,
+        409,
       );
-    } catch (error) {
-      if (!(error instanceof ReferenceDataError)) throw error;
-      return fail(s().referenceFailed, error.problems);
     }
+    const saving =
+      Object.keys(update.accepted).length > 0 ||
+      update.bodyweights !== undefined;
+    if (saving) saveReferenceParts(db, update.accepted, weights);
+
+    // One line per file sent: in the order of the tiles, then the unknown names.
+    const counts = savedCounts(update.accepted);
+    const outcomes = new Map<string, FileOutcome>();
+    for (const file of Object.values(FILES)) {
+      const problems = update.refused.get(file);
+      const count = counts.get(file as StoredFile);
+      if (problems !== undefined) {
+        outcomes.set(file, { state: "refused", problems });
+      } else if (count !== undefined) {
+        outcomes.set(file, {
+          state: "updated",
+          detail: countText(file, count),
+        });
+      } else if (file === FILES.profile && update.bodyweights !== undefined) {
+        outcomes.set(file, {
+          state: "updated",
+          detail: s().reference.weightsDetail(
+            plan.added.length,
+            plan.replaced.length,
+          ),
+        });
+      }
+    }
+    for (const f of files.filter((f) => !REFERENCE_NAMES.has(f.name))) {
+      outcomes.set(f.name, {
+        state: "refused",
+        problems: [s().unexpected(f.name)],
+      });
+    }
+    const refused = [...outcomes.values()].filter(
+      (o) => o.state === "refused",
+    ).length;
+    return await page(
+      c,
+      <Import
+        result={{
+          form: "reference",
+          ok: refused === 0,
+          message: s().reference.summary(outcomes.size - refused, refused),
+          files: outcomes,
+          ...(merge.warning === undefined
+            ? {}
+            : { merge: { added: [], replaced: [], warning: merge.warning } }),
+        }}
+      />,
+      saving ? 200 : 400,
+    );
+  });
+
+  // The thresholds and the anchors go together: removing one asks first, then both go.
+  app.post("/import/reference/remove", signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const file = field(body, "file");
+    const r = s().reference;
+    if (!isRemovable(file)) {
+      return page(
+        c,
+        <Import
+          result={{ form: "reference", ok: false, message: r.notRemovable }}
+        />,
+        400,
+      );
+    }
+    const pair = file !== FILES.exerciseNames;
+    if (pair && field(body, "confirm") !== "1") {
+      return page(c, <Import confirmRemove={file} />);
+    }
+    removeReferenceFile(db, file);
+    return page(
+      c,
+      <Import
+        result={{
+          form: "reference",
+          ok: true,
+          message: pair ? r.removedPair : r.removed(file),
+        }}
+      />,
+    );
   });
 
   app.get("/setup", (c) => {

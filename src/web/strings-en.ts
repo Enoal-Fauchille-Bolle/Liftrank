@@ -937,9 +937,79 @@ export const en: Strings = {
     },
     reference: {
       title: "Reference data",
-      help: "The instance's files, all together: exercises.csv, load-rules.csv, empty-weights.csv and scale.json, plus exercise-names.csv, thresholds.csv, percentile-anchors.json and profile.json if you have them. They replace all the reference data at once, except the body weights of profile.json, which are added by date to the ones already saved.",
+      help: "Each file holds one part of the reference data. Send one or several: each one replaces only its own part, the others stay as they are.",
       files: "CSV and JSON files",
+      drop: "Drop files here",
+      dropHint: "From any folder, in as many picks as needed",
+      choose: "Choose files",
       submit: "Load the files",
+      submitOne: "Load 1 file",
+      submitMany: "Load {n} files",
+      required: "Required",
+      optional: "Optional",
+      picked: "New",
+      waiting: "Waiting to be sent",
+      takeOut: (file: string) => `Take ${file} out of the upload`,
+      notLoaded: "Not loaded",
+      missing: "Not loaded: the ranking needs it",
+      updated: "Updated",
+      refused: "Refused",
+      refusedKept: "Refused, the saved one stays.",
+      refusedNone: "Refused.",
+      unknownPicked: "{names}: not a reference file name, left out.",
+      dismiss: "Close",
+      remove: "Remove",
+      settings: "Settings",
+      profileNote: "Adds to the weights of the Settings page",
+      pairNote: (other: string) => `Goes with ${other}`,
+      parts: {
+        exercises: {
+          title: "Exercises",
+          count: (n: number) => plural(n, "exercise", "exercises"),
+        },
+        exerciseNames: {
+          title: "Exercise names",
+          count: (n: number) => plural(n, "name", "names"),
+        },
+        loadRules: {
+          title: "Load rules",
+          count: (n: number) => plural(n, "rule", "rules"),
+        },
+        emptyWeights: {
+          title: "Empty weights",
+          count: (n: number) =>
+            plural(n, "piece of equipment", "pieces of equipment"),
+        },
+        standards: {
+          title: "Strength standards",
+          count: (n: number) => plural(n, "standard", "standards"),
+        },
+        percentileAnchors: {
+          title: "Level percentiles",
+          count: (n: number) => plural(n, "value", "values"),
+        },
+        scale: {
+          title: "Rank scale",
+          count: (n: number) => plural(n, "rank", "ranks"),
+        },
+        profile: { title: "Body weights" },
+      },
+      summary: (loaded: number, refused: number) =>
+        refused === 0
+          ? `${plural(loaded, "file loaded", "files loaded")}.`
+          : `${plural(loaded, "file loaded", "files loaded")}, ${String(refused)} refused. Nothing else changed.`,
+      weightsDetail: (added: number, replaced: number) =>
+        `${plural(added, "weight added", "weights added")}, ${String(replaced)} replaced`,
+      fileLoaded: (file: string, detail: string) => `${file}: ${detail}`,
+      fileRefused: (file: string, kept: boolean) =>
+        `${file}: refused${kept ? ", the saved one stays" : ""}.`,
+      confirmPair:
+        "thresholds.csv and percentile-anchors.json go together: both will be removed, and no exercise will be ranked any more.",
+      confirmRemove: "Remove both",
+      cancel: "Cancel",
+      removed: (file: string) => `${file} removed.`,
+      removedPair: "thresholds.csv and percentile-anchors.json removed.",
+      notRemovable: "This file cannot be removed here.",
     },
     /** Above the sets with a ranking mark whose values the import changed. */
     toCheck:
@@ -958,13 +1028,10 @@ export const en: Strings = {
       `Import done: ${plural(added, "set added", "sets added")}, ${String(updated)} changed, ${String(unchanged)} already up to date.`,
     unmapped:
       "Unknown exercises, left out of the ranking until a row of exercise-names.csv links them:",
-    loaded: (exercises: number, names: number) =>
-      `Reference data loaded: ${plural(exercises, "exercise", "exercises")} and ${plural(names, "source name", "source names")}.`,
     seeRanking: "See the ranking",
     /** The label of a pressed import button until the answer comes. */
     busy: "Importing…",
     workoutsFailed: "The file could not be imported. Nothing changed. Details:",
-    referenceFailed: "The files could not be loaded. Nothing changed. Details:",
     noFile: "Choose at least one file.",
     tooLarge: "Upload too large: 32 MB at most.",
     unexpected: (name: string) => `${name}: unexpected file name`,
@@ -980,8 +1047,6 @@ export const en: Strings = {
       conflict:
         "These weights would replace weights already saved. Nothing changed. To replace them, tick “Replace these weights” and choose the files again:",
       replace: "Replace these weights",
-      loaded: (added: number, replaced: number) =>
-        `Body weights: ${String(added)} added, ${String(replaced)} replaced.`,
     },
   },
   bodyweight: {

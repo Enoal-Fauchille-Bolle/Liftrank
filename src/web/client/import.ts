@@ -111,3 +111,166 @@ document.addEventListener("submit", (event) => {
   event.preventDefault();
   void check(form, submitButton(event.submitter));
 });
+
+// A form marked `data-pick` keeps the files of every pick and drop in its file field,
+// so files from several folders go in one upload. The reference tiles of its card show
+// which files are picked, and their ✕ takes one out. A file whose name has no tile is
+// left out and named under the drop area. Without this script, the field is the
+// browser's own: one pick, several files from one folder.
+
+const PICK = "form[data-pick]";
+
+/** Picked files by name, per field: a new pick of the same name replaces the old one. */
+const picks = new WeakMap<HTMLInputElement, Map<string, File>>();
+
+// The style shows the button and the drop area in place of the browser's field.
+document.documentElement.dataset["pick"] = "";
+
+function parts(form: HTMLFormElement) {
+  const input = form.querySelector<HTMLInputElement>("input[type=file]");
+  const card = form.closest(".form-card");
+  if (input === null || card === null) return undefined;
+  return { input, card };
+}
+
+function show(element: Element | null, shown: boolean) {
+  if (element instanceof HTMLElement) element.hidden = !shown;
+}
+
+/** Puts the picked files in the field and shows them on the tiles and the button. */
+function render(form: HTMLFormElement, unknown: readonly string[]) {
+  const found = parts(form);
+  if (found === undefined) return;
+  const { input, card } = found;
+  const files = picks.get(input) ?? new Map<string, File>();
+  const transfer = new DataTransfer();
+  for (const file of files.values()) transfer.items.add(file);
+  input.files = transfer.files;
+
+  for (const tile of card.querySelectorAll<HTMLElement>("[data-file]")) {
+    const picked = files.has(tile.dataset["file"] ?? "");
+    tile.classList.toggle("picked", picked);
+    show(tile.querySelector("[data-picked]"), picked);
+    show(tile.querySelector("[data-waiting]"), picked);
+    show(tile.querySelector("[data-take-out]"), picked);
+    for (const status of tile.querySelectorAll("[data-status]")) {
+      show(status, !picked);
+    }
+  }
+
+  const button = form.querySelector<HTMLButtonElement>("button[type=submit]");
+  if (button !== null) {
+    // The label of an empty pick, kept from the page.
+    if (!("label" in button.dataset))
+      button.dataset["label"] = button.textContent;
+    const { one, many, label } = button.dataset;
+    button.textContent =
+      files.size === 0
+        ? (label ?? "")
+        : files.size === 1
+          ? (one ?? "")
+          : (many ?? "").replace("{n}", String(files.size));
+  }
+
+  const warning = form.querySelector<HTMLElement>("[data-unknown]");
+  const line = warning?.querySelector("span");
+  if (warning && line) {
+    if (unknown.length > 0) {
+      line.textContent = (warning.dataset["unknown"] ?? "").replace(
+        "{names}",
+        unknown.join(", "),
+      );
+      warning.hidden = false;
+    }
+  }
+}
+
+function add(form: HTMLFormElement, added: readonly File[]) {
+  const found = parts(form);
+  if (found === undefined) return;
+  const { input, card } = found;
+  const known = new Set(
+    [...card.querySelectorAll<HTMLElement>("[data-file]")].map(
+      (tile) => tile.dataset["file"],
+    ),
+  );
+  const files = picks.get(input) ?? new Map<string, File>();
+  const unknown: string[] = [];
+  for (const file of added) {
+    if (known.has(file.name)) files.set(file.name, file);
+    else unknown.push(file.name);
+  }
+  picks.set(input, files);
+  render(form, unknown);
+}
+
+function pickForm(target: EventTarget | null) {
+  if (!(target instanceof Element)) return null;
+  return (
+    target.closest<HTMLFormElement>(PICK) ??
+    target.closest(".form-card")?.querySelector<HTMLFormElement>(PICK) ??
+    null
+  );
+}
+
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.type !== "file") return;
+  const form = input.closest<HTMLFormElement>(PICK);
+  if (form === null) return;
+  // The field now holds this pick alone: add it to the earlier ones.
+  add(form, [...(input.files ?? [])]);
+});
+
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element)) return;
+  const choose = event.target.closest("[data-choose]");
+  const takeOut = event.target.closest<HTMLElement>("[data-take-out]");
+  const form = pickForm(event.target);
+  if (form === null) return;
+  if (choose !== null) {
+    parts(form)?.input.click();
+  } else if (takeOut !== null) {
+    const name = takeOut.dataset["takeOut"] ?? "";
+    // The ✕ of the warning dismisses it; the ✕ of a tile takes its file out.
+    if (name === "") {
+      show(takeOut.closest("[data-unknown]"), false);
+      return;
+    }
+    const found = parts(form);
+    if (found === undefined) return;
+    picks.get(found.input)?.delete(name);
+    render(form, []);
+    // The ✕ is hidden now: keep the focus in the form.
+    form.querySelector<HTMLElement>("[data-choose]")?.focus();
+  }
+});
+
+function dropArea(event: DragEvent) {
+  return event.target instanceof Element
+    ? event.target.closest<HTMLElement>("[data-drop]")
+    : null;
+}
+
+for (const type of ["dragenter", "dragover"] as const) {
+  document.addEventListener(type, (event) => {
+    const area = dropArea(event);
+    if (area === null) return;
+    event.preventDefault();
+    area.classList.add("over");
+  });
+}
+document.addEventListener("dragleave", (event) => {
+  const area = dropArea(event);
+  if (area !== null && !area.contains(event.relatedTarget as Node | null)) {
+    area.classList.remove("over");
+  }
+});
+document.addEventListener("drop", (event) => {
+  const area = dropArea(event);
+  if (area === null) return;
+  event.preventDefault();
+  area.classList.remove("over");
+  const form = area.closest<HTMLFormElement>(PICK);
+  if (form !== null) add(form, [...(event.dataTransfer?.files ?? [])]);
+});
