@@ -1017,6 +1017,9 @@ export const fr = {
       confirmPair:
         "thresholds.csv et percentile-anchors.json vont ensemble : les deux seront supprimés, et plus aucun exercice ne sera classé.",
       confirmRemove: "Supprimer les deux",
+      confirmNames:
+        "exercise-names.csv sera supprimé : plus aucun nom de vos séances ne sera associé à un exercice, et aucune série ne sera classée.",
+      confirmRemoveOne: "Supprimer",
       cancel: "Annuler",
       removed: (file: string) => `${file} supprimé.`,
       removedPair: "thresholds.csv et percentile-anchors.json supprimés.",

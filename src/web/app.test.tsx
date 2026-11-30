@@ -3250,13 +3250,20 @@ describe("the import page", () => {
     expect(loadReferenceData(h.db).exercises.has("Dip")).toBe(false);
   });
 
-  it("removes the exercise names at once", async () => {
+  it("asks before removing the exercise names", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
-    const response = await h.form(
+    const asked = await h.form(
       "/import/reference/remove",
       { file: "exercise-names.csv" },
+      { cookie },
+    );
+    expect(await asked.text()).toContain("exercise-names.csv sera supprimé");
+    expect(loadReferenceData(h.db).exerciseNames).not.toEqual([]);
+    const response = await h.form(
+      "/import/reference/remove",
+      { file: "exercise-names.csv", confirm: "1" },
       { cookie },
     );
     expect(response.status).toBe(200);

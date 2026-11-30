@@ -290,13 +290,22 @@ function Tile({
         <span class="slot-icon">
           <Icon d={tile.icon} />
         </span>
+        {/* Hidden by the live script while the file is picked, like the status. */}
         {state === "loaded" && (
-          <span class="badge ok" aria-hidden="true">
+          <span class="badge ok" aria-hidden="true" data-status>
             ✓
           </span>
         )}
-        {state === "updated" && <span class="badge ok">{s.updated}</span>}
-        {state === "refused" && <span class="badge bad">{s.refused}</span>}
+        {state === "updated" && (
+          <span class="badge ok" data-status>
+            {s.updated}
+          </span>
+        )}
+        {state === "refused" && (
+          <span class="badge bad" data-status>
+            {s.refused}
+          </span>
+        )}
         <span class="badge new" data-picked hidden>
           {s.picked}
         </span>
@@ -320,7 +329,11 @@ function Tile({
       <div class="slot-foot">
         <span class="slot-tag">{isRequired ? s.required : s.optional}</span>
         {key === "profile" && (
-          <a class="button quiet small" href={`/settings#${BODYWEIGHT_CARD}`}>
+          <a
+            class="button quiet small"
+            href={`/settings#${BODYWEIGHT_CARD}`}
+            data-status
+          >
             {s.settings}
           </a>
         )}
@@ -329,6 +342,7 @@ function Tile({
             method="post"
             action={`/import/reference/remove#${REFERENCE_CARD}`}
             data-swap=""
+            data-status
           >
             <input type="hidden" name="file" value={file} />
             <button type="submit" class="quiet small">
@@ -422,12 +436,13 @@ function Outcome({ result }: { result: ImportResult }) {
   );
 }
 
-/** Asks before removing the thresholds and the anchors, which go together. */
-function ConfirmPair({ file }: { file: RemovableFile }) {
+/** Asks before removing a file; the thresholds and the anchors go together. */
+function ConfirmRemove({ file }: { file: RemovableFile }) {
   const s = text().import.reference;
+  const names = file === FILES.exerciseNames;
   return (
     <div class="notice" role="alert" id={ERROR_ID}>
-      <p>{s.confirmPair}</p>
+      <p>{names ? s.confirmNames : s.confirmPair}</p>
       <form
         method="post"
         action={`/import/reference/remove#${REFERENCE_CARD}`}
@@ -443,7 +458,9 @@ function ConfirmPair({ file }: { file: RemovableFile }) {
           >
             {s.cancel}
           </a>
-          <button type="submit">{s.confirmRemove}</button>
+          <button type="submit">
+            {names ? s.confirmRemoveOne : s.confirmRemove}
+          </button>
         </div>
       </form>
     </div>
@@ -469,7 +486,7 @@ export function ImportPage({
   result?: ImportResult;
   /** The answer of a check-only request: what the reference files would change. */
   check?: WeightMerge;
-  /** A removal of the thresholds or the anchors waiting for confirmation. */
+  /** A removal waiting for confirmation. */
   confirmRemove?: RemovableFile;
 }) {
   const s = text().import;
@@ -516,7 +533,9 @@ export function ImportPage({
               />
             ))}
           </ul>
-          {confirmRemove !== undefined && <ConfirmPair file={confirmRemove} />}
+          {confirmRemove !== undefined && (
+            <ConfirmRemove file={confirmRemove} />
+          )}
           {shown("reference")}
           <form
             method="post"

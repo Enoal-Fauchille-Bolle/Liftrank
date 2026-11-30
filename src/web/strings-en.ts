@@ -1006,6 +1006,9 @@ export const en: Strings = {
       confirmPair:
         "thresholds.csv and percentile-anchors.json go together: both will be removed, and no exercise will be ranked any more.",
       confirmRemove: "Remove both",
+      confirmNames:
+        "exercise-names.csv will be removed: no name from your sessions will be linked to an exercise any more, and no set will be ranked.",
+      confirmRemoveOne: "Remove",
       cancel: "Cancel",
       removed: (file: string) => `${file} removed.`,
       removedPair: "thresholds.csv and percentile-anchors.json removed.",

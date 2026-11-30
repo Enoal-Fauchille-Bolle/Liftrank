@@ -385,14 +385,14 @@ button.device-label { display: inline; width: auto; padding: 0; font: inherit; l
 .import-grid form button { margin-top: 16px; }
 /* Reference files: one tile per file, its state in its border and badge. An empty tile is
    dashed like a locked plate, a picked one glows in the accent colour until it is sent. */
-.slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; padding: 0; list-style: none; }
-@media (min-width: 640px) { .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* As many 200 px columns as fit: one on a phone, four on a wide screen. */
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 10px; margin: 16px 0; padding: 0; list-style: none; }
 .slot { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; background: var(--surface-2); border: 2px solid var(--line); border-radius: 12px; }
 .slot [hidden] { display: none; }
-.slot-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; }
+.slot-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; }
 .slot-icon { display: inline-flex; color: var(--muted); }
 .slot svg, .drop svg, .icon-button svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.slot-title { margin: 4px 0 0; font-size: 1.15rem; line-height: 1.1; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.slot-title { margin: 4px 0 0; font-size: 1.15rem; line-height: 1.1; letter-spacing: 0.04em; overflow-wrap: break-word; }
 .slot code { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
 .slot p { margin: 0; font-size: 0.9rem; }
 .slot .slot-note { margin-top: 4px; color: var(--muted); font-size: 0.8125rem; line-height: 1.3; overflow-wrap: anywhere; }
@@ -407,7 +407,7 @@ button.device-label { display: inline; width: auto; padding: 0; font: inherit; l
 .slot.updated { border-color: var(--ok); box-shadow: 0 0 16px color-mix(in srgb, var(--ok) 35%, transparent); }
 .slot.refused { border-color: var(--error); background: color-mix(in srgb, var(--error) 8%, var(--surface-2)); }
 .slot.picked { border-style: solid; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent); }
-.badge { padding: 1px 8px; border-radius: 999px; font-family: var(--condensed); font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.badge { padding: 1px 8px; white-space: nowrap; border-radius: 999px; font-family: var(--condensed); font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
 .badge.ok { color: var(--ok-text); background: var(--ok); }
 .badge.new { color: var(--accent-text); background: var(--accent); }
 .badge.bad { color: var(--error-text); background: var(--error); }
@@ -433,7 +433,8 @@ button.small, .button.small { display: inline-block; width: auto; margin: 0; pad
 .ok-line { color: var(--ok); }
 .bad-line { color: var(--error); }
 .notice .row-actions { margin-top: 12px; }
-.notice .row-actions .button { flex: 1; }
+/* A link and a button side by side, the same size. */
+.notice .row-actions > * { display: flex; flex: 1; align-items: center; justify-content: center; margin: 0; }
 /* A checkbox before its text, the whole line clickable. */
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 16px; }
 .check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }

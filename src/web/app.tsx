@@ -1161,7 +1161,7 @@ export function createApp(deps: AppDeps): Hono {
     );
   });
 
-  // The thresholds and the anchors go together: removing one asks first, then both go.
+  // Removing asks first. The thresholds and the anchors go together: both go.
   app.post("/import/reference/remove", signedIn, async (c) => {
     const body = await c.req.parseBody();
     const file = field(body, "file");
@@ -1176,7 +1176,7 @@ export function createApp(deps: AppDeps): Hono {
       );
     }
     const pair = file !== FILES.exerciseNames;
-    if (pair && field(body, "confirm") !== "1") {
+    if (field(body, "confirm") !== "1") {
       return page(c, <Import confirmRemove={file} />);
     }
     removeReferenceFile(db, file);
