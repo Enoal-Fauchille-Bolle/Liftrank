@@ -14,7 +14,11 @@ import {
   loadRankingViews,
   type RankingViews,
 } from "../db/ranking-data.ts";
-import { loadRankEmblems, saveReferenceData } from "../db/reference.ts";
+import {
+  loadRankEmblems,
+  referenceReady,
+  saveReferenceData,
+} from "../db/reference.ts";
 import {
   importSets,
   loadWorkoutStarts,
@@ -42,7 +46,7 @@ import {
   parseReferenceFiles,
 } from "../reference/files.ts";
 import { ReferenceDataError } from "../reference/types.ts";
-import { rankScale, user } from "../db/schema.ts";
+import { user } from "../db/schema.ts";
 import {
   comparableLoad,
   latestSetDate,
@@ -386,8 +390,8 @@ export function createApp(deps: AppDeps): Hono {
         readonly views: RankingViews;
       }
     | { readonly state: "no-reference" | "no-sets" } => {
-    // `loadRankingViews` throws without the scale; check instead of catching.
-    if (db.select().from(rankScale).get() === undefined) {
+    // `loadRankingViews` throws without the required files; check instead of catching.
+    if (!referenceReady(db)) {
       return { state: "no-reference" };
     }
     const views = loadRankingViews(db);
@@ -929,7 +933,7 @@ export function createApp(deps: AppDeps): Hono {
 
   // Works without sets too: only the prefill needs them.
   app.get("/calculator", signedIn, (c) => {
-    if (db.select().from(rankScale).get() === undefined) {
+    if (!referenceReady(db)) {
       return page(
         c,
         <CalculatorPage view={{ state: "no-reference" }} emblems={new Map()} />,

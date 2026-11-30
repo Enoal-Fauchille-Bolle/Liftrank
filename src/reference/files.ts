@@ -9,6 +9,7 @@ import {
   type RankScale,
   type StandardRow,
 } from "../ranking/index.ts";
+import { FILES } from "./enums.ts";
 import {
   emptyWeightColumns,
   emptyWeightRow,
@@ -28,16 +29,7 @@ import {
   type ReferenceData,
 } from "./types.ts";
 
-export const FILES = {
-  exercises: "exercises.csv",
-  exerciseNames: "exercise-names.csv",
-  loadRules: "load-rules.csv",
-  emptyWeights: "empty-weights.csv",
-  standards: "thresholds.csv",
-  percentileAnchors: "percentile-anchors.json",
-  scale: "scale.json",
-  profile: "profile.json",
-} as const;
+export { FILES };
 
 const LEVEL_COLUMN = /^level_(\d+)$/;
 

@@ -13,6 +13,7 @@ import {
   MAPPINGS,
   MEASURES,
   SCALE_BASES,
+  STORED_FILES,
 } from "../reference/enums.ts";
 
 const quoted = (values: readonly string[]) =>
@@ -138,6 +139,18 @@ export const percentileAnchors = sqliteTable(
     percentile: real("percentile").notNull(),
   },
   (t) => [check("percentile_anchors_position", sql`${t.position} >= 0`)],
+);
+
+// One row per reference file whose data is loaded. A row count cannot tell, since an
+// empty load-rules.csv is a valid file.
+export const referenceFiles = sqliteTable(
+  "reference_files",
+  {
+    file: text("file", { enum: STORED_FILES }).primaryKey(),
+  },
+  (t) => [
+    check("reference_files_known", sql`${t.file} IN (${quoted(STORED_FILES)})`),
+  ],
 );
 
 // Single row: the rank scale in force.

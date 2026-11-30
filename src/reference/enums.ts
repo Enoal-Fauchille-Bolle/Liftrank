@@ -23,3 +23,36 @@ export const LOAD_ENTRY_KINDS = [
 ] as const;
 
 export const SCALE_BASES = ["percentile", "level"] as const;
+
+/** The name of each reference file, by the part of the data it holds. */
+export const FILES = {
+  exercises: "exercises.csv",
+  exerciseNames: "exercise-names.csv",
+  loadRules: "load-rules.csv",
+  emptyWeights: "empty-weights.csv",
+  standards: "thresholds.csv",
+  percentileAnchors: "percentile-anchors.json",
+  scale: "scale.json",
+  profile: "profile.json",
+} as const;
+
+/** The files the ranking cannot do without. */
+export const REQUIRED_FILES = [
+  FILES.exercises,
+  FILES.loadRules,
+  FILES.emptyWeights,
+  FILES.scale,
+] as const;
+
+/**
+ * The files whose data a load replaces, so the database records which ones are loaded.
+ * `profile.json` is not one: its body weights are added to the saved ones.
+ */
+export const STORED_FILES = [
+  ...REQUIRED_FILES,
+  FILES.exerciseNames,
+  FILES.standards,
+  FILES.percentileAnchors,
+] as const;
+
+export type StoredFile = (typeof STORED_FILES)[number];

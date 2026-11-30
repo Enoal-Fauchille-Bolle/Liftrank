@@ -140,8 +140,8 @@ describe("restoreBackup", () => {
   });
 
   it("brings a copy made by an older version up to date", () => {
-    // The migrations folder of an older version: the two newest migrations left out,
-    // which add the `ranking_marks` table and change `session`.
+    // The migrations folder of an older version: the three newest migrations left out,
+    // which add the `ranking_marks` table, change `session` and add `reference_files`.
     const folder = mkdtempSync(join(tmpdir(), "liftrank-"));
     folders.push(folder);
     cpSync(MIGRATIONS_FOLDER, folder, { recursive: true });
@@ -149,7 +149,7 @@ describe("restoreBackup", () => {
     const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
       entries: unknown[];
     };
-    journal.entries.splice(-2);
+    journal.entries.splice(-3);
     writeFileSync(journalPath, JSON.stringify(journal));
     const old = new BetterSqlite3(":memory:");
     old.pragma(`application_id = ${String(LIFTRANK_APPLICATION_ID)}`);

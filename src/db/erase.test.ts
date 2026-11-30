@@ -24,6 +24,7 @@ const REFERENCE: Table[] = [
   t.scaleRanks,
   t.rankEmblems,
   t.scaleDivisions,
+  t.referenceFiles,
 ];
 const ACCOUNT: Table[] = [t.user, t.session];
 

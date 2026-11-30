@@ -1,19 +1,40 @@
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import BetterSqlite3 from "better-sqlite3";
 import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, describe, expect, it } from "vitest";
 import { rankAt, type WorkoutSet } from "../ranking/index.ts";
 import { EXAMPLES_DIR as VALID_DIR } from "../test-support/paths.ts";
 import { readReferenceFiles } from "../reference/files.ts";
 import type { RankEmblem, ReferenceData } from "../reference/types.ts";
-import { openDatabase, type OpenDatabase } from "./client.ts";
+import { FILES, STORED_FILES } from "../reference/enums.ts";
 import {
+  MIGRATIONS_FOLDER,
+  openDatabase,
+  type OpenDatabase,
+} from "./client.ts";
+import {
+  loadedReferenceFiles,
   loadRankEmblems,
   loadReferenceData,
+  referenceReady,
   saveReferenceData,
 } from "./reference.ts";
 
 const open: OpenDatabase[] = [];
+const folders: string[] = [];
 afterEach(() => {
   for (const database of open.splice(0)) database.close();
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true });
 });
 
 function memoryDb() {
@@ -153,6 +174,78 @@ describe("reference data in the database", () => {
       saveReferenceData(db, broken);
     }).toThrow();
     expect(loadReferenceData(db)).toEqual(data);
+  });
+});
+
+describe("loaded files", () => {
+  it("lists none and is not ready before a load", () => {
+    const db = memoryDb();
+    expect(loadedReferenceFiles(db)).toEqual(new Set());
+    expect(referenceReady(db)).toBe(false);
+  });
+
+  it("lists every file of a full folder", () => {
+    const db = memoryDb();
+    saveReferenceData(db, readReferenceFiles(VALID_DIR));
+    expect(loadedReferenceFiles(db)).toEqual(new Set(STORED_FILES));
+    expect(referenceReady(db)).toBe(true);
+  });
+
+  it("leaves out the optional files a folder lacked", () => {
+    const db = memoryDb();
+    saveReferenceData(db, {
+      ...readReferenceFiles(VALID_DIR),
+      exerciseNames: [],
+      standards: new Map(),
+      percentileAnchors: [],
+    });
+    expect(loadedReferenceFiles(db)).toEqual(
+      new Set([
+        FILES.exercises,
+        FILES.loadRules,
+        FILES.emptyWeights,
+        FILES.scale,
+      ]),
+    );
+  });
+
+  it("are marked in a database loaded before the list existed", () => {
+    // The migrations folder of the version before: the newest migration left out.
+    const folder = mkdtempSync(join(tmpdir(), "liftrank-"));
+    folders.push(folder);
+    cpSync(MIGRATIONS_FOLDER, folder, { recursive: true });
+    const journalPath = join(folder, "meta", "_journal.json");
+    const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
+      entries: unknown[];
+    };
+    journal.entries.splice(-1);
+    writeFileSync(journalPath, JSON.stringify(journal));
+    const old = new BetterSqlite3(":memory:");
+    let files: unknown[];
+    try {
+      migrate(drizzle(old), { migrationsFolder: folder });
+      old.exec(
+        "INSERT INTO rank_scale (id, basis, ceiling) VALUES (1, 'percentile', 99.9); INSERT INTO percentile_anchors (position, percentile) VALUES (0, 0)",
+      );
+      migrate(drizzle(old), { migrationsFolder: MIGRATIONS_FOLDER });
+      files = old
+        .prepare("SELECT file FROM reference_files ORDER BY file")
+        .all();
+    } finally {
+      old.close();
+    }
+    expect(files).toEqual(
+      [
+        FILES.exercises,
+        FILES.loadRules,
+        FILES.emptyWeights,
+        FILES.scale,
+        FILES.standards,
+        FILES.percentileAnchors,
+      ]
+        .sort()
+        .map((file) => ({ file })),
+    );
   });
 });
 

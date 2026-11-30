@@ -1,5 +1,6 @@
-import { asc, sql } from "drizzle-orm";
+import { asc, count, inArray, sql } from "drizzle-orm";
 import type { RankScale } from "../ranking/index.ts";
+import { FILES, REQUIRED_FILES, type StoredFile } from "../reference/enums.ts";
 import type { RankEmblem, ReferenceData } from "../reference/types.ts";
 import { loadBodyweights, mergeBodyweights } from "./bodyweights.ts";
 import type { Db } from "./client.ts";
@@ -35,6 +36,7 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
     tx.delete(t.scaleRanks).run();
     tx.delete(t.scaleDivisions).run();
     tx.delete(t.rankScale).run();
+    tx.delete(t.referenceFiles).run();
 
     for (const rows of chunks([...data.exercises.values()])) {
       tx.insert(t.exercises).values(rows).run();
@@ -114,8 +116,39 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
     const emblems = [...data.emblems].map(([name, e]) => ({ name, ...e }));
     if (emblems.length > 0) tx.insert(t.rankEmblems).values(emblems).run();
 
+    // A folder holds every file: an optional one without rows was absent or empty.
+    const loaded: StoredFile[] = [...REQUIRED_FILES];
+    if (data.exerciseNames.length > 0) loaded.push(FILES.exerciseNames);
+    if (data.percentileAnchors.length > 0) {
+      loaded.push(FILES.standards, FILES.percentileAnchors);
+    }
+    tx.insert(t.referenceFiles)
+      .values(loaded.map((file) => ({ file })))
+      .run();
+
     mergeBodyweights(tx, data.bodyweights);
   });
+}
+
+/** The reference files whose data is saved. */
+export function loadedReferenceFiles(db: Db): ReadonlySet<StoredFile> {
+  return new Set(
+    db
+      .select()
+      .from(t.referenceFiles)
+      .all()
+      .map((r) => r.file),
+  );
+}
+
+/** Whether every file the ranking needs is loaded. */
+export function referenceReady(db: Db): boolean {
+  const row = db
+    .select({ n: count() })
+    .from(t.referenceFiles)
+    .where(inArray(t.referenceFiles.file, [...REQUIRED_FILES]))
+    .get();
+  return row?.n === REQUIRED_FILES.length;
 }
 
 /** Rebuilds what the ranking module needs, in the order the files listed it. */
