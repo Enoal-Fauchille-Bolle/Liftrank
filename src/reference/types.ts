@@ -1,4 +1,4 @@
-import type { RankingData } from "../ranking/index.ts";
+import type { DatedBodyweight, RankingData } from "../ranking/index.ts";
 
 /** What a source application calls an exercise, and the catalog exercise it stands for. */
 export interface ExerciseName {
@@ -25,6 +25,30 @@ export type ReferenceData = Omit<RankingData, "sets" | "convertAddedLoad"> & {
   /** Emblems by rank name; display only, the ranking never reads them. */
   readonly emblems: ReadonlyMap<string, RankEmblem>;
 };
+
+/**
+ * The data of each file a load replaces, keyed like `FILES`: a missing key is a file
+ * that is not loaded. `scale` carries the emblems of `scale.json` with it.
+ */
+export interface ReferenceParts {
+  readonly exercises?: ReferenceData["exercises"];
+  readonly exerciseNames?: ReferenceData["exerciseNames"];
+  readonly loadRules?: ReferenceData["loadRules"];
+  readonly emptyWeights?: ReferenceData["emptyWeights"];
+  readonly standards?: ReferenceData["standards"];
+  readonly percentileAnchors?: ReferenceData["percentileAnchors"];
+  readonly scale?: Pick<ReferenceData, "scale" | "emblems">;
+}
+
+/** What a load of some reference files may save, and why the others were refused. */
+export interface ReferenceUpdate {
+  /** The data of each accepted file. */
+  readonly accepted: ReferenceParts;
+  /** The weights of an accepted `profile.json`; undefined when it was not sent or refused. */
+  readonly bodyweights?: readonly DatedBodyweight[];
+  /** The problems of each refused file, by file name. */
+  readonly refused: ReadonlyMap<string, readonly string[]>;
+}
 
 /** Raised when a reference file is missing, malformed or inconsistent. */
 export class ReferenceDataError extends Error {

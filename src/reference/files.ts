@@ -27,6 +27,8 @@ import {
   ReferenceDataError,
   type RankEmblem,
   type ReferenceData,
+  type ReferenceParts,
+  type ReferenceUpdate,
 } from "./types.ts";
 
 export { FILES };
@@ -352,6 +354,232 @@ export function parseReferenceFiles(source: ReferenceSource): ReferenceData {
     bodyweights: [...profile.bodyweights].sort((a, b) =>
       compareCodePoints(a.date, b.date),
     ),
+  };
+}
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+/** The number of levels of saved standards, or undefined when none has a row. */
+function savedLevels(standards: ReferenceParts["standards"]) {
+  for (const rows of standards?.values() ?? []) {
+    const first = rows[0];
+    if (first) return first.thresholds.length;
+  }
+  return undefined;
+}
+
+/**
+ * Reads the files a source holds, each one alone, and checks them against each other
+ * and against `saved`, the data already stored. A file with a problem is refused alone
+ * and the other files are checked against the saved version of it, so a file that
+ * relies on a refused one can be refused in turn. Files the source lacks stay as saved.
+ */
+export function checkReferenceUpdate(
+  source: ReferenceSource,
+  saved: ReferenceParts,
+): ReferenceUpdate {
+  const accepted: Mutable<ReferenceParts> = {};
+  const refused = new Map<string, string[]>();
+  let bodyweights: ReferenceUpdate["bodyweights"];
+  let sentLevels: number | undefined;
+
+  /** Reads one file into its own list of problems; true when it has none. */
+  const read = <T>(file: string, run: (problems: string[]) => T) => {
+    const problems: string[] = [];
+    const value = run(problems);
+    if (problems.length > 0) refused.set(file, problems);
+    return problems.length === 0 ? value : undefined;
+  };
+
+  if (fileExists(source, FILES.exercises)) {
+    const rows = read(FILES.exercises, (problems) => {
+      const exercises: Exercise[] = readRows(
+        source,
+        FILES.exercises,
+        exerciseColumns,
+        exerciseRow,
+        problems,
+      );
+      for (const name of findDuplicates(exercises.map((e) => e.name))) {
+        problems.push(`${FILES.exercises}: exercise "${name}" appears twice`);
+      }
+      return exercises;
+    });
+    if (rows) accepted.exercises = new Map(rows.map((e) => [e.name, e]));
+  }
+  if (fileExists(source, FILES.exerciseNames)) {
+    const names = read(FILES.exerciseNames, (problems) => {
+      const rows = readRows(
+        source,
+        FILES.exerciseNames,
+        exerciseNameColumns,
+        exerciseNameRow,
+        problems,
+      );
+      const keys = rows.map((n) => `${n.source}\u0000${n.name}`);
+      for (const key of findDuplicates(keys)) {
+        const [from, name] = key.split("\u0000");
+        problems.push(
+          `${FILES.exerciseNames}: name "${name ?? ""}" of source "${from ?? ""}" appears twice`,
+        );
+      }
+      return rows;
+    });
+    if (names) accepted.exerciseNames = names;
+  }
+  if (fileExists(source, FILES.loadRules)) {
+    const rules = read(FILES.loadRules, (problems) =>
+      readRows(source, FILES.loadRules, loadRuleColumns, loadRuleRow, problems),
+    );
+    if (rules) accepted.loadRules = rules;
+  }
+  if (fileExists(source, FILES.emptyWeights)) {
+    const weights = read(FILES.emptyWeights, (problems) => {
+      const rows = readRows(
+        source,
+        FILES.emptyWeights,
+        emptyWeightColumns,
+        emptyWeightRow,
+        problems,
+      );
+      for (const equipment of findDuplicates(rows.map((w) => w.equipment))) {
+        problems.push(
+          `${FILES.emptyWeights}: equipment "${equipment}" appears twice`,
+        );
+      }
+      return rows;
+    });
+    if (weights) {
+      accepted.emptyWeights = new Map(
+        weights.map((w) => [w.equipment, w.weight_kg]),
+      );
+    }
+  }
+  if (fileExists(source, FILES.standards)) {
+    const file = read(FILES.standards, (problems) =>
+      readStandards(source, problems),
+    );
+    if (file) {
+      accepted.standards = file.standards;
+      sentLevels = file.levels;
+    }
+  }
+  if (fileExists(source, FILES.percentileAnchors)) {
+    const anchors = read(FILES.percentileAnchors, (problems) =>
+      readJson(
+        source,
+        FILES.percentileAnchors,
+        percentileAnchorsFile,
+        problems,
+      ),
+    );
+    if (anchors) accepted.percentileAnchors = anchors;
+  }
+  if (fileExists(source, FILES.scale)) {
+    const scale = read(FILES.scale, (problems) => {
+      const file = readJson(source, FILES.scale, rankScaleFile, problems);
+      return file ? splitScaleFile(file, problems) : undefined;
+    });
+    if (scale) accepted.scale = scale;
+  }
+  if (fileExists(source, FILES.profile)) {
+    const profile = read(FILES.profile, (problems) =>
+      readJson(source, FILES.profile, profileFile, problems),
+    );
+    if (profile) {
+      bodyweights = [...profile.bodyweights].sort((a, b) =>
+        compareCodePoints(a.date, b.date),
+      );
+    }
+  }
+
+  // Refusing a file changes what the others are checked against: repeat until stable.
+  const refuse = (
+    file: string,
+    key: keyof ReferenceParts,
+    problems: readonly string[],
+  ) => {
+    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+    delete accepted[key];
+    refused.set(file, [...(refused.get(file) ?? []), ...problems]);
+  };
+  for (let changed = true; changed;) {
+    changed = false;
+    const known = accepted.exercises ?? saved.exercises ?? new Map();
+    const users = [
+      {
+        file: FILES.loadRules,
+        key: "loadRules",
+        sent: accepted.loadRules,
+        exercises: (accepted.loadRules ?? saved.loadRules ?? []).map(
+          (r) => r.exercise,
+        ),
+      },
+      {
+        file: FILES.exerciseNames,
+        key: "exerciseNames",
+        sent: accepted.exerciseNames,
+        exercises: (accepted.exerciseNames ?? saved.exerciseNames ?? []).map(
+          (n) => n.exercise,
+        ),
+      },
+    ] as const;
+    const dropped: string[] = [];
+    for (const { file, key, sent, exercises } of users) {
+      const missing = exercises.filter((e) => !known.has(e));
+      // Saved files agree with each other, so only a sent file can be at fault.
+      if (missing.length === 0 || (!sent && !accepted.exercises)) continue;
+      if (sent) {
+        refuse(
+          file,
+          key,
+          missing.map(
+            (e) => `${file}: exercise "${e}" is not in ${FILES.exercises}`,
+          ),
+        );
+      } else {
+        for (const e of new Set(missing)) {
+          dropped.push(
+            `${FILES.exercises}: exercise "${e}" is missing, but the saved ${file} uses it`,
+          );
+        }
+      }
+      changed = true;
+    }
+    if (dropped.length > 0) refuse(FILES.exercises, "exercises", dropped);
+    if (changed) continue;
+
+    const standards = accepted.standards ?? saved.standards;
+    const anchors = accepted.percentileAnchors ?? saved.percentileAnchors;
+    if (accepted.standards && !anchors) {
+      refuse(FILES.standards, "standards", [
+        `${FILES.standards}: needs ${FILES.percentileAnchors}, sent with it or already loaded`,
+      ]);
+      changed = true;
+    } else if (accepted.percentileAnchors && !standards) {
+      refuse(FILES.percentileAnchors, "percentileAnchors", [
+        `${FILES.percentileAnchors}: needs ${FILES.standards}, sent with it or already loaded`,
+      ]);
+      changed = true;
+    } else if (anchors && (accepted.standards ?? accepted.percentileAnchors)) {
+      const levels = accepted.standards
+        ? sentLevels
+        : savedLevels(saved.standards);
+      if (levels !== undefined && anchors.length !== levels + 1) {
+        const problem = `${FILES.percentileAnchors}: has ${String(anchors.length)} values, expected ${String(levels + 1)} (one more than the ${String(levels)} levels of ${FILES.standards})`;
+        if (accepted.percentileAnchors) {
+          refuse(FILES.percentileAnchors, "percentileAnchors", [problem]);
+        }
+        if (accepted.standards) refuse(FILES.standards, "standards", [problem]);
+        changed = true;
+      }
+    }
+  }
+
+  return {
+    accepted,
+    ...(bodyweights === undefined ? {} : { bodyweights }),
+    refused,
   };
 }
 

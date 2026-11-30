@@ -1,6 +1,7 @@
 import {
   cpSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   unlinkSync,
   writeFileSync,
@@ -9,8 +10,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { EXAMPLES_DIR as VALID_DIR } from "../test-support/paths.ts";
-import { readReferenceFiles } from "./files.ts";
-import { ReferenceDataError } from "./types.ts";
+import {
+  checkReferenceUpdate,
+  memorySource,
+  readReferenceFiles,
+} from "./files.ts";
+import {
+  ReferenceDataError,
+  type ReferenceData,
+  type ReferenceParts,
+} from "./types.ts";
 
 const created: string[] = [];
 afterEach(() => {
@@ -446,5 +455,198 @@ describe("readReferenceFiles", () => {
     expect(
       readReferenceFiles(variant({ "profile.json": null })).bodyweights,
     ).toEqual([]);
+  });
+});
+
+describe("checkReferenceUpdate", () => {
+  const example = (file: string) => readFileSync(join(VALID_DIR, file), "utf8");
+  const sent = (files: Record<string, string>) =>
+    memorySource(new Map(Object.entries(files)));
+  const partsOf = (data: ReferenceData): ReferenceParts => ({
+    exercises: data.exercises,
+    exerciseNames: data.exerciseNames,
+    loadRules: data.loadRules,
+    emptyWeights: data.emptyWeights,
+    standards: data.standards,
+    percentileAnchors: data.percentileAnchors,
+    scale: { scale: data.scale, emblems: data.emblems },
+  });
+  const saved = () => partsOf(readReferenceFiles(VALID_DIR));
+  const withDip = `${example("exercises.csv")}Dip,Triceps,dip,reps,exact\n`;
+
+  it("accepts the files sent and leaves the others out", () => {
+    const names = `${example("exercise-names.csv")}hevy,Push Up (Knees),Push-up\n`;
+    const update = checkReferenceUpdate(
+      sent({ "exercise-names.csv": names }),
+      saved(),
+    );
+    expect(update.refused).toEqual(new Map());
+    expect(Object.keys(update.accepted)).toEqual(["exerciseNames"]);
+    expect(update.accepted.exerciseNames?.at(-1)).toEqual({
+      source: "hevy",
+      name: "Push Up (Knees)",
+      exercise: "Push-up",
+    });
+    expect(update.bodyweights).toBeUndefined();
+  });
+
+  it("refuses a faulty file alone", () => {
+    const update = checkReferenceUpdate(
+      sent({
+        "exercises.csv": withDip,
+        "empty-weights.csv": "equipment,weight_kg\nEZ bar,8\nEZ bar,9\n",
+      }),
+      saved(),
+    );
+    expect(update.accepted.exercises?.has("Dip")).toBe(true);
+    expect(update.accepted.emptyWeights).toBeUndefined();
+    expect(update.refused).toEqual(
+      new Map([
+        [
+          "empty-weights.csv",
+          ['empty-weights.csv: equipment "EZ bar" appears twice'],
+        ],
+      ]),
+    );
+  });
+
+  it("accepts a new exercise and its name sent together", () => {
+    const update = checkReferenceUpdate(
+      sent({
+        "exercises.csv": withDip,
+        "exercise-names.csv": `${example("exercise-names.csv")}hevy,Dips,Dip\n`,
+      }),
+      saved(),
+    );
+    expect(update.refused).toEqual(new Map());
+    expect(update.accepted.exerciseNames?.at(-1)?.exercise).toBe("Dip");
+  });
+
+  it("checks a file against the saved version of a refused one", () => {
+    const update = checkReferenceUpdate(
+      sent({
+        "exercises.csv": `${withDip}Ring row,Back,ring-row,weight,exact\n`,
+        "exercise-names.csv": `${example("exercise-names.csv")}hevy,Dips,Dip\n`,
+      }),
+      saved(),
+    );
+    expect(update.accepted).toEqual({});
+    expect([...update.refused.keys()]).toEqual([
+      "exercises.csv",
+      "exercise-names.csv",
+    ]);
+    expect(update.refused.get("exercise-names.csv")).toEqual([
+      'exercise-names.csv: exercise "Dip" is not in exercises.csv',
+    ]);
+  });
+
+  it("refuses an exercise list that drops an exercise the saved files use", () => {
+    const withoutCurl = example("exercises.csv")
+      .split("\n")
+      .filter((line) => !line.startsWith("Barbell curl,"))
+      .join("\n");
+    const update = checkReferenceUpdate(
+      sent({ "exercises.csv": withoutCurl }),
+      saved(),
+    );
+    expect(update.accepted).toEqual({});
+    expect(update.refused.get("exercises.csv")).toEqual([
+      'exercises.csv: exercise "Barbell curl" is missing, but the saved load-rules.csv uses it',
+      'exercises.csv: exercise "Barbell curl" is missing, but the saved exercise-names.csv uses it',
+    ]);
+  });
+
+  it("accepts a single required file on an empty instance", () => {
+    const update = checkReferenceUpdate(
+      sent({ "exercises.csv": example("exercises.csv") }),
+      {},
+    );
+    expect(update.refused).toEqual(new Map());
+    expect(update.accepted.exercises?.size).toBeGreaterThan(0);
+  });
+
+  it("refuses load rules for exercises that are not loaded yet", () => {
+    const update = checkReferenceUpdate(
+      sent({ "load-rules.csv": example("load-rules.csv") }),
+      {},
+    );
+    expect(update.accepted).toEqual({});
+    expect(update.refused.get("load-rules.csv")?.[0]).toBe(
+      'load-rules.csv: exercise "Barbell curl" is not in exercises.csv',
+    );
+  });
+
+  it("needs the thresholds and the anchors together, sent or saved", () => {
+    const thresholds = example("thresholds.csv");
+    const anchors = example("percentile-anchors.json");
+    expect(
+      checkReferenceUpdate(sent({ "thresholds.csv": thresholds }), {}).refused,
+    ).toEqual(
+      new Map([
+        [
+          "thresholds.csv",
+          [
+            "thresholds.csv: needs percentile-anchors.json, sent with it or already loaded",
+          ],
+        ],
+      ]),
+    );
+    expect(
+      checkReferenceUpdate(sent({ "percentile-anchors.json": anchors }), {})
+        .refused,
+    ).toEqual(
+      new Map([
+        [
+          "percentile-anchors.json",
+          [
+            "percentile-anchors.json: needs thresholds.csv, sent with it or already loaded",
+          ],
+        ],
+      ]),
+    );
+    const both = checkReferenceUpdate(
+      sent({
+        "thresholds.csv": thresholds,
+        "percentile-anchors.json": anchors,
+      }),
+      {},
+    );
+    expect(both.refused).toEqual(new Map());
+    expect(Object.keys(both.accepted).sort()).toEqual([
+      "percentileAnchors",
+      "standards",
+    ]);
+    expect(
+      Object.keys(
+        checkReferenceUpdate(sent({ "thresholds.csv": thresholds }), saved())
+          .accepted,
+      ),
+    ).toEqual(["standards"]);
+  });
+
+  it("refuses anchors whose count does not match the saved levels", () => {
+    const update = checkReferenceUpdate(
+      sent({ "percentile-anchors.json": "[0, 8, 25, 55]" }),
+      saved(),
+    );
+    expect(update.accepted).toEqual({});
+    expect(update.refused.get("percentile-anchors.json")).toEqual([
+      "percentile-anchors.json: has 4 values, expected 6 (one more than the 5 levels of thresholds.csv)",
+    ]);
+  });
+
+  it("reads the body weights of profile.json, sorted by date", () => {
+    const update = checkReferenceUpdate(
+      sent({
+        "profile.json":
+          '{"bodyweights": [{"date": "2026-02-01", "bodyweight": 81}, {"date": "2026-01-01", "bodyweight": 80}]}',
+      }),
+      saved(),
+    );
+    expect(update.accepted).toEqual({});
+    expect(update.bodyweights).toEqual([
+      { date: "2026-01-01", bodyweight: 80 },
+      { date: "2026-02-01", bodyweight: 81 },
+    ]);
   });
 });
