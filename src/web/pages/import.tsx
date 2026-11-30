@@ -506,15 +506,38 @@ export function ImportPage({
             action={`/import/workouts#${WORKOUTS_CARD}`}
             enctype="multipart/form-data"
             data-swap=""
+            data-pick="one"
           >
-            <label for="workouts">{s.workouts.file}</label>
-            <input
-              id="workouts"
-              name="file"
-              type="file"
-              accept=".csv,text/csv"
-              required
-            />
+            <div class="drop" data-drop="">
+              <Icon d={UPLOAD} size={32} />
+              <p>
+                <strong>{s.workouts.drop}</strong>
+                <br />
+                <span class="muted">{s.workouts.dropHint}</span>
+              </p>
+              <button type="button" class="quiet small pick" data-choose="">
+                {s.workouts.choose}
+              </button>
+              <label for="workouts" class="pick-fallback">
+                {s.workouts.file}
+              </label>
+              <input
+                id="workouts"
+                name="file"
+                type="file"
+                accept=".csv,text/csv"
+                required
+              />
+            </div>
+            {/* The picked file, named by the live script, with its ✕. */}
+            <p
+              class="picked-file"
+              data-picked-file={s.workouts.takeOut("{name}")}
+              hidden
+            >
+              <code></code>
+              <TakeOut label="" file="*" hidden={false} />
+            </p>
             <button type="submit" data-busy={s.busy}>
               {s.workouts.submit}
             </button>

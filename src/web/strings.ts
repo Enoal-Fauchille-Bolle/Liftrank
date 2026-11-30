@@ -938,6 +938,10 @@ export const fr = {
       title: "Séances",
       help: "Un export CSV de Hevy, ou un fichier CSV au format Liftrank, une ligne par série. Un nouveau fichier peut recouvrir le précédent : seules les séries nouvelles ou modifiées changent.",
       file: "Fichier CSV (Hevy ou Liftrank)",
+      drop: "Déposez un fichier CSV ici",
+      dropHint: "Un export Hevy ou un fichier Liftrank",
+      choose: "Choisir un fichier",
+      takeOut: (file: string) => `Retirer ${file} de l'envoi`,
       submit: "Importer les séances",
     },
     reference: {

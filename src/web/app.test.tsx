@@ -3359,7 +3359,7 @@ describe("forms sent in the background", () => {
     const page = await (await h.get("/import", cookie)).text();
     expect(
       page.match(
-        /enctype="multipart\/form-data" data-swap=""( data-check="" data-pick="")?>/g,
+        /enctype="multipart\/form-data" data-swap=""( data-check="")? data-pick="[a-z]*">/g,
       ),
     ).toHaveLength(2);
     // The reference form asks what its weights change before it is sent.

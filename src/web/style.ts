@@ -427,6 +427,10 @@ button.small, .button.small { display: inline-block; width: auto; margin: 0; pad
 :root[data-pick] .drop .pick-fallback, :root[data-pick] .drop input[type="file"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .drop-warn { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 0; padding: 8px 12px; font-weight: 600; background: var(--surface-2); border-left: 4px solid var(--accent); border-radius: 4px; }
 .drop-warn[hidden] { display: none; }
+/* The sessions file once picked: its name and its ✕, framed like a picked tile. */
+.picked-file { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 0; padding: 8px 12px; border: 2px solid var(--accent); border-radius: 12px; background: var(--surface-2); }
+.picked-file[hidden] { display: none; }
+.picked-file code { min-width: 0; overflow-wrap: anywhere; }
 .notice .outcome, .error .outcome { padding-left: 0; list-style: none; }
 .outcome > li { margin-top: 6px; }
 .outcome ul { margin: 4px 0 0; padding-left: 20px; font-weight: 400; }

@@ -933,6 +933,10 @@ export const en: Strings = {
       title: "Sessions",
       help: "A Hevy CSV export, or a CSV file in the Liftrank format, one row per set. A new file can overlap the previous one: only new or changed sets change.",
       file: "CSV file (Hevy or Liftrank)",
+      drop: "Drop a CSV file here",
+      dropHint: "A Hevy export or a Liftrank file",
+      choose: "Choose a file",
+      takeOut: (file: string) => `Take ${file} out of the upload`,
       submit: "Import the sessions",
     },
     reference: {

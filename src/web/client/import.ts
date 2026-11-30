@@ -115,8 +115,9 @@ document.addEventListener("submit", (event) => {
 // A form marked `data-pick` keeps the files of every pick and drop in its file field,
 // so files from several folders go in one upload. The reference tiles of its card show
 // which files are picked, and their ✕ takes one out. A file whose name has no tile is
-// left out and named under the drop area. Without this script, the field is the
-// browser's own: one pick, several files from one folder.
+// left out and named under the drop area. A form marked `data-pick="one"` keeps the
+// last file only, of any name, and shows it under its drop area. Without this script,
+// the field is the browser's own.
 
 const PICK = "form[data-pick]";
 
@@ -172,6 +173,23 @@ function render(form: HTMLFormElement, unknown: readonly string[]) {
           : (many ?? "").replace("{n}", String(files.size));
   }
 
+  const chosen = form.querySelector<HTMLElement>("[data-picked-file]");
+  if (chosen !== null) {
+    const [file] = files.values();
+    chosen.hidden = file === undefined;
+    const name = chosen.querySelector("code");
+    if (name !== null) name.textContent = file?.name ?? "";
+    chosen
+      .querySelector("[data-take-out]")
+      ?.setAttribute(
+        "aria-label",
+        (chosen.dataset["pickedFile"] ?? "").replace(
+          "{name}",
+          file?.name ?? "",
+        ),
+      );
+  }
+
   const warning = form.querySelector<HTMLElement>("[data-unknown]");
   const line = warning?.querySelector("span");
   if (warning && line) {
@@ -194,8 +212,14 @@ function add(form: HTMLFormElement, added: readonly File[]) {
       (tile) => tile.dataset["file"],
     ),
   );
-  const files = picks.get(input) ?? new Map<string, File>();
   const unknown: string[] = [];
+  if (form.dataset["pick"] === "one") {
+    const last = added.at(-1);
+    if (last !== undefined) picks.set(input, new Map([[last.name, last]]));
+    render(form, unknown);
+    return;
+  }
+  const files = picks.get(input) ?? new Map<string, File>();
   for (const file of added) {
     if (known.has(file.name)) files.set(file.name, file);
     else unknown.push(file.name);
@@ -239,7 +263,9 @@ document.addEventListener("click", (event) => {
     }
     const found = parts(form);
     if (found === undefined) return;
-    picks.get(found.input)?.delete(name);
+    // `*` takes out every file: the sessions file has no tile name.
+    if (name === "*") picks.get(found.input)?.clear();
+    else picks.get(found.input)?.delete(name);
     render(form, []);
     // The ✕ is hidden now: keep the focus in the form.
     form.querySelector<HTMLElement>("[data-choose]")?.focus();
