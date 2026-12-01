@@ -160,7 +160,8 @@ function render(form: HTMLFormElement, unknown: readonly string[]) {
   }
 
   const button = form.querySelector<HTMLButtonElement>("button[type=submit]");
-  if (button !== null) {
+  // Only a button with count labels changes; the sessions button keeps its own.
+  if (button !== null && "one" in button.dataset) {
     // The label of an empty pick, kept from the page.
     if (!("label" in button.dataset))
       button.dataset["label"] = button.textContent;
