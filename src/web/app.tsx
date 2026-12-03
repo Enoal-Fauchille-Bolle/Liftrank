@@ -977,7 +977,9 @@ export function createApp(deps: AppDeps): Hono {
 
   const s = () => text().import;
 
-  app.get("/import", signedIn, (c) => page(c, <Import />));
+  app.get("/data", signedIn, (c) => page(c, <Import />));
+  // The page's old address, kept for bookmarks; temporary so it can be reused.
+  app.get("/import", (c) => c.redirect("/data"));
   app.get("/export", signedIn, (c) =>
     page(c, <ExportPage view={exportView()} />),
   );
@@ -985,7 +987,7 @@ export function createApp(deps: AppDeps): Hono {
     page(c, <ExportDocumentPage view={exportDocument(c)} />),
   );
 
-  app.post("/import/workouts", signedIn, importLimit, async (c) => {
+  app.post("/data/workouts", signedIn, importLimit, async (c) => {
     const file = (await c.req.parseBody())["file"];
     if (!(file instanceof File) || file.size === 0) {
       return page(
@@ -1052,7 +1054,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // The files replace all the reference data at once, as from the command line.
-  app.post("/import/reference", signedIn, importLimit, async (c) => {
+  app.post("/data/reference", signedIn, importLimit, async (c) => {
     const body = await c.req.parseBody({ all: true });
     const value = body["files"];
     // The live script asks first with `check`, which stores nothing, then sends
@@ -1162,7 +1164,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // Removing asks first. The thresholds and the anchors go together: both go.
-  app.post("/import/reference/remove", signedIn, async (c) => {
+  app.post("/data/reference/remove", signedIn, async (c) => {
     const body = await c.req.parseBody();
     const file = field(body, "file");
     const r = s().reference;

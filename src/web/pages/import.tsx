@@ -340,7 +340,7 @@ function Tile({
         {loaded && isRemovable(file) && (
           <form
             method="post"
-            action={`/import/reference/remove#${REFERENCE_CARD}`}
+            action={`/data/reference/remove#${REFERENCE_CARD}`}
             data-swap=""
             data-status
           >
@@ -445,17 +445,13 @@ function ConfirmRemove({ file }: { file: RemovableFile }) {
       <p>{names ? s.confirmNames : s.confirmPair}</p>
       <form
         method="post"
-        action={`/import/reference/remove#${REFERENCE_CARD}`}
+        action={`/data/reference/remove#${REFERENCE_CARD}`}
         data-swap=""
       >
         <input type="hidden" name="file" value={file} />
         <input type="hidden" name="confirm" value="1" />
         <div class="row-actions">
-          <a
-            class="button quiet"
-            href={`/import#${REFERENCE_CARD}`}
-            data-swap=""
-          >
+          <a class="button quiet" href={`/data#${REFERENCE_CARD}`} data-swap="">
             {s.cancel}
           </a>
           <button type="submit">
@@ -503,7 +499,7 @@ export function ImportPage({
           <p class="muted">{s.workouts.help}</p>
           <form
             method="post"
-            action={`/import/workouts#${WORKOUTS_CARD}`}
+            action={`/data/workouts#${WORKOUTS_CARD}`}
             enctype="multipart/form-data"
             data-swap=""
             data-pick="one"
@@ -562,7 +558,7 @@ export function ImportPage({
           {shown("reference")}
           <form
             method="post"
-            action={`/import/reference#${REFERENCE_CARD}`}
+            action={`/data/reference#${REFERENCE_CARD}`}
             enctype="multipart/form-data"
             data-swap=""
             data-check=""

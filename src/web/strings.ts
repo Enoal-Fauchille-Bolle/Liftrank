@@ -45,7 +45,7 @@ export const fr = {
     sessions: "Séances",
     records: "Records",
     calculator: "Calculer",
-    import: "Importer",
+    import: "Données",
     settings: "Paramètres",
     logout: "Se déconnecter",
   },
@@ -129,7 +129,7 @@ export const fr = {
       training: "Entraînement",
       display: "Affichage",
       account: "Compte",
-      data: "Mes données",
+      data: "Sauvegarde et export",
     },
     /** The folded rows of the account card. */
     edit: "Modifier",
@@ -344,7 +344,7 @@ export const fr = {
   },
   home: {
     title: "Classement",
-    // An empty state: a sentence, then a button to the import page.
+    // An empty state: a sentence, then a button to the Data page.
     noReference: {
       text: "Les données de référence (exercices, standards de force et échelle des rangs) ne sont pas encore chargées.",
       action: "Charger les données de référence",
@@ -933,7 +933,7 @@ export const fr = {
       "Aucun exercice ne peut être classé : il manque les standards de force de l'instance.",
   },
   import: {
-    title: "Importer",
+    title: "Données",
     workouts: {
       title: "Séances",
       help: "Un export CSV de Hevy, ou un fichier CSV au format Liftrank, une ligne par série. Un nouveau fichier peut recouvrir le précédent : seules les séries nouvelles ou modifiées changent.",

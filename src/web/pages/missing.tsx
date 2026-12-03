@@ -7,7 +7,7 @@ export function MissingData({ state }: { state: "no-reference" | "no-sets" }) {
   return (
     <div class="missing">
       <p class="muted">{message}</p>
-      <a class="button" href="/import">
+      <a class="button" href="/data">
         {action}
       </a>
     </div>

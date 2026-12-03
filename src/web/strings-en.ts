@@ -52,7 +52,7 @@ export const en: Strings = {
     sessions: "Sessions",
     records: "Records",
     calculator: "Calculate",
-    import: "Import",
+    import: "Data",
     settings: "Settings",
     logout: "Log out",
   },
@@ -135,7 +135,7 @@ export const en: Strings = {
       training: "Training",
       display: "Display",
       account: "Account",
-      data: "My data",
+      data: "Backup and export",
     },
     edit: "Change",
     cancel: "Cancel",
@@ -343,7 +343,7 @@ export const en: Strings = {
   },
   home: {
     title: "Ranking",
-    // An empty state: a sentence, then a button to the import page.
+    // An empty state: a sentence, then a button to the Data page.
     noReference: {
       text: "The reference data (exercises, strength standards and rank scale) is not loaded yet.",
       action: "Load the reference data",
@@ -928,7 +928,7 @@ export const en: Strings = {
       "No exercise can be ranked: the instance's strength standards are missing.",
   },
   import: {
-    title: "Import",
+    title: "Data",
     workouts: {
       title: "Sessions",
       help: "A Hevy CSV export, or a CSV file in the Liftrank format, one row per set. A new file can overlap the previous one: only new or changed sets change.",

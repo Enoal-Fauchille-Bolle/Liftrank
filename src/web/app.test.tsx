@@ -889,7 +889,7 @@ describe("the settings page", () => {
       'id="username-card"',
       'id="password-card"',
       'id="devices-card"',
-      '<h2 class="group-title">Mes données</h2>',
+      '<h2 class="group-title">Sauvegarde et export</h2>',
       'id="export-card"',
       'id="erase-card"',
     ].map((part) => page.indexOf(part));
@@ -1692,7 +1692,7 @@ describe("the ranking on the home page", () => {
     const page = await response.text();
     expect(page).toContain("ne sont pas encore chargées");
     expect(page).toContain(
-      '<a class="button" href="/import">Charger les données de référence</a>',
+      '<a class="button" href="/data">Charger les données de référence</a>',
     );
     expect(page).not.toContain("pnpm");
   });
@@ -1704,7 +1704,7 @@ describe("the ranking on the home page", () => {
     const page = await (await h.get("/", cookie)).text();
     expect(page).toContain("Aucune séance importée");
     expect(page).toContain(
-      '<a class="button" href="/import">Importer des séances</a>',
+      '<a class="button" href="/data">Importer des séances</a>',
     );
     expect(page).not.toContain("pnpm");
   });
@@ -2913,25 +2913,33 @@ describe("the import page", () => {
   const referenceFiles = () => Object.values(FILES).map(exampleFile);
   const hevy = () => exampleFile("hevy-workouts.csv");
 
+  it("sends its old address to the new one, for a while only", async () => {
+    const h = setup();
+    await createAccount(h);
+    const old = await h.get("/import");
+    expect(old.status).toBe(302);
+    expect(old.headers.get("location")).toBe("/data");
+  });
+
   it("stays behind the login and is linked from the top bar", async () => {
     const h = setup();
     await createAccount(h);
-    expect((await h.get("/import")).headers.get("location")).toBe("/login");
-    const refused = await h.upload("/import/workouts", "file", [hevy()]);
+    expect((await h.get("/data")).headers.get("location")).toBe("/login");
+    const refused = await h.upload("/data/workouts", "file", [hevy()]);
     expect(refused.headers.get("location")).toBe("/login");
     expect(h.db.select().from(sets).all()).toHaveLength(0);
 
     const cookie = await loggedIn(h);
-    const page = await (await h.get("/import", cookie)).text();
+    const page = await (await h.get("/data", cookie)).text();
     expect(page).toMatch(
-      /<a href="\/import" aria-current="page"><svg [^>]*><path [^>]*><\/path><\/svg><span>Importer<\/span><\/a>/,
+      /<a href="\/data" aria-current="page"><svg [^>]*><path [^>]*><\/path><\/svg><span>Données<\/span><\/a>/,
     );
     expect(page).toContain('enctype="multipart/form-data"');
     expect(page).toContain('<input id="reference" name="files" type="file"');
     // Each form sends to its card, so the answer opens scrolled to its result.
-    expect(page).toContain('action="/import/workouts#workouts-card"');
+    expect(page).toContain('action="/data/workouts#workouts-card"');
     expect(page).toContain('<section id="workouts-card" class="form-card">');
-    expect(page).toContain('action="/import/reference#reference-card"');
+    expect(page).toContain('action="/data/reference#reference-card"');
     expect(page).toContain('<section id="reference-card" class="form-card">');
   });
 
@@ -2939,7 +2947,7 @@ describe("the import page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const loaded = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       referenceFiles(),
       {
@@ -2954,9 +2962,9 @@ describe("the import page", () => {
       "✓ profile.json : 1 poids ajouté, 0 remplacé</li>",
     );
 
-    const first = await h.upload("/import/workouts", "file", [hevy()], {
+    const first = await h.upload("/data/workouts", "file", [hevy()], {
       cookie,
-      referer: `${ORIGIN}/import`,
+      referer: `${ORIGIN}/data`,
     });
     expect(first.status).toBe(200);
     const stored = h.db.select().from(sets).all().length;
@@ -2964,7 +2972,7 @@ describe("the import page", () => {
     expect(await first.text()).toContain(
       `Import terminé : ${String(stored)} séries ajoutées, 0 modifiée, 0 déjà à jour.`,
     );
-    const again = await h.upload("/import/workouts", "file", [hevy()], {
+    const again = await h.upload("/data/workouts", "file", [hevy()], {
       cookie,
     });
     expect(await again.text()).toContain(
@@ -2976,18 +2984,13 @@ describe("the import page", () => {
   it("merges the body weights by date, and asks before replacing one", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
-    const first = await h.upload(
-      "/import/reference",
-      "files",
-      referenceFiles(),
-      {
-        cookie,
-      },
-    );
+    const first = await h.upload("/data/reference", "files", referenceFiles(), {
+      cookie,
+    });
     expect(await first.text()).toContain(
       "✓ profile.json : 1 poids ajouté, 0 remplacé</li>",
     );
-    await h.upload("/import/workouts", "file", [hevy()], { cookie });
+    await h.upload("/data/workouts", "file", [hevy()], { cookie });
 
     const profile = (weights: string) => [
       ...referenceFiles().filter((f) => f.name !== "profile.json"),
@@ -2999,7 +3002,7 @@ describe("the import page", () => {
     const stored = () => loadBodyweights(h.db).map((w) => w.bodyweight);
 
     const check = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       changed,
       { cookie },
@@ -3014,7 +3017,7 @@ describe("the import page", () => {
     expect(asked).toContain("<li>01/01/2026 : 70 kg → 72 kg</li>");
     expect(stored()).toEqual([70]);
 
-    const refused = await h.upload("/import/reference", "files", changed, {
+    const refused = await h.upload("/data/reference", "files", changed, {
       cookie,
     });
     expect(refused.status).toBe(409);
@@ -3026,7 +3029,7 @@ describe("the import page", () => {
     expect(stored()).toEqual([70]);
 
     const confirmed = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       changed,
       { cookie },
@@ -3041,7 +3044,7 @@ describe("the import page", () => {
     expect(stored()).toEqual([72, 71]);
 
     const same = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       changed,
       { cookie },
@@ -3062,12 +3065,12 @@ describe("the import page", () => {
         "profile.json",
       ),
     ];
-    await h.upload("/import/reference", "files", late, { cookie });
-    await h.upload("/import/workouts", "file", [hevy()], { cookie });
+    await h.upload("/data/reference", "files", late, { cookie });
+    await h.upload("/data/workouts", "file", [hevy()], { cookie });
     const warning =
       "Séance du 02/03/2026 non classée : aucun poids connu avant le 03/03/2026.";
     const check = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       late,
       { cookie },
@@ -3076,7 +3079,7 @@ describe("the import page", () => {
       },
     );
     expect(await check.text()).toContain(warning);
-    const again = await h.upload("/import/reference", "files", late, {
+    const again = await h.upload("/data/reference", "files", late, {
       cookie,
     });
     expect(await again.text()).toContain(warning);
@@ -3086,7 +3089,7 @@ describe("the import page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const response = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       referenceFiles().filter((f) => f.name !== "profile.json"),
       { cookie },
@@ -3111,7 +3114,7 @@ describe("the import page", () => {
       "odd.csv",
     );
     const page = await (
-      await h.upload("/import/workouts", "file", [odd], { cookie })
+      await h.upload("/data/workouts", "file", [odd], { cookie })
     ).text();
     expect(page).toContain("Exercices inconnus");
     expect(page).toContain("<li>Mystery press</li>");
@@ -3126,7 +3129,7 @@ describe("the import page", () => {
       "notes.csv",
     );
     const page = await (
-      await h.upload("/import/workouts", "file", [notes], { cookie })
+      await h.upload("/data/workouts", "file", [notes], { cookie })
     ).text();
     expect(page).toContain(
       "Import terminé : 5 séries ajoutées, 0 modifiée, 0 déjà à jour.",
@@ -3138,7 +3141,7 @@ describe("the import page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const broken = await h.upload(
-      "/import/workouts",
+      "/data/workouts",
       "file",
       [new File(["title,nothing\n1,2\n"], "broken.csv")],
       { cookie },
@@ -3149,12 +3152,12 @@ describe("the import page", () => {
     expect(text).toContain("broken.csv: unknown format");
     expect(h.db.select().from(sets).all()).toHaveLength(0);
 
-    const empty = await h.upload("/import/workouts", "file", [], { cookie });
+    const empty = await h.upload("/data/workouts", "file", [], { cookie });
     expect(empty.status).toBe(400);
     expect(await empty.text()).toContain("Choisissez au moins un fichier.");
 
     const unknown = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       [...referenceFiles(), new File(["x"], "notes.txt")],
       { cookie },
@@ -3166,7 +3169,7 @@ describe("the import page", () => {
     expect(report).toContain("<li>notes.txt : nom de fichier inattendu</li>");
 
     const nothing = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       [new File(["x"], "notes.txt")],
       { cookie },
@@ -3179,7 +3182,7 @@ describe("the import page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const first = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       [exampleFile("exercises.csv")],
       { cookie },
@@ -3195,7 +3198,7 @@ describe("the import page", () => {
     );
 
     await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       ["load-rules.csv", "empty-weights.csv", "scale.json"].map(exampleFile),
       { cookie },
@@ -3203,7 +3206,7 @@ describe("the import page", () => {
     expect(await (await h.get("/", cookie)).text()).not.toContain(
       "ne sont pas encore chargées",
     );
-    const page = await (await h.get("/import", cookie)).text();
+    const page = await (await h.get("/data", cookie)).text();
     expect(page).toContain(
       '<li class="slot loaded" data-file="exercises.csv">',
     );
@@ -3222,7 +3225,7 @@ describe("the import page", () => {
       "utf8",
     );
     const response = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       [
         new File(
@@ -3255,14 +3258,14 @@ describe("the import page", () => {
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
     const asked = await h.form(
-      "/import/reference/remove",
+      "/data/reference/remove",
       { file: "exercise-names.csv" },
       { cookie },
     );
     expect(await asked.text()).toContain("exercise-names.csv sera supprimé");
     expect(loadReferenceData(h.db).exerciseNames).not.toEqual([]);
     const response = await h.form(
-      "/import/reference/remove",
+      "/data/reference/remove",
       { file: "exercise-names.csv", confirm: "1" },
       { cookie },
     );
@@ -3276,7 +3279,7 @@ describe("the import page", () => {
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
     const asked = await h.form(
-      "/import/reference/remove",
+      "/data/reference/remove",
       { file: "percentile-anchors.json" },
       { cookie },
     );
@@ -3287,7 +3290,7 @@ describe("the import page", () => {
     expect(loadReferenceData(h.db).percentileAnchors).not.toEqual([]);
 
     const removed = await h.form(
-      "/import/reference/remove",
+      "/data/reference/remove",
       { file: "percentile-anchors.json", confirm: "1" },
       { cookie },
     );
@@ -3304,7 +3307,7 @@ describe("the import page", () => {
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
     const response = await h.form(
-      "/import/reference/remove",
+      "/data/reference/remove",
       { file: "exercises.csv" },
       { cookie },
     );
@@ -3319,7 +3322,7 @@ describe("the import page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const big = new File(["x".repeat(65 * 1024)], "big.csv");
-    const response = await h.upload("/import/workouts", "file", [big], {
+    const response = await h.upload("/data/workouts", "file", [big], {
       cookie,
     });
     expect(response.status).toBe(413);
@@ -3329,7 +3332,7 @@ describe("the import page", () => {
   it("refuses an upload from another site", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
-    const response = await h.upload("/import/workouts", "file", [hevy()], {
+    const response = await h.upload("/data/workouts", "file", [hevy()], {
       cookie,
       origin: "http://evil.example",
       "sec-fetch-site": "cross-site",
@@ -3356,7 +3359,7 @@ describe("forms sent in the background", () => {
     expect(settings).toContain(
       '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/devices.js"></script><script type="module" src="/static/settings.js"></script></main>',
     );
-    const page = await (await h.get("/import", cookie)).text();
+    const page = await (await h.get("/data", cookie)).text();
     expect(
       page.match(
         /enctype="multipart\/form-data" data-swap=""( data-check="")? data-pick="[a-z]*">/g,
@@ -3364,7 +3367,7 @@ describe("forms sent in the background", () => {
     ).toHaveLength(2);
     // The reference form asks what its weights change before it is sent.
     expect(page).toContain(
-      'action="/import/reference#reference-card" enctype="multipart/form-data" data-swap="" data-check="" data-pick="">',
+      'action="/data/reference#reference-card" enctype="multipart/form-data" data-swap="" data-check="" data-pick="">',
     );
     expect(page).toContain(
       '<script type="module" src="/static/import.js"></script><script type="module" src="/static/swap.js"></script>',
@@ -4806,7 +4809,7 @@ describe("changing ranking marks", () => {
     ).replace('1,"normal",60,8', '1,"normal",62.5,8');
     const page = await (
       await h.upload(
-        "/import/workouts",
+        "/data/workouts",
         "file",
         [new File([csv], "hevy-workouts.csv")],
         { cookie },
