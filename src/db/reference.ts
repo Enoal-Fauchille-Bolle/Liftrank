@@ -34,7 +34,7 @@ const PART_FILES = {
   scale: FILES.scale,
 } as const satisfies Record<keyof ReferenceParts, StoredFile>;
 
-/** The optional files a person can remove from the Import page. */
+/** The optional files a person can remove from the Data page. */
 export type RemovableFile =
   | typeof FILES.exerciseNames
   | typeof FILES.standards
@@ -167,13 +167,25 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
           }
         : {}),
     });
+    clearNotes(tx);
     mergeBodyweights(tx, data.bodyweights);
   });
 }
 
+/** Clears the notes of hand edits of some files, or of every file. */
+function clearNotes(tx: Tx, files?: readonly StoredFile[]): void {
+  if (files === undefined) tx.delete(t.referenceNotes).run();
+  else if (files.length > 0) {
+    tx.delete(t.referenceNotes)
+      .where(inArray(t.referenceNotes.file, [...files]))
+      .run();
+  }
+}
+
 /**
  * Saves the parts of the files sent over the saved ones, all or nothing: a part left
- * out keeps its saved data. The weights of `profile.json` are merged by date.
+ * out keeps its saved data. The weights of `profile.json` are merged by date. A file
+ * loaded becomes the new last file, so the notes of its hand edits go.
  */
 export function saveReferenceParts(
   db: Db,
@@ -182,6 +194,12 @@ export function saveReferenceParts(
 ): void {
   db.transaction((tx) => {
     writeParts(tx, { ...loadReferenceParts(tx), ...parts });
+    clearNotes(
+      tx,
+      (Object.keys(PART_FILES) as (keyof ReferenceParts)[])
+        .filter((key) => parts[key] !== undefined)
+        .map((key) => PART_FILES[key]),
+    );
     mergeBodyweights(tx, bodyweights);
   });
 }
@@ -200,6 +218,12 @@ export function removeReferenceFile(db: Db, file: RemovableFile): void {
             ...(percentileAnchors ? { percentileAnchors } : {}),
           }
         : { ...kept, ...(exerciseNames ? { exerciseNames } : {}) },
+    );
+    clearNotes(
+      tx,
+      file === FILES.exerciseNames
+        ? [FILES.exerciseNames]
+        : [FILES.standards, FILES.percentileAnchors],
     );
   });
 }

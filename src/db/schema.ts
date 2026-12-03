@@ -9,9 +9,11 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import {
+  BLOCK_FILES,
   LOAD_ENTRY_KINDS,
   MAPPINGS,
   MEASURES,
+  NOTE_KINDS,
   SCALE_BASES,
   STORED_FILES,
 } from "../reference/enums.ts";
@@ -150,6 +152,51 @@ export const referenceFiles = sqliteTable(
   },
   (t) => [
     check("reference_files_known", sql`${t.file} IN (${quoted(STORED_FILES)})`),
+  ],
+);
+
+/**
+ * What each hand edit changed, so a merge can rebuild the last file loaded by undoing
+ * the notes. One original value per row, written as in the file (`82.5`), null for a
+ * JSON null and for the rows that hold no value. Keyed files note cells and rows; block
+ * files keep their whole original content at the first edit, with a marker row (empty
+ * key and field) so an empty original stays distinct from no note.
+ */
+export const referenceNotes = sqliteTable(
+  "reference_notes",
+  {
+    file: text("file", { enum: STORED_FILES }).notNull(),
+    // The row's key, or its position or section in a block file.
+    rowKey: text("row_key").notNull(),
+    // The second part of a two-part key (exercise names, thresholds), empty otherwise.
+    rowKey2: text("row_key2").notNull().default(""),
+    // The file's column, empty for a note about a whole row.
+    field: text("field").notNull(),
+    kind: text("kind", { enum: NOTE_KINDS }).notNull(),
+    original: text("original"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.file, t.rowKey, t.rowKey2, t.field] }),
+    check(
+      "reference_notes_file_known",
+      sql`${t.file} IN (${quoted(STORED_FILES)})`,
+    ),
+    check(
+      "reference_notes_kind_valid",
+      sql`${t.kind} IN (${quoted(NOTE_KINDS)})`,
+    ),
+    check(
+      "reference_notes_kind_matches_file",
+      sql`(${t.kind} = 'block') = (${t.file} IN (${quoted(BLOCK_FILES)}))`,
+    ),
+    check(
+      "reference_notes_added_is_row",
+      sql`${t.kind} <> 'added' OR (${t.field} = '' AND ${t.original} IS NULL)`,
+    ),
+    check(
+      "reference_notes_cell_named",
+      sql`${t.kind} NOT IN ('changed', 'deleted') OR ${t.field} <> ''`,
+    ),
   ],
 );
 

@@ -20,6 +20,15 @@ export function fillEveryTable(db: Db): void {
   db.insert(t.scaleDivisions)
     .values({ level: 1, position: 1, name: "Level 1" })
     .run();
+  db.insert(t.referenceNotes)
+    .values({
+      file: "exercises.csv",
+      rowKey: "Bench Press",
+      field: "muscle",
+      kind: "changed",
+      original: "Chest",
+    })
+    .run();
   db.insert(t.user)
     .values({
       id: 1,

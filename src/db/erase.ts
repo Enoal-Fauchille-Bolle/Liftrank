@@ -40,6 +40,7 @@ export function eraseData(db: Db, choice: EraseChoice): void {
       tx.delete(t.scaleDivisions).run();
       tx.delete(t.rankScale).run();
       tx.delete(t.referenceFiles).run();
+      tx.delete(t.referenceNotes).run();
     }
     if (level >= 3) {
       tx.delete(t.session).run();
