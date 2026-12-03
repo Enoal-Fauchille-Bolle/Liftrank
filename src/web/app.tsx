@@ -48,6 +48,8 @@ import {
   FILES,
   memorySource,
 } from "../reference/files.ts";
+import { applyMergeChoices } from "../reference/merge.ts";
+import type { ReferenceNote } from "../reference/notes.ts";
 import { user } from "../db/schema.ts";
 import {
   comparableLoad,
@@ -181,6 +183,13 @@ import {
   savedCounts,
 } from "./pages/import.tsx";
 import { LoginPage } from "./pages/login.tsx";
+import { ReferenceMergePage } from "./pages/reference-merge.tsx";
+import {
+  mergedNotes,
+  mergedTexts,
+  parseMergePicks,
+  planReferenceMerge,
+} from "./reference-merge.ts";
 import { MessagePage } from "./pages/message.tsx";
 import {
   ResetCodePage,
@@ -256,6 +265,24 @@ const userAgentOf = (c: Context) => c.req.header("user-agent") ?? "";
 const field = (body: Record<string, unknown>, name: string): string => {
   const value = body[name];
   return typeof value === "string" ? value : "";
+};
+
+/** Every text field of a form, by name; a repeated name keeps its first value. */
+function formFields(body: Record<string, unknown>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [name, value] of Object.entries(body)) {
+    const first: unknown = Array.isArray(value) ? value[0] : value;
+    if (typeof first === "string") out.set(name, first);
+  }
+  return out;
+}
+
+/** Every text value a form sent under `name`. */
+const fieldValues = (body: Record<string, unknown>, name: string): string[] => {
+  const value = body[name];
+  return (Array.isArray(value) ? value : [value]).filter(
+    (v): v is string => typeof v === "string",
+  );
 };
 
 /** The page a switch form came from, never another site ("//host" or "/\host"). */
@@ -1061,10 +1088,13 @@ export function createApp(deps: AppDeps): Hono {
     // `confirm` once the person agreed; the box of the page without it sends `confirm` too.
     const checking = body["check"] === "1";
     const confirmed = body["confirm"] === "1";
+    // « Appliquer » of the merge window: the files come back as text, with the switches.
+    const applying = body["merge"] === "1";
     const files = (Array.isArray(value) ? value : [value]).filter(
       (f): f is File => f instanceof File && f.size > 0,
     );
-    if (files.length === 0) {
+    const fields = formFields(body);
+    if (files.length === 0 && !applying) {
       return page(
         c,
         <Import
@@ -1074,15 +1104,63 @@ export function createApp(deps: AppDeps): Hono {
       );
     }
     const known = files.filter((f) => REFERENCE_NAMES.has(f.name));
-    const texts = new Map(
-      await Promise.all(
-        known.map(async (f) => [f.name, await f.text()] as const),
-      ),
-    );
-    const update = checkReferenceUpdate(
+    const texts = applying
+      ? new Map(
+          [...fields].flatMap(([name, text]) =>
+            name.startsWith("file:") && REFERENCE_NAMES.has(name.slice(5))
+              ? [[name.slice(5), text] as const]
+              : [],
+          ),
+        )
+      : new Map(
+          await Promise.all(
+            known.map(async (f) => [f.name, await f.text()] as const),
+          ),
+        );
+    const unknown = applying
+      ? fieldValues(body, "unknown")
+      : files.filter((f) => !REFERENCE_NAMES.has(f.name)).map((f) => f.name);
+    let update = checkReferenceUpdate(
       memorySource(texts),
       loadReferenceParts(db),
     );
+    // Files loaded before are merged with the saved data and its hand edits.
+    const merging = planReferenceMerge(db, update.accepted);
+    let notes: ReferenceNote[] = [];
+    if (merging !== undefined && merging.changes.length > 0) {
+      const mergePage = (unresolved?: readonly string[]) => {
+        const weights = update.bodyweights ?? [];
+        const plan = planBodyweightMerge(loadBodyweights(db), weights);
+        const uncovered = uncoveredSessions(sessionDates(db), plan.merged);
+        return (
+          <ReferenceMergePage
+            merge={merging}
+            texts={texts}
+            unknown={unknown}
+            weights={{
+              added: plan.added,
+              replaced: plan.replaced,
+              ...(uncovered === undefined
+                ? {}
+                : { warning: text().bodyweight.uncovered(uncovered) }),
+            }}
+            {...(applying ? { sent: fields } : {})}
+            {...(unresolved === undefined ? {} : { unresolved })}
+          />
+        );
+      };
+      if (!applying) return await page(c, mergePage());
+      const picks = parseMergePicks(fields, merging);
+      const result = applyMergeChoices(merging, picks.choices, picks.lines);
+      if (!result.ok) {
+        return await page(c, mergePage(result.unresolved), 400);
+      }
+      update = checkReferenceUpdate(
+        memorySource(mergedTexts(texts, result.files)),
+        loadReferenceParts(db),
+      );
+      notes = mergedNotes(merging, update.accepted);
+    }
     const weights = update.bodyweights ?? [];
     const plan = planBodyweightMerge(loadBodyweights(db), weights);
     const uncovered = uncoveredSessions(sessionDates(db), plan.merged);
@@ -1112,7 +1190,7 @@ export function createApp(deps: AppDeps): Hono {
     const saving =
       Object.keys(update.accepted).length > 0 ||
       update.bodyweights !== undefined;
-    if (saving) saveReferenceParts(db, update.accepted, weights);
+    if (saving) saveReferenceParts(db, update.accepted, weights, notes);
 
     // One line per file sent: in the order of the tiles, then the unknown names.
     const counts = savedCounts(update.accepted);
@@ -1137,10 +1215,10 @@ export function createApp(deps: AppDeps): Hono {
         });
       }
     }
-    for (const f of files.filter((f) => !REFERENCE_NAMES.has(f.name))) {
-      outcomes.set(f.name, {
+    for (const name of unknown) {
+      outcomes.set(name, {
         state: "refused",
-        problems: [s().unexpected(f.name)],
+        problems: [s().unexpected(name)],
       });
     }
     const refused = [...outcomes.values()].filter(

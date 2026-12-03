@@ -5,8 +5,13 @@ import { loadRankingData, loadRankingViews } from "../db/ranking-data.ts";
 import {
   loadRankEmblems,
   loadReferenceData,
+  loadReferenceNotes,
+  loadReferenceParts,
   saveReferenceData,
+  saveReferenceParts,
 } from "../db/reference.ts";
+import { partCells } from "../reference/cells.ts";
+import { diffNotes } from "../reference/notes.ts";
 import { loadBodyweights, mergeBodyweights } from "../db/bodyweights.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,6 +43,7 @@ import { buildHistory, frenchDate, rankLadder } from "./history.ts";
 import { kgText } from "./bodyweight-form.ts";
 import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
+import { pickName } from "./reference-merge.ts";
 import { MessagePage } from "./pages/message.tsx";
 import type { ChartData, CompareData, NeededTipData } from "./chart-data.ts";
 import { en } from "./strings-en.ts";
@@ -170,6 +176,40 @@ function setup(options: { readonly importMaxBytes?: number } = {}) {
 }
 
 type Harness = ReturnType<typeof setup>;
+
+const unescapeHtml = (value: string) =>
+  value
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+
+/**
+ * The fields the merge form of `html` sends as the browser would: hidden fields, and the
+ * radios and boxes ticked; `picks` ticks others, by field name.
+ */
+function mergeForm(
+  html: string,
+  picks: Record<string, string> = {},
+): Record<string, string> {
+  const start = html.indexOf('id="import-merge"');
+  const form = html.slice(start, html.indexOf("</form>", start));
+  const fields: Record<string, string> = {};
+  for (const [tag] of form.matchAll(/<input\b[^>]*>/g)) {
+    const attr = (name: string) => {
+      const found = new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1];
+      return found === undefined ? undefined : unescapeHtml(found);
+    };
+    const name = attr("name");
+    const type = attr("type");
+    if (name === undefined) continue;
+    const box = type === "radio" || type === "checkbox";
+    if (box && !/ checked[ =/>]/.test(tag)) continue;
+    fields[name] = attr("value") ?? "";
+  }
+  return { ...fields, ...picks };
+}
 
 const createAccount = (h: Harness, password = PASSWORD) =>
   h.form("/setup/account", {
@@ -3237,8 +3277,14 @@ describe("the import page", () => {
       ],
       { cookie },
     );
-    expect(response.status).toBe(200);
-    const page = await response.text();
+    // empty-weights.csv was loaded before: the merge comes first, then « Appliquer ».
+    const merge = await response.text();
+    expect(merge).toContain('id="import-merge"');
+    const applied = await h.form("/data/reference", mergeForm(merge), {
+      cookie,
+    });
+    expect(applied.status).toBe(200);
+    const page = await applied.text();
     expect(page).toContain("1 fichier chargé, 2 refusés.");
     expect(page).toContain(
       '<li class="slot refused" data-file="exercises.csv">',
@@ -3251,6 +3297,104 @@ describe("the import page", () => {
       new Map([["EZ bar", 9]]),
     );
     expect(loadReferenceData(h.db).exercises.has("Dip")).toBe(false);
+  });
+
+  /** The example data with Bench press counted as Pecs by hand, noted. */
+  function benchByHand(h: Harness) {
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const saved = readReferenceFiles(EXAMPLES_DIR).exercises;
+    const edited = new Map(saved);
+    const bench = saved.get("Bench press");
+    if (bench) edited.set("Bench press", { ...bench, muscle: "Pecs" });
+    saveReferenceParts(
+      h.db,
+      { exercises: edited },
+      [],
+      diffNotes(
+        FILES.exercises,
+        partCells(FILES.exercises, { exercises: saved }),
+        partCells(FILES.exercises, { exercises: edited }),
+      ),
+    );
+  }
+  const exercisesFile = (from: string, to: string) =>
+    new File(
+      [
+        readFileSync(join(EXAMPLES_DIR, "exercises.csv"), "utf8").replace(
+          from,
+          to,
+        ),
+      ],
+      "exercises.csv",
+    );
+  const benchMuscle = pickName(
+    `cell:${FILES.exercises}:Bench press\u0000\u0000muscle`,
+  );
+
+  it("merges a file loaded before with a hand edit, saving nothing first", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    benchByHand(h);
+    const sent = exercisesFile("Push-up,Chest", "Push-up,Triceps");
+    const asked = await h.upload("/data/reference", "files", [sent], {
+      cookie,
+    });
+    const merge = await asked.text();
+    expect(merge).toContain('id="import-merge"');
+    expect(merge).toContain("Bench press · muscle");
+    expect(merge).toContain("Push-up · muscle");
+    expect(loadReferenceParts(h.db).exercises?.get("Push-up")?.muscle).toBe(
+      "Chest",
+    );
+
+    const applied = await h.form("/data/reference", mergeForm(merge), {
+      cookie,
+    });
+    expect(applied.status).toBe(200);
+    const saved = loadReferenceParts(h.db).exercises;
+    expect(saved?.get("Bench press")?.muscle).toBe("Pecs");
+    expect(saved?.get("Push-up")?.muscle).toBe("Triceps");
+    expect(loadReferenceNotes(h.db)).toEqual([
+      {
+        file: FILES.exercises,
+        rowKey: "Bench press",
+        rowKey2: "",
+        field: "muscle",
+        kind: "changed",
+        original: "Chest",
+      },
+    ]);
+  });
+
+  it("sends the merge back until each conflict has a side", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    benchByHand(h);
+    const sent = exercisesFile("Bench press,Chest", "Bench press,Back");
+    const merge = await (
+      await h.upload("/data/reference", "files", [sent], { cookie })
+    ).text();
+    expect(merge).toContain("Conflit : les deux côtés ont changé.");
+
+    const refused = await h.form("/data/reference", mergeForm(merge), {
+      cookie,
+    });
+    expect(refused.status).toBe(400);
+    const again = await refused.text();
+    expect(again).toContain("Choisissez un côté pour chaque point marqué.");
+    expect(loadReferenceParts(h.db).exercises?.get("Bench press")?.muscle).toBe(
+      "Pecs",
+    );
+
+    await h.form(
+      "/data/reference",
+      mergeForm(again, { [benchMuscle]: "file" }),
+      { cookie },
+    );
+    expect(loadReferenceParts(h.db).exercises?.get("Bench press")?.muscle).toBe(
+      "Back",
+    );
+    expect(loadReferenceNotes(h.db)).toEqual([]);
   });
 
   it("asks before removing the exercise names", async () => {

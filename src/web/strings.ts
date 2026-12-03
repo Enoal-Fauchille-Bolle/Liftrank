@@ -1067,6 +1067,29 @@ export const fr = {
         "Ces poids remplaceraient des poids déjà enregistrés. Rien n'a changé. Pour les remplacer, cochez « Remplacer ces poids » et choisissez de nouveau les fichiers :",
       replace: "Remplacer ces poids",
     },
+    /** The merge of files loaded before with the saved data and its hand edits. */
+    merge: {
+      title: "Fusionner les fichiers",
+      intro:
+        "Ces fichiers ont déjà été chargés. Chaque changement est réglé sur son résultat automatique ; changez-le si besoin. Rien n'est enregistré avant « Appliquer ».",
+      missing: "Choisissez un côté pour chaque point marqué.",
+      file: "Fichier",
+      yours: "Vos données",
+      lines: "Ligne par ligne",
+      last: (value: string) => `Dernier fichier chargé : ${value}`,
+      conflict: "Conflit : les deux côtés ont changé.",
+      same: (value: string) => `Même valeur des deux côtés : ${value}`,
+      empty: "(vide)",
+      noRow: "(pas de ligne)",
+      keep: "Garder",
+      identical: "Identique des deux côtés",
+      thresholdsAnchors:
+        "Standards et percentiles (le nombre de niveaux change)",
+      weights: "Poids de corps",
+      cancel: "Annuler",
+      apply: "Appliquer",
+      busy: "Enregistrement…",
+    },
   },
   bodyweight: {
     /** Why the history ranks nothing on some sessions. */

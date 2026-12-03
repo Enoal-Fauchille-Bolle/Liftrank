@@ -33,7 +33,7 @@ export const needsConfirmation = (merge: WeightMerge) =>
   merge.replaced.length > 0 ||
   merge.warning !== undefined;
 
-function MergeLists({ merge }: { merge: WeightMerge }) {
+export function MergeLists({ merge }: { merge: WeightMerge }) {
   const s = text().import.bodyweights;
   return (
     <>
@@ -465,7 +465,7 @@ function ConfirmRemove({ file }: { file: RemovableFile }) {
 
 // Each form sends to its own card, so the answer opens scrolled to it (FormCard).
 const WORKOUTS_CARD = "workouts-card";
-const REFERENCE_CARD = "reference-card";
+export const REFERENCE_CARD = "reference-card";
 
 /**
  * Two cards: the sessions exported by Hevy, and the reference files of the instance,

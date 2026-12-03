@@ -869,6 +869,19 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .mark-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 20px 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; }
 .mark-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .mark-dialog h1 { margin-top: 0; font-size: 1.75rem; }
+.merge-dialog { width: min(640px, calc(100vw - 32px)); }
+.merge h2 { margin: 20px 0 8px; font-size: 1.1rem; }
+.merge-changes, .merge-lines ul { margin: 0; padding: 0; list-style: none; }
+.merge-change { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.merge-change.missing, .merge-line.missing { padding-left: 8px; border-left: 4px solid var(--error); }
+.merge-place { margin: 0 0 4px; font-weight: 600; overflow-wrap: anywhere; }
+.merge-conflict { margin: 0 0 4px; color: var(--error); font-weight: 600; }
+.merge-choice { display: flex; gap: 8px; align-items: flex-start; min-height: 32px; padding: 4px 0; overflow-wrap: anywhere; }
+.merge-choice input { flex: none; width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--accent); }
+.merge-change .small { margin: 4px 0 0; font-size: 0.85rem; }
+.merge-lines { margin: 4px 0 0 24px; padding: 0; border: 0; }
+.merge-lines[disabled] { opacity: 0.5; }
+.merge-line { padding: 4px 0; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
 .muscle-switches { margin: 0; padding: 0; list-style: none; }
 .muscle-switches li { border-bottom: 1px solid var(--line); }
 .muscle-switches li:last-child { border-bottom: 0; }

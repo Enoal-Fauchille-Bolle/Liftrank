@@ -1055,6 +1055,29 @@ export const en: Strings = {
         "These weights would replace weights already saved. Nothing changed. To replace them, tick “Replace these weights” and choose the files again:",
       replace: "Replace these weights",
     },
+    /** The merge of files loaded before with the saved data and its hand edits. */
+    merge: {
+      title: "Merge the files",
+      intro:
+        "These files were loaded before. Each change is set to its automatic result; change it if needed. Nothing is saved before “Apply”.",
+      missing: "Choose a side for each marked point.",
+      file: "File",
+      yours: "Your data",
+      lines: "Line by line",
+      last: (value: string) => `Last file loaded: ${value}`,
+      conflict: "Conflict: both sides changed.",
+      same: (value: string) => `Same value on both sides: ${value}`,
+      empty: "(empty)",
+      noRow: "(no row)",
+      keep: "Keep",
+      identical: "Same on both sides",
+      thresholdsAnchors:
+        "Standards and percentiles (the number of levels changes)",
+      weights: "Body weights",
+      cancel: "Cancel",
+      apply: "Apply",
+      busy: "Saving…",
+    },
   },
   bodyweight: {
     /** Why the history ranks nothing on some sessions. */
