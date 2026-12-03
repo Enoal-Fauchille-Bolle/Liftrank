@@ -5,7 +5,16 @@ import {
   sameCells,
   type Cells,
 } from "./cells.ts";
+import {
+  blockLines,
+  mergedOrder,
+  pickBlockLines,
+  type BlockLine,
+  type Side,
+} from "./block-lines.ts";
 import { FILES, type StoredFile } from "./enums.ts";
+
+export type { BlockLine, Side };
 
 /** One file seen three ways: the last file loaded, the saved data, the file sent. */
 export interface MergeSides {
@@ -19,9 +28,6 @@ export interface MergeSides {
  * keep yours, nothing to pick because both sides agree, or a conflict to resolve.
  */
 export type Outcome = "file" | "yours" | "same" | "conflict";
-
-/** The side picked for a change: the file sent, or the saved data. */
-export type Side = "file" | "yours";
 
 /** A row of a keyed file, by column; `undefined` when the side does not hold it. */
 export type Row = ReadonlyMap<string, string | null> | undefined;
@@ -227,30 +233,76 @@ export type MergeResult =
   | { readonly ok: true; readonly files: ReadonlyMap<StoredFile, Cells> }
   | { readonly ok: false; readonly unresolved: readonly string[] };
 
+/** The three sides of a block of one file, or `undefined` for the thresholds package. */
+function oneFile(change: Extract<MergeChange, { kind: "block" }>) {
+  const [file] = change.files;
+  if (change.files.length !== 1 || file === undefined) return undefined;
+  const get = (side: ReadonlyMap<StoredFile, Cells>) =>
+    side.get(file) ?? new Map();
+  return {
+    file,
+    sides: {
+      last: get(change.last),
+      yours: get(change.yours),
+      theirs: get(change.theirs),
+    },
+  };
+}
+
+/**
+ * The lines of a block change to pick from, in the order shown: `undefined` for the
+ * thresholds with the anchors, anchors of a different length or scales of a different basis.
+ */
+export function mergeLines(
+  change: MergeChange,
+): readonly BlockLine[] | undefined {
+  if (change.kind !== "block") return undefined;
+  const one = oneFile(change);
+  if (!one) return undefined;
+  const { last, yours, theirs } = one.sides;
+  return blockLines(one.file, last, yours, theirs);
+}
+
 /**
  * Builds each merged file from the automatic results and the choices, by change id.
- * Refused while a conflict has no side picked. A keyed file keeps the order of the file
- * sent, and each row only the saved data holds goes right after the row it followed there.
+ * `lines` holds, by block change id, the side picked for each line (see `mergeLines`):
+ * a block with picks is built line by line, a line with no side being left out.
+ * Refused while a conflict has no side picked, or a required line none; an unresolved
+ * line is named `<change id>|<line id>`. A keyed file keeps the order of the file sent,
+ * and each row only the saved data holds goes right after the row it followed there.
  */
 export function applyMergeChoices(
   merge: Merge,
   choices: ReadonlyMap<string, Side> = new Map(),
+  lines: ReadonlyMap<string, ReadonlyMap<string, Side>> = new Map(),
 ): MergeResult {
-  const unresolved = merge.changes
-    .filter((c) => sideOf(c, choices) === undefined)
-    .map((c) => c.id);
-  if (unresolved.length > 0) return { ok: false, unresolved };
-
+  const unresolved: string[] = [];
   const files = new Map<StoredFile, Cells>();
   for (const change of merge.changes) {
+    const picks = lines.get(change.id);
+    const one = change.kind === "block" ? oneFile(change) : undefined;
+    const picked =
+      picks && one ? pickBlockLines(one.file, one.sides, picks) : undefined;
+    if (picked && one) {
+      if (picked.ok) files.set(one.file, picked.cells);
+      else
+        unresolved.push(...picked.unresolved.map((l) => `${change.id}|${l}`));
+      continue;
+    }
+    const side = sideOf(change, choices);
+    if (side === undefined) {
+      unresolved.push(change.id);
+      continue;
+    }
     if (change.kind !== "block") continue;
-    const side = sideOf(change, choices) === "file" ? "theirs" : "yours";
     for (const file of change.files) {
       if (merge.sent.has(file)) {
-        files.set(file, change[side].get(file) ?? new Map());
+        const from = side === "file" ? change.theirs : change.yours;
+        files.set(file, from.get(file) ?? new Map());
       }
     }
   }
+  if (unresolved.length > 0) return { ok: false, unresolved };
   for (const [file, sides] of merge.sides) {
     if (files.has(file) || !merge.sent.has(file)) continue;
     files.set(
@@ -300,20 +352,11 @@ function keyedResult(
     return out;
   };
 
-  // The file's order first, then each row of the saved data only after the row it
-  // followed there, or first when none of the rows before it is kept.
-  const order = [...theirs.keys()].filter((r) => merged(r) !== undefined);
-  let previous: string | undefined;
-  for (const row of yours.keys()) {
-    if (theirs.has(row)) {
-      if (order.includes(row)) previous = row;
-      continue;
-    }
-    if (merged(row) === undefined) continue;
-    const at = previous === undefined ? 0 : order.indexOf(previous) + 1;
-    order.splice(at, 0, row);
-    previous = row;
-  }
+  const order = mergedOrder(
+    [...theirs.keys()],
+    [...yours.keys()],
+    (r) => merged(r) !== undefined,
+  );
 
   const cells = new Map<string, string | null>();
   for (const row of order) {
