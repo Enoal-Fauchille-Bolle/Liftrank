@@ -1090,6 +1090,77 @@ export const fr = {
       apply: "Appliquer",
       busy: "Enregistrement…",
     },
+    /** The screens that edit a reference file by hand, opened by « Modifier ». */
+    edit: {
+      back: "Données",
+      modify: "Modifier",
+      add: "+ Ajouter",
+      save: "Enregistrer",
+      cancel: "Annuler",
+      delete: "Supprimer",
+      busy: "Enregistrement…",
+      usedBy: "Utilisé par",
+      unused: "Rien ne l'utilise.",
+      refused: "Rien n'a été enregistré :",
+      exercises: {
+        title: "Exercices",
+        empty:
+          "Aucun exercice. Ajoutez-en un, ou chargez exercises.csv depuis « Données ».",
+        newTitle: "Nouvel exercice",
+        name: "Nom",
+        muscle: "Muscle",
+        newMuscleOption: "+ Nouveau muscle",
+        newMuscle: "Nouveau muscle",
+        standard: "Standard",
+        noStandard: "Aucun",
+        measure: "Mesure",
+        measures: {
+          "1rm": "1RM",
+          reps: "Répétitions",
+          time: "Durée",
+          cardio: "Cardio",
+        },
+        mapping: "Correspondance",
+        mappings: {
+          exact: "Exacte",
+          close: "Proche",
+          to_verify: "À vérifier",
+          to_confirm: "À confirmer",
+          none: "Aucune",
+        } satisfies Record<MappingStatus, string>,
+        saved: (name: string) => `${name} enregistré.`,
+        deleted: (name: string) => `${name} supprimé.`,
+        problems: {
+          nameEmpty: "Donnez un nom à l'exercice.",
+          nameTaken: (name: string) => `Un exercice s'appelle déjà ${name}.`,
+          muscleEmpty: "Choisissez un muscle, ou tapez le nouveau.",
+          standardUnknown: "Choisissez un standard de la liste.",
+          measureInvalid: "Choisissez une mesure de la liste.",
+          mappingInvalid: "Choisissez une correspondance de la liste.",
+          missing: (name: string) => `L'exercice ${name} n'existe plus.`,
+        },
+        users: {
+          names: "Noms d'exercices",
+          loadRules: "Règles de charge",
+          rule: (from: string, until: string | null) =>
+            until === null
+              ? `Depuis le ${day(from)}`
+              : `Du ${day(from)} au ${day(until)}`,
+          marked: "Une marque du classement",
+          sets: (n: number) => plural(n, "série", "séries"),
+        },
+        inUse:
+          "Cet exercice est utilisé, il n'a pas été supprimé. Changez d'abord ce qui l'utilise :",
+        rename: {
+          title: "Renommer l'exercice",
+          intro: (from: string, to: string) =>
+            `${from} devient ${to}. Ce qui l'utilise passe au nouveau nom :`,
+          added: (source: string, from: string, to: string, sets: string) =>
+            `Nouveau nom d'exercice ${source} · ${from} → ${to}, pour ${sets} qui écrivent l'ancien nom`,
+          confirm: "Renommer",
+        },
+      },
+    },
   },
   bodyweight: {
     /** Why the history ranks nothing on some sessions. */

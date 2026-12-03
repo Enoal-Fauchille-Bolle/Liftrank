@@ -882,6 +882,20 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .merge-lines { margin: 4px 0 0 24px; padding: 0; border: 0; }
 .merge-lines[disabled] { opacity: 0.5; }
 .merge-line { padding: 4px 0; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
+/* « Modifier » screens of « Données »: a list of rows, each opening its form. */
+.edit-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.edit-head .button { width: auto; flex: none; padding: 8px 14px; font-size: 1rem; }
+.edit-list { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.edit-list li { border-bottom: 1px solid var(--line); }
+.edit-list a { display: flex; flex-direction: column; gap: 2px; min-height: 52px; padding: 8px 4px; justify-content: center; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.edit-list a:hover strong { text-decoration: underline; }
+.edit-list .muted { font-size: 0.9rem; }
+.new-muscle { display: none; }
+.edit-form:has(option[value="+"]:checked) .new-muscle { display: block; }
+.edit-used h2 { margin: 8px 0 4px; font-size: 1.1rem; }
+.edit-users { margin: 0 0 16px; padding-left: 20px; overflow-wrap: anywhere; }
+.edit-users li + li { margin-top: 4px; }
+.edit-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .muscle-switches { margin: 0; padding: 0; list-style: none; }
 .muscle-switches li { border-bottom: 1px solid var(--line); }
 .muscle-switches li:last-child { border-bottom: 0; }

@@ -19,8 +19,15 @@ import {
   loadReferenceParts,
   referenceReady,
   removeReferenceFile,
+  saveHandEdit,
   saveReferenceParts,
 } from "../db/reference.ts";
+import {
+  exerciseUsers,
+  isUsed,
+  renamedUsers,
+  type ExerciseUsers,
+} from "../db/exercise-users.ts";
 import {
   importSets,
   loadWorkoutStarts,
@@ -44,10 +51,24 @@ import { parseWorkoutFile } from "../import/workouts.ts";
 import { ImportError } from "../import/types.ts";
 import type { StoredFile } from "../reference/enums.ts";
 import {
+  checkReferenceParts,
   checkReferenceUpdate,
   FILES,
   memorySource,
 } from "../reference/files.ts";
+import {
+  exerciseTyped,
+  NEW_EXERCISE,
+  readExercise,
+  withExercise,
+  type ExerciseProblem,
+  type ExerciseTyped,
+} from "./exercise-form.ts";
+import {
+  ExerciseFormPage,
+  ExerciseRenamePage,
+  ExercisesPage,
+} from "./pages/exercises-edit.tsx";
 import { applyMergeChoices } from "../reference/merge.ts";
 import type { ReferenceNote } from "../reference/notes.ts";
 import { user } from "../db/schema.ts";
@@ -177,6 +198,7 @@ import {
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import {
   countText,
+  EXERCISES_PATH,
   type FileOutcome,
   ImportPage,
   isRemovable,
@@ -1269,6 +1291,158 @@ export function createApp(deps: AppDeps): Hono {
           message: pair ? r.removedPair : r.removed(file),
         }}
       />,
+    );
+  });
+
+  /** The exercise form, with the muscles and standards it offers. */
+  const exerciseForm = (
+    c: Context,
+    typed: ExerciseTyped,
+    extra: {
+      users?: ExerciseUsers | undefined;
+      problem?: ExerciseProblem;
+      refused?: readonly string[];
+      inUse?: boolean;
+    } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const parts = loadReferenceParts(db);
+    const muscles = [
+      ...new Set([...(parts.exercises?.values() ?? [])].map((e) => e.muscle)),
+    ];
+    const standards = [...(parts.standards?.keys() ?? [])];
+    return page(
+      c,
+      <ExerciseFormPage
+        typed={typed}
+        muscles={muscles}
+        standards={standards}
+        {...extra}
+      />,
+      status,
+    );
+  };
+
+  app.get(EXERCISES_PATH, signedIn, (c) => {
+    const f = s().edit.exercises;
+    const saved = c.req.query("saved");
+    const deleted = c.req.query("deleted");
+    const notice =
+      saved !== undefined
+        ? f.saved(saved)
+        : deleted !== undefined
+          ? f.deleted(deleted)
+          : undefined;
+    const exercises: ReadonlyMap<string, Exercise> =
+      loadReferenceParts(db).exercises ?? new Map();
+    return page(
+      c,
+      <ExercisesPage exercises={[...exercises.values()]} notice={notice} />,
+    );
+  });
+
+  app.get(`${EXERCISES_PATH}/new`, signedIn, (c) =>
+    exerciseForm(c, NEW_EXERCISE),
+  );
+
+  app.get(`${EXERCISES_PATH}/edit`, signedIn, (c) => {
+    const name = c.req.query("name") ?? "";
+    const parts = loadReferenceParts(db);
+    const exercise = parts.exercises?.get(name);
+    if (exercise === undefined) return c.notFound();
+    return exerciseForm(c, exerciseTyped(exercise), {
+      users: exerciseUsers(db, parts, name),
+    });
+  });
+
+  app.post(EXERCISES_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed: ExerciseTyped = {
+      original: field(body, "original"),
+      name: field(body, "name"),
+      muscle: field(body, "muscle"),
+      newMuscle: field(body, "newMuscle"),
+      standard: field(body, "standard"),
+      measure: field(body, "measure"),
+      mapping: field(body, "mapping"),
+    };
+    const f = s().edit.exercises;
+    const parts = loadReferenceParts(db);
+    const exercises: ReadonlyMap<string, Exercise> =
+      parts.exercises ?? new Map();
+    const { original } = typed;
+    const saved = exercises.get(original);
+    if (original !== "" && saved === undefined) {
+      return exerciseForm(
+        c,
+        { ...typed, original: "" },
+        { problem: { field: "name", message: f.problems.missing(original) } },
+        409,
+      );
+    }
+    const users =
+      saved === undefined ? undefined : exerciseUsers(db, parts, original);
+
+    if (field(body, "intent") === "delete") {
+      if (saved === undefined || users === undefined) {
+        return c.redirect(EXERCISES_PATH, 303);
+      }
+      if (isUsed(users)) {
+        return exerciseForm(
+          c,
+          exerciseTyped(saved),
+          { users, inUse: true },
+          409,
+        );
+      }
+      const next = new Map(exercises);
+      next.delete(original);
+      saveHandEdit(db, { exercises: next });
+      return c.redirect(
+        `${EXERCISES_PATH}?deleted=${encodeURIComponent(original)}`,
+        303,
+      );
+    }
+
+    const exercise = readExercise(typed, parts);
+    if ("field" in exercise) {
+      return exerciseForm(c, typed, { users, problem: exercise }, 400);
+    }
+    const renamed =
+      users !== undefined && exercise.name !== original ? users : undefined;
+    if (
+      renamed !== undefined &&
+      isUsed(renamed) &&
+      field(body, "confirm") !== "1"
+    ) {
+      return page(
+        c,
+        <ExerciseRenamePage typed={typed} to={exercise.name} users={renamed} />,
+      );
+    }
+    const changes = {
+      exercises: withExercise(exercises, original, exercise),
+      ...(renamed === undefined
+        ? {}
+        : renamedUsers(parts, renamed, original, exercise.name)),
+    };
+    const checked = checkReferenceParts(changes, parts);
+    if (checked.refused.size > 0) {
+      return exerciseForm(
+        c,
+        typed,
+        { users, refused: [...checked.refused.values()].flat() },
+        400,
+      );
+    }
+    saveHandEdit(
+      db,
+      changes,
+      renamed === undefined ? undefined : { from: original, to: exercise.name },
+    );
+    return c.redirect(
+      `${EXERCISES_PATH}?saved=${encodeURIComponent(exercise.name)}`,
+      303,
     );
   });
 

@@ -1078,6 +1078,76 @@ export const en: Strings = {
       apply: "Apply",
       busy: "Saving…",
     },
+    /** The screens that edit a reference file by hand, opened by « Modifier ». */
+    edit: {
+      back: "Data",
+      modify: "Edit",
+      add: "+ Add",
+      save: "Save",
+      cancel: "Cancel",
+      delete: "Delete",
+      busy: "Saving…",
+      usedBy: "Used by",
+      unused: "Nothing uses it.",
+      refused: "Nothing was saved:",
+      exercises: {
+        title: "Exercises",
+        empty: "No exercise. Add one, or load exercises.csv from “Data”.",
+        newTitle: "New exercise",
+        name: "Name",
+        muscle: "Muscle",
+        newMuscleOption: "+ New muscle",
+        newMuscle: "New muscle",
+        standard: "Standard",
+        noStandard: "None",
+        measure: "Measure",
+        measures: {
+          "1rm": "1RM",
+          reps: "Reps",
+          time: "Duration",
+          cardio: "Cardio",
+        },
+        mapping: "Match",
+        mappings: {
+          exact: "Exact",
+          close: "Close",
+          to_verify: "To verify",
+          to_confirm: "To confirm",
+          none: "None",
+        } satisfies Record<MappingStatus, string>,
+        saved: (name: string) => `${name} saved.`,
+        deleted: (name: string) => `${name} deleted.`,
+        problems: {
+          nameEmpty: "Give the exercise a name.",
+          nameTaken: (name: string) => `An exercise is already called ${name}.`,
+          muscleEmpty: "Pick a muscle, or type the new one.",
+          standardUnknown: "Pick a standard from the list.",
+          measureInvalid: "Pick a measure from the list.",
+          mappingInvalid: "Pick a match from the list.",
+          missing: (name: string) => `The exercise ${name} no longer exists.`,
+        },
+        users: {
+          names: "Exercise names",
+          loadRules: "Load rules",
+          rule: (from: string, until: string | null) =>
+            until === null
+              ? `Since ${day(from)}`
+              : `From ${day(from)} to ${day(until)}`,
+          marked: "A ranking mark",
+          sets: (n: number) => `${String(n)} ${n === 1 ? "set" : "sets"}`,
+        },
+        inUse:
+          "This exercise is in use, so it was not deleted. First change what uses it:",
+        rename: {
+          title: "Rename the exercise",
+          intro: (from: string, to: string) =>
+            `${from} becomes ${to}. What uses it moves to the new name:`,
+          added: (source: string, from: string, to: string, sets: string) =>
+            `New exercise name ${source} · ${from} → ${to}, for ${sets} that write the old name`,
+          confirm: "Rename",
+        },
+      },
+    },
   },
   bodyweight: {
     /** Why the history ranks nothing on some sessions. */

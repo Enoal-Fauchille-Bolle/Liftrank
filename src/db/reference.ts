@@ -1,8 +1,12 @@
-import { asc, count, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { DatedBodyweight, RankScale } from "../ranking/index.ts";
-import { PART_FILES } from "../reference/cells.ts";
+import { PART_FILES, partCells } from "../reference/cells.ts";
 import { FILES, REQUIRED_FILES, type StoredFile } from "../reference/enums.ts";
-import type { ReferenceNote } from "../reference/notes.ts";
+import {
+  diffNotes,
+  undoNotes,
+  type ReferenceNote,
+} from "../reference/notes.ts";
 import type {
   RankEmblem,
   ReferenceData,
@@ -197,6 +201,49 @@ export function saveReferenceParts(
       tx.insert(t.referenceNotes).values(chunk).run();
     }
     mergeBodyweights(tx, bodyweights);
+  });
+}
+
+/**
+ * Saves a hand edit: `parts` replace the saved data of their files, and the notes of
+ * those files become the difference between the last file loaded (rebuilt from the
+ * saved data and its notes) and the new data. `exercise` renames an exercise's mark
+ * along with the data, all or nothing.
+ */
+export function saveHandEdit(
+  db: Db,
+  parts: ReferenceParts,
+  exercise?: { readonly from: string; readonly to: string },
+): void {
+  db.transaction((tx) => {
+    const saved = loadReferenceParts(tx);
+    const next = { ...saved, ...parts };
+    const files = (Object.keys(PART_FILES) as (keyof ReferenceParts)[])
+      .filter((key) => parts[key] !== undefined)
+      .map((key) => PART_FILES[key]);
+    const notes = files.flatMap((file) =>
+      diffNotes(
+        file,
+        undoNotes(file, partCells(file, saved), loadReferenceNotes(tx, file)),
+        partCells(file, next),
+      ),
+    );
+    writeParts(tx, next);
+    clearNotes(tx, files);
+    for (const chunk of chunks(notes)) {
+      tx.insert(t.referenceNotes).values(chunk).run();
+    }
+    if (exercise !== undefined && exercise.from !== exercise.to) {
+      tx.update(t.rankingMarks)
+        .set({ name: exercise.to })
+        .where(
+          and(
+            eq(t.rankingMarks.kind, "exercise"),
+            eq(t.rankingMarks.name, exercise.from),
+          ),
+        )
+        .run();
+    }
   });
 }
 

@@ -156,6 +156,14 @@ export function countText(file: string, n: number): string {
 
 const required: ReadonlySet<string> = new Set(REQUIRED_FILES);
 
+/** The list of exercises; each of its forms comes back to it. */
+export const EXERCISES_PATH = "/data/exercises";
+
+/** The screens of « Modifier », for the files that have one so far. */
+const EDIT_PATHS: Partial<Record<PartKey, string>> = {
+  exercises: EXERCISES_PATH,
+};
+
 /** One tile per file, in this order; `icon` is the path of a 24 × 24 drawing. */
 const TILES: readonly { key: PartKey; file: string; icon: string }[] = [
   {
@@ -328,6 +336,11 @@ function Tile({
       {note !== undefined && <p class="slot-note">{note}</p>}
       <div class="slot-foot">
         <span class="slot-tag">{isRequired ? s.required : s.optional}</span>
+        {EDIT_PATHS[key] !== undefined && (
+          <a class="button quiet small" href={EDIT_PATHS[key]} data-status>
+            {text().import.edit.modify}
+          </a>
+        )}
         {key === "profile" && (
           <a
             class="button quiet small"

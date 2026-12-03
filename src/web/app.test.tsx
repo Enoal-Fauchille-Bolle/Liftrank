@@ -5247,3 +5247,228 @@ describe("the logged-in devices", () => {
     expect(devices).toContain("Log out the other devices");
   });
 });
+
+describe("editing exercises by hand", () => {
+  const exerciseFields = (fields: Record<string, string>) => ({
+    original: "",
+    name: "",
+    muscle: "",
+    newMuscle: "",
+    standard: "",
+    measure: "1rm",
+    mapping: "exact",
+    intent: "save",
+    ...fields,
+  });
+  const bench = exerciseFields({
+    original: "Bench press",
+    name: "Bench press",
+    muscle: "Chest",
+    standard: "bench-press",
+  });
+  const liftrankSets = () =>
+    new File(
+      [readFileSync(join(EXAMPLES_DIR, "liftrank-workouts.csv"), "utf8")],
+      "liftrank-workouts.csv",
+    );
+
+  it("opens the list in alphabetical order from « Modifier »", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/exercises"',
+    );
+    const list = await (await h.get("/data/exercises", cookie)).text();
+    const order = [
+      "Assisted pull-up",
+      "Barbell curl",
+      "Bench press",
+      "Running",
+    ];
+    const places = order.map((name) => list.indexOf(`<strong>${name}`));
+    expect(places.every((p) => p > 0)).toBe(true);
+    expect([...places].sort((a, b) => a - b)).toEqual(places);
+    expect(list).toContain("Chest · 1RM · bench-press");
+    expect(list).toContain('href="/data/exercises/edit?name=Bench%20press"');
+  });
+
+  it("adds an exercise with a new muscle, noted so the next file merges", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const added = await h.form(
+      "/data/exercises",
+      exerciseFields({ name: " Squat ", muscle: "+", newMuscle: "Quads" }),
+      { cookie },
+    );
+    expect(added.status).toBe(303);
+    expect(added.headers.get("location")).toBe("/data/exercises?saved=Squat");
+    const saved = loadReferenceParts(h.db).exercises;
+    expect([...(saved?.keys() ?? [])].at(-1)).toBe("Squat");
+    expect(saved?.get("Squat")).toEqual({
+      name: "Squat",
+      muscle: "Quads",
+      standard: "",
+      measure: "1rm",
+      mapping: "exact",
+    });
+    expect(loadReferenceNotes(h.db)).toEqual([
+      {
+        file: FILES.exercises,
+        rowKey: "Squat",
+        rowKey2: "",
+        field: "",
+        kind: "added",
+        original: null,
+      },
+    ]);
+    expect(
+      await (await h.get("/data/exercises?saved=Squat", cookie)).text(),
+    ).toContain("Squat enregistré.");
+
+    const sent = new File(
+      [readFileSync(join(EXAMPLES_DIR, "exercises.csv"), "utf8")],
+      "exercises.csv",
+    );
+    const merge = await (
+      await h.upload("/data/reference", "files", [sent], { cookie })
+    ).text();
+    expect(merge).toContain('id="import-merge"');
+    expect(merge).toContain("Squat");
+  });
+
+  it("notes a changed cell and drops the note once set back", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.form(
+      "/data/exercises",
+      { ...bench, muscle: "+", newMuscle: "Pecs" },
+      {
+        cookie,
+      },
+    );
+    expect(loadReferenceNotes(h.db)).toEqual([
+      {
+        file: FILES.exercises,
+        rowKey: "Bench press",
+        rowKey2: "",
+        field: "muscle",
+        kind: "changed",
+        original: "Chest",
+      },
+    ]);
+    await h.form("/data/exercises", bench, { cookie });
+    expect(loadReferenceNotes(h.db)).toEqual([]);
+    expect(loadReferenceParts(h.db).exercises?.get("Bench press")?.muscle).toBe(
+      "Chest",
+    );
+  });
+
+  it("sends the form back with the problem of a field", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const taken = await h.form(
+      "/data/exercises",
+      { ...bench, name: "Plank" },
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    const html = await taken.text();
+    expect(html).toContain("Un exercice s&#39;appelle déjà Plank.");
+    expect(html).toMatch(/id="exercise-name"[^>]*aria-invalid="true"/);
+    expect(loadReferenceParts(h.db).exercises?.has("Bench press")).toBe(true);
+  });
+
+  it("asks before a rename, then carries it to every user", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.upload("/data/workouts", "file", [liftrankSets()], { cookie });
+    h.db
+      .insert(rankingMarks)
+      .values({ kind: "exercise", name: "Bench press", counted: false })
+      .run();
+    const renamed = { ...bench, name: "Développé couché" };
+
+    const asked = await h.form("/data/exercises", renamed, { cookie });
+    expect(asked.status).toBe(200);
+    const html = await asked.text();
+    expect(html).toContain("Renommer l&#39;exercice");
+    expect(html).toContain(
+      "Noms d&#39;exercices : hevy · Bench Press (Barbell)",
+    );
+    expect(html).toContain("Une marque du classement");
+    expect(html).toContain(
+      "Nouveau nom d&#39;exercice liftrank · Bench press → Développé couché",
+    );
+    expect(loadReferenceParts(h.db).exercises?.has("Bench press")).toBe(true);
+
+    const done = await h.form(
+      "/data/exercises",
+      { ...renamed, confirm: "1" },
+      { cookie },
+    );
+    expect(done.status).toBe(303);
+    const parts = loadReferenceParts(h.db);
+    expect(parts.exercises?.has("Bench press")).toBe(false);
+    expect([...(parts.exercises?.keys() ?? [])][0]).toBe("Développé couché");
+    expect(parts.exerciseNames).toContainEqual({
+      source: "hevy",
+      name: "Bench Press (Barbell)",
+      exercise: "Développé couché",
+    });
+    expect(parts.exerciseNames?.at(-1)).toEqual({
+      source: "liftrank",
+      name: "Bench press",
+      exercise: "Développé couché",
+    });
+    expect(h.db.select().from(rankingMarks).all()).toEqual([
+      { kind: "exercise", name: "Développé couché", counted: false },
+    ]);
+    // Every set still reaches the exercise, and the mark still takes it out.
+    const views = loadRankingViews(h.db);
+    const names = new Set(views.all.sets.map((s) => s.exercise));
+    expect(names.has("Développé couché")).toBe(true);
+    expect(names.has("Bench press")).toBe(false);
+    expect(
+      views.counted.sets.some((s) => s.exercise === "Développé couché"),
+    ).toBe(false);
+  });
+
+  it("refuses to delete an exercise in use and deletes one that is not", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const refused = await h.form(
+      "/data/exercises",
+      { ...bench, intent: "delete" },
+      { cookie },
+    );
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain("Cet exercice est utilisé");
+    expect(loadReferenceParts(h.db).exercises?.has("Bench press")).toBe(true);
+
+    const deleted = await h.form(
+      "/data/exercises",
+      exerciseFields({
+        original: "Running",
+        name: "Running",
+        intent: "delete",
+      }),
+      { cookie },
+    );
+    expect(deleted.status).toBe(303);
+    expect(loadReferenceParts(h.db).exercises?.has("Running")).toBe(false);
+    expect(loadReferenceNotes(h.db)).toContainEqual({
+      file: FILES.exercises,
+      rowKey: "Running",
+      rowKey2: "",
+      field: "muscle",
+      kind: "deleted",
+      original: "Cardio",
+    });
+  });
+});
