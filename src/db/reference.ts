@@ -1,5 +1,6 @@
 import { asc, count, inArray, sql } from "drizzle-orm";
 import type { DatedBodyweight, RankScale } from "../ranking/index.ts";
+import { PART_FILES } from "../reference/cells.ts";
 import { FILES, REQUIRED_FILES, type StoredFile } from "../reference/enums.ts";
 import type {
   RankEmblem,
@@ -22,17 +23,6 @@ function chunks<T>(items: readonly T[]) {
   }
   return out;
 }
-
-/** The file each part of the reference data comes from. */
-const PART_FILES = {
-  exercises: FILES.exercises,
-  exerciseNames: FILES.exerciseNames,
-  loadRules: FILES.loadRules,
-  emptyWeights: FILES.emptyWeights,
-  standards: FILES.standards,
-  percentileAnchors: FILES.percentileAnchors,
-  scale: FILES.scale,
-} as const satisfies Record<keyof ReferenceParts, StoredFile>;
 
 /** The optional files a person can remove from the Data page. */
 export type RemovableFile =
