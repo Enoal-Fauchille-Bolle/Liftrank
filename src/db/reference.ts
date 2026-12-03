@@ -2,6 +2,7 @@ import { asc, count, inArray, sql } from "drizzle-orm";
 import type { DatedBodyweight, RankScale } from "../ranking/index.ts";
 import { PART_FILES } from "../reference/cells.ts";
 import { FILES, REQUIRED_FILES, type StoredFile } from "../reference/enums.ts";
+import type { ReferenceNote } from "../reference/notes.ts";
 import type {
   RankEmblem,
   ReferenceData,
@@ -175,12 +176,14 @@ function clearNotes(tx: Tx, files?: readonly StoredFile[]): void {
 /**
  * Saves the parts of the files sent over the saved ones, all or nothing: a part left
  * out keeps its saved data. The weights of `profile.json` are merged by date. A file
- * loaded becomes the new last file, so the notes of its hand edits go.
+ * loaded becomes the new last file, so the notes of its hand edits go; `notes`, those
+ * of a merge that kept hand edits against the file, take their place.
  */
 export function saveReferenceParts(
   db: Db,
   parts: ReferenceParts,
   bodyweights: readonly DatedBodyweight[] = [],
+  notes: readonly ReferenceNote[] = [],
 ): void {
   db.transaction((tx) => {
     writeParts(tx, { ...loadReferenceParts(tx), ...parts });
@@ -190,8 +193,24 @@ export function saveReferenceParts(
         .filter((key) => parts[key] !== undefined)
         .map((key) => PART_FILES[key]),
     );
+    for (const chunk of chunks(notes)) {
+      tx.insert(t.referenceNotes).values(chunk).run();
+    }
     mergeBodyweights(tx, bodyweights);
   });
+}
+
+/** The notes of hand edits, every file's or one file's. */
+export function loadReferenceNotes(
+  db: Db | Tx,
+  file?: StoredFile,
+): ReferenceNote[] {
+  const query = db.select().from(t.referenceNotes);
+  return (
+    file === undefined
+      ? query.all()
+      : query.where(inArray(t.referenceNotes.file, [file])).all()
+  ).map((n) => ({ ...n }));
 }
 
 /** Removes an optional file's data; the thresholds and the anchors go together. */
