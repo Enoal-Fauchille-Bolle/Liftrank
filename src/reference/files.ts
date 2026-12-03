@@ -370,14 +370,27 @@ function savedLevels(standards: ReferenceParts["standards"]) {
 
 /**
  * Reads the files a source holds, each one alone, and checks them against each other
- * and against `saved`, the data already stored. A file with a problem is refused alone
- * and the other files are checked against the saved version of it, so a file that
- * relies on a refused one can be refused in turn. Files the source lacks stay as saved.
+ * and against `saved`, the data already stored: see `checkReferenceParts`. Files the
+ * source lacks stay as saved.
  */
 export function checkReferenceUpdate(
   source: ReferenceSource,
   saved: ReferenceParts,
 ): ReferenceUpdate {
+  const read = readReferenceUpdate(source);
+  const checked = checkReferenceParts(read.accepted, saved, read.levels);
+  return {
+    accepted: checked.accepted,
+    ...(read.bodyweights === undefined
+      ? {}
+      : { bodyweights: read.bodyweights }),
+    // A file refused when read is never checked, so no file is in both.
+    refused: new Map([...read.refused, ...checked.refused]),
+  };
+}
+
+/** Reads each file of a source alone: its format, and the rules within the file. */
+function readReferenceUpdate(source: ReferenceSource) {
   const accepted: Mutable<ReferenceParts> = {};
   const refused = new Map<string, string[]>();
   let bodyweights: ReferenceUpdate["bodyweights"];
@@ -493,6 +506,25 @@ export function checkReferenceUpdate(
     }
   }
 
+  return { accepted, refused, levels: sentLevels, bodyweights };
+}
+
+/**
+ * Checks the data of some files, `sent`, against each other and against `saved`, the
+ * data already stored. A file with a problem is refused alone and the other files are
+ * checked against the saved version of it, so a file that relies on a refused one can
+ * be refused in turn. `levels` is the number of levels of the sent thresholds, needed
+ * only when they have no row; otherwise their rows tell it.
+ */
+export function checkReferenceParts(
+  sent: ReferenceParts,
+  saved: ReferenceParts,
+  levels?: number,
+): Pick<ReferenceUpdate, "accepted" | "refused"> {
+  const accepted: Mutable<ReferenceParts> = { ...sent };
+  const refused = new Map<string, string[]>();
+  const sentLevels = levels ?? savedLevels(sent.standards);
+
   // Refusing a file changes what the others are checked against: repeat until stable.
   const refuse = (
     file: string,
@@ -576,11 +608,7 @@ export function checkReferenceUpdate(
     }
   }
 
-  return {
-    accepted,
-    ...(bodyweights === undefined ? {} : { bodyweights }),
-    refused,
-  };
+  return { accepted, refused };
 }
 
 /** Separates the scale the ranking reads from the emblem fields the site reads. */
