@@ -3,6 +3,7 @@
 
 import {
   WINDOW_DAYS,
+  type LoadEntry,
   type MappingStatus,
   type UnrankedReason,
 } from "../ranking/index.ts";
@@ -1197,6 +1198,61 @@ export const fr = {
               ? "1 série est écrite sous ce nom : elle ne mènera plus à aucun exercice et ne sera plus classée."
               : `${String(n)} séries sont écrites sous ce nom : elles ne mèneront plus à aucun exercice et ne seront plus classées.`,
           noSets: "Aucune série n'est écrite sous ce nom.",
+        },
+      },
+      rules: {
+        title: "Règles de charge",
+        empty:
+          "Aucune règle. Ajoutez-en une, ou chargez load-rules.csv depuis « Données ».",
+        hint: "Pour chaque série, la première règle de la liste qui couvre sa date compte.",
+        newTitle: "Nouvelle règle",
+        exercise: "Exercice",
+        from: "Du",
+        until: "Au",
+        untilHint: "Vide : la règle vaut encore aujourd'hui.",
+        entry: "Saisie",
+        entries: {
+          as_entered: "Telle que saisie",
+          add_empty_weight: "Ajouter le poids à vide",
+          not_comparable: "Non comparable",
+        } satisfies Record<LoadEntry["kind"], string>,
+        /** The entry of a rule in the list. */
+        addsEmpty: (equipment: string) =>
+          `Ajouter le poids à vide (${equipment})`,
+        notComparable: (comment: string | null) =>
+          comment === null ? "Non comparable" : `Non comparable : ${comment}`,
+        equipment: "Équipement",
+        otherEquipment: "Autre",
+        newEquipment: "Nouvel équipement",
+        comment: "Commentaire",
+        after: "Placer après",
+        atStart: "En premier",
+        up: "Monter",
+        down: "Descendre",
+        /** « Squat, du 01/01/2024 au 30/06/2024 »: a rule in a sentence. */
+        label: (exercise: string, from: string, until: string | null) =>
+          until === null
+            ? `${exercise}, depuis le ${day(from)}`
+            : `${exercise}, du ${day(from)} au ${day(until)}`,
+        saved: (label: string) => `Règle enregistrée : ${label}.`,
+        deleted: (label: string) => `Règle supprimée : ${label}.`,
+        stale: "La liste a changé entre-temps : rien n'a été déplacé.",
+        problems: {
+          exerciseUnknown: "Choisissez un exercice de la liste.",
+          fromInvalid: "Donnez la date de début.",
+          untilInvalid: "Donnez une date de fin valide, ou laissez vide.",
+          untilBeforeFrom: "La fin ne peut pas précéder le début.",
+          entryInvalid: "Choisissez une saisie de la liste.",
+          equipmentEmpty: "Choisissez un équipement, ou tapez le nouveau.",
+          afterUnknown: "Choisissez une règle de la liste.",
+          missing:
+            "Cette règle a changé ou n'existe plus. Enregistrer l'ajoute comme nouvelle règle.",
+        },
+        remove: {
+          title: "Supprimer la règle",
+          intro: (label: string) => `La règle ${label} sera supprimée.`,
+          effect:
+            "Les séries de ces dates suivront la règle suivante qui les couvre, ou leur charge telle que saisie.",
         },
       },
     },

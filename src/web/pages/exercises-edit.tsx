@@ -10,6 +10,7 @@ import { text } from "../language.ts";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { EXERCISES_PATH, REFERENCE_CARD } from "./import.tsx";
 import { exerciseNameEditPath } from "./exercise-names-edit.tsx";
+import { loadRuleEditPath } from "./load-rules-edit.tsx";
 import { EditTop, FormCard, Layout } from "./layout.tsx";
 
 export const exerciseEditPath = (name: string) =>
@@ -85,12 +86,12 @@ function Users({ name, users }: { name: string; users: ExerciseUsers }) {
           </a>
         </li>
       ))}
-      {users.loadRules.length > 0 && (
+      {users.loadRules.map((r) => (
         <li>
           {u.loadRules} :{" "}
-          {users.loadRules.map((r) => u.rule(r.from, r.until)).join(", ")}
+          <a href={loadRuleEditPath(r.at)}>{u.rule(r.from, r.until)}</a>
         </li>
-      )}
+      ))}
       {users.marked && (
         <li>
           <a href={exercisePage}>{u.marked}</a>

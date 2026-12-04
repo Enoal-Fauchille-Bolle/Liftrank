@@ -3,6 +3,7 @@
 
 import {
   WINDOW_DAYS,
+  type LoadEntry,
   type MappingStatus,
   type UnrankedReason,
 } from "../ranking/index.ts";
@@ -1183,6 +1184,57 @@ export const en: Strings = {
               ? "1 set is written under this name: it will lead to no exercise and will no longer be ranked."
               : `${String(n)} sets are written under this name: they will lead to no exercise and will no longer be ranked.`,
           noSets: "No set is written under this name.",
+        },
+      },
+      rules: {
+        title: "Load rules",
+        empty: "No rules. Add one, or load load-rules.csv from “Data”.",
+        hint: "For each set, the first rule in the list that covers its date counts.",
+        newTitle: "New rule",
+        exercise: "Exercise",
+        from: "From",
+        until: "To",
+        untilHint: "Empty: the rule still holds today.",
+        entry: "Entry",
+        entries: {
+          as_entered: "As entered",
+          add_empty_weight: "Add the empty weight",
+          not_comparable: "Not comparable",
+        } satisfies Record<LoadEntry["kind"], string>,
+        addsEmpty: (equipment: string) => `Add the empty weight (${equipment})`,
+        notComparable: (comment: string | null) =>
+          comment === null ? "Not comparable" : `Not comparable: ${comment}`,
+        equipment: "Equipment",
+        otherEquipment: "Other",
+        newEquipment: "New equipment",
+        comment: "Comment",
+        after: "Place after",
+        atStart: "First",
+        up: "Move up",
+        down: "Move down",
+        label: (exercise: string, from: string, until: string | null) =>
+          until === null
+            ? `${exercise}, since ${day(from)}`
+            : `${exercise}, from ${day(from)} to ${day(until)}`,
+        saved: (label: string) => `Rule saved: ${label}.`,
+        deleted: (label: string) => `Rule deleted: ${label}.`,
+        stale: "The list changed in the meantime: nothing was moved.",
+        problems: {
+          exerciseUnknown: "Pick an exercise from the list.",
+          fromInvalid: "Give the start date.",
+          untilInvalid: "Give a valid end date, or leave it empty.",
+          untilBeforeFrom: "The end cannot come before the start.",
+          entryInvalid: "Pick an entry from the list.",
+          equipmentEmpty: "Pick an equipment, or type the new one.",
+          afterUnknown: "Pick a rule from the list.",
+          missing:
+            "This rule changed or no longer exists. Saving adds it as a new rule.",
+        },
+        remove: {
+          title: "Delete the rule",
+          intro: (label: string) => `The rule ${label} will be deleted.`,
+          effect:
+            "Sets on those dates will follow the next rule that covers them, or their load as entered.",
         },
       },
     },

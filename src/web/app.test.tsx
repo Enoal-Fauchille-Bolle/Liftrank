@@ -41,6 +41,7 @@ import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
 import { buildHistory, frenchDate, rankLadder } from "./history.ts";
 import { kgText } from "./bodyweight-form.ts";
+import { ruleKeys } from "./load-rule-form.ts";
 import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { pickName } from "./reference-merge.ts";
@@ -5685,5 +5686,202 @@ describe("editing exercise names by hand", () => {
     expect(
       await (await h.get("/data/exercise-names", cookie)).text(),
     ).toContain("À associer");
+  });
+});
+
+describe("editing load rules by hand", () => {
+  // The example rules, in file order:
+  // 0 Barbell curl 2026-01-01 → 2026-03-31, add_empty_weight EZ bar
+  // 1 Barbell curl 2026-04-01 →, as_entered
+  // 2 Bench press 2025-12-01 → 2025-12-31, not_comparable « Machine not recorded »
+  // 3 Assisted pull-up 2026-01-01 →, not_comparable « Assisted exercise »
+  const rules = (h: { db: OpenDatabase["db"] }) =>
+    loadReferenceParts(h.db).loadRules ?? [];
+  const ruleFields = (fields: Record<string, string>) => ({
+    at: "",
+    key: "",
+    exercise: "",
+    from: "",
+    until: "",
+    entry: "as_entered",
+    equipment: "",
+    newEquipment: "",
+    comment: "",
+    after: "start",
+    intent: "save",
+    ...fields,
+  });
+
+  it("lists rules in file order and moves one with « ↑ »", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/load-rules"',
+    );
+    const list = await (await h.get("/data/load-rules", cookie)).text();
+    const order = ["Barbell curl", "Barbell curl", "Bench press", "Assisted"];
+    let place = 0;
+    for (const name of order) {
+      place = list.indexOf(`<strong>${name}`, place + 1);
+      expect(place).toBeGreaterThan(0);
+    }
+    expect(list).toContain("Ajouter le poids à vide (EZ bar)");
+    expect(list).toContain("Non comparable : Machine not recorded");
+
+    const keys = ruleKeys(rules(h));
+    const stale = await h.form(
+      "/data/load-rules",
+      { at: "2", key: keys[1] ?? "", intent: "up" },
+      { cookie },
+    );
+    expect(stale.headers.get("location")).toBe("/data/load-rules?stale=1");
+    expect(rules(h)[2]?.exercise).toBe("Bench press");
+
+    const moved = await h.form(
+      "/data/load-rules",
+      { at: "2", key: keys[2] ?? "", intent: "up" },
+      { cookie },
+    );
+    expect(moved.status).toBe(303);
+    expect(moved.headers.get("location")).toBe("/data/load-rules");
+    expect(rules(h).map((r) => r.exercise)).toEqual([
+      "Barbell curl",
+      "Bench press",
+      "Barbell curl",
+      "Assisted pull-up",
+    ]);
+    expect(
+      loadReferenceNotes(h.db).some((n) => n.file === FILES.loadRules),
+    ).toBe(true);
+  });
+
+  it("adds a rule after the one picked, the equipment counting only for its entry", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const form = await (await h.get("/data/load-rules/new", cookie)).text();
+    expect(form).toContain('<option value="" selected="">—</option>');
+    const keys = ruleKeys(rules(h));
+    // A new rule goes after the last one unless moved.
+    expect(form).toContain(`<option value="${keys[3] ?? ""}" selected="">`);
+
+    const fields = ruleFields({
+      exercise: "Bench press",
+      from: "2026-02-01",
+      entry: "add_empty_weight",
+      equipment: "+",
+      newEquipment: " Smith machine ",
+      comment: "dropped",
+      after: keys[0] ?? "",
+    });
+    const backwards = await h.form(
+      "/data/load-rules",
+      { ...fields, until: "2026-01-31" },
+      { cookie },
+    );
+    expect(backwards.status).toBe(400);
+    expect(await backwards.text()).toContain(
+      "La fin ne peut pas précéder le début.",
+    );
+    const noEquipment = await h.form(
+      "/data/load-rules",
+      { ...fields, newEquipment: "" },
+      { cookie },
+    );
+    expect(noEquipment.status).toBe(400);
+
+    const saved = await h.form("/data/load-rules", fields, { cookie });
+    expect(saved.status).toBe(303);
+    expect(saved.headers.get("location")).toBe(
+      `/data/load-rules?saved=${encodeURIComponent("Bench press, depuis le 01/02/2026")}`,
+    );
+    expect(rules(h)[1]).toEqual({
+      exercise: "Bench press",
+      from: "2026-02-01",
+      until: null,
+      entry: { kind: "add_empty_weight", equipment: "Smith machine" },
+    });
+    expect(rules(h)).toHaveLength(5);
+  });
+
+  it("edits a rule in place and refuses an edit of a rule that moved", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const keys = ruleKeys(rules(h));
+    const form = await (
+      await h.get("/data/load-rules/edit?at=2", cookie)
+    ).text();
+    expect(form).toContain("Bench press, du 01/12/2025 au 31/12/2025");
+    expect(form).toContain(`<option value="${keys[1] ?? ""}" selected="">`);
+    // A rule cannot follow itself.
+    expect(form).not.toContain(`<option value="${keys[2] ?? ""}"`);
+
+    const fields = ruleFields({
+      at: "2",
+      key: keys[2] ?? "",
+      exercise: "Bench press",
+      from: "2025-12-01",
+      until: "2025-12-31",
+      comment: "dropped",
+      after: keys[1] ?? "",
+    });
+    const stale = await h.form(
+      "/data/load-rules",
+      { ...fields, key: keys[3] ?? "" },
+      { cookie },
+    );
+    expect(stale.status).toBe(409);
+    expect(await stale.text()).toContain("Cette règle a changé");
+
+    const saved = await h.form("/data/load-rules", fields, { cookie });
+    expect(saved.status).toBe(303);
+    expect(rules(h)[2]).toEqual({
+      exercise: "Bench press",
+      from: "2025-12-01",
+      until: "2025-12-31",
+      entry: { kind: "as_entered" },
+    });
+    expect(rules(h)).toHaveLength(4);
+  });
+
+  it("asks before deleting a rule, linked from « Utilisé par »", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(
+      await (
+        await h.get("/data/exercises/edit?name=Bench%20press", cookie)
+      ).text(),
+    ).toContain('href="/data/load-rules/edit?at=2"');
+    const keys = ruleKeys(rules(h));
+    const rule = { at: "2", key: keys[2] ?? "", intent: "delete" };
+    const asked = await h.form("/data/load-rules", rule, { cookie });
+    expect(asked.status).toBe(200);
+    const html = await asked.text();
+    expect(html).toContain(
+      "La règle Bench press, du 01/12/2025 au 31/12/2025 sera supprimée.",
+    );
+    expect(html).toContain("edit-confirm");
+
+    const checked = await h.form(
+      "/data/load-rules",
+      { ...rule, confirm: "1", check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(204);
+    expect(rules(h)).toHaveLength(4);
+    const deleted = await h.form(
+      "/data/load-rules",
+      { ...rule, confirm: "1" },
+      { cookie },
+    );
+    expect(deleted.status).toBe(303);
+    expect(rules(h).map((r) => r.exercise)).toEqual([
+      "Barbell curl",
+      "Barbell curl",
+      "Assisted pull-up",
+    ]);
   });
 });

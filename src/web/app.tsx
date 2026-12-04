@@ -85,6 +85,22 @@ import {
   ExerciseNamesPage,
 } from "./pages/exercise-names-edit.tsx";
 import {
+  movedLoadRule,
+  newLoadRule,
+  readLoadRule,
+  ruleAt,
+  loadRuleTyped,
+  withLoadRule,
+  type LoadRuleProblem,
+  type LoadRuleTyped,
+} from "./load-rule-form.ts";
+import {
+  LoadRuleDeletePage,
+  LoadRuleFormPage,
+  LoadRulesPage,
+  ruleLabel,
+} from "./pages/load-rules-edit.tsx";
+import {
   ExerciseDeletePage,
   ExerciseFormPage,
   ExerciseRenamePage,
@@ -221,6 +237,7 @@ import {
   countText,
   EXERCISE_NAMES_PATH,
   EXERCISES_PATH,
+  LOAD_RULES_PATH,
   type FileOutcome,
   ImportPage,
   isRemovable,
@@ -1611,6 +1628,145 @@ export function createApp(deps: AppDeps): Hono {
     saveHandEdit(db, changes);
     return c.redirect(
       `${EXERCISE_NAMES_PATH}?saved=${encodeURIComponent(nameLabel(row))}`,
+      303,
+    );
+  });
+
+  /** The load-rule form, with the rules, exercises and equipment it offers. */
+  const loadRuleForm = (
+    c: Context,
+    typed: LoadRuleTyped,
+    extra: { problem?: LoadRuleProblem; refused?: readonly string[] } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const parts = loadReferenceParts(db);
+    const rules = parts.loadRules ?? [];
+    const equipment = [
+      ...(parts.emptyWeights?.keys() ?? []),
+      ...rules.flatMap((r) =>
+        r.entry.kind === "add_empty_weight" ? [r.entry.equipment] : [],
+      ),
+    ];
+    return page(
+      c,
+      <LoadRuleFormPage
+        typed={typed}
+        rules={rules}
+        exercises={[...(parts.exercises?.keys() ?? [])]}
+        equipment={equipment}
+        {...extra}
+      />,
+      status,
+    );
+  };
+
+  app.get(LOAD_RULES_PATH, signedIn, (c) => {
+    const f = s().edit.rules;
+    const saved = c.req.query("saved");
+    const deleted = c.req.query("deleted");
+    const notice =
+      saved !== undefined
+        ? f.saved(saved)
+        : deleted !== undefined
+          ? f.deleted(deleted)
+          : c.req.query("stale") !== undefined
+            ? f.stale
+            : undefined;
+    return page(
+      c,
+      <LoadRulesPage
+        rules={loadReferenceParts(db).loadRules ?? []}
+        notice={notice}
+      />,
+    );
+  });
+
+  app.get(`${LOAD_RULES_PATH}/new`, signedIn, (c) =>
+    loadRuleForm(c, newLoadRule(loadReferenceParts(db).loadRules ?? [])),
+  );
+
+  app.get(`${LOAD_RULES_PATH}/edit`, signedIn, (c) => {
+    const rules = loadReferenceParts(db).loadRules ?? [];
+    const at = Number(c.req.query("at") ?? "");
+    if (!Number.isInteger(at) || rules[at] === undefined) return c.notFound();
+    return loadRuleForm(c, loadRuleTyped(rules, at));
+  });
+
+  app.post(LOAD_RULES_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed: LoadRuleTyped = {
+      at: field(body, "at"),
+      key: field(body, "key"),
+      exercise: field(body, "exercise"),
+      from: field(body, "from"),
+      until: field(body, "until"),
+      entry: field(body, "entry"),
+      equipment: field(body, "equipment"),
+      newEquipment: field(body, "newEquipment"),
+      comment: field(body, "comment"),
+      after: field(body, "after"),
+    };
+    const f = s().edit.rules;
+    const parts = loadReferenceParts(db);
+    const rules = parts.loadRules ?? [];
+    const intent = field(body, "intent");
+    // The position must still hold the rule the page showed: another tab may have
+    // moved or changed the rules since.
+    const at = typed.at === "" ? undefined : ruleAt(rules, typed.at, typed.key);
+    const saved = at === undefined ? undefined : rules[at];
+
+    if (intent === "up" || intent === "down") {
+      if (at === undefined)
+        return c.redirect(`${LOAD_RULES_PATH}?stale=1`, 303);
+      saveHandEdit(db, { loadRules: movedLoadRule(rules, at, intent) });
+      return c.redirect(LOAD_RULES_PATH, 303);
+    }
+    if (typed.at !== "" && saved === undefined) {
+      return loadRuleForm(
+        c,
+        { ...typed, at: "", key: "", after: newLoadRule(rules).after },
+        { problem: { field: "exercise", message: f.problems.missing } },
+        409,
+      );
+    }
+    // Sent by the form's script: the confirmation page if one is needed, else nothing,
+    // and nothing saved either way.
+    const check = field(body, "check") === "1";
+
+    if (intent === "delete") {
+      if (at === undefined || saved === undefined) {
+        return c.redirect(LOAD_RULES_PATH, 303);
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <LoadRuleDeletePage rule={saved} at={at} ruleKey={typed.key} />,
+        );
+      }
+      if (check) return c.body(null, 204);
+      saveHandEdit(db, { loadRules: rules.filter((_, i) => i !== at) });
+      return c.redirect(
+        `${LOAD_RULES_PATH}?deleted=${encodeURIComponent(ruleLabel(saved))}`,
+        303,
+      );
+    }
+
+    const row = readLoadRule(typed, parts);
+    if ("field" in row) return loadRuleForm(c, typed, { problem: row }, 400);
+    const changes = { loadRules: withLoadRule(rules, typed, row) };
+    const checked = checkReferenceParts(changes, parts);
+    if (checked.refused.size > 0) {
+      return loadRuleForm(
+        c,
+        typed,
+        { refused: [...checked.refused.values()].flat() },
+        400,
+      );
+    }
+    if (check) return c.body(null, 204);
+    saveHandEdit(db, changes);
+    return c.redirect(
+      `${LOAD_RULES_PATH}?saved=${encodeURIComponent(ruleLabel(row))}`,
       303,
     );
   });

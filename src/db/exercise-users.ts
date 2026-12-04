@@ -8,7 +8,8 @@ import * as t from "./schema.ts";
 export interface ExerciseUsers {
   /** The exercise names that point to it. */
   readonly names: readonly ExerciseName[];
-  readonly loadRules: readonly LoadRule[];
+  /** The load rules of it, each with its position in the file. */
+  readonly loadRules: readonly (LoadRule & { readonly at: number })[];
   /** Whether it is taken out of the ranking or put back by a mark. */
   readonly marked: boolean;
   /** Sets that write its catalog name, with no exercise name for it, by source. */
@@ -56,7 +57,9 @@ export function exerciseUsers(
     .get();
   return {
     names: (parts.exerciseNames ?? []).filter((n) => n.exercise === name),
-    loadRules: (parts.loadRules ?? []).filter((r) => r.exercise === name),
+    loadRules: (parts.loadRules ?? []).flatMap((r, at) =>
+      r.exercise === name ? [{ ...r, at }] : [],
+    ),
     marked: (mark?.count ?? 0) > 0,
     directSets,
     mappedSets: mapped?.count ?? 0,

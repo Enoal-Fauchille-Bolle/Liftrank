@@ -897,6 +897,13 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .edit-unlinked li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 4px; }
 .edit-unlinked li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .edit-list a.button { display: inline-block; flex: none; min-height: 0; padding: 6px 12px; color: var(--accent-text); }
+.rule-equipment, .rule-comment { display: none; }
+.edit-form:has(#rule-entry option[value="add_empty_weight"]:checked) .rule-equipment, .edit-form:has(#rule-entry option[value="not_comparable"]:checked) .rule-comment { display: block; }
+.edit-ordered li { display: flex; align-items: center; gap: 8px; }
+.edit-ordered li > a { flex: 1; min-width: 0; }
+.edit-ordered form { display: flex; flex: none; gap: 6px; }
+.edit-ordered button { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.2rem; }
+.edit-ordered button:disabled { opacity: 0.4; cursor: default; }
 .edit-used h2 { margin: 8px 0 4px; font-size: 1.1rem; }
 .edit-users { margin: 0 0 16px; padding-left: 20px; overflow-wrap: anywhere; }
 .edit-users li + li { margin-top: 4px; }
