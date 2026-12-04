@@ -1365,6 +1365,74 @@ export const fr = {
             `La ligne ${bodyweight} kg de ${key} sera supprimée.`,
         },
       },
+      levels: {
+        title: "Percentiles des niveaux",
+        hint: "Le pourcentage de la population sous chaque niveau des standards, de 0 à 100. « Zéro » est celui d'une performance nulle.",
+        empty:
+          "Aucun percentile. Chargez d'abord thresholds.csv et percentile-anchors.json depuis « Données ».",
+        zero: "Zéro (%)",
+        level: (n: number) => `Niveau ${String(n)} (%)`,
+        saved: "Percentiles enregistrés.",
+        addLevel: "+ Ajouter un niveau",
+        deleteLevel: (n: number) => `Supprimer le niveau ${String(n)}`,
+        lastLevels:
+          "Les standards gardent au moins deux niveaux : le dernier ne peut pas être supprimé.",
+        pendingLine: (n: number, filled: number, total: number) =>
+          `Niveau ${String(n)} en cours : ${plural(filled, "ligne", "lignes")} sur ${String(total)} ${filled < 2 ? "remplie" : "remplies"}.`,
+        fillLevel: (n: number) => `Remplir le niveau ${String(n)}`,
+        added: (n: number) =>
+          `Niveau ${String(n)} ajouté : le classement compte maintenant ${String(n)} niveaux.`,
+        deleted: (n: number) => `Niveau ${String(n)} supprimé.`,
+        cancelled: (n: number) => `Niveau ${String(n)} annulé.`,
+        dropped: (n: number) =>
+          `Niveau ${String(n)} en cours abandonné : le fichier change le nombre de niveaux.`,
+        pending: {
+          title: (n: number) => `Nouveau niveau ${String(n)}`,
+          intro: (n: number) =>
+            `Le classement garde ${String(n - 1)} niveaux tant que le niveau ${String(n)} n'est pas rempli dans chaque ligne des standards. Les valeurs remplies sont gardées : vous pouvez finir plus tard.`,
+          percentile: (n: number) => `Percentile du niveau ${String(n)} (%)`,
+          rowsTitle: "Valeurs par standard",
+          rowsHint: (n: number) =>
+            `Dans la mesure de l'exercice (kg, répétitions ou secondes), plus grande que celle du niveau ${String(n - 1)}. Une case vide attend.`,
+          previous: (n: number, value: string) =>
+            `Niveau ${String(n - 1)} : ${value}`,
+          noRows: "Aucune ligne de standard pour l'instant.",
+          ranksTitle: (n: number) =>
+            `Rangs entre Niveau ${String(n - 1)} et Niveau ${String(n)}`,
+          ranksHint:
+            "Du plus bas au plus haut. Leur couleur, leurs points et leur famille viennent ensuite de scale.json.",
+          rank: (i: number) => `Rang ${String(i)}`,
+          addRank: "+ Ajouter un rang",
+          saved: "Valeurs enregistrées.",
+          cancel: (n: number) => `Annuler le niveau ${String(n)}`,
+        },
+        removeLevel: {
+          title: (n: number) => `Supprimer le niveau ${String(n)}`,
+          intro: (n: number, percentile: string, rows: number) =>
+            `Le niveau ${String(n)} (${percentile} %) sera supprimé, avec sa valeur dans ${plural(rows, "ligne", "lignes")} des standards. Le classement passera à ${String(n - 1)} niveaux.`,
+          ranks: (names: readonly string[]) =>
+            `Les rangs de son écart seront aussi supprimés : ${names.join(", ")}.`,
+        },
+        cancelLevel: {
+          title: (n: number) => `Annuler le niveau ${String(n)}`,
+          intro: (n: number, filled: number) =>
+            `Le niveau ${String(n)} et ${plural(filled, "valeur remplie", "valeurs remplies")} seront supprimés. Le classement garde ${String(n - 1)} niveaux.`,
+        },
+        problems: {
+          percentile:
+            "Donnez un pourcentage de 0 à 100, par exemple 95 ou 97,5.",
+          value: (row: string) =>
+            `${row} : donnez un nombre, par exemple 160 ou 162,5.`,
+          notAbove: (row: string, last: string) =>
+            `${row} : la valeur doit être plus grande que ${last}, celle du niveau précédent.`,
+          rankTaken: (name: string) =>
+            `Le rang ${name} est déjà dans l'échelle.`,
+          pending: (n: number) =>
+            `Le niveau ${String(n)} est en cours : remplissez-le ou annulez-le d'abord.`,
+          stale:
+            "Le nombre de niveaux a changé depuis l'ouverture de cette page. Rechargez-la.",
+        },
+      },
     },
   },
   bodyweight: {

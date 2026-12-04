@@ -14,6 +14,7 @@ import type {
 } from "../reference/types.ts";
 import { loadBodyweights, mergeBodyweights } from "./bodyweights.ts";
 import type { Db } from "./client.ts";
+import { dropStalePendingLevel } from "./pending-level.ts";
 import * as t from "./schema.ts";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -143,10 +144,14 @@ function writeParts(tx: Tx, parts: ReferenceParts): void {
  * Replaces every reference table with `data`, all or nothing: a folder holds every
  * file, so a reload never merges with what was stored before, except for body
  * weights: the site records them too, so the file's weights are merged by date. An
- * optional file without rows counts as absent.
+ * optional file without rows counts as absent. Returns the number of a pending level
+ * dropped because the number of levels changed, or undefined.
  */
-export function saveReferenceData(db: Db, data: ReferenceData): void {
-  db.transaction((tx) => {
+export function saveReferenceData(
+  db: Db,
+  data: ReferenceData,
+): number | undefined {
+  return db.transaction((tx) => {
     writeParts(tx, {
       exercises: data.exercises,
       loadRules: data.loadRules,
@@ -164,6 +169,7 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
     });
     clearNotes(tx);
     mergeBodyweights(tx, data.bodyweights);
+    return dropStalePendingLevel(tx);
   });
 }
 
@@ -181,15 +187,16 @@ function clearNotes(tx: Tx, files?: readonly StoredFile[]): void {
  * Saves the parts of the files sent over the saved ones, all or nothing: a part left
  * out keeps its saved data. The weights of `profile.json` are merged by date. A file
  * loaded becomes the new last file, so the notes of its hand edits go; `notes`, those
- * of a merge that kept hand edits against the file, take their place.
+ * of a merge that kept hand edits against the file, take their place. Returns the
+ * number of a pending level dropped because the number of levels changed, or undefined.
  */
 export function saveReferenceParts(
   db: Db,
   parts: ReferenceParts,
   bodyweights: readonly DatedBodyweight[] = [],
   notes: readonly ReferenceNote[] = [],
-): void {
-  db.transaction((tx) => {
+): number | undefined {
+  return db.transaction((tx) => {
     writeParts(tx, { ...loadReferenceParts(tx), ...parts });
     clearNotes(
       tx,
@@ -201,6 +208,7 @@ export function saveReferenceParts(
       tx.insert(t.referenceNotes).values(chunk).run();
     }
     mergeBodyweights(tx, bodyweights);
+    return dropStalePendingLevel(tx);
   });
 }
 
@@ -263,9 +271,15 @@ export function loadReferenceNotes(
   ).map((n) => ({ ...n }));
 }
 
-/** Removes an optional file's data; the thresholds and the anchors go together. */
-export function removeReferenceFile(db: Db, file: RemovableFile): void {
-  db.transaction((tx) => {
+/**
+ * Removes an optional file's data; the thresholds and the anchors go together, and a
+ * pending level with them. Returns the number of that level, or undefined.
+ */
+export function removeReferenceFile(
+  db: Db,
+  file: RemovableFile,
+): number | undefined {
+  return db.transaction((tx) => {
     const { exerciseNames, standards, percentileAnchors, ...kept } =
       loadReferenceParts(tx);
     writeParts(
@@ -284,6 +298,7 @@ export function removeReferenceFile(db: Db, file: RemovableFile): void {
         ? [FILES.exerciseNames]
         : [FILES.standards, FILES.percentileAnchors],
     );
+    return dropStalePendingLevel(tx);
   });
 }
 

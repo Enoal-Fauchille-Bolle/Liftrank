@@ -142,8 +142,39 @@ import {
   deleteStandardDraft,
   loadStandardDrafts,
   saveStandardDraft,
+  type Tx,
   writeStandardDraft,
 } from "../db/standard-drafts.ts";
+import {
+  deletePendingLevel,
+  deletePendingValues,
+  loadPendingLevel,
+  movePendingRow,
+  movePendingStandard,
+  pendingRowKey,
+  writePendingLevel,
+} from "../db/pending-level.ts";
+import {
+  levelRows,
+  needsRanks,
+  pendingComplete,
+  pendingTyped,
+  readAnchors,
+  readPendingLevel,
+  scaleNames,
+  withLevelAdded,
+  withTopLevelDeleted,
+  type LevelProblem,
+  type PendingTyped,
+} from "./level-form.ts";
+import {
+  LevelDeletePage,
+  PENDING_LEVEL_PATH,
+  PendingCancelPage,
+  PendingLevelPage,
+  PercentilesPage,
+  type PendingProgress,
+} from "./pages/levels-edit.tsx";
 import {
   EmptyWeightDeletePage,
   EmptyWeightFormPage,
@@ -291,6 +322,7 @@ import {
   LOAD_RULES_PATH,
   EMPTY_WEIGHTS_PATH,
   STANDARDS_PATH,
+  PERCENTILES_PATH,
   type FileOutcome,
   ImportPage,
   isRemovable,
@@ -1318,7 +1350,9 @@ export function createApp(deps: AppDeps): Hono {
     const saving =
       Object.keys(update.accepted).length > 0 ||
       update.bodyweights !== undefined;
-    if (saving) saveReferenceParts(db, update.accepted, weights, notes);
+    const dropped = saving
+      ? saveReferenceParts(db, update.accepted, weights, notes)
+      : undefined;
 
     // One line per file sent: in the order of the tiles, then the unknown names.
     const counts = savedCounts(update.accepted);
@@ -1360,6 +1394,9 @@ export function createApp(deps: AppDeps): Hono {
           ok: refused === 0,
           message: s().reference.summary(outcomes.size - refused, refused),
           files: outcomes,
+          ...(dropped === undefined
+            ? {}
+            : { details: [s().edit.levels.dropped(dropped)] }),
           ...(merge.warning === undefined
             ? {}
             : { merge: { added: [], replaced: [], warning: merge.warning } }),
@@ -1387,7 +1424,7 @@ export function createApp(deps: AppDeps): Hono {
     if (field(body, "confirm") !== "1") {
       return page(c, <Import confirmRemove={file} />);
     }
-    removeReferenceFile(db, file);
+    const dropped = removeReferenceFile(db, file);
     return page(
       c,
       <Import
@@ -1395,6 +1432,9 @@ export function createApp(deps: AppDeps): Hono {
           form: "reference",
           ok: true,
           message: pair ? r.removedPair : r.removed(file),
+          ...(dropped === undefined
+            ? {}
+            : { details: [s().edit.levels.dropped(dropped)] }),
         }}
       />,
     );
@@ -2072,6 +2112,7 @@ export function createApp(deps: AppDeps): Hono {
         standards={state.standards}
         drafts={state.drafts}
         users={(key) => standardUsers(state.parts.exercises, key).length}
+        pending={levelsState().progress}
         notice={deleted === undefined ? undefined : f.deleted(deleted)}
       />,
     );
@@ -2197,11 +2238,14 @@ export function createApp(deps: AppDeps): Hono {
         );
         if (refused) return refused;
         if (check) return c.body(null, 204);
-        saveHandEdit(db, { standards: next });
+        saveHandEdit(db, { standards: next }, undefined, (tx) => {
+          deletePendingValues(tx, original, false);
+        });
       } else {
         if (check) return c.body(null, 204);
         db.transaction((tx) => {
           deleteStandardDraft(tx, original);
+          deletePendingValues(tx, original, true);
         });
       }
       return c.redirect(
@@ -2255,11 +2299,16 @@ export function createApp(deps: AppDeps): Hono {
     );
     if (refused) return refused;
     if (check) return c.body(null, 204);
+    const moved = { standard: key, draft };
     if (Object.keys(changes).length === 0) {
-      saveStandardDraft(db, key, rows, original);
+      db.transaction((tx) => {
+        writeStandardDraft(tx, key, rows, original);
+        movePendingStandard(tx, { standard: original, draft }, moved);
+      });
     } else {
       saveHandEdit(db, changes, undefined, (tx) => {
         if (draft) writeStandardDraft(tx, key, rows, original);
+        movePendingStandard(tx, { standard: original, draft }, moved);
       });
     }
     return c.redirect(`${standardPath(key, draft)}&renamed=1`, 303);
@@ -2331,7 +2380,10 @@ export function createApp(deps: AppDeps): Hono {
       const next = withoutStandardRow(rows, original);
       if (draft) {
         if (check) return c.body(null, 204);
-        saveStandardDraft(db, key, next);
+        db.transaction((tx) => {
+          writeStandardDraft(tx, key, next);
+          deletePendingValues(tx, key, true, saved.bodyweight);
+        });
       } else {
         const changes = { standards: withStandard(standards, key, next) };
         const refused = refusedStandard(changes, parts, (r) =>
@@ -2339,7 +2391,9 @@ export function createApp(deps: AppDeps): Hono {
         );
         if (refused) return refused;
         if (check) return c.body(null, 204);
-        saveHandEdit(db, changes);
+        saveHandEdit(db, changes, undefined, (tx) => {
+          deletePendingValues(tx, key, false, saved.bodyweight);
+        });
       }
       return c.redirect(`${back}&deleted=${encodeURIComponent(original)}`, 303);
     }
@@ -2348,9 +2402,18 @@ export function createApp(deps: AppDeps): Hono {
     if ("field" in row) return rowForm(typed, { problem: row }, 400);
     const next = withStandardRow(rows, original, row);
     const saved = `saved=${encodeURIComponent(String(row.bodyweight))}`;
+    // The new level's value follows a row whose body weight changed.
+    const moveRow = (tx: Tx) => {
+      if (original !== "") {
+        movePendingRow(tx, key, draft, Number(original), row.bodyweight);
+      }
+    };
     if (draft && next.length < 2) {
       if (check) return c.body(null, 204);
-      saveStandardDraft(db, key, next);
+      db.transaction((tx) => {
+        writeStandardDraft(tx, key, next);
+        moveRow(tx);
+      });
       return c.redirect(`${back}&${saved}`, 303);
     }
     // A draft reaching two rows becomes a standard, unless a file brought that name.
@@ -2372,11 +2435,300 @@ export function createApp(deps: AppDeps): Hono {
     if (draft) {
       saveHandEdit(db, changes, undefined, (tx) => {
         deleteStandardDraft(tx, key);
+        moveRow(tx);
+        movePendingStandard(
+          tx,
+          { standard: key, draft: true },
+          { standard: key, draft: false },
+        );
       });
       return c.redirect(`${standardPath(key, false)}&completed=1`, 303);
     }
-    saveHandEdit(db, changes);
+    saveHandEdit(db, changes, undefined, moveRow);
     return c.redirect(`${back}&${saved}`, 303);
+  });
+
+  /** The state of « Percentiles des niveaux »: the saved anchors, the rows, the new level. */
+  const levelsState = () => {
+    const state = standardsState();
+    const anchors = state.parts.percentileAnchors ?? [];
+    const levels = anchors.length - 1;
+    const pending = loadPendingLevel(db);
+    const rows = levelRows(state.standards, state.drafts);
+    const progress: PendingProgress | undefined = pending && {
+      level: pending.levels + 1,
+      filled: rows.filter((r) => pending.values.has(pendingRowKey(r))).length,
+      total: rows.length,
+    };
+    return {
+      ...state,
+      anchors,
+      levels,
+      pending,
+      rows,
+      progress,
+      ranksNeeded: needsRanks(state.parts.scale?.scale, levels),
+    };
+  };
+  type LevelsState = ReturnType<typeof levelsState>;
+
+  /** The percentiles screen, with the values as typed or as saved. */
+  const percentilesScreen = (
+    c: Context,
+    st: LevelsState,
+    extra: {
+      typed?: readonly string[];
+      notice?: string | undefined;
+      problem?: LevelProblem;
+      refused?: readonly string[];
+    } = {},
+    status?: ContentfulStatusCode,
+  ) =>
+    page(
+      c,
+      <PercentilesPage
+        typed={extra.typed ?? st.anchors.map(numberText)}
+        pending={st.progress}
+        notice={extra.notice}
+        problem={extra.problem}
+        refused={extra.refused}
+      />,
+      status,
+    );
+
+  /** Writes every draft again with `drafts`' rows, in their order. */
+  const writeDrafts = (
+    tx: Tx,
+    drafts: ReadonlyMap<string, readonly StandardRow[]>,
+  ) => {
+    for (const [key, rows] of drafts) writeStandardDraft(tx, key, rows);
+  };
+
+  app.get(PERCENTILES_PATH, signedIn, (c) => {
+    const f = s().edit.levels;
+    const q = (name: string) => c.req.query(name);
+    const n = (name: string) => Number(q(name));
+    const notice =
+      q("saved") !== undefined
+        ? f.saved
+        : q("added") !== undefined
+          ? f.added(n("added"))
+          : q("deleted") !== undefined
+            ? f.deleted(n("deleted"))
+            : q("cancelled") !== undefined
+              ? f.cancelled(n("cancelled"))
+              : undefined;
+    return percentilesScreen(c, levelsState(), { notice });
+  });
+
+  // The list of percentiles, and the delete of the top level.
+  app.post(PERCENTILES_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody({ all: true });
+    const f = s().edit.levels;
+    const st = levelsState();
+    const check = field(body, "check") === "1";
+    const typed = fieldValues(body, "anchor");
+    // The page was opened before the number of levels changed.
+    if (
+      st.anchors.length === 0 ||
+      field(body, "levels") !== String(st.levels)
+    ) {
+      return percentilesScreen(
+        c,
+        st,
+        { problem: { field: "", message: f.problems.stale } },
+        409,
+      );
+    }
+
+    if (field(body, "intent") === "deleteLevel") {
+      if (st.progress !== undefined) {
+        return percentilesScreen(
+          c,
+          st,
+          {
+            problem: {
+              field: "",
+              message: f.problems.pending(st.progress.level),
+            },
+          },
+          409,
+        );
+      }
+      if (st.levels <= 2) {
+        return percentilesScreen(
+          c,
+          st,
+          { problem: { field: "", message: f.lastLevels } },
+          409,
+        );
+      }
+      const next = withTopLevelDeleted(st.parts, st.drafts, st.levels);
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <LevelDeletePage
+            level={st.levels}
+            percentile={st.anchors.at(-1) ?? 0}
+            rows={st.rows.length}
+            ranks={next.ranks}
+          />,
+        );
+      }
+      const refused = refusedStandard(next.changes, st.parts, (r) =>
+        percentilesScreen(c, st, { refused: r }, 400),
+      );
+      if (refused) return refused;
+      if (check) return c.body(null, 204);
+      saveHandEdit(db, next.changes, undefined, (tx) => {
+        writeDrafts(tx, next.drafts);
+      });
+      return c.redirect(
+        `${PERCENTILES_PATH}?deleted=${String(st.levels)}`,
+        303,
+      );
+    }
+
+    if (typed.length !== st.anchors.length) {
+      return percentilesScreen(
+        c,
+        st,
+        { problem: { field: "", message: f.problems.stale } },
+        409,
+      );
+    }
+    const anchors = readAnchors(typed);
+    if ("field" in anchors) {
+      return percentilesScreen(c, st, { typed, problem: anchors }, 400);
+    }
+    const changes = { percentileAnchors: anchors };
+    const refused = refusedStandard(changes, st.parts, (r) =>
+      percentilesScreen(c, st, { typed, refused: r }, 400),
+    );
+    if (refused) return refused;
+    if (check) return c.body(null, 204);
+    saveHandEdit(db, changes);
+    return c.redirect(`${PERCENTILES_PATH}?saved=1`, 303);
+  });
+
+  /** The new level's screen, with the values as typed or as saved. */
+  const pendingScreen = (
+    c: Context,
+    st: LevelsState,
+    extra: {
+      typed?: PendingTyped;
+      notice?: string | undefined;
+      problem?: LevelProblem;
+      refused?: readonly string[];
+    } = {},
+    status?: ContentfulStatusCode,
+  ) =>
+    page(
+      c,
+      <PendingLevelPage
+        level={st.levels + 1}
+        saved={st.pending !== undefined}
+        typed={extra.typed ?? pendingTyped(st.pending)}
+        rows={st.rows}
+        ranksNeeded={st.ranksNeeded}
+        progress={st.progress}
+        notice={extra.notice}
+        problem={extra.problem}
+        refused={extra.refused}
+      />,
+      status,
+    );
+
+  app.get(PENDING_LEVEL_PATH, signedIn, (c) => {
+    const st = levelsState();
+    if (st.anchors.length === 0) return c.redirect(PERCENTILES_PATH, 303);
+    return pendingScreen(c, st, {
+      notice:
+        c.req.query("saved") === undefined
+          ? undefined
+          : s().edit.levels.pending.saved,
+    });
+  });
+
+  // The new level: keep what is filled, switch once complete, or cancel it.
+  app.post(PENDING_LEVEL_PATH, signedIn, async (c) => {
+    // `row`, `value` and `rank` repeat.
+    const body = await c.req.parseBody({ all: true });
+    const f = s().edit.levels;
+    const st = levelsState();
+    const check = field(body, "check") === "1";
+    if (st.anchors.length === 0) return c.redirect(PERCENTILES_PATH, 303);
+    const level = st.levels + 1;
+    const keys = fieldValues(body, "row");
+    const values = fieldValues(body, "value");
+    const typed: PendingTyped = {
+      percentile: field(body, "percentile"),
+      values: new Map(keys.map((key, i) => [key, values[i] ?? ""])),
+      ranks: fieldValues(body, "rank"),
+    };
+    if (
+      field(body, "levels") !== String(st.levels) ||
+      (st.pending !== undefined && st.pending.levels !== st.levels)
+    ) {
+      return pendingScreen(
+        c,
+        st,
+        { problem: { field: "", message: f.problems.stale } },
+        409,
+      );
+    }
+    const intent = field(body, "intent");
+
+    if (intent === "cancel") {
+      if (st.progress === undefined) return c.redirect(PERCENTILES_PATH, 303);
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <PendingCancelPage level={level} filled={st.progress.filled} />,
+        );
+      }
+      if (check) return c.body(null, 204);
+      db.transaction((tx) => {
+        deletePendingLevel(tx);
+      });
+      return c.redirect(`${PERCENTILES_PATH}?cancelled=${String(level)}`, 303);
+    }
+
+    // Without the script, « + Ajouter un rang » sends the page back with one more field.
+    if (intent === "addRank") {
+      const ranks = typed.ranks.length > 0 ? typed.ranks : [""];
+      return pendingScreen(c, st, {
+        typed: { ...typed, ranks: [...ranks, ""] },
+      });
+    }
+
+    const read = readPendingLevel(
+      typed,
+      st.rows,
+      scaleNames(st.parts.scale?.scale),
+    );
+    if ("field" in read) {
+      return pendingScreen(c, st, { typed, problem: read }, 400);
+    }
+    if (!pendingComplete(read, st.rows, st.ranksNeeded)) {
+      if (check) return c.body(null, 204);
+      db.transaction((tx) => {
+        writePendingLevel(tx, { levels: st.levels, ...read });
+      });
+      return c.redirect(`${PENDING_LEVEL_PATH}?saved=1`, 303);
+    }
+    // Complete: the ranking switches to the new level everywhere at once.
+    const next = withLevelAdded(st.parts, st.drafts, read, st.ranksNeeded);
+    const refused = refusedStandard(next.changes, st.parts, (r) =>
+      pendingScreen(c, st, { typed, refused: r }, 400),
+    );
+    if (refused) return refused;
+    if (check) return c.body(null, 204);
+    saveHandEdit(db, next.changes, undefined, (tx) => {
+      writeDrafts(tx, next.drafts);
+      deletePendingLevel(tx);
+    });
+    return c.redirect(`${PERCENTILES_PATH}?added=${String(level)}`, 303);
   });
 
   app.get("/setup", (c) => {

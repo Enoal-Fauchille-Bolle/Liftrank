@@ -14,6 +14,7 @@ import {
   loadStandardDrafts,
   saveStandardDraft,
 } from "../db/standard-drafts.ts";
+import { loadPendingLevel, pendingRowKey } from "../db/pending-level.ts";
 import { partCells } from "../reference/cells.ts";
 import { diffNotes } from "../reference/notes.ts";
 import { loadBodyweights, mergeBodyweights } from "../db/bodyweights.ts";
@@ -6247,5 +6248,309 @@ describe("editing standards by hand", () => {
     expect(await (await h.get("/exercise/Push-up", cookie)).text()).toContain(
       "standard incomplet",
     );
+  });
+});
+
+describe("editing level percentiles by hand", () => {
+  // The example anchors are [0, 8, 25, 55, 85, 97]: five levels. The four example
+  // standards have rows at 60 and 80 kg, so eight rows.
+  const STANDARDS = ["bench-press", "barbell-curl", "push-up", "plank"];
+  const key = (standard: string, bodyweight: number, draft = false) =>
+    pendingRowKey({ standard, draft, bodyweight });
+  const levelFields = (
+    percentile: string,
+    values: readonly (readonly [string, string])[],
+    extra: readonly (readonly [string, string])[] = [],
+  ) =>
+    new URLSearchParams([
+      ["levels", "5"] as [string, string],
+      ["percentile", percentile],
+      ...values.flatMap(([row, value]): [string, string][] => [
+        ["row", row],
+        ["value", value],
+      ]),
+      // The button pressed: « Enregistrer » unless `extra` names another.
+      ...(extra.some(([name]) => name === "intent")
+        ? []
+        : [["intent", "save"] as [string, string]]),
+      ...extra.map(([name, value]): [string, string] => [name, value]),
+    ]);
+  /** A value above level 5 for every example row. */
+  const everyRow = (): [string, string][] =>
+    STANDARDS.flatMap((standard) =>
+      [60, 80].map((bw): [string, string] => [key(standard, bw), "999"]),
+    );
+
+  it("saves the list of percentiles, each from 0 to 100", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/percentiles"',
+    );
+    const screen = await (await h.get("/data/percentiles", cookie)).text();
+    expect(screen).toContain("Niveau 5 (%)");
+    expect(screen).toContain("Supprimer le niveau 5");
+    const anchors = (values: readonly string[]) =>
+      new URLSearchParams([
+        ["levels", "5"],
+        ...values.map((v): [string, string] => ["anchor", v]),
+        ["intent", "save"],
+      ]);
+    const above = await h.form(
+      "/data/percentiles",
+      anchors(["0", "8", "25", "55", "85", "101"]),
+      { cookie },
+    );
+    expect(above.status).toBe(400);
+    expect(await above.text()).toContain("de 0 à 100");
+    const saved = await h.form(
+      "/data/percentiles",
+      anchors(["0", "8", "25", "55", "85", "97,5"]),
+      { cookie },
+    );
+    expect(saved.headers.get("location")).toBe("/data/percentiles?saved=1");
+    expect(loadReferenceParts(h.db).percentileAnchors).toEqual([
+      0, 8, 25, 55, 85, 97.5,
+    ]);
+    expect(loadReferenceNotes(h.db, "percentile-anchors.json")).not.toEqual([]);
+  });
+
+  it("adds a level once every row has it, drafts included", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    saveStandardDraft(h.db, "squat", [
+      { bodyweight: 80, thresholds: [60, 90, 120, 150, 180] },
+    ]);
+    const screen = await (
+      await h.get("/data/percentiles/level", cookie)
+    ).text();
+    expect(screen).toContain("Nouveau niveau 6");
+    expect(screen).toContain("Niveau 5 : 115");
+    expect(screen).not.toContain("Rangs entre");
+
+    const low = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", [[key("bench-press", 60), "100"]]),
+      { cookie },
+    );
+    expect(low.status).toBe(400);
+    expect(await low.text()).toContain(
+      "bench-press, 60 kg : la valeur doit être plus grande que 115",
+    );
+    const some = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", [
+        [key("bench-press", 60), "140"],
+        [key("plank", 80), ""],
+      ]),
+      { cookie },
+    );
+    expect(some.headers.get("location")).toBe(
+      "/data/percentiles/level?saved=1",
+    );
+    expect(loadPendingLevel(h.db)?.values.size).toBe(1);
+    expect(loadReferenceParts(h.db).percentileAnchors).toHaveLength(6);
+    expect(await (await h.get("/data/standards", cookie)).text()).toContain(
+      "Niveau 6 en cours : 1 ligne sur 9 remplie.",
+    );
+    expect(
+      await (await h.get("/data/percentiles", cookie)).text(),
+    ).not.toContain("Supprimer le niveau 5");
+
+    // A rename carries the value typed for the standard.
+    await h.form(
+      "/data/standards",
+      { original: "bench-press", key: "bench", intent: "save", confirm: "1" },
+      { cookie },
+    );
+    expect([...(loadPendingLevel(h.db)?.values.keys() ?? [])]).toEqual([
+      key("bench", 60),
+    ]);
+
+    const rows = everyRow().map(([row, v]): [string, string] => [
+      row.replace('"bench-press"', '"bench"'),
+      v,
+    ]);
+    const withoutDraft = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", rows),
+      { cookie },
+    );
+    expect(withoutDraft.status).toBe(303);
+    expect(loadPendingLevel(h.db)?.values.size).toBe(8);
+    const done = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", [...rows, [key("squat", 80, true), "200"]]),
+      { cookie },
+    );
+    expect(done.headers.get("location")).toBe("/data/percentiles?added=6");
+    expect(loadPendingLevel(h.db)).toBeUndefined();
+    const parts = loadReferenceParts(h.db);
+    expect(parts.percentileAnchors).toEqual([0, 8, 25, 55, 85, 97, 99]);
+    expect(parts.standards?.get("bench")?.[0]?.thresholds).toEqual([
+      30, 45, 65, 90, 115, 999,
+    ]);
+    expect(loadStandardDrafts(h.db).get("squat")?.[0]?.thresholds).toEqual([
+      60, 90, 120, 150, 180, 200,
+    ]);
+  });
+
+  it("asks the ranks of the new gap on a level scale", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    saveReferenceParts(h.db, {
+      scale: {
+        scale: {
+          basis: "level",
+          levels: ["A", "B", "C", "D", "E"].map((n) => ({ divisions: [n] })),
+          top: "Top",
+        },
+        emblems: new Map(),
+      },
+    });
+    expect(
+      await (await h.get("/data/percentiles/level", cookie)).text(),
+    ).toContain("Rangs entre Niveau 5 et Niveau 6");
+    const more = await h.form(
+      "/data/percentiles/level",
+      levelFields(
+        "99",
+        [],
+        [
+          ["rank", "F1"],
+          ["intent", "addRank"],
+        ],
+      ),
+      { cookie },
+    );
+    expect(await more.text()).toContain('id="pending-rank-1"');
+    const taken = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", everyRow(), [["rank", "Top"]]),
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    const noRanks = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", everyRow()),
+      { cookie },
+    );
+    expect(noRanks.headers.get("location")).toBe(
+      "/data/percentiles/level?saved=1",
+    );
+    const done = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", everyRow(), [
+        ["rank", "F1"],
+        ["rank", ""],
+        ["rank", "F2"],
+      ]),
+      { cookie },
+    );
+    expect(done.headers.get("location")).toBe("/data/percentiles?added=6");
+    const scale = loadReferenceParts(h.db).scale?.scale;
+    expect(scale?.basis === "level" && scale.levels.at(-1)).toEqual({
+      divisions: ["F1", "F2"],
+    });
+  });
+
+  it("deletes the top level after asking, its gap's ranks with it", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    saveReferenceParts(h.db, {
+      scale: {
+        scale: {
+          basis: "level",
+          levels: ["A", "B", "C", "D", "E"].map((n) => ({ divisions: [n] })),
+          top: "Top",
+        },
+        emblems: new Map([
+          ["E", { color: "#ffffff", dots: null, family: null }],
+        ]),
+      },
+    });
+    const ask = await h.form(
+      "/data/percentiles",
+      { levels: "5", intent: "deleteLevel" },
+      { cookie },
+    );
+    const asked = await ask.text();
+    expect(asked).toContain(
+      "Le niveau 5 (97 %) sera supprimé, avec sa valeur dans 8 lignes des standards.",
+    );
+    expect(asked).toContain("seront aussi supprimés : E.");
+    const stale = await h.form(
+      "/data/percentiles",
+      { levels: "4", intent: "deleteLevel", confirm: "1" },
+      { cookie },
+    );
+    expect(stale.status).toBe(409);
+    const done = await h.form(
+      "/data/percentiles",
+      { levels: "5", intent: "deleteLevel", confirm: "1" },
+      { cookie },
+    );
+    expect(done.headers.get("location")).toBe("/data/percentiles?deleted=5");
+    const parts = loadReferenceParts(h.db);
+    expect(parts.percentileAnchors).toEqual([0, 8, 25, 55, 85]);
+    expect(parts.standards?.get("plank")?.[0]?.thresholds).toHaveLength(4);
+    const scale = parts.scale?.scale;
+    expect(scale?.basis === "level" && scale.levels).toHaveLength(4);
+    expect(loadRankEmblems(h.db).has("E")).toBe(false);
+  });
+
+  it("drops a level being added when a file changes the number of levels", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.form(
+      "/data/percentiles/level",
+      levelFields("99", [[key("plank", 60), "999"]]),
+      { cookie },
+    );
+    // Same number of levels: kept.
+    expect(
+      saveReferenceParts(h.db, { percentileAnchors: [0, 8, 25, 55, 85, 96] }),
+    ).toBeUndefined();
+    expect(loadPendingLevel(h.db)).toBeDefined();
+    const removed = await h.form(
+      "/data/reference/remove",
+      { file: "percentile-anchors.json", confirm: "1" },
+      { cookie },
+    );
+    expect(await removed.text()).toContain(
+      "Niveau 6 en cours abandonné : le fichier change le nombre de niveaux.",
+    );
+    expect(loadPendingLevel(h.db)).toBeUndefined();
+  });
+
+  it("cancels a level being added after asking", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.form(
+      "/data/percentiles/level",
+      levelFields("99", [[key("plank", 60), "999"]]),
+      { cookie },
+    );
+    const ask = await h.form(
+      "/data/percentiles/level",
+      { levels: "5", intent: "cancel" },
+      { cookie },
+    );
+    expect(await ask.text()).toContain(
+      "Le niveau 6 et 1 valeur remplie seront supprimés.",
+    );
+    const done = await h.form(
+      "/data/percentiles/level",
+      { levels: "5", intent: "cancel", confirm: "1" },
+      { cookie },
+    );
+    expect(done.headers.get("location")).toBe("/data/percentiles?cancelled=6");
+    expect(loadPendingLevel(h.db)).toBeUndefined();
   });
 });

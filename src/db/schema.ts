@@ -166,6 +166,50 @@ export const standardDraftThresholds = sqliteTable(
   ],
 );
 
+/**
+ * A level added by hand at the top, waiting until every standard row has a value for
+ * it (and, for a level scale, until its gap has ranks). Kept apart from the reference
+ * files like the drafts; single row.
+ */
+export const pendingLevel = sqliteTable(
+  "pending_level",
+  {
+    id: integer("id").primaryKey(),
+    // The number of levels when it was added: the pending one is `levels + 1`.
+    levels: integer("levels").notNull(),
+    percentile: real("percentile").notNull(),
+  },
+  (t) => [
+    check("pending_level_single_row", sql`${t.id} = 1`),
+    check("pending_level_levels", sql`${t.levels} >= 1`),
+    check(
+      "pending_level_percentile",
+      sql`${t.percentile} >= 0 AND ${t.percentile} <= 100`,
+    ),
+  ],
+);
+
+// The values typed so far for the pending level, one per standard or draft row.
+export const pendingLevelValues = sqliteTable(
+  "pending_level_values",
+  {
+    standard: text("standard").notNull(),
+    draft: integer("draft", { mode: "boolean" }).notNull(),
+    bodyweight: real("bodyweight").notNull(),
+    value: real("value").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.standard, t.draft, t.bodyweight] }),
+    check("pending_level_values_not_negative", sql`${t.value} >= 0`),
+  ],
+);
+
+// Level scales: the rank names of the pending level's gap, lowest first.
+export const pendingLevelRanks = sqliteTable("pending_level_ranks", {
+  position: integer("position").primaryKey(),
+  name: text("name").notNull(),
+});
+
 // Percentile at zero (`position` 0) and at each threshold (`position` 1 and up).
 export const percentileAnchors = sqliteTable(
   "percentile_anchors",

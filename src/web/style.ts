@@ -908,6 +908,14 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .edit-users { margin: 0 0 16px; padding-left: 20px; overflow-wrap: anywhere; }
 .edit-users li + li { margin-top: 4px; }
 .edit-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+/* « Nouveau niveau »: one line per standard row, its level below beside the new value. */
+.level-group h3 { margin: 16px 0 4px; font-size: 1rem; overflow-wrap: anywhere; }
+.level-row { display: grid; grid-template-columns: 1fr 7.5rem; align-items: center; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.level-row label { margin: 0; }
+.level-row label .muted { display: block; font-weight: 400; font-size: 0.875rem; }
+.level-row input { margin: 0; }
+.level-pending { display: flex; flex-direction: column; gap: 8px; }
+.level-pending p { margin: 0; }
 .muscle-switches { margin: 0; padding: 0; list-style: none; }
 .muscle-switches li { border-bottom: 1px solid var(--line); }
 .muscle-switches li:last-child { border-bottom: 0; }

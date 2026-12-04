@@ -54,7 +54,7 @@ export function levelCount(parts: ReferenceParts): number | undefined {
 }
 
 /** A number typed with a comma or a point; undefined when it is not one. */
-function typedNumber(value: string): number | undefined {
+export function typedNumber(value: string): number | undefined {
   const v = value.trim().replace(",", ".");
   return /^\d+(\.\d+)?$/.test(v) ? Number(v) : undefined;
 }

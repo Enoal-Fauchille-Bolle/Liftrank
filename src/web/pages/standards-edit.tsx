@@ -11,6 +11,7 @@ import { exerciseEditPath } from "./exercises-edit.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { REFERENCE_CARD, STANDARDS_PATH } from "./import.tsx";
 import { EditTop, FormCard, Layout } from "./layout.tsx";
+import { PendingNotice, type PendingProgress } from "./levels-edit.tsx";
 
 // A draft can share its name with a standard a file brought later, so the addresses
 // and forms of a draft carry `draft=1`.
@@ -98,12 +99,15 @@ export function StandardsPage({
   standards,
   drafts,
   users,
+  pending,
   notice,
 }: {
   standards: ReadonlyMap<string, readonly StandardRow[]>;
   drafts: ReadonlyMap<string, readonly StandardRow[]>;
   /** How many exercises use each name. */
   users: (key: string) => number;
+  /** A level being added, which every row needs. */
+  pending?: PendingProgress | undefined;
   notice?: string | undefined;
 }) {
   const s = strings();
@@ -126,6 +130,7 @@ export function StandardsPage({
           {notice}
         </p>
       )}
+      {pending !== undefined && <PendingNotice progress={pending} />}
       {all.length === 0 ? (
         <p class="hint">{f.empty}</p>
       ) : (

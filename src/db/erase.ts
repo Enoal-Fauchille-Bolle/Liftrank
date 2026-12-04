@@ -28,6 +28,9 @@ export function eraseData(db: Db, choice: EraseChoice): void {
     }
     if (level >= 2) {
       // Children first, because of the foreign keys.
+      tx.delete(t.pendingLevelValues).run();
+      tx.delete(t.pendingLevelRanks).run();
+      tx.delete(t.pendingLevel).run();
       tx.delete(t.standardDraftThresholds).run();
       tx.delete(t.standardDrafts).run();
       tx.delete(t.standardThresholds).run();

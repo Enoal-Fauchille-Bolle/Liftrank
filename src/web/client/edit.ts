@@ -95,3 +95,31 @@ class ConfirmWindow {
 }
 
 new ConfirmWindow();
+
+// « + Ajouter un rang » adds an empty field in place, numbered after the last one.
+// Without the script, the server sends the page back with one more field.
+document.addEventListener("click", (event) => {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const button = target.closest<HTMLButtonElement>("button[data-add-field]");
+  const list = document.getElementById(button?.dataset["addField"] ?? "");
+  const last = list?.lastElementChild;
+  if (!button || !list || !(last instanceof HTMLElement)) return;
+  event.preventDefault();
+  const copy = last.cloneNode(true) as HTMLElement;
+  const n = list.children.length;
+  const id = `${list.id.replace(/s$/, "")}-${String(n)}`;
+  const input = copy.querySelector("input");
+  const label = copy.querySelector("label");
+  if (!input || !label) return;
+  input.id = id;
+  input.value = "";
+  input.removeAttribute("aria-invalid");
+  label.htmlFor = id;
+  label.textContent = (button.dataset["label"] ?? "#").replace(
+    "#",
+    String(n + 1),
+  );
+  list.append(copy);
+  input.focus();
+});

@@ -162,6 +162,7 @@ export const EXERCISE_NAMES_PATH = "/data/exercise-names";
 export const LOAD_RULES_PATH = "/data/load-rules";
 export const EMPTY_WEIGHTS_PATH = "/data/empty-weights";
 export const STANDARDS_PATH = "/data/standards";
+export const PERCENTILES_PATH = "/data/percentiles";
 
 /** The screens of « Modifier », for the files that have one so far. */
 const EDIT_PATHS: Partial<Record<PartKey, string>> = {
@@ -170,6 +171,7 @@ const EDIT_PATHS: Partial<Record<PartKey, string>> = {
   loadRules: LOAD_RULES_PATH,
   emptyWeights: EMPTY_WEIGHTS_PATH,
   standards: STANDARDS_PATH,
+  percentileAnchors: PERCENTILES_PATH,
 };
 
 /** One tile per file, in this order; `icon` is the path of a 24 × 24 drawing. */

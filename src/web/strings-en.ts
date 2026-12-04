@@ -1344,6 +1344,74 @@ export const en: Strings = {
             `The ${bodyweight} kg row of ${key} will be deleted.`,
         },
       },
+      levels: {
+        title: "Level percentiles",
+        hint: "The share of the population below each level of the standards, from 0 to 100. “Zero” is that of a performance of nothing.",
+        empty:
+          "No percentiles. Load thresholds.csv and percentile-anchors.json from “Data” first.",
+        zero: "Zero (%)",
+        level: (n: number) => `Level ${String(n)} (%)`,
+        saved: "Percentiles saved.",
+        addLevel: "+ Add a level",
+        deleteLevel: (n: number) => `Delete level ${String(n)}`,
+        lastLevels:
+          "Standards keep at least two levels: the last one cannot be deleted.",
+        pendingLine: (n: number, filled: number, total: number) =>
+          `Level ${String(n)} in progress: ${plural(filled, "row", "rows")} of ${String(total)} filled.`,
+        fillLevel: (n: number) => `Fill level ${String(n)}`,
+        added: (n: number) =>
+          `Level ${String(n)} added: the ranking now has ${String(n)} levels.`,
+        deleted: (n: number) => `Level ${String(n)} deleted.`,
+        cancelled: (n: number) => `Level ${String(n)} cancelled.`,
+        dropped: (n: number) =>
+          `Level ${String(n)} in progress dropped: the file changes the number of levels.`,
+        pending: {
+          title: (n: number) => `New level ${String(n)}`,
+          intro: (n: number) =>
+            `The ranking keeps ${String(n - 1)} levels until level ${String(n)} is filled in every standard row. Filled values are kept: you can finish later.`,
+          percentile: (n: number) => `Percentile of level ${String(n)} (%)`,
+          rowsTitle: "Values by standard",
+          rowsHint: (n: number) =>
+            `In the exercise's measure (kg, reps or seconds), above level ${String(n - 1)}. An empty box waits.`,
+          previous: (n: number, value: string) =>
+            `Level ${String(n - 1)}: ${value}`,
+          noRows: "No standard rows yet.",
+          ranksTitle: (n: number) =>
+            `Ranks between Level ${String(n - 1)} and Level ${String(n)}`,
+          ranksHint:
+            "From lowest to highest. Their colour, dots and family then come from scale.json.",
+          rank: (i: number) => `Rank ${String(i)}`,
+          addRank: "+ Add a rank",
+          saved: "Values saved.",
+          cancel: (n: number) => `Cancel level ${String(n)}`,
+        },
+        removeLevel: {
+          title: (n: number) => `Delete level ${String(n)}`,
+          intro: (n: number, percentile: string, rows: number) =>
+            `Level ${String(n)} (${percentile} %) will be deleted, with its value in ${plural(rows, "standard row", "standard rows")}. The ranking will have ${String(n - 1)} levels.`,
+          ranks: (names: readonly string[]) =>
+            `The ranks of its gap will be deleted too: ${names.join(", ")}.`,
+        },
+        cancelLevel: {
+          title: (n: number) => `Cancel level ${String(n)}`,
+          intro: (n: number, filled: number) =>
+            `Level ${String(n)} and ${plural(filled, "filled value", "filled values")} will be deleted. The ranking keeps ${String(n - 1)} levels.`,
+        },
+        problems: {
+          percentile:
+            "Give a percentage from 0 to 100, for example 95 or 97.5.",
+          value: (row: string) =>
+            `${row}: give a number, for example 160 or 162.5.`,
+          notAbove: (row: string, last: string) =>
+            `${row}: the value must be above ${last}, that of the level below.`,
+          rankTaken: (name: string) =>
+            `The rank ${name} is already in the scale.`,
+          pending: (n: number) =>
+            `Level ${String(n)} is in progress: fill it or cancel it first.`,
+          stale:
+            "The number of levels changed since this page was opened. Reload it.",
+        },
+      },
     },
   },
   bodyweight: {

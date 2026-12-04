@@ -1,0 +1,1231 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "f10f3b0f-204b-41a4-abb0-257a34842e0f",
+  "prevId": "c133b6c7-38f7-4c22-8b7a-250d2e7bd94a",
+  "tables": {
+    "bodyweights": {
+      "name": "bodyweights",
+      "columns": {
+        "date": {
+          "name": "date",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bodyweight": {
+          "name": "bodyweight",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "bodyweights_date_is_date": {
+          "name": "bodyweights_date_is_date",
+          "value": "\"bodyweights\".\"date\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        },
+        "bodyweights_positive": {
+          "name": "bodyweights_positive",
+          "value": "\"bodyweights\".\"bodyweight\" > 0"
+        }
+      }
+    },
+    "empty_weights": {
+      "name": "empty_weights",
+      "columns": {
+        "equipment": {
+          "name": "equipment",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "weight_kg": {
+          "name": "weight_kg",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "empty_weights_not_negative": {
+          "name": "empty_weights_not_negative",
+          "value": "\"empty_weights\".\"weight_kg\" >= 0"
+        }
+      }
+    },
+    "exercise_names": {
+      "name": "exercise_names",
+      "columns": {
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "exercise": {
+          "name": "exercise",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "exercise_names_exercise_exercises_name_fk": {
+          "name": "exercise_names_exercise_exercises_name_fk",
+          "tableFrom": "exercise_names",
+          "tableTo": "exercises",
+          "columnsFrom": [
+            "exercise"
+          ],
+          "columnsTo": [
+            "name"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "exercise_names_source_name_pk": {
+          "columns": [
+            "source",
+            "name"
+          ],
+          "name": "exercise_names_source_name_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "exercises": {
+      "name": "exercises",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "muscle": {
+          "name": "muscle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "standard": {
+          "name": "standard",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "measure": {
+          "name": "measure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "mapping": {
+          "name": "mapping",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "exercises_measure_valid": {
+          "name": "exercises_measure_valid",
+          "value": "\"exercises\".\"measure\" IS NULL OR \"exercises\".\"measure\" IN ('1rm', 'reps', 'time')"
+        },
+        "exercises_mapping_valid": {
+          "name": "exercises_mapping_valid",
+          "value": "\"exercises\".\"mapping\" IN ('exact', 'close', 'to_verify', 'to_confirm', 'none')"
+        }
+      }
+    },
+    "load_rules": {
+      "name": "load_rules",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "exercise": {
+          "name": "exercise",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_date": {
+          "name": "from_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "until_date": {
+          "name": "until_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "equipment": {
+          "name": "equipment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "load_rules_exercise_exercises_name_fk": {
+          "name": "load_rules_exercise_exercises_name_fk",
+          "tableFrom": "load_rules",
+          "tableTo": "exercises",
+          "columnsFrom": [
+            "exercise"
+          ],
+          "columnsTo": [
+            "name"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "load_rules_kind_valid": {
+          "name": "load_rules_kind_valid",
+          "value": "\"load_rules\".\"kind\" IN ('as_entered', 'add_empty_weight', 'not_comparable')"
+        },
+        "load_rules_from_is_date": {
+          "name": "load_rules_from_is_date",
+          "value": "\"load_rules\".\"from_date\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        },
+        "load_rules_until_is_date": {
+          "name": "load_rules_until_is_date",
+          "value": "\"load_rules\".\"until_date\" IS NULL OR (\"load_rules\".\"until_date\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND \"load_rules\".\"until_date\" >= \"load_rules\".\"from_date\")"
+        },
+        "load_rules_equipment_matches_kind": {
+          "name": "load_rules_equipment_matches_kind",
+          "value": "(\"load_rules\".\"kind\" = 'add_empty_weight') = (\"load_rules\".\"equipment\" IS NOT NULL)"
+        },
+        "load_rules_comment_matches_kind": {
+          "name": "load_rules_comment_matches_kind",
+          "value": "\"load_rules\".\"kind\" = 'not_comparable' OR \"load_rules\".\"comment\" IS NULL"
+        }
+      }
+    },
+    "pending_level": {
+      "name": "pending_level",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "levels": {
+          "name": "levels",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "percentile": {
+          "name": "percentile",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "pending_level_single_row": {
+          "name": "pending_level_single_row",
+          "value": "\"pending_level\".\"id\" = 1"
+        },
+        "pending_level_levels": {
+          "name": "pending_level_levels",
+          "value": "\"pending_level\".\"levels\" >= 1"
+        },
+        "pending_level_percentile": {
+          "name": "pending_level_percentile",
+          "value": "\"pending_level\".\"percentile\" >= 0 AND \"pending_level\".\"percentile\" <= 100"
+        }
+      }
+    },
+    "pending_level_ranks": {
+      "name": "pending_level_ranks",
+      "columns": {
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "pending_level_values": {
+      "name": "pending_level_values",
+      "columns": {
+        "standard": {
+          "name": "standard",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "draft": {
+          "name": "draft",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bodyweight": {
+          "name": "bodyweight",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "pending_level_values_standard_draft_bodyweight_pk": {
+          "columns": [
+            "standard",
+            "draft",
+            "bodyweight"
+          ],
+          "name": "pending_level_values_standard_draft_bodyweight_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "pending_level_values_not_negative": {
+          "name": "pending_level_values_not_negative",
+          "value": "\"pending_level_values\".\"value\" >= 0"
+        }
+      }
+    },
+    "percentile_anchors": {
+      "name": "percentile_anchors",
+      "columns": {
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "percentile": {
+          "name": "percentile",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "percentile_anchors_position": {
+          "name": "percentile_anchors_position",
+          "value": "\"percentile_anchors\".\"position\" >= 0"
+        }
+      }
+    },
+    "profile": {
+      "name": "profile",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bodyweight": {
+          "name": "bodyweight",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "profile_single_row": {
+          "name": "profile_single_row",
+          "value": "\"profile\".\"id\" = 1"
+        },
+        "profile_bodyweight_positive": {
+          "name": "profile_bodyweight_positive",
+          "value": "\"profile\".\"bodyweight\" > 0"
+        }
+      }
+    },
+    "rank_emblems": {
+      "name": "rank_emblems",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "color": {
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "dots": {
+          "name": "dots",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "family": {
+          "name": "family",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "rank_emblems_color_valid": {
+          "name": "rank_emblems_color_valid",
+          "value": "\"rank_emblems\".\"color\" IS NULL OR \"rank_emblems\".\"color\" GLOB '#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]'"
+        },
+        "rank_emblems_dots_valid": {
+          "name": "rank_emblems_dots_valid",
+          "value": "\"rank_emblems\".\"dots\" IS NULL OR (\"rank_emblems\".\"dots\" BETWEEN 1 AND 12)"
+        },
+        "rank_emblems_family_named": {
+          "name": "rank_emblems_family_named",
+          "value": "\"rank_emblems\".\"family\" IS NULL OR \"rank_emblems\".\"family\" <> ''"
+        }
+      }
+    },
+    "rank_scale": {
+      "name": "rank_scale",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ceiling": {
+          "name": "ceiling",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "top": {
+          "name": "top",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "rank_scale_single_row": {
+          "name": "rank_scale_single_row",
+          "value": "\"rank_scale\".\"id\" = 1"
+        },
+        "rank_scale_basis_valid": {
+          "name": "rank_scale_basis_valid",
+          "value": "\"rank_scale\".\"basis\" IN ('percentile', 'level')"
+        },
+        "rank_scale_fields_match_basis": {
+          "name": "rank_scale_fields_match_basis",
+          "value": "(\"rank_scale\".\"basis\" = 'percentile' AND \"rank_scale\".\"top\" IS NULL) OR (\"rank_scale\".\"basis\" = 'level' AND \"rank_scale\".\"top\" IS NOT NULL AND \"rank_scale\".\"ceiling\" IS NULL)"
+        }
+      }
+    },
+    "ranking_marks": {
+      "name": "ranking_marks",
+      "columns": {
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "counted": {
+          "name": "counted",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "ranking_marks_kind_name_pk": {
+          "columns": [
+            "kind",
+            "name"
+          ],
+          "name": "ranking_marks_kind_name_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ranking_marks_kind_valid": {
+          "name": "ranking_marks_kind_valid",
+          "value": "\"ranking_marks\".\"kind\" IN ('workout', 'exercise', 'muscle')"
+        },
+        "ranking_marks_name_named": {
+          "name": "ranking_marks_name_named",
+          "value": "\"ranking_marks\".\"name\" <> ''"
+        },
+        "ranking_marks_counted_valid": {
+          "name": "ranking_marks_counted_valid",
+          "value": "\"ranking_marks\".\"kind\" = 'exercise' OR \"ranking_marks\".\"counted\" = 0"
+        }
+      }
+    },
+    "reference_files": {
+      "name": "reference_files",
+      "columns": {
+        "file": {
+          "name": "file",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "reference_files_known": {
+          "name": "reference_files_known",
+          "value": "\"reference_files\".\"file\" IN ('exercises.csv', 'load-rules.csv', 'empty-weights.csv', 'scale.json', 'exercise-names.csv', 'thresholds.csv', 'percentile-anchors.json')"
+        }
+      }
+    },
+    "reference_notes": {
+      "name": "reference_notes",
+      "columns": {
+        "file": {
+          "name": "file",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "row_key": {
+          "name": "row_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "row_key2": {
+          "name": "row_key2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "field": {
+          "name": "field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "original": {
+          "name": "original",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "reference_notes_file_row_key_row_key2_field_pk": {
+          "columns": [
+            "file",
+            "row_key",
+            "row_key2",
+            "field"
+          ],
+          "name": "reference_notes_file_row_key_row_key2_field_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "reference_notes_file_known": {
+          "name": "reference_notes_file_known",
+          "value": "\"reference_notes\".\"file\" IN ('exercises.csv', 'load-rules.csv', 'empty-weights.csv', 'scale.json', 'exercise-names.csv', 'thresholds.csv', 'percentile-anchors.json')"
+        },
+        "reference_notes_kind_valid": {
+          "name": "reference_notes_kind_valid",
+          "value": "\"reference_notes\".\"kind\" IN ('changed', 'added', 'deleted', 'block')"
+        },
+        "reference_notes_kind_matches_file": {
+          "name": "reference_notes_kind_matches_file",
+          "value": "(\"reference_notes\".\"kind\" = 'block') = (\"reference_notes\".\"file\" IN ('load-rules.csv', 'percentile-anchors.json', 'scale.json'))"
+        },
+        "reference_notes_added_is_row": {
+          "name": "reference_notes_added_is_row",
+          "value": "\"reference_notes\".\"kind\" <> 'added' OR (\"reference_notes\".\"field\" = '' AND \"reference_notes\".\"original\" IS NULL)"
+        },
+        "reference_notes_cell_named": {
+          "name": "reference_notes_cell_named",
+          "value": "\"reference_notes\".\"kind\" NOT IN ('changed', 'deleted') OR \"reference_notes\".\"field\" <> ''"
+        }
+      }
+    },
+    "scale_divisions": {
+      "name": "scale_divisions",
+      "columns": {
+        "level": {
+          "name": "level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "scale_divisions_level_position_pk": {
+          "columns": [
+            "level",
+            "position"
+          ],
+          "name": "scale_divisions_level_position_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "scale_ranks": {
+      "name": "scale_ranks",
+      "columns": {
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "share": {
+          "name": "share",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "scale_ranks_share_positive": {
+          "name": "scale_ranks_share_positive",
+          "value": "\"scale_ranks\".\"share\" > 0"
+        }
+      }
+    },
+    "session": {
+      "name": "session",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "session_id_set": {
+          "name": "session_id_set",
+          "value": "\"session\".\"id\" <> ''"
+        },
+        "session_user_agent_short": {
+          "name": "session_user_agent_short",
+          "value": "\"session\".\"user_agent\" IS NULL OR length(\"session\".\"user_agent\") <= 512"
+        },
+        "session_last_seen_at_valid": {
+          "name": "session_last_seen_at_valid",
+          "value": "\"session\".\"last_seen_at\" IS NULL OR \"session\".\"last_seen_at\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'"
+        },
+        "session_created_at_valid": {
+          "name": "session_created_at_valid",
+          "value": "\"session\".\"created_at\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'"
+        },
+        "session_expires_at_valid": {
+          "name": "session_expires_at_valid",
+          "value": "\"session\".\"expires_at\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'"
+        }
+      }
+    },
+    "sets": {
+      "name": "sets",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "exercise": {
+          "name": "exercise",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "set_number": {
+          "name": "set_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "warmup": {
+          "name": "warmup",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "load_kg": {
+          "name": "load_kg",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reps": {
+          "name": "reps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "rir": {
+          "name": "rir",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "duration_seconds": {
+          "name": "duration_seconds",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "counted": {
+          "name": "counted",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "sets_identity": {
+          "name": "sets_identity",
+          "columns": [
+            "source",
+            "started_at",
+            "exercise",
+            "set_number"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "sets_source_named": {
+          "name": "sets_source_named",
+          "value": "\"sets\".\"source\" <> ''"
+        },
+        "sets_started_at_valid": {
+          "name": "sets_started_at_valid",
+          "value": "\"sets\".\"started_at\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]'"
+        },
+        "sets_exercise_named": {
+          "name": "sets_exercise_named",
+          "value": "\"sets\".\"exercise\" <> ''"
+        },
+        "sets_set_number_valid": {
+          "name": "sets_set_number_valid",
+          "value": "\"sets\".\"set_number\" >= 0"
+        },
+        "sets_position_valid": {
+          "name": "sets_position_valid",
+          "value": "\"sets\".\"position\" >= 0"
+        },
+        "sets_reps_valid": {
+          "name": "sets_reps_valid",
+          "value": "\"sets\".\"reps\" IS NULL OR \"sets\".\"reps\" >= 0"
+        },
+        "sets_rir_valid": {
+          "name": "sets_rir_valid",
+          "value": "\"sets\".\"rir\" IS NULL OR \"sets\".\"rir\" >= 0"
+        },
+        "sets_duration_valid": {
+          "name": "sets_duration_valid",
+          "value": "\"sets\".\"duration_seconds\" IS NULL OR \"sets\".\"duration_seconds\" >= 0"
+        }
+      }
+    },
+    "standard_draft_thresholds": {
+      "name": "standard_draft_thresholds",
+      "columns": {
+        "standard": {
+          "name": "standard",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bodyweight": {
+          "name": "bodyweight",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "level": {
+          "name": "level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "standard_draft_thresholds_standard_standard_drafts_key_fk": {
+          "name": "standard_draft_thresholds_standard_standard_drafts_key_fk",
+          "tableFrom": "standard_draft_thresholds",
+          "tableTo": "standard_drafts",
+          "columnsFrom": [
+            "standard"
+          ],
+          "columnsTo": [
+            "key"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "standard_draft_thresholds_standard_bodyweight_level_pk": {
+          "columns": [
+            "standard",
+            "bodyweight",
+            "level"
+          ],
+          "name": "standard_draft_thresholds_standard_bodyweight_level_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "standard_draft_thresholds_bodyweight_positive": {
+          "name": "standard_draft_thresholds_bodyweight_positive",
+          "value": "\"standard_draft_thresholds\".\"bodyweight\" > 0"
+        },
+        "standard_draft_thresholds_level_positive": {
+          "name": "standard_draft_thresholds_level_positive",
+          "value": "\"standard_draft_thresholds\".\"level\" >= 1"
+        }
+      }
+    },
+    "standard_drafts": {
+      "name": "standard_drafts",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "standard_thresholds": {
+      "name": "standard_thresholds",
+      "columns": {
+        "standard": {
+          "name": "standard",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bodyweight": {
+          "name": "bodyweight",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "level": {
+          "name": "level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "standard_thresholds_standard_standards_key_fk": {
+          "name": "standard_thresholds_standard_standards_key_fk",
+          "tableFrom": "standard_thresholds",
+          "tableTo": "standards",
+          "columnsFrom": [
+            "standard"
+          ],
+          "columnsTo": [
+            "key"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "standard_thresholds_standard_bodyweight_level_pk": {
+          "columns": [
+            "standard",
+            "bodyweight",
+            "level"
+          ],
+          "name": "standard_thresholds_standard_bodyweight_level_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "standard_thresholds_bodyweight_positive": {
+          "name": "standard_thresholds_bodyweight_positive",
+          "value": "\"standard_thresholds\".\"bodyweight\" > 0"
+        },
+        "standard_thresholds_level_positive": {
+          "name": "standard_thresholds_level_positive",
+          "value": "\"standard_thresholds\".\"level\" >= 1"
+        }
+      }
+    },
+    "standards": {
+      "name": "standards",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "user": {
+      "name": "user",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "user_single_row": {
+          "name": "user_single_row",
+          "value": "\"user\".\"id\" = 1"
+        },
+        "user_username_named": {
+          "name": "user_username_named",
+          "value": "\"user\".\"username\" <> ''"
+        },
+        "user_password_hash_set": {
+          "name": "user_password_hash_set",
+          "value": "\"user\".\"password_hash\" <> ''"
+        },
+        "user_created_at_valid": {
+          "name": "user_created_at_valid",
+          "value": "\"user\".\"created_at\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]'"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}
