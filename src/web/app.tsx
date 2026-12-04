@@ -65,6 +65,7 @@ import {
   type ExerciseTyped,
 } from "./exercise-form.ts";
 import {
+  ExerciseDeletePage,
   ExerciseFormPage,
   ExerciseRenamePage,
   ExercisesPage,
@@ -1397,6 +1398,9 @@ export function createApp(deps: AppDeps): Hono {
           { users, inUse: true },
           409,
         );
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(c, <ExerciseDeletePage name={original} />);
       }
       if (check) return c.body(null, 204);
       const next = new Map(exercises);

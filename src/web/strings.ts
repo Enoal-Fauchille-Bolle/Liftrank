@@ -1159,6 +1159,10 @@ export const fr = {
             `Nouveau nom d'exercice ${source} · ${from} → ${to}, pour ${sets} qui écrivent l'ancien nom`,
           confirm: "Renommer",
         },
+        remove: {
+          title: "Supprimer l'exercice",
+          intro: (name: string) => `${name} sera supprimé. Rien ne l'utilise.`,
+        },
       },
     },
   },

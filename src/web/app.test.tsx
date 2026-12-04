@@ -5461,7 +5461,7 @@ describe("editing exercises by hand", () => {
     ).toBe(false);
   });
 
-  it("refuses to delete an exercise in use and deletes one that is not", async () => {
+  it("refuses to delete an exercise in use and asks before deleting one that is not", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
@@ -5474,13 +5474,28 @@ describe("editing exercises by hand", () => {
     expect(await refused.text()).toContain("Cet exercice est utilisé");
     expect(loadReferenceParts(h.db).exercises?.has("Bench press")).toBe(true);
 
+    const running = exerciseFields({
+      original: "Running",
+      name: "Running",
+      intent: "delete",
+    });
+    const asked = await h.form("/data/exercises", running, { cookie });
+    expect(asked.status).toBe(200);
+    const html = await asked.text();
+    expect(html).toContain("Supprimer l&#39;exercice");
+    expect(html).toContain("Running sera supprimé. Rien ne l&#39;utilise.");
+    expect(html).toContain('class="edit-confirm"');
+    const checked = await h.form(
+      "/data/exercises",
+      { ...running, confirm: "1", check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(204);
+    expect(loadReferenceParts(h.db).exercises?.has("Running")).toBe(true);
+
     const deleted = await h.form(
       "/data/exercises",
-      exerciseFields({
-        original: "Running",
-        name: "Running",
-        intent: "delete",
-      }),
+      { ...running, confirm: "1" },
       { cookie },
     );
     expect(deleted.status).toBe(303);

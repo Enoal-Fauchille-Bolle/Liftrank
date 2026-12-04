@@ -1,8 +1,8 @@
 // Forms marked `data-edit-check` may need a confirmation before saving (a rename that
-// moves what uses the row). The script first sends the fields with `check=1`: the server
-// answers with the confirmation page, shown here in a window, or with 204 when none is
-// needed, and the form is then sent as usual. Without the script, the server answers
-// with the confirmation page itself.
+// moves what uses the row, a delete). The script first sends the fields with `check=1`:
+// the server answers with the confirmation page, shown here in a window, or with 204
+// when none is needed, and the form is then sent as usual. Without the script, the
+// server answers with the confirmation page itself.
 
 const FORM = "form[data-edit-check]";
 /** The confirmation form on the server's page: hidden fields and its buttons. */
@@ -40,11 +40,7 @@ class ConfirmWindow {
       this.passing.delete(form);
       return;
     }
-    // Only « Enregistrer » can need a confirmation.
     const submitter = event.submitter;
-    if (submitter instanceof HTMLButtonElement && submitter.value !== "save") {
-      return;
-    }
     event.preventDefault();
     void this.check(form, submitter);
   }

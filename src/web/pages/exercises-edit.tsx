@@ -279,6 +279,7 @@ export function ExerciseFormPage({
                 class="danger"
                 name="intent"
                 value="delete"
+                data-busy={s.busy}
                 formnovalidate
               >
                 {s.delete}
@@ -344,6 +345,36 @@ export function ExerciseRenamePage({
           </a>
           <button type="submit" class="button" data-busy={s.busy}>
             {r.confirm}
+          </button>
+        </div>
+      </form>
+    </Layout>
+  );
+}
+
+/**
+ * The confirmation of a delete, for an exercise nothing uses: « Annuler » back to the
+ * form, « Supprimer » sends the delete again with `confirm`. With the script, the form
+ * page shows it in a window instead.
+ */
+export function ExerciseDeletePage({ name }: { name: string }) {
+  const s = strings();
+  const d = s.exercises.remove;
+  return (
+    <Layout title={`${d.title} · ${text().appName}`} nav="import">
+      <Top href={exerciseEditPath(name)} label={name} />
+      <h1>{d.title}</h1>
+      <p>{d.intro(name)}</p>
+      <form method="post" action={EXERCISES_PATH} class="edit-confirm">
+        <input type="hidden" name="original" value={name} />
+        <input type="hidden" name="intent" value="delete" />
+        <input type="hidden" name="confirm" value="1" />
+        <div class="mark-actions">
+          <a class="button quiet" href={exerciseEditPath(name)}>
+            {s.cancel}
+          </a>
+          <button type="submit" class="danger" data-busy={s.busy}>
+            {s.delete}
           </button>
         </div>
       </form>

@@ -1146,6 +1146,10 @@ export const en: Strings = {
             `New exercise name ${source} · ${from} → ${to}, for ${sets} that write the old name`,
           confirm: "Rename",
         },
+        remove: {
+          title: "Delete the exercise",
+          intro: (name: string) => `${name} will be deleted. Nothing uses it.`,
+        },
       },
     },
   },
