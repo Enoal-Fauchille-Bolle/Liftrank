@@ -47,5 +47,5 @@ Code, docs and issues written with an AI assistant follow the same rules as any 
 
 ## Releases
 
-1. Push a tag `vX.Y.Z`. The "Docker image" workflow (`.github/workflows/docker-publish.yml`) runs `pnpm check`, builds the image for `linux/amd64`, pushes `ghcr.io/enoal-fauchille-bolle/liftrank` as `X.Y.Z` and `latest`, then creates a GitHub release. git-cliff writes its notes from the commits since the previous final tag.
+1. Push a tag `vX.Y.Z`. The "Docker image" workflow (`.github/workflows/docker-publish.yml`) runs `pnpm check`, builds the image for `linux/amd64` and `linux/arm64`, pushes `ghcr.io/enoal-fauchille-bolle/liftrank` as `X.Y.Z` and `latest`, then creates a GitHub release. git-cliff writes its notes from the commits since the previous final tag.
 2. To test first, push `vX.Y.Z-rc.N`: the image only gets the tag `X.Y.Z-rc.N`, and the GitHub release is marked as a pre-release.
