@@ -1,41 +1,93 @@
-# Liftrank
+<h1 align="center">Liftrank</h1>
 
-Liftrank turns strength training into a ranked game. It reads workout data and gives every exercise, muscle group and the overall level a rank with points inside each division, so each session has a visible effect.
+<p align="center">A self-hosted strength-training tracker that ranks every exercise, muscle and the overall level</p>
 
-Each person hosts their own instance, protected by a single-account login page.
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/Enoal-Fauchille-Bolle/Liftrank?label=License"></a>
+  <a href="https://github.com/Enoal-Fauchille-Bolle/Liftrank/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Enoal-Fauchille-Bolle/Liftrank?label=Release"></a>
+  <a href="https://github.com/Enoal-Fauchille-Bolle/Liftrank/pkgs/container/liftrank"><img alt="Docker image on GHCR" src="https://img.shields.io/badge/ghcr.io-image-blue?logo=docker&logoColor=white"></a>
+</p>
 
-## Status
+<p align="center">
+  <a href="docs/hosting.md">Hosting</a> · <a href="docs/troubleshooting.md">Troubleshooting</a> · <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-Early development. The repository holds the project tooling, the ranking method and its TypeScript module. The site does not exist yet.
+Liftrank turns strength training into a ranked game. It reads workout files and gives each exercise, each muscle and the overall level a rank, with points inside each rank, so every session has a visible effect.
 
-## Planned first version
+## Features
 
-- **Reference data**: exercises, thresholds, rank scale, equipment, dated load rules and body weight.
-- **Workout import**: Hevy CSV exports and a plain Liftrank CSV, one row per set, with deduplication. An unknown exercise is flagged for manual mapping.
-- **Ranking**: the calculation described in [docs/methods.md](docs/methods.md).
-- **Views**: ranks over time, latest records, exercise details and a rank calculator.
+- **Ranks for everything**: each exercise, each muscle and the overall level get a rank on a scale of 25, from Iron 1 to Titan, with 100 points inside each rank. The scale is a file, so it can be replaced.
+- **Progress**: the ranks over time, every muscle on one chart, and the overall rank by the date of the next session if it breaks no record.
+- **Sessions and records**: a calendar of sessions with the points each one brought, and every record with the rank before and after it.
+- **Calculator**: the rank a set would give today, and what each rank of an exercise takes.
+- **Import**: Hevy CSV exports or a plain Liftrank CSV, one row per set. A file can overlap the previous one: only new or changed sets count. A name the reference files do not link to an exercise is listed and left out of the ranking until it is linked.
+- **Out of the ranking**: a muscle, an exercise or a single set can be left out of the ranking without deleting it.
+- **Export and backup**: a document of sessions, records and performances to save as PDF, and a backup file that restores everything but the account.
+- **One account per instance**: created with a code printed in the server log, with a login throttle and a Fail2Ban filter for an instance open to the internet.
+- **French or English, light or dark**: chosen in the settings, or taken from the browser and the device.
 
-## After the first version
+## Quick start
 
-- **Session entry**: sets logged directly on the site, optimized for phones.
-- **Other sources**: importers for other training apps, then a file that describes the columns of any CSV format.
+### With Docker
 
-## Development
+In an empty folder, save this as `docker-compose.yml`:
 
-Requires Node.js 24 or later and pnpm.
+```yaml
+# Liftrank: https://github.com/Enoal-Fauchille-Bolle/Liftrank
+# Start:            docker compose up -d
+# First setup code: docker compose logs liftrank
+services:
+  liftrank:
+    image: ghcr.io/enoal-fauchille-bolle/liftrank:0.5.0
+    restart: unless-stopped
+    # To try Liftrank on the invented examples, in an empty database, uncomment:
+    # environment:
+    #   LIFTRANK_EXAMPLES: "1"
+    ports:
+      # Reachable from this machine only, for a reverse proxy on the same host.
+      # LIFTRANK_BIND=0.0.0.0 in a .env file next to this file opens it to the network.
+      - "${LIFTRANK_BIND:-127.0.0.1}:${LIFTRANK_PUBLISHED_PORT:-3000}:3000"
+    volumes:
+      # The database: sessions, reference data, body weights and the account.
+      - liftrank-data:/data
+    # The image has no curl or wget, so Node itself asks /healthz.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
-```sh
-pnpm install
-pnpm check
+volumes:
+  liftrank-data:
 ```
 
-`pnpm install` also installs the Git hooks, which format and lint staged files and validate commit messages.
+Then run `docker compose up -d`, and `docker compose logs liftrank` to read the setup code, a line such as `setup_code M5KK-5ATD-FYQ8`. Open `http://127.0.0.1:3000`, enter the code, then choose a username and a password of at least 15 characters. This creates the only account of the instance.
 
-`pnpm dev` starts the web server and restarts it whenever a source file is saved, with no build step.
+The site then asks for the reference files and a workout export, on its Import page: see [Data formats](docs/data-formats.md). With `LIFTRANK_EXAMPLES` uncommented, invented examples are already loaded, enough to look around.
+
+### Without Docker
+
+Requires Node 24 and pnpm.
+
+```bash
+pnpm install
+LIFTRANK_EXAMPLES=1 pnpm dev
+```
+
+Then open `http://127.0.0.1:3000` and enter the setup code that the terminal prints. The database is `liftrank.db`, in the folder the server starts from.
+
+## Strength standards
+
+A rank compares a performance with strength standards: for each exercise and body weight, the load, repetitions or time each level takes. The standards used to build Liftrank cannot be redistributed, so the repository ships none. `examples/thresholds.csv` holds made-up values, enough to try the site but not to rank real training. Each instance loads its own standards, in the format of [Data formats](docs/data-formats.md#thresholdscsv). A freely reusable source of standards is welcome as an issue, with its link and its license.
 
 ## Command line
 
-The site loads the reference files and workout files on its Import page. `pnpm rank` does the same from a terminal and prints the current ranking. The example files in `examples/` are enough to try it.
+`pnpm rank` loads the reference files and workout files from a terminal, as the Import page does, and prints the current ranking.
 
 ```sh
 pnpm rank reference examples                  # load the reference files
@@ -45,33 +97,19 @@ pnpm rank show                                # print the current ranking
 
 `--db <file>` chooses the SQLite file, `liftrank.db` by default.
 
-## Web server
-
-```sh
-pnpm build
-pnpm start
-```
-
-Then open http://127.0.0.1:3000. The terminal prints a setup code. Enter it on the first page, then choose a username and a password of at least 15 characters. This creates the only account of the instance.
-
-Settings, logs, login protection and reverse proxy notes are in [docs/hosting.md](docs/hosting.md).
-
-### Docker
-
-```sh
-docker compose -f deploy/docker-compose.yml up -d
-docker compose -f deploy/docker-compose.yml logs liftrank   # shows the setup code
-```
-
-The port is reachable from the host only, for a reverse proxy on the same machine. In a `deploy/.env` file, `LIFTRANK_BIND=0.0.0.0` opens it to the network and `LIFTRANK_PUBLISHED_PORT` changes the host port (3000 by default). The database lives in the `liftrank-data` volume. The image is built from `deploy/Dockerfile` and runs as a non-root user.
-
 ## Documentation
 
-- [Ranking method](docs/methods.md)
-- [Data formats](docs/data-formats.md)
-- [Hosting](docs/hosting.md)
-- [Project decisions](docs/decisions.md)
+- [Hosting](docs/hosting.md): settings, Docker, from source, the first visit, password reset, logs and Fail2Ban, reverse proxy, updates, backups.
+- [Troubleshooting](docs/troubleshooting.md): what a message in the log means, and the usual fixes.
+- [Ranking method](docs/methods.md) and [Data formats](docs/data-formats.md).
+- [Project decisions](docs/decisions.md).
 
-## Data and third-party standards
+## Development
 
-Workout data stays out of this repository. The strength standards used for ranking cannot be copied without their publisher's permission, so no threshold table is distributed here.
+`pnpm check` runs the types, lint, format and tests. Setup, commit rules and releases are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+The site serves the Barlow and Barlow Condensed fonts, from the `@fontsource/barlow` and `@fontsource/barlow-condensed` packages, under the SIL Open Font License 1.1.
