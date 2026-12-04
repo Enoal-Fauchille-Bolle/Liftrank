@@ -54,7 +54,7 @@ pnpm start
 
 Then open http://127.0.0.1:3000. The terminal prints a setup code. Enter it on the first page, then choose a username and a password of at least 15 characters. This creates the only account of the instance.
 
-Settings, logs, login protection and reverse proxy notes are in [docs/web-server.md](docs/web-server.md).
+Settings, logs, login protection and reverse proxy notes are in [docs/hosting.md](docs/hosting.md).
 
 ### Docker
 
@@ -69,7 +69,7 @@ The port is reachable from the host only, for a reverse proxy on the same machin
 
 - [Ranking method](docs/methods.md)
 - [Data formats](docs/data-formats.md)
-- [Web server](docs/web-server.md)
+- [Hosting](docs/hosting.md)
 - [Project decisions](docs/decisions.md)
 
 ## Data and third-party standards

@@ -1305,7 +1305,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.redirect("/", 303);
   });
 
-  // Password reset: a code printed in the logs, then a new password (docs/web-server.md).
+  // Password reset: a code printed in the logs, then a new password (docs/hosting.md).
   // Only for a visitor who is not logged in, once the account exists.
   const resetGuard: MiddlewareHandler = async (c, next) => {
     const status = c.req.method === "GET" ? 302 : 303;
@@ -1419,7 +1419,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // Settings page: the username and the password, each confirmed by the current password
-  // (docs/web-server.md).
+  // (docs/hosting.md).
   const settingsPage = (
     c: Context,
     props: {

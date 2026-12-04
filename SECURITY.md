@@ -16,10 +16,10 @@ An instance makes four promises. A way around any of them is a vulnerability:
 
 - **Behind the login**: without a login, only the login, first-visit and password reset pages, the style sheet, scripts, fonts, icons and `/healthz` are served. No rank, set, body weight or backup is.
 - **Codes from the logs**: creating the account and resetting the password both need a code printed in the server logs, so only someone who can read them can do either.
-- **Limited guessing**: the login throttle and the limit of five wrong current passwords per session, described in [Web server](docs/web-server.md#sessions-and-login-throttle), hold for every client.
+- **Limited guessing**: the login throttle and the limit of five wrong current passwords per session, described in [Hosting](docs/hosting.md#sessions-and-login-throttle), hold for every client.
 - **Secrets stay on the server**: the password hash and the setup and reset codes never reach a browser.
 
-Out of scope: a reverse proxy set up against [Web server](docs/web-server.md#reverse-proxy-and-other-clients), for example one that passes a client's `X-Forwarded-For` unchanged; the owner locked out by the global login throttle on an instance without Fail2Ban, a limit that page already describes; and attacks that already need access to the server, its logs or the database file.
+Out of scope: a reverse proxy set up against [Hosting](docs/hosting.md#reverse-proxy-and-other-clients), for example one that passes a client's `X-Forwarded-For` unchanged; the owner locked out by the global login throttle on an instance without Fail2Ban, a limit that page already describes; and attacks that already need access to the server, its logs or the database file.
 
 ## Response
 
