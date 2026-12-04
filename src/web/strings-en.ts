@@ -419,7 +419,7 @@ export const en: Strings = {
       file: "exercise-names.csv",
       after: " of the reference data.",
     },
-    reason: (reason: UnrankedReason): string => {
+    reason: (reason: UnrankedReason, incomplete = false): string => {
       switch (reason.code) {
         case "duration_missing":
           return "duration missing";
@@ -442,7 +442,7 @@ export const en: Strings = {
         case "mapping_uncertain":
           return `match with the standard: ${mappingNames[reason.mapping]}`;
         case "no_standard":
-          return "no strength standard";
+          return incomplete ? "incomplete standard" : "no strength standard";
       }
     },
   },
@@ -1101,6 +1101,7 @@ export const en: Strings = {
         newMuscle: "New muscle",
         standard: "Standard",
         noStandard: "None",
+        standardDraft: (key: string) => `${key} (draft)`,
         measure: "Measure",
         measures: {
           "1rm": "1RM",
@@ -1266,6 +1267,81 @@ export const en: Strings = {
         remove: {
           title: "Delete the equipment",
           intro: (name: string) => `${name} will be deleted. No rule uses it.`,
+        },
+      },
+      standards: {
+        title: "Strength standards",
+        empty: "No standards. Add one, or load thresholds.csv from “Data”.",
+        newTitle: "New standard",
+        key: "Standard name",
+        keyHint:
+          "The name exercises use for this standard, for example bench-press.",
+        draft: "Draft",
+        draftHint:
+          "This standard counts in the ranking from two body weights on. Until then it stays a draft, outside the files.",
+        rows: (n: number) => plural(n, "weight", "weights"),
+        exercises: (n: number) => plural(n, "exercise", "exercises"),
+        exercise: "Exercise",
+        rename: "Rename",
+        addRow: "+ Add a weight",
+        deleteStandard: "Delete the standard",
+        rowsTitle: "Thresholds by body weight",
+        noRows: "No weight yet.",
+        rowLine: (bodyweight: string, levels: readonly string[]) =>
+          `${bodyweight} kg: ${levels.join(" · ")}`,
+        bodyweight: "Body weight (kg)",
+        level: (n: number) => `Level ${String(n)}`,
+        levelsHint:
+          "In the exercise's measure (kg, reps or seconds), from the lowest level to the highest.",
+        noLevels:
+          "The number of levels is not known yet: load percentile-anchors.json from “Data” first.",
+        rowTitle: (key: string, bodyweight: string) =>
+          `${key}, ${bodyweight} kg`,
+        newRowTitle: (key: string) => `${key}, new weight`,
+        created: (key: string) => `Draft ${key} created. Add its weights.`,
+        renamed: (key: string) => `Standard renamed ${key}.`,
+        rowSaved: (bodyweight: string) => `Weight ${bodyweight} kg saved.`,
+        rowDeleted: (bodyweight: string) => `Weight ${bodyweight} kg deleted.`,
+        completed: (key: string) =>
+          `${key} has two weights: it now counts in the ranking.`,
+        deleted: (key: string) => `${key} deleted.`,
+        inUse:
+          "This standard is in use, so it was not deleted. First change what uses it:",
+        problems: {
+          keyEmpty: "Give the standard a name.",
+          taken: (key: string) => `The standard ${key} already exists.`,
+          missing: (key: string) => `The standard ${key} no longer exists.`,
+          rowMissing: (bodyweight: string) =>
+            `The weight ${bodyweight} kg is no longer in this standard.`,
+          bodyweightInvalid:
+            "Give the body weight in kg, above 0, for example 80 or 82.5.",
+          bodyweightTaken: (bodyweight: string) =>
+            `This standard already has a row at ${bodyweight} kg.`,
+          levelInvalid: (n: number) =>
+            `Level ${String(n)}: give a number, 0 or more, for example 60 or 62.5.`,
+          notRising: (n: number) =>
+            `Level ${String(n)}: it must be greater than level ${String(n - 1)}.`,
+          lastRows:
+            "A complete standard keeps at least two weights. Add another weight first, or delete the whole standard.",
+          draftTaken: (key: string) =>
+            `A standard ${key} came with a file since this draft was created. Rename the draft to complete it.`,
+        },
+        renameForm: {
+          title: (key: string) => `Rename ${key}`,
+          confirmTitle: "Rename the standard",
+          intro: (from: string, to: string) =>
+            `${from} becomes ${to}. The exercises using it move to the new name:`,
+          confirm: "Rename",
+        },
+        remove: {
+          title: "Delete the standard",
+          intro: (key: string, rows: number) =>
+            `${key} and its ${plural(rows, "weight", "weights")} will be deleted. No exercise uses it.`,
+        },
+        removeRow: {
+          title: "Delete the weight",
+          intro: (key: string, bodyweight: string) =>
+            `The ${bodyweight} kg row of ${key} will be deleted.`,
         },
       },
     },

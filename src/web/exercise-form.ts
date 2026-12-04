@@ -59,12 +59,13 @@ const isMapping = (value: string): value is MappingStatus =>
 
 /**
  * The exercise the form gives, or its first problem. A standard must be one of the saved
- * standards, or the one the exercise already had, which a file may name before its
- * thresholds are loaded.
+ * standards or drafts, or the one the exercise already had, which a file may name before
+ * its thresholds are loaded.
  */
 export function readExercise(
   typed: ExerciseTyped,
   saved: ReferenceParts,
+  drafts: ReadonlySet<string> = new Set(),
 ): Exercise | ExerciseProblem {
   const p = text().import.edit.exercises.problems;
   const name = typed.name.trim();
@@ -80,7 +81,8 @@ export function readExercise(
   if (
     typed.standard !== "" &&
     typed.standard !== before &&
-    !saved.standards?.has(typed.standard)
+    !saved.standards?.has(typed.standard) &&
+    !drafts.has(typed.standard)
   ) {
     return { field: "standard", message: p.standardUnknown };
   }

@@ -420,7 +420,8 @@ export const fr = {
       file: "exercise-names.csv",
       after: " des données de référence.",
     },
-    reason: (reason: UnrankedReason): string => {
+    /** `incomplete`: the exercise's standard is a draft, with fewer than two rows. */
+    reason: (reason: UnrankedReason, incomplete = false): string => {
       switch (reason.code) {
         case "duration_missing":
           return "durée manquante";
@@ -443,7 +444,7 @@ export const fr = {
         case "mapping_uncertain":
           return `correspondance avec le standard : ${mappingNames[reason.mapping]}`;
         case "no_standard":
-          return "aucun standard de force";
+          return incomplete ? "standard incomplet" : "aucun standard de force";
       }
     },
   },
@@ -1114,6 +1115,7 @@ export const fr = {
         newMuscle: "Nouveau muscle",
         standard: "Standard",
         noStandard: "Aucun",
+        standardDraft: (key: string) => `${key} (brouillon)`,
         measure: "Mesure",
         measures: {
           "1rm": "1RM",
@@ -1285,6 +1287,82 @@ export const fr = {
           title: "Supprimer l'équipement",
           intro: (name: string) =>
             `${name} sera supprimé. Aucune règle ne l'utilise.`,
+        },
+      },
+      standards: {
+        title: "Standards de force",
+        empty:
+          "Aucun standard. Ajoutez-en un, ou chargez thresholds.csv depuis « Données ».",
+        newTitle: "Nouveau standard",
+        key: "Nom du standard",
+        keyHint:
+          "Le nom que les exercices utilisent pour ce standard, par exemple bench-press.",
+        draft: "Brouillon",
+        draftHint:
+          "Ce standard compte dans le classement à partir de deux poids de corps. Jusque-là, il reste un brouillon, hors des fichiers.",
+        rows: (n: number) => plural(n, "poids", "poids"),
+        exercises: (n: number) => plural(n, "exercice", "exercices"),
+        exercise: "Exercice",
+        rename: "Renommer",
+        addRow: "+ Ajouter un poids",
+        deleteStandard: "Supprimer le standard",
+        rowsTitle: "Seuils par poids de corps",
+        noRows: "Aucun poids pour l'instant.",
+        rowLine: (bodyweight: string, levels: readonly string[]) =>
+          `${bodyweight} kg : ${levels.join(" · ")}`,
+        bodyweight: "Poids de corps (kg)",
+        level: (n: number) => `Niveau ${String(n)}`,
+        levelsHint:
+          "Dans la mesure de l'exercice (kg, répétitions ou secondes), du niveau le plus bas au plus haut.",
+        noLevels:
+          "Le nombre de niveaux n'est pas encore connu : chargez d'abord percentile-anchors.json depuis « Données ».",
+        rowTitle: (key: string, bodyweight: string) =>
+          `${key}, ${bodyweight} kg`,
+        newRowTitle: (key: string) => `${key}, nouveau poids`,
+        created: (key: string) => `Brouillon ${key} créé. Ajoutez ses poids.`,
+        renamed: (key: string) => `Standard renommé ${key}.`,
+        rowSaved: (bodyweight: string) => `Poids ${bodyweight} kg enregistré.`,
+        rowDeleted: (bodyweight: string) => `Poids ${bodyweight} kg supprimé.`,
+        completed: (key: string) =>
+          `${key} a deux poids : il compte maintenant dans le classement.`,
+        deleted: (key: string) => `${key} supprimé.`,
+        inUse:
+          "Ce standard est utilisé, il n'a pas été supprimé. Changez d'abord ce qui l'utilise :",
+        problems: {
+          keyEmpty: "Donnez un nom au standard.",
+          taken: (key: string) => `Le standard ${key} existe déjà.`,
+          missing: (key: string) => `Le standard ${key} n'existe plus.`,
+          rowMissing: (bodyweight: string) =>
+            `Le poids ${bodyweight} kg n'existe plus dans ce standard.`,
+          bodyweightInvalid:
+            "Donnez le poids de corps en kg, plus grand que 0, par exemple 80 ou 82,5.",
+          bodyweightTaken: (bodyweight: string) =>
+            `Ce standard a déjà une ligne à ${bodyweight} kg.`,
+          levelInvalid: (n: number) =>
+            `Niveau ${String(n)} : donnez un nombre, 0 ou plus, par exemple 60 ou 62,5.`,
+          notRising: (n: number) =>
+            `Niveau ${String(n)} : il doit être plus grand que le niveau ${String(n - 1)}.`,
+          lastRows:
+            "Un standard complet garde au moins deux poids. Ajoutez d'abord un autre poids, ou supprimez le standard entier.",
+          draftTaken: (key: string) =>
+            `Un standard ${key} est arrivé par un fichier depuis la création de ce brouillon. Renommez le brouillon pour le terminer.`,
+        },
+        renameForm: {
+          title: (key: string) => `Renommer ${key}`,
+          confirmTitle: "Renommer le standard",
+          intro: (from: string, to: string) =>
+            `${from} devient ${to}. Les exercices qui l'utilisent passent au nouveau nom :`,
+          confirm: "Renommer",
+        },
+        remove: {
+          title: "Supprimer le standard",
+          intro: (key: string, rows: number) =>
+            `${key} et ses ${plural(rows, "poids", "poids")} seront supprimés. Aucun exercice ne l'utilise.`,
+        },
+        removeRow: {
+          title: "Supprimer le poids",
+          intro: (key: string, bodyweight: string) =>
+            `La ligne ${bodyweight} kg de ${key} sera supprimée.`,
         },
       },
     },

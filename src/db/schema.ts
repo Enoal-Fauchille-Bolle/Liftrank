@@ -133,6 +133,39 @@ export const standardThresholds = sqliteTable(
   ],
 );
 
+/**
+ * Standards typed by hand that have fewer than two body weights yet. They stay out of
+ * the reference files, the merges and the ranking; the second row moves the draft into
+ * `standards`.
+ */
+export const standardDrafts = sqliteTable("standard_drafts", {
+  key: text("key").primaryKey(),
+});
+
+// The rows of a draft, shaped like `standard_thresholds`.
+export const standardDraftThresholds = sqliteTable(
+  "standard_draft_thresholds",
+  {
+    standard: text("standard")
+      .notNull()
+      .references(() => standardDrafts.key, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    bodyweight: real("bodyweight").notNull(),
+    level: integer("level").notNull(),
+    value: real("value").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.standard, t.bodyweight, t.level] }),
+    check(
+      "standard_draft_thresholds_bodyweight_positive",
+      sql`${t.bodyweight} > 0`,
+    ),
+    check("standard_draft_thresholds_level_positive", sql`${t.level} >= 1`),
+  ],
+);
+
 // Percentile at zero (`position` 0) and at each threshold (`position` 1 and up).
 export const percentileAnchors = sqliteTable(
   "percentile_anchors",

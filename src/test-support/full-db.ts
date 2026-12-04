@@ -2,6 +2,7 @@ import type { Db } from "../db/client.ts";
 import { saveReferenceData } from "../db/reference.ts";
 import * as t from "../db/schema.ts";
 import { importSets } from "../db/sets.ts";
+import { saveStandardDraft } from "../db/standard-drafts.ts";
 import { readHevyExportFile } from "../hevy/export.ts";
 import { readReferenceFiles } from "../reference/files.ts";
 import { createSession } from "../web/auth/sessions.ts";
@@ -20,6 +21,9 @@ export function fillEveryTable(db: Db): void {
   db.insert(t.scaleDivisions)
     .values({ level: 1, position: 1, name: "Level 1" })
     .run();
+  saveStandardDraft(db, "squat", [
+    { bodyweight: 80, thresholds: [60, 90, 120, 150, 180] },
+  ]);
   db.insert(t.referenceNotes)
     .values({
       file: "exercises.csv",

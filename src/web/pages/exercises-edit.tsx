@@ -114,6 +114,7 @@ export function ExerciseFormPage({
   typed,
   muscles,
   standards,
+  drafts = [],
   users,
   problem,
   refused,
@@ -124,6 +125,8 @@ export function ExerciseFormPage({
   muscles: readonly string[];
   /** The keys of the saved standards. */
   standards: readonly string[];
+  /** The keys of the draft standards, offered with a mark. */
+  drafts?: readonly string[];
   /** For a saved exercise. */
   users?: ExerciseUsers | undefined;
   problem?: ExerciseProblem | undefined;
@@ -141,7 +144,7 @@ export function ExerciseFormPage({
   const muscleList = [...new Set([...muscles, typed.muscle])]
     .filter((m) => m !== "" && m !== NEW_MUSCLE)
     .sort(compareFrench);
-  const standardList = [...new Set([...standards, typed.standard])]
+  const standardList = [...new Set([...standards, ...drafts, typed.standard])]
     .filter((k) => k !== "")
     .sort(compareFrench);
   const pickNew = typed.muscle === NEW_MUSCLE;
@@ -228,7 +231,9 @@ export function ExerciseFormPage({
             </option>
             {standardList.map((k) => (
               <option value={k} selected={k === typed.standard}>
-                {k}
+                {standards.includes(k) || !drafts.includes(k)
+                  ? k
+                  : f.standardDraft(k)}
               </option>
             ))}
           </select>

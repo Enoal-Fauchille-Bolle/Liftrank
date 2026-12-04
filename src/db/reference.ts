@@ -208,12 +208,14 @@ export function saveReferenceParts(
  * Saves a hand edit: `parts` replace the saved data of their files, and the notes of
  * those files become the difference between the last file loaded (rebuilt from the
  * saved data and its notes) and the new data. `exercise` renames an exercise's mark
- * along with the data, all or nothing.
+ * along with the data, and `also` writes other tables in the same transaction, all or
+ * nothing.
  */
 export function saveHandEdit(
   db: Db,
   parts: ReferenceParts,
   exercise?: { readonly from: string; readonly to: string },
+  also?: (tx: Tx) => void,
 ): void {
   db.transaction((tx) => {
     const saved = loadReferenceParts(tx);
@@ -244,6 +246,7 @@ export function saveHandEdit(
         )
         .run();
     }
+    also?.(tx);
   });
 }
 

@@ -19,6 +19,8 @@ const REFERENCE: Table[] = [
   t.emptyWeights,
   t.standards,
   t.standardThresholds,
+  t.standardDrafts,
+  t.standardDraftThresholds,
   t.percentileAnchors,
   t.rankScale,
   t.scaleRanks,

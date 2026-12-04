@@ -22,7 +22,7 @@ import {
   saveHandEdit,
   saveReferenceParts,
 } from "../db/reference.ts";
-import type { ExerciseName } from "../reference/types.ts";
+import type { ExerciseName, ReferenceParts } from "../reference/types.ts";
 import {
   nameSetCount,
   setSources,
@@ -111,6 +111,40 @@ import {
   type EmptyWeightTyped,
 } from "./empty-weight-form.ts";
 import {
+  exercisesRenamedStandard,
+  levelCount,
+  newStandardRow,
+  numberText,
+  readStandardKey,
+  readStandardRow,
+  renamedStandard,
+  rowOf,
+  standardRowTyped,
+  standardUsers,
+  withoutStandardRow,
+  withStandard,
+  withStandardRow,
+  type StandardKeyTyped,
+  type StandardProblem,
+  type StandardRowTyped,
+} from "./standard-form.ts";
+import {
+  StandardDeletePage,
+  StandardKeyFormPage,
+  standardPath,
+  StandardPage,
+  StandardRenamePage,
+  StandardRowDeletePage,
+  StandardRowFormPage,
+  StandardsPage,
+} from "./pages/standards-edit.tsx";
+import {
+  deleteStandardDraft,
+  loadStandardDrafts,
+  saveStandardDraft,
+  writeStandardDraft,
+} from "../db/standard-drafts.ts";
+import {
   EmptyWeightDeletePage,
   EmptyWeightFormPage,
   EmptyWeightRenamePage,
@@ -131,6 +165,7 @@ import {
   rankHistory,
   type Exercise,
   type RankingData,
+  type StandardRow,
   type WorkoutSet,
 } from "../ranking/index.ts";
 import {
@@ -255,6 +290,7 @@ import {
   EXERCISES_PATH,
   LOAD_RULES_PATH,
   EMPTY_WEIGHTS_PATH,
+  STANDARDS_PATH,
   type FileOutcome,
   ImportPage,
   isRemovable,
@@ -525,6 +561,18 @@ export function createApp(deps: AppDeps): Hono {
     };
   };
 
+  /** The exercises whose standard is a draft, not a saved standard. */
+  const incompleteStandards = (data: RankingData): Set<string> => {
+    const drafts = loadStandardDrafts(db);
+    return new Set(
+      [...data.exercises.values()]
+        .filter(
+          (e) => drafts.has(e.standard) && !data.standards.has(e.standard),
+        )
+        .map((e) => e.name),
+    );
+  };
+
   const ranking = (): HomeRanking => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
@@ -535,6 +583,7 @@ export function createApp(deps: AppDeps): Hono {
       marks: views.marks,
       emblems: loadRankEmblems(db),
       ladder: rankLadder(loaded.data.scale),
+      incomplete: incompleteStandards(loaded.data),
     };
   };
 
@@ -811,6 +860,7 @@ export function createApp(deps: AppDeps): Hono {
         row?.kind === "exercise" || row?.kind === "unranked_exercise"
           ? row
           : undefined,
+      incompleteStandard: incompleteStandards(data).has(name),
       mark: exerciseMark(exercise, views),
       // The button only when a listed session has a set to switch.
       edit: [...switches.keys()].some((s) => listed.has(s.set.date))
@@ -1367,12 +1417,14 @@ export function createApp(deps: AppDeps): Hono {
       ...new Set([...(parts.exercises?.values() ?? [])].map((e) => e.muscle)),
     ];
     const standards = [...(parts.standards?.keys() ?? [])];
+    const drafts = [...loadStandardDrafts(db).keys()];
     return page(
       c,
       <ExerciseFormPage
         typed={typed}
         muscles={muscles}
         standards={standards}
+        drafts={drafts}
         {...extra}
       />,
       status,
@@ -1467,7 +1519,11 @@ export function createApp(deps: AppDeps): Hono {
       );
     }
 
-    const exercise = readExercise(typed, parts);
+    const exercise = readExercise(
+      typed,
+      parts,
+      new Set(loadStandardDrafts(db).keys()),
+    );
     if ("field" in exercise) {
       return exerciseForm(c, typed, { users, problem: exercise }, 400);
     }
@@ -1932,6 +1988,395 @@ export function createApp(deps: AppDeps): Hono {
       `${EMPTY_WEIGHTS_PATH}?saved=${encodeURIComponent(row.equipment)}`,
       303,
     );
+  });
+
+  /** The saved data, its standards and the drafts kept apart. */
+  const standardsState = () => {
+    const parts = loadReferenceParts(db);
+    const standards: ReadonlyMap<string, readonly StandardRow[]> =
+      parts.standards ?? new Map();
+    return { parts, standards, drafts: loadStandardDrafts(db) };
+  };
+  type StandardsState = ReturnType<typeof standardsState>;
+
+  /** The rows of a standard or a draft, undefined when it does not exist. */
+  const standardRows = (
+    state: StandardsState,
+    key: string,
+    draft: boolean,
+  ): readonly StandardRow[] | undefined =>
+    draft ? state.drafts.get(key) : state.standards.get(key);
+
+  /**
+   * The exercises using a standard or a draft. A draft sharing its name with a
+   * standard a file brought has none: the exercises point to the standard.
+   */
+  const standardUsersOf = (
+    state: StandardsState,
+    key: string,
+    draft: boolean,
+  ) =>
+    draft && state.standards.has(key)
+      ? []
+      : standardUsers(state.parts.exercises, key);
+
+  const isDraft = (value: string | undefined) => value === "1";
+
+  /** The screen of one standard or draft, or 404. */
+  const standardScreen = (
+    c: Context,
+    key: string,
+    draft: boolean,
+    extra: {
+      notice?: string;
+      problem?: StandardProblem;
+      refused?: readonly string[];
+      inUse?: boolean;
+    } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const state = standardsState();
+    const rows = standardRows(state, key, draft);
+    if (rows === undefined) return c.notFound();
+    return page(
+      c,
+      <StandardPage
+        standard={key}
+        rows={rows}
+        draft={draft}
+        users={standardUsersOf(state, key, draft)}
+        {...extra}
+      />,
+      status,
+    );
+  };
+
+  /** The screen with the refusals of the checks between files, or undefined. */
+  const refusedStandard = (
+    changes: ReferenceParts,
+    parts: ReferenceParts,
+    refusedPage: (refused: readonly string[]) => Response | Promise<Response>,
+  ) => {
+    const checked = checkReferenceParts(changes, parts);
+    if (checked.refused.size === 0) return undefined;
+    return refusedPage([...checked.refused.values()].flat());
+  };
+
+  app.get(STANDARDS_PATH, signedIn, (c) => {
+    const f = s().edit.standards;
+    const deleted = c.req.query("deleted");
+    const state = standardsState();
+    return page(
+      c,
+      <StandardsPage
+        standards={state.standards}
+        drafts={state.drafts}
+        users={(key) => standardUsers(state.parts.exercises, key).length}
+        notice={deleted === undefined ? undefined : f.deleted(deleted)}
+      />,
+    );
+  });
+
+  app.get(`${STANDARDS_PATH}/new`, signedIn, (c) =>
+    page(c, <StandardKeyFormPage typed={{ original: "", key: "" }} />),
+  );
+
+  app.get(`${STANDARDS_PATH}/standard`, signedIn, (c) => {
+    const f = s().edit.standards;
+    const key = c.req.query("key") ?? "";
+    const draft = isDraft(c.req.query("draft"));
+    const q = (name: string) => c.req.query(name);
+    const bodyweight = (name: string) => numberText(Number(q(name)));
+    const notice =
+      q("created") !== undefined
+        ? f.created(key)
+        : q("renamed") !== undefined
+          ? f.renamed(key)
+          : q("completed") !== undefined
+            ? f.completed(key)
+            : q("saved") !== undefined
+              ? f.rowSaved(bodyweight("saved"))
+              : q("deleted") !== undefined
+                ? f.rowDeleted(bodyweight("deleted"))
+                : undefined;
+    return standardScreen(
+      c,
+      key,
+      draft,
+      notice === undefined ? {} : { notice },
+    );
+  });
+
+  app.get(`${STANDARDS_PATH}/rename`, signedIn, (c) => {
+    const key = c.req.query("key") ?? "";
+    const draft = isDraft(c.req.query("draft"));
+    if (standardRows(standardsState(), key, draft) === undefined) {
+      return c.notFound();
+    }
+    return page(
+      c,
+      <StandardKeyFormPage typed={{ original: key, key }} draft={draft} />,
+    );
+  });
+
+  app.get(`${STANDARDS_PATH}/row/new`, signedIn, (c) => {
+    const key = c.req.query("key") ?? "";
+    const draft = isDraft(c.req.query("draft"));
+    const state = standardsState();
+    if (standardRows(state, key, draft) === undefined) return c.notFound();
+    return page(
+      c,
+      <StandardRowFormPage
+        typed={newStandardRow(key, levelCount(state.parts) ?? 0)}
+        draft={draft}
+      />,
+    );
+  });
+
+  app.get(`${STANDARDS_PATH}/row`, signedIn, (c) => {
+    const key = c.req.query("key") ?? "";
+    const draft = isDraft(c.req.query("draft"));
+    const rows = standardRows(standardsState(), key, draft);
+    const row = rows && rowOf(rows, c.req.query("bodyweight") ?? "");
+    if (row === undefined) return c.notFound();
+    return page(
+      c,
+      <StandardRowFormPage typed={standardRowTyped(key, row)} draft={draft} />,
+    );
+  });
+
+  // The name form (a new draft or a rename) and the delete of a whole standard.
+  app.post(STANDARDS_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed: StandardKeyTyped = {
+      original: field(body, "original"),
+      key: field(body, "key"),
+    };
+    const draft = isDraft(field(body, "draft"));
+    const f = s().edit.standards;
+    const state = standardsState();
+    const { parts, standards, drafts } = state;
+    const { original } = typed;
+    // Sent by the form's script: the confirmation page if one is needed, else nothing,
+    // and nothing saved either way.
+    const check = field(body, "check") === "1";
+    const rows = standardRows(state, original, draft);
+    if (original !== "" && rows === undefined) {
+      return page(
+        c,
+        <StandardKeyFormPage
+          typed={{ ...typed, original: "" }}
+          problem={{ field: "key", message: f.problems.missing(original) }}
+        />,
+        409,
+      );
+    }
+    const users =
+      original === "" ? [] : standardUsersOf(state, original, draft);
+
+    if (field(body, "intent") === "delete") {
+      if (rows === undefined) return c.redirect(STANDARDS_PATH, 303);
+      if (users.length > 0) {
+        return standardScreen(c, original, draft, { inUse: true }, 409);
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <StandardDeletePage
+            standard={original}
+            draft={draft}
+            rows={rows.length}
+          />,
+        );
+      }
+      if (!draft) {
+        const next = new Map(standards);
+        next.delete(original);
+        const refused = refusedStandard({ standards: next }, parts, (r) =>
+          standardScreen(c, original, draft, { refused: r }, 400),
+        );
+        if (refused) return refused;
+        if (check) return c.body(null, 204);
+        saveHandEdit(db, { standards: next });
+      } else {
+        if (check) return c.body(null, 204);
+        db.transaction((tx) => {
+          deleteStandardDraft(tx, original);
+        });
+      }
+      return c.redirect(
+        `${STANDARDS_PATH}?deleted=${encodeURIComponent(original)}`,
+        303,
+      );
+    }
+
+    const taken = new Set([...standards.keys(), ...drafts.keys()]);
+    const key = readStandardKey(typed, taken);
+    if (typeof key !== "string") {
+      return page(
+        c,
+        <StandardKeyFormPage typed={typed} draft={draft} problem={key} />,
+        400,
+      );
+    }
+    if (rows === undefined) {
+      if (check) return c.body(null, 204);
+      saveStandardDraft(db, key, []);
+      return c.redirect(`${standardPath(key, true)}&created=1`, 303);
+    }
+    if (key === original) return c.redirect(standardPath(key, draft), 303);
+    if (users.length > 0 && field(body, "confirm") !== "1") {
+      return page(
+        c,
+        <StandardRenamePage
+          typed={typed}
+          draft={draft}
+          to={key}
+          users={users}
+        />,
+      );
+    }
+    const changes: ReferenceParts = {
+      ...(draft
+        ? {}
+        : { standards: renamedStandard(standards, original, key) }),
+      ...(users.length > 0 && parts.exercises
+        ? {
+            exercises: exercisesRenamedStandard(parts.exercises, original, key),
+          }
+        : {}),
+    };
+    const refused = refusedStandard(changes, parts, (r) =>
+      page(
+        c,
+        <StandardKeyFormPage typed={typed} draft={draft} refused={r} />,
+        400,
+      ),
+    );
+    if (refused) return refused;
+    if (check) return c.body(null, 204);
+    if (Object.keys(changes).length === 0) {
+      saveStandardDraft(db, key, rows, original);
+    } else {
+      saveHandEdit(db, changes, undefined, (tx) => {
+        if (draft) writeStandardDraft(tx, key, rows, original);
+      });
+    }
+    return c.redirect(`${standardPath(key, draft)}&renamed=1`, 303);
+  });
+
+  // One row of a standard or a draft: save or delete.
+  app.post(`${STANDARDS_PATH}/row`, signedIn, async (c) => {
+    // `level` repeats, one value per level.
+    const body = await c.req.parseBody({ all: true });
+    const typed: StandardRowTyped = {
+      standard: field(body, "standard"),
+      original: field(body, "original"),
+      bodyweight: field(body, "bodyweight"),
+      levels: fieldValues(body, "level"),
+    };
+    const draft = isDraft(field(body, "draft"));
+    const f = s().edit.standards;
+    const state = standardsState();
+    const { parts, standards } = state;
+    const key = typed.standard;
+    const { original } = typed;
+    const check = field(body, "check") === "1";
+    const rows = standardRows(state, key, draft);
+    if (rows === undefined) return c.redirect(STANDARDS_PATH, 303);
+    const rowForm = (
+      t: StandardRowTyped,
+      extra: { problem?: StandardProblem; refused?: readonly string[] },
+      status: ContentfulStatusCode,
+    ) =>
+      page(
+        c,
+        <StandardRowFormPage typed={t} draft={draft} {...extra} />,
+        status,
+      );
+    if (original !== "" && rowOf(rows, original) === undefined) {
+      return rowForm(
+        { ...typed, original: "" },
+        {
+          problem: {
+            field: "bodyweight",
+            message: f.problems.rowMissing(numberText(Number(original))),
+          },
+        },
+        409,
+      );
+    }
+    const back = standardPath(key, draft);
+
+    if (field(body, "intent") === "delete") {
+      const saved = rowOf(rows, original);
+      if (saved === undefined) return c.redirect(back, 303);
+      if (!draft && rows.length <= 2) {
+        return rowForm(
+          standardRowTyped(key, saved),
+          { problem: { field: "bodyweight", message: f.problems.lastRows } },
+          409,
+        );
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <StandardRowDeletePage
+            standard={key}
+            draft={draft}
+            original={original}
+          />,
+        );
+      }
+      const next = withoutStandardRow(rows, original);
+      if (draft) {
+        if (check) return c.body(null, 204);
+        saveStandardDraft(db, key, next);
+      } else {
+        const changes = { standards: withStandard(standards, key, next) };
+        const refused = refusedStandard(changes, parts, (r) =>
+          rowForm(standardRowTyped(key, saved), { refused: r }, 400),
+        );
+        if (refused) return refused;
+        if (check) return c.body(null, 204);
+        saveHandEdit(db, changes);
+      }
+      return c.redirect(`${back}&deleted=${encodeURIComponent(original)}`, 303);
+    }
+
+    const row = readStandardRow(typed, rows);
+    if ("field" in row) return rowForm(typed, { problem: row }, 400);
+    const next = withStandardRow(rows, original, row);
+    const saved = `saved=${encodeURIComponent(String(row.bodyweight))}`;
+    if (draft && next.length < 2) {
+      if (check) return c.body(null, 204);
+      saveStandardDraft(db, key, next);
+      return c.redirect(`${back}&${saved}`, 303);
+    }
+    // A draft reaching two rows becomes a standard, unless a file brought that name.
+    if (draft && standards.has(key)) {
+      return rowForm(
+        typed,
+        {
+          problem: { field: "bodyweight", message: f.problems.draftTaken(key) },
+        },
+        409,
+      );
+    }
+    const changes = { standards: withStandard(standards, key, next) };
+    const refused = refusedStandard(changes, parts, (r) =>
+      rowForm(typed, { refused: r }, 400),
+    );
+    if (refused) return refused;
+    if (check) return c.body(null, 204);
+    if (draft) {
+      saveHandEdit(db, changes, undefined, (tx) => {
+        deleteStandardDraft(tx, key);
+      });
+      return c.redirect(`${standardPath(key, false)}&completed=1`, 303);
+    }
+    saveHandEdit(db, changes);
+    return c.redirect(`${back}&${saved}`, 303);
   });
 
   app.get("/setup", (c) => {

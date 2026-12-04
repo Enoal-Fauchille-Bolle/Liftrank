@@ -37,6 +37,8 @@ export type HomeRanking =
       readonly emblems: ReadonlyMap<string, RankEmblem>;
       /** Rank names from the lowest to the highest. */
       readonly ladder: readonly string[];
+      /** Exercises whose standard is still a draft. */
+      readonly incomplete?: ReadonlySet<string>;
     }
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
@@ -586,6 +588,7 @@ function Ranking({
   outOfWindow: allOutOfWindow,
   emblems,
   ladder,
+  incomplete = new Set(),
 }: {
   snapshot: RankingSnapshot;
   retired: Retired;
@@ -593,6 +596,7 @@ function Ranking({
   outOfWindow: readonly OutOfWindowExercise[];
   emblems: Emblems;
   ladder: Ladder;
+  incomplete?: ReadonlySet<string> | undefined;
 }) {
   const s = text().home;
   const pick = <K extends RankingRow["kind"]>(kind: K) =>
@@ -627,7 +631,10 @@ function Ranking({
   const paused = lists.paused;
   const reference = snapshot.referenceDate;
   const reasons = [
-    ...unranked.map((e) => ({ ...e, reason: s.reason(e.reason) })),
+    ...unranked.map((e) => ({
+      ...e,
+      reason: s.reason(e.reason, incomplete.has(e.exercise)),
+    })),
     ...retiredExercises.map((e) => ({ ...e, reason: text().marks.removed })),
     ...outOfWindow
       .filter((e) => !paused.includes(e))
@@ -639,7 +646,7 @@ function Ranking({
                 WINDOW_DAYS,
                 shortDate(e.lastSetDate, reference),
               )
-            : s.reason(e.reason),
+            : s.reason(e.reason, incomplete.has(e.exercise)),
       })),
   ].sort((a, b) => compareFrench(a.muscle, b.muscle) || byName(a, b));
   // Each exercise once, drawn as the page draws it elsewhere, in French order.
@@ -789,6 +796,7 @@ export function HomePage({ ranking }: { ranking: HomeRanking }) {
           outOfWindow={ranking.outOfWindow}
           emblems={ranking.emblems}
           ladder={ranking.ladder}
+          incomplete={ranking.incomplete}
         />
       )}
       {ranking.state !== "ready" && <MissingData state={ranking.state} />}

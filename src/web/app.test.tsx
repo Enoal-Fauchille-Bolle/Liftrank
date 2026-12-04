@@ -10,6 +10,10 @@ import {
   saveReferenceData,
   saveReferenceParts,
 } from "../db/reference.ts";
+import {
+  loadStandardDrafts,
+  saveStandardDraft,
+} from "../db/standard-drafts.ts";
 import { partCells } from "../reference/cells.ts";
 import { diffNotes } from "../reference/notes.ts";
 import { loadBodyweights, mergeBodyweights } from "../db/bodyweights.ts";
@@ -116,7 +120,7 @@ function setup(options: { readonly importMaxBytes?: number } = {}) {
   });
   const form = (
     path: string,
-    fields: Record<string, string>,
+    fields: Record<string, string> | URLSearchParams,
     headers: Record<string, string> = {},
   ) =>
     app.request(
@@ -6010,6 +6014,238 @@ describe("editing empty weights by hand", () => {
     expect(deleted.status).toBe(303);
     expect(loadReferenceParts(h.db).emptyWeights?.has("Training bar")).toBe(
       false,
+    );
+  });
+});
+
+describe("editing standards by hand", () => {
+  // The example standards: bench-press, barbell-curl, push-up and plank, each at 60 and
+  // 80 kg over five levels; bench-press is used by Bench press.
+  const rowFields = (
+    standard: string,
+    bodyweight: string,
+    levels: readonly string[],
+    extra: Record<string, string> = {},
+  ) =>
+    new URLSearchParams([
+      ["standard", standard],
+      ["original", ""],
+      ["bodyweight", bodyweight],
+      ...levels.map((l): [string, string] => ["level", l]),
+      ["intent", "save"],
+      ...Object.entries(extra),
+    ]);
+
+  it("creates a draft that counts only from its second weight", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/standards"',
+    );
+    const list = await (await h.get("/data/standards", cookie)).text();
+    expect(list.indexOf("<strong>barbell-curl")).toBeLessThan(
+      list.indexOf("<strong>bench-press"),
+    );
+    expect(list).toContain("2 poids · 1 exercice");
+
+    const taken = await h.form(
+      "/data/standards",
+      { original: "", key: "plank", intent: "save" },
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    const created = await h.form(
+      "/data/standards",
+      { original: "", key: " front-squat ", intent: "save" },
+      { cookie },
+    );
+    expect(created.headers.get("location")).toBe(
+      "/data/standards/standard?key=front-squat&draft=1&created=1",
+    );
+    expect(loadReferenceParts(h.db).standards?.has("front-squat")).toBe(false);
+    expect(await (await h.get("/data/standards", cookie)).text()).toContain(
+      "Brouillon · 0 poids",
+    );
+    expect(await (await h.get("/data/exercises/new", cookie)).text()).toContain(
+      "front-squat (brouillon)",
+    );
+
+    const first = await h.form(
+      "/data/standards/row",
+      rowFields("front-squat", "90", ["60", "90", "120", "150", "180"], {
+        draft: "1",
+      }),
+      { cookie },
+    );
+    expect(first.status).toBe(303);
+    expect(loadStandardDrafts(h.db).get("front-squat")).toHaveLength(1);
+    const flat = await h.form(
+      "/data/standards/row",
+      rowFields("front-squat", "70", ["50", "50", "100", "130", "160"], {
+        draft: "1",
+      }),
+      { cookie },
+    );
+    expect(flat.status).toBe(400);
+    expect(await flat.text()).toContain(
+      "Niveau 2 : il doit être plus grand que le niveau 1.",
+    );
+    const second = await h.form(
+      "/data/standards/row",
+      rowFields("front-squat", "70,5", ["50", "75", "100", "130", "160"], {
+        draft: "1",
+      }),
+      { cookie },
+    );
+    expect(second.headers.get("location")).toBe(
+      "/data/standards/standard?key=front-squat&completed=1",
+    );
+    expect(loadStandardDrafts(h.db).size).toBe(0);
+    expect(loadReferenceParts(h.db).standards?.get("front-squat")).toEqual([
+      { bodyweight: 70.5, thresholds: [50, 75, 100, 130, 160] },
+      { bodyweight: 90, thresholds: [60, 90, 120, 150, 180] },
+    ]);
+    const screen = await (
+      await h.get(
+        "/data/standards/standard?key=front-squat&completed=1",
+        cookie,
+      )
+    ).text();
+    expect(screen).toContain("70,5 kg");
+    expect(screen).toContain("50 · 75 · 100 · 130 · 160");
+  });
+
+  it("renames a standard after asking and keeps two weights", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const ask = await h.form(
+      "/data/standards",
+      { original: "bench-press", key: "bench", intent: "save" },
+      { cookie },
+    );
+    expect(ask.status).toBe(200);
+    const asked = await ask.text();
+    expect(asked).toContain("bench-press devient bench.");
+    expect(asked).toContain("<li>Bench press</li>");
+    const renamed = await h.form(
+      "/data/standards",
+      { original: "bench-press", key: "bench", intent: "save", confirm: "1" },
+      { cookie },
+    );
+    expect(renamed.headers.get("location")).toBe(
+      "/data/standards/standard?key=bench&renamed=1",
+    );
+    const parts = loadReferenceParts(h.db);
+    expect(parts.exercises?.get("Bench press")?.standard).toBe("bench");
+    expect([...(parts.standards?.keys() ?? [])][0]).toBe("bench");
+
+    const used = await h.form(
+      "/data/standards",
+      { original: "bench", intent: "delete" },
+      { cookie },
+    );
+    expect(used.status).toBe(409);
+    expect(await used.text()).toContain(
+      'href="/data/exercises/edit?name=Bench%20press"',
+    );
+
+    const last = await h.form(
+      "/data/standards/row",
+      { standard: "bench", original: "60", intent: "delete" },
+      { cookie },
+    );
+    expect(last.status).toBe(409);
+    expect(await last.text()).toContain("garde au moins deux poids");
+
+    const third = await h.form(
+      "/data/standards/row",
+      rowFields("bench", "100", ["50", "70", "100", "130", "170"]),
+      { cookie },
+    );
+    expect(third.status).toBe(303);
+    const remove = { standard: "bench", original: "60", intent: "delete" };
+    expect(
+      await (await h.form("/data/standards/row", remove, { cookie })).text(),
+    ).toContain("La ligne 60 kg de bench sera supprimée.");
+    const removed = await h.form(
+      "/data/standards/row",
+      { ...remove, confirm: "1" },
+      { cookie },
+    );
+    expect(removed.headers.get("location")).toBe(
+      "/data/standards/standard?key=bench&deleted=60",
+    );
+    expect(
+      loadReferenceParts(h.db)
+        .standards?.get("bench")
+        ?.map((r) => r.bodyweight),
+    ).toEqual([80, 100]);
+  });
+
+  it("keeps a draft apart from a standard of the same name a file brings", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    saveStandardDraft(h.db, "squat", [
+      { bodyweight: 80, thresholds: [60, 90, 120, 150, 180] },
+    ]);
+    const parts = loadReferenceParts(h.db);
+    saveReferenceParts(h.db, {
+      standards: new Map([
+        ...(parts.standards ?? []),
+        [
+          "squat",
+          [
+            { bodyweight: 60, thresholds: [40, 60, 80, 100, 120] },
+            { bodyweight: 80, thresholds: [50, 70, 90, 110, 130] },
+          ],
+        ],
+      ]),
+    });
+    const list = await (await h.get("/data/standards", cookie)).text();
+    expect(list).toContain(
+      'href="/data/standards/standard?key=squat&amp;draft=1"',
+    );
+    expect(list).toContain('href="/data/standards/standard?key=squat"');
+    const complete = await h.form(
+      "/data/standards/row",
+      rowFields("squat", "100", ["70", "100", "130", "160", "190"], {
+        draft: "1",
+      }),
+      { cookie },
+    );
+    expect(complete.status).toBe(409);
+    expect(await complete.text()).toContain("Renommez le brouillon");
+    expect(loadStandardDrafts(h.db).get("squat")).toHaveLength(1);
+
+    const deleted = await h.form(
+      "/data/standards",
+      { original: "squat", draft: "1", intent: "delete", confirm: "1" },
+      { cookie },
+    );
+    expect(deleted.status).toBe(303);
+    expect(loadStandardDrafts(h.db).size).toBe(0);
+    expect(loadReferenceParts(h.db).standards?.get("squat")).toHaveLength(2);
+  });
+
+  it("says « standard incomplet » for an exercise whose standard is a draft", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    saveStandardDraft(h.db, "push", []);
+    const exercises = new Map(loadReferenceParts(h.db).exercises);
+    const pushUp = exercises.get("Push-up");
+    if (pushUp === undefined) throw new Error("Push-up missing");
+    exercises.set("Push-up", { ...pushUp, standard: "push" });
+    saveReferenceParts(h.db, { exercises });
+    expect(await (await h.get("/", cookie)).text()).toContain(
+      "standard incomplet",
+    );
+    expect(await (await h.get("/exercise/Push-up", cookie)).text()).toContain(
+      "standard incomplet",
     );
   });
 });
