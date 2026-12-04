@@ -31,6 +31,8 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY drizzle ./drizzle
 COPY assets ./assets
+# The invented examples, loaded into an empty database with LIFTRANK_EXAMPLES=1.
+COPY examples ./examples
 RUN mkdir /data && chown node:node /data
 USER node
 EXPOSE 3000

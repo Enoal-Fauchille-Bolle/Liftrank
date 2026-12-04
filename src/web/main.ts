@@ -7,6 +7,7 @@ import { ResetCode } from "./auth/reset-code.ts";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
 import { ConfigError, readConfig } from "./config.ts";
+import { loadExamples } from "./examples.ts";
 
 function fail(message: string): never {
   console.error(message);
@@ -23,6 +24,17 @@ try {
 
 const database = openDatabase(config.dbPath);
 const { db } = database;
+
+if (config.examples) {
+  const result = loadExamples(db);
+  console.log(
+    `${new Date().toISOString()} ${
+      result.loaded
+        ? `examples loaded: ${String(result.exercises)} exercises, ${String(result.sets)} sets`
+        : "examples skipped: the database already holds data"
+    }`,
+  );
+}
 const setupCode = new SetupCode();
 
 const app = createApp({

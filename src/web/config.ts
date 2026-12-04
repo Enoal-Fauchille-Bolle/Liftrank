@@ -6,6 +6,8 @@ export interface WebConfig {
   readonly host: string;
   readonly port: number;
   readonly dbPath: string;
+  /** Load the bundled examples into an empty database at start. */
+  readonly examples: boolean;
 }
 
 /** A setting has a value the server cannot use. */
@@ -34,7 +36,17 @@ function readText(
   return value;
 }
 
-/** Reads `LIFTRANK_HOST`, `LIFTRANK_PORT` and `LIFTRANK_DB`; unset ones use the defaults. */
+function readExamples(value: string | undefined): boolean {
+  if (value === undefined) return false;
+  if (value !== "1") {
+    throw new ConfigError(
+      `LIFTRANK_EXAMPLES must be 1 or left unset, got "${value}"`,
+    );
+  }
+  return true;
+}
+
+/** Reads the `LIFTRANK_*` settings; unset ones use the defaults. */
 export function readConfig(
   env: Readonly<Record<string, string | undefined>>,
 ): WebConfig {
@@ -42,5 +54,6 @@ export function readConfig(
     host: readText("LIFTRANK_HOST", env["LIFTRANK_HOST"], DEFAULT_HOST),
     port: readPort(env["LIFTRANK_PORT"]),
     dbPath: readText("LIFTRANK_DB", env["LIFTRANK_DB"], DEFAULT_DB),
+    examples: readExamples(env["LIFTRANK_EXAMPLES"]),
   };
 }

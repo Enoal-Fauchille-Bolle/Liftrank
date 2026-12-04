@@ -6,11 +6,12 @@ The server shows a first-visit page, a login page and an empty home page behind 
 
 Settings are environment variables:
 
-| Variable        | Default       | Meaning                                                                                              |
-| --------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
-| `LIFTRANK_HOST` | `127.0.0.1`   | Address to listen on. `127.0.0.1` accepts local connections only; `0.0.0.0` accepts every interface. |
-| `LIFTRANK_PORT` | `3000`        | Port to listen on.                                                                                   |
-| `LIFTRANK_DB`   | `liftrank.db` | SQLite file, relative to the folder the server starts from.                                          |
+| Variable            | Default       | Meaning                                                                                                                                                        |
+| ------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LIFTRANK_HOST`     | `127.0.0.1`   | Address to listen on. `127.0.0.1` accepts local connections only; `0.0.0.0` accepts every interface.                                                           |
+| `LIFTRANK_PORT`     | `3000`        | Port to listen on.                                                                                                                                             |
+| `LIFTRANK_DB`       | `liftrank.db` | SQLite file, relative to the folder the server starts from.                                                                                                    |
+| `LIFTRANK_EXAMPLES` | unset         | `1` loads the invented files of `examples/` at start, to try the site, when the database holds no reference file and no set. Any other value stops the server. |
 
 ## First visit
 
