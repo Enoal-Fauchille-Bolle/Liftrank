@@ -22,6 +22,12 @@ import {
   saveHandEdit,
   saveReferenceParts,
 } from "../db/reference.ts";
+import type { ExerciseName } from "../reference/types.ts";
+import {
+  nameSetCount,
+  setSources,
+  unlinkedNames,
+} from "../db/exercise-names.ts";
 import {
   exerciseUsers,
   isUsed,
@@ -64,6 +70,20 @@ import {
   type ExerciseProblem,
   type ExerciseTyped,
 } from "./exercise-form.ts";
+import {
+  exerciseNameTyped,
+  nameLabel,
+  newExerciseName,
+  readExerciseName,
+  withExerciseName,
+  type ExerciseNameProblem,
+  type ExerciseNameTyped,
+} from "./exercise-name-form.ts";
+import {
+  ExerciseNameDeletePage,
+  ExerciseNameFormPage,
+  ExerciseNamesPage,
+} from "./pages/exercise-names-edit.tsx";
 import {
   ExerciseDeletePage,
   ExerciseFormPage,
@@ -199,6 +219,7 @@ import {
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import {
   countText,
+  EXERCISE_NAMES_PATH,
   EXERCISES_PATH,
   type FileOutcome,
   ImportPage,
@@ -1451,6 +1472,145 @@ export function createApp(deps: AppDeps): Hono {
     );
     return c.redirect(
       `${EXERCISES_PATH}?saved=${encodeURIComponent(exercise.name)}`,
+      303,
+    );
+  });
+
+  /** The exercise-name form, with the sources and exercises it offers. */
+  const exerciseNameForm = (
+    c: Context,
+    typed: ExerciseNameTyped,
+    extra: {
+      problem?: ExerciseNameProblem;
+      refused?: readonly string[];
+    } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const parts = loadReferenceParts(db);
+    const sources = [
+      ...setSources(db),
+      ...(parts.exerciseNames ?? []).map((n) => n.source),
+    ];
+    return page(
+      c,
+      <ExerciseNameFormPage
+        typed={typed}
+        sources={sources}
+        exercises={[...(parts.exercises?.keys() ?? [])]}
+        {...extra}
+      />,
+      status,
+    );
+  };
+
+  app.get(EXERCISE_NAMES_PATH, signedIn, (c) => {
+    const f = s().edit.names;
+    const saved = c.req.query("saved");
+    const deleted = c.req.query("deleted");
+    const notice =
+      saved !== undefined
+        ? f.saved(saved)
+        : deleted !== undefined
+          ? f.deleted(deleted)
+          : undefined;
+    return page(
+      c,
+      <ExerciseNamesPage
+        names={loadReferenceParts(db).exerciseNames ?? []}
+        unlinked={unlinkedNames(db)}
+        notice={notice}
+      />,
+    );
+  });
+
+  app.get(`${EXERCISE_NAMES_PATH}/new`, signedIn, (c) =>
+    exerciseNameForm(
+      c,
+      newExerciseName(c.req.query("source"), c.req.query("name")),
+    ),
+  );
+
+  app.get(`${EXERCISE_NAMES_PATH}/edit`, signedIn, (c) => {
+    const source = c.req.query("source") ?? "";
+    const name = c.req.query("name") ?? "";
+    const row = loadReferenceParts(db).exerciseNames?.find(
+      (n) => n.source === source && n.name === name,
+    );
+    if (row === undefined) return c.notFound();
+    return exerciseNameForm(c, exerciseNameTyped(row));
+  });
+
+  app.post(EXERCISE_NAMES_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed: ExerciseNameTyped = {
+      originalSource: field(body, "originalSource"),
+      originalName: field(body, "originalName"),
+      source: field(body, "source"),
+      newSource: field(body, "newSource"),
+      name: field(body, "name"),
+      exercise: field(body, "exercise"),
+    };
+    const f = s().edit.names;
+    const parts = loadReferenceParts(db);
+    const names: readonly ExerciseName[] = parts.exerciseNames ?? [];
+    const original = { source: typed.originalSource, name: typed.originalName };
+    const saved = names.find(
+      (n) => n.source === original.source && n.name === original.name,
+    );
+    if (typed.originalName !== "" && saved === undefined) {
+      return exerciseNameForm(
+        c,
+        { ...typed, originalSource: "", originalName: "" },
+        {
+          problem: {
+            field: "name",
+            message: f.problems.missing(nameLabel(original)),
+          },
+        },
+        409,
+      );
+    }
+    // Sent by the form's script: the confirmation page if one is needed, else nothing,
+    // and nothing saved either way.
+    const check = field(body, "check") === "1";
+
+    if (field(body, "intent") === "delete") {
+      if (saved === undefined) return c.redirect(EXERCISE_NAMES_PATH, 303);
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <ExerciseNameDeletePage
+            row={saved}
+            sets={nameSetCount(db, saved.source, saved.name)}
+          />,
+        );
+      }
+      if (check) return c.body(null, 204);
+      saveHandEdit(db, { exerciseNames: names.filter((n) => n !== saved) });
+      return c.redirect(
+        `${EXERCISE_NAMES_PATH}?deleted=${encodeURIComponent(nameLabel(saved))}`,
+        303,
+      );
+    }
+
+    const row = readExerciseName(typed, parts);
+    if ("field" in row) {
+      return exerciseNameForm(c, typed, { problem: row }, 400);
+    }
+    const changes = { exerciseNames: withExerciseName(names, typed, row) };
+    const checked = checkReferenceParts(changes, parts);
+    if (checked.refused.size > 0) {
+      return exerciseNameForm(
+        c,
+        typed,
+        { refused: [...checked.refused.values()].flat() },
+        400,
+      );
+    }
+    if (check) return c.body(null, 204);
+    saveHandEdit(db, changes);
+    return c.redirect(
+      `${EXERCISE_NAMES_PATH}?saved=${encodeURIComponent(nameLabel(row))}`,
       303,
     );
   });

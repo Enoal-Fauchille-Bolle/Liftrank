@@ -1164,6 +1164,41 @@ export const fr = {
           intro: (name: string) => `${name} sera supprimé. Rien ne l'utilise.`,
         },
       },
+      names: {
+        title: "Noms d'exercices",
+        empty:
+          "Aucun nom. Ajoutez-en un, ou chargez exercise-names.csv depuis « Données ».",
+        unlinked: "À associer",
+        unlinkedHint:
+          "Ces noms viennent de vos séances et ne mènent à aucun exercice : leurs séries ne sont pas classées.",
+        link: "Associer",
+        newTitle: "Nouveau nom",
+        source: "Source",
+        otherSource: "Autre",
+        newSource: "Nouvelle source",
+        name: "Nom dans l'app",
+        exercise: "Exercice",
+        sets: (n: number) => plural(n, "série", "séries"),
+        saved: (label: string) => `${label} enregistré.`,
+        deleted: (label: string) => `${label} supprimé.`,
+        problems: {
+          sourceEmpty: "Choisissez une source, ou tapez la nouvelle.",
+          nameEmpty: "Donnez le nom tel que l'app l'écrit.",
+          taken: (label: string, exercise: string) =>
+            `${label} mène déjà à ${exercise}.`,
+          exerciseUnknown: "Choisissez un exercice de la liste.",
+          missing: (label: string) => `Le nom ${label} n'existe plus.`,
+        },
+        remove: {
+          title: "Supprimer le nom",
+          intro: (label: string) => `${label} sera supprimé.`,
+          sets: (n: number) =>
+            n === 1
+              ? "1 série est écrite sous ce nom : elle ne mènera plus à aucun exercice et ne sera plus classée."
+              : `${String(n)} séries sont écrites sous ce nom : elles ne mèneront plus à aucun exercice et ne seront plus classées.`,
+          noSets: "Aucune série n'est écrite sous ce nom.",
+        },
+      },
     },
   },
   bodyweight: {

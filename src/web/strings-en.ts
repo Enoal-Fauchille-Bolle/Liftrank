@@ -1151,6 +1151,40 @@ export const en: Strings = {
           intro: (name: string) => `${name} will be deleted. Nothing uses it.`,
         },
       },
+      names: {
+        title: "Exercise names",
+        empty: "No names. Add one, or load exercise-names.csv from “Data”.",
+        unlinked: "To link",
+        unlinkedHint:
+          "These names come from your sessions and lead to no exercise: their sets are not ranked.",
+        link: "Link",
+        newTitle: "New name",
+        source: "Source",
+        otherSource: "Other",
+        newSource: "New source",
+        name: "Name in the app",
+        exercise: "Exercise",
+        sets: (n: number) => plural(n, "set", "sets"),
+        saved: (label: string) => `${label} saved.`,
+        deleted: (label: string) => `${label} deleted.`,
+        problems: {
+          sourceEmpty: "Pick a source, or type the new one.",
+          nameEmpty: "Give the name as the app writes it.",
+          taken: (label: string, exercise: string) =>
+            `${label} already leads to ${exercise}.`,
+          exerciseUnknown: "Pick an exercise from the list.",
+          missing: (label: string) => `The name ${label} no longer exists.`,
+        },
+        remove: {
+          title: "Delete the name",
+          intro: (label: string) => `${label} will be deleted.`,
+          sets: (n: number) =>
+            n === 1
+              ? "1 set is written under this name: it will lead to no exercise and will no longer be ranked."
+              : `${String(n)} sets are written under this name: they will lead to no exercise and will no longer be ranked.`,
+          noSets: "No set is written under this name.",
+        },
+      },
     },
   },
   bodyweight: {

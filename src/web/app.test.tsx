@@ -5510,3 +5510,180 @@ describe("editing exercises by hand", () => {
     });
   });
 });
+
+describe("editing exercise names by hand", () => {
+  // Sets of the app's own CSV: two of a name the catalog does not know.
+  const unknownSets = () =>
+    new File(
+      [
+        "date,exercise,set,load_kg,reps,rir,duration_s,warmup\n2026-02-20,Hack squat,1,60,10,,,\n2026-02-20,Hack squat,2,70,8,,,\n",
+      ],
+      "liftrank-workouts.csv",
+    );
+  const nameFields = (fields: Record<string, string>) => ({
+    originalSource: "",
+    originalName: "",
+    source: "hevy",
+    newSource: "",
+    name: "",
+    exercise: "",
+    intent: "save",
+    ...fields,
+  });
+
+  it("lists names alphabetically under the unlinked ones, each with « Associer »", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/exercise-names"',
+    );
+    await h.upload("/data/workouts", "file", [unknownSets()], { cookie });
+    const list = await (await h.get("/data/exercise-names", cookie)).text();
+    const unlinked = list.indexOf("À associer");
+    expect(unlinked).toBeGreaterThan(0);
+    expect(list).toContain("liftrank · 2 séries");
+    expect(list).toContain(
+      'href="/data/exercise-names/new?source=liftrank&amp;name=Hack%20squat"',
+    );
+    const order = ["Barbell Curl", "Bench Press (Barbell)", "Plank", "Push Up"];
+    const places = order.map((name) => list.indexOf(`<strong>${name}`));
+    expect(places.every((p) => p > unlinked)).toBe(true);
+    expect([...places].sort((a, b) => a - b)).toEqual(places);
+    expect(list).toContain("hevy → Bench press");
+  });
+
+  it("links an unlinked name to the exercise picked by hand", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.upload("/data/workouts", "file", [unknownSets()], { cookie });
+    const form = await (
+      await h.get(
+        "/data/exercise-names/new?source=liftrank&name=Hack%20squat",
+        cookie,
+      )
+    ).text();
+    expect(form).toContain('<option value="liftrank" selected="">liftrank');
+    expect(form).toContain('value="Hack squat"');
+    expect(form).toContain('<option value="" selected="">—</option>');
+
+    const fields = nameFields({ source: "liftrank", name: "Hack squat" });
+    const none = await h.form("/data/exercise-names", fields, { cookie });
+    expect(none.status).toBe(400);
+    expect(await none.text()).toContain("Choisissez un exercice de la liste.");
+
+    const saved = await h.form(
+      "/data/exercise-names",
+      { ...fields, exercise: "Bench press" },
+      { cookie },
+    );
+    expect(saved.status).toBe(303);
+    expect(saved.headers.get("location")).toBe(
+      "/data/exercise-names?saved=liftrank%20%C2%B7%20Hack%20squat",
+    );
+    expect(loadReferenceParts(h.db).exerciseNames?.at(-1)).toEqual({
+      source: "liftrank",
+      name: "Hack squat",
+      exercise: "Bench press",
+    });
+    expect(loadReferenceNotes(h.db)).toContainEqual({
+      file: FILES.exerciseNames,
+      rowKey: "liftrank",
+      rowKey2: "Hack squat",
+      field: "",
+      kind: "added",
+      original: null,
+    });
+    const list = await (
+      await h.get("/data/exercise-names?saved=x", cookie)
+    ).text();
+    expect(list).not.toContain("À associer");
+    const sets = loadRankingViews(h.db).all.sets.map((s) => s.exercise);
+    expect(sets).not.toContain("Hack squat");
+  });
+
+  it("takes a new source from « Autre » and refuses a name taken", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const taken = await h.form(
+      "/data/exercise-names",
+      nameFields({ name: "Plank", exercise: "Push-up" }),
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    expect(await taken.text()).toContain("hevy · Plank mène déjà à Plank.");
+
+    const added = await h.form(
+      "/data/exercise-names",
+      nameFields({
+        source: "+",
+        newSource: " strong ",
+        name: "Bench",
+        exercise: "Bench press",
+      }),
+      { cookie },
+    );
+    expect(added.status).toBe(303);
+    expect(loadReferenceParts(h.db).exerciseNames).toContainEqual({
+      source: "strong",
+      name: "Bench",
+      exercise: "Bench press",
+    });
+  });
+
+  it("asks before deleting a name, saying how many sets lose their exercise", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.upload("/data/workouts", "file", [unknownSets()], { cookie });
+    const row = nameFields({ source: "liftrank", name: "Hack squat" });
+    await h.form(
+      "/data/exercise-names",
+      { ...row, exercise: "Bench press" },
+      { cookie },
+    );
+    // « Utilisé par » of the exercise links to the name.
+    expect(
+      await (
+        await h.get("/data/exercises/edit?name=Bench%20press", cookie)
+      ).text(),
+    ).toContain(
+      'href="/data/exercise-names/edit?source=liftrank&amp;name=Hack%20squat"',
+    );
+    const saved = { originalSource: "liftrank", originalName: "Hack squat" };
+    const asked = await h.form(
+      "/data/exercise-names",
+      { ...saved, intent: "delete" },
+      { cookie },
+    );
+    expect(asked.status).toBe(200);
+    const html = await asked.text();
+    expect(html).toContain("liftrank · Hack squat sera supprimé.");
+    expect(html).toContain("2 séries sont écrites sous ce nom");
+    const checked = await h.form(
+      "/data/exercise-names",
+      { ...saved, intent: "delete", confirm: "1", check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(204);
+    expect(loadReferenceParts(h.db).exerciseNames?.at(-1)?.name).toBe(
+      "Hack squat",
+    );
+    const deleted = await h.form(
+      "/data/exercise-names",
+      { ...saved, intent: "delete", confirm: "1" },
+      { cookie },
+    );
+    expect(deleted.status).toBe(303);
+    expect(
+      loadReferenceParts(h.db).exerciseNames?.some(
+        (n) => n.name === "Hack squat",
+      ),
+    ).toBe(false);
+    expect(
+      await (await h.get("/data/exercise-names", cookie)).text(),
+    ).toContain("À associer");
+  });
+});

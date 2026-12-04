@@ -9,22 +9,13 @@ import {
 import { text } from "../language.ts";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { EXERCISES_PATH, REFERENCE_CARD } from "./import.tsx";
-import { BackLink, FormCard, Layout } from "./layout.tsx";
+import { exerciseNameEditPath } from "./exercise-names-edit.tsx";
+import { EditTop, FormCard, Layout } from "./layout.tsx";
 
 export const exerciseEditPath = (name: string) =>
   `${EXERCISES_PATH}/edit?name=${encodeURIComponent(name)}`;
 
 const strings = () => text().import.edit;
-
-/** « ← Données » above the title, or « ← Exercices » on a form. */
-function Top({ href, label }: { href: string; label: string }) {
-  return (
-    <div class="page-top">
-      <BackLink href={href} label={label} />
-      <p class="eyebrow">{label}</p>
-    </div>
-  );
-}
 
 const measureText = (measure: Exercise["measure"]) =>
   strings().exercises.measures[measure ?? "cardio"];
@@ -48,7 +39,7 @@ export function ExercisesPage({
   const sorted = [...exercises].sort((a, b) => compareFrench(a.name, b.name));
   return (
     <Layout title={`${s.exercises.title} · ${text().appName}`} nav="import">
-      <Top href={`/data#${REFERENCE_CARD}`} label={s.back} />
+      <EditTop href={`/data#${REFERENCE_CARD}`} label={s.back} />
       <div class="edit-head">
         <h1>{s.exercises.title}</h1>
         <a class="button" href={`${EXERCISES_PATH}/new`}>
@@ -86,12 +77,14 @@ function Users({ name, users }: { name: string; users: ExerciseUsers }) {
   const exercisePage = `/exercise/${encodeURIComponent(name)}`;
   return (
     <ul class="edit-users">
-      {users.names.length > 0 && (
+      {users.names.map((n) => (
         <li>
           {u.names} :{" "}
-          {users.names.map((n) => `${n.source} · ${n.name}`).join(", ")}
+          <a href={exerciseNameEditPath(n)}>
+            {n.source} · {n.name}
+          </a>
         </li>
-      )}
+      ))}
       {users.loadRules.length > 0 && (
         <li>
           {u.loadRules} :{" "}
@@ -153,7 +146,7 @@ export function ExerciseFormPage({
   const pickNew = typed.muscle === NEW_MUSCLE;
   return (
     <Layout title={`${title} · ${text().appName}`} nav="import">
-      <Top href={EXERCISES_PATH} label={f.title} />
+      <EditTop href={EXERCISES_PATH} label={f.title} />
       <h1>{title}</h1>
       <FormCard className="edit-card">
         {problem !== undefined && (
@@ -313,7 +306,7 @@ export function ExerciseRenamePage({
   const from = typed.original;
   return (
     <Layout title={`${r.title} · ${text().appName}`} nav="import">
-      <Top href={exerciseEditPath(from)} label={from} />
+      <EditTop href={exerciseEditPath(from)} label={from} />
       <h1>{r.title}</h1>
       <p>{r.intro(from, to)}</p>
       <ul class="edit-users">
@@ -362,7 +355,7 @@ export function ExerciseDeletePage({ name }: { name: string }) {
   const d = s.exercises.remove;
   return (
     <Layout title={`${d.title} · ${text().appName}`} nav="import">
-      <Top href={exerciseEditPath(name)} label={name} />
+      <EditTop href={exerciseEditPath(name)} label={name} />
       <h1>{d.title}</h1>
       <p>{d.intro(name)}</p>
       <form method="post" action={EXERCISES_PATH} class="edit-confirm">

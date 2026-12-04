@@ -392,3 +392,13 @@ export function FormCard({
     </section>
   );
 }
+
+/** The top of an edit screen: « ← Données » above the title, or « ← Exercices » on a form. */
+export function EditTop({ href, label }: { href: string; label: string }) {
+  return (
+    <div class="page-top">
+      <BackLink href={href} label={label} />
+      <p class="eyebrow">{label}</p>
+    </div>
+  );
+}

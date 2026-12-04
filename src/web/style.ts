@@ -890,8 +890,13 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .edit-list a { display: flex; flex-direction: column; gap: 2px; min-height: 52px; padding: 8px 4px; justify-content: center; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .edit-list a:hover strong { text-decoration: underline; }
 .edit-list .muted { font-size: 0.9rem; }
-.new-muscle { display: none; }
-.edit-form:has(option[value="+"]:checked) .new-muscle { display: block; }
+.new-muscle, .edit-new { display: none; }
+.edit-form:has(option[value="+"]:checked) :is(.new-muscle, .edit-new) { display: block; }
+.edit-unlinked h2 { margin: 20px 0 4px; font-size: 1.2rem; }
+.edit-unlinked .hint { margin: 0; }
+.edit-unlinked li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 4px; }
+.edit-unlinked li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.edit-list a.button { display: inline-block; flex: none; min-height: 0; padding: 6px 12px; color: var(--accent-text); }
 .edit-used h2 { margin: 8px 0 4px; font-size: 1.1rem; }
 .edit-users { margin: 0 0 16px; padding-left: 20px; overflow-wrap: anywhere; }
 .edit-users li + li { margin-top: 4px; }
