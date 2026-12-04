@@ -5359,6 +5359,14 @@ describe("editing exercises by hand", () => {
         original: "Chest",
       },
     ]);
+    // A check with nothing to confirm answers 204 and saves nothing.
+    const checked = await h.form(
+      "/data/exercises",
+      { ...bench, check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(204);
+    expect(loadReferenceNotes(h.db)).toHaveLength(1);
     await h.form("/data/exercises", bench, { cookie });
     expect(loadReferenceNotes(h.db)).toEqual([]);
     expect(loadReferenceParts(h.db).exercises?.get("Bench press")?.muscle).toBe(
@@ -5404,6 +5412,21 @@ describe("editing exercises by hand", () => {
     expect(html).toContain(
       "Nouveau nom d&#39;exercice liftrank · Bench press → Développé couché",
     );
+    expect(loadReferenceParts(h.db).exercises?.has("Bench press")).toBe(true);
+
+    // The form's script asks first: the same page for its window, nothing saved.
+    const form = await (
+      await h.get("/data/exercises/edit?name=Bench%20press", cookie)
+    ).text();
+    expect(form).toContain("data-edit-check");
+    expect(form).toContain('<script type="module" src="/static/edit.js">');
+    const checked = await h.form(
+      "/data/exercises",
+      { ...renamed, check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(200);
+    expect(await checked.text()).toContain('class="edit-confirm"');
     expect(loadReferenceParts(h.db).exercises?.has("Bench press")).toBe(true);
 
     const done = await h.form(

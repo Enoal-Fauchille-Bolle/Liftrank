@@ -1382,6 +1382,9 @@ export function createApp(deps: AppDeps): Hono {
     }
     const users =
       saved === undefined ? undefined : exerciseUsers(db, parts, original);
+    // Sent by the form's script: the confirmation page if one is needed, else nothing,
+    // and nothing saved either way.
+    const check = field(body, "check") === "1";
 
     if (field(body, "intent") === "delete") {
       if (saved === undefined || users === undefined) {
@@ -1395,6 +1398,7 @@ export function createApp(deps: AppDeps): Hono {
           409,
         );
       }
+      if (check) return c.body(null, 204);
       const next = new Map(exercises);
       next.delete(original);
       saveHandEdit(db, { exercises: next });
@@ -1435,6 +1439,7 @@ export function createApp(deps: AppDeps): Hono {
         400,
       );
     }
+    if (check) return c.body(null, 204);
     saveHandEdit(
       db,
       changes,

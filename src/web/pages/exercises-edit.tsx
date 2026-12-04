@@ -177,7 +177,12 @@ export function ExerciseFormPage({
             <Users name={typed.original} users={users} />
           </div>
         )}
-        <form method="post" action={EXERCISES_PATH} class="edit-form">
+        <form
+          method="post"
+          action={EXERCISES_PATH}
+          class="edit-form"
+          data-edit-check
+        >
           <input type="hidden" name="original" value={typed.original} />
           <label for="exercise-name">{f.name}</label>
           <input
@@ -282,13 +287,15 @@ export function ExerciseFormPage({
           </div>
         </form>
       </FormCard>
+      <script type="module" src="/static/edit.js"></script>
     </Layout>
   );
 }
 
 /**
  * The confirmation of a rename: what moves to the new name, then the same fields sent
- * again with `confirm`, or « Annuler » back to the form.
+ * again with `confirm`, or « Annuler » back to the form. With the script, the form page
+ * shows its title, text and form in a window instead.
  */
 export function ExerciseRenamePage({
   typed,
@@ -325,7 +332,7 @@ export function ExerciseRenamePage({
           <li>{r.added(d.source, from, to, u.sets(d.count))}</li>
         ))}
       </ul>
-      <form method="post" action={EXERCISES_PATH}>
+      <form method="post" action={EXERCISES_PATH} class="edit-confirm">
         {Object.entries(typed).map(([name, value]: [string, string]) => (
           <input type="hidden" name={name} value={value} />
         ))}
