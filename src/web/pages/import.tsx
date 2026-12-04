@@ -160,12 +160,14 @@ const required: ReadonlySet<string> = new Set(REQUIRED_FILES);
 export const EXERCISES_PATH = "/data/exercises";
 export const EXERCISE_NAMES_PATH = "/data/exercise-names";
 export const LOAD_RULES_PATH = "/data/load-rules";
+export const EMPTY_WEIGHTS_PATH = "/data/empty-weights";
 
 /** The screens of « Modifier », for the files that have one so far. */
 const EDIT_PATHS: Partial<Record<PartKey, string>> = {
   exercises: EXERCISES_PATH,
   exerciseNames: EXERCISE_NAMES_PATH,
   loadRules: LOAD_RULES_PATH,
+  emptyWeights: EMPTY_WEIGHTS_PATH,
 };
 
 /** One tile per file, in this order; `icon` is the path of a 24 × 24 drawing. */

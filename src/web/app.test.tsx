@@ -5885,3 +5885,131 @@ describe("editing load rules by hand", () => {
     ]);
   });
 });
+
+describe("editing empty weights by hand", () => {
+  // The example weights: EZ bar 8 kg, used by load rule 0; Training bar 0 kg, unused.
+  const weightFields = (fields: Record<string, string>) => ({
+    original: "",
+    equipment: "",
+    weight: "",
+    intent: "save",
+    ...fields,
+  });
+
+  it("lists equipment alphabetically and adds one with a comma weight", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/empty-weights"',
+    );
+    const list = await (await h.get("/data/empty-weights", cookie)).text();
+    expect(list.indexOf("<strong>EZ bar")).toBeLessThan(
+      list.indexOf("<strong>Training bar"),
+    );
+    expect(list).toContain("8 kg · 1 règle");
+
+    const taken = await h.form(
+      "/data/empty-weights",
+      weightFields({ equipment: "EZ bar", weight: "9" }),
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    expect(await taken.text()).toContain("équipement EZ bar existe déjà.");
+    const bad = await h.form(
+      "/data/empty-weights",
+      weightFields({ equipment: "Trap bar", weight: "-2" }),
+      { cookie },
+    );
+    expect(bad.status).toBe(400);
+
+    const added = await h.form(
+      "/data/empty-weights",
+      weightFields({ equipment: " Trap bar ", weight: "22,5" }),
+      { cookie },
+    );
+    expect(added.status).toBe(303);
+    expect(added.headers.get("location")).toBe(
+      "/data/empty-weights?saved=Trap%20bar",
+    );
+    expect(loadReferenceParts(h.db).emptyWeights?.get("Trap bar")).toBe(22.5);
+    expect(
+      await (
+        await h.get("/data/empty-weights/edit?equipment=Trap%20bar", cookie)
+      ).text(),
+    ).toContain('value="22,5"');
+  });
+
+  it("carries a rename to the load rules after asking", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const form = await (
+      await h.get("/data/empty-weights/edit?equipment=EZ%20bar", cookie)
+    ).text();
+    expect(form).toContain('href="/data/load-rules/edit?at=0"');
+    const fields = weightFields({
+      original: "EZ bar",
+      equipment: "Curl bar",
+      weight: "8",
+    });
+    const asked = await h.form("/data/empty-weights", fields, { cookie });
+    expect(asked.status).toBe(200);
+    const html = await asked.text();
+    expect(html).toContain("EZ bar devient Curl bar.");
+    expect(html).toContain("Barbell curl, du 01/01/2026 au 31/03/2026");
+    expect(loadReferenceParts(h.db).emptyWeights?.has("EZ bar")).toBe(true);
+
+    const checked = await h.form(
+      "/data/empty-weights",
+      { ...fields, confirm: "1", check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(204);
+    const saved = await h.form(
+      "/data/empty-weights",
+      { ...fields, confirm: "1" },
+      { cookie },
+    );
+    expect(saved.status).toBe(303);
+    const parts = loadReferenceParts(h.db);
+    expect([...(parts.emptyWeights?.keys() ?? [])]).toEqual([
+      "Curl bar",
+      "Training bar",
+    ]);
+    expect(parts.loadRules?.[0]?.entry).toEqual({
+      kind: "add_empty_weight",
+      equipment: "Curl bar",
+    });
+  });
+
+  it("refuses to delete used equipment and asks before deleting unused", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const used = await h.form(
+      "/data/empty-weights",
+      { original: "EZ bar", intent: "delete" },
+      { cookie },
+    );
+    expect(used.status).toBe(409);
+    expect(await used.text()).toContain("Cet équipement est utilisé");
+    expect(loadReferenceParts(h.db).emptyWeights?.has("EZ bar")).toBe(true);
+
+    const unused = { original: "Training bar", intent: "delete" };
+    const asked = await h.form("/data/empty-weights", unused, { cookie });
+    expect(asked.status).toBe(200);
+    expect(await asked.text()).toContain(
+      "Training bar sera supprimé. Aucune règle ne l&#39;utilise.",
+    );
+    const deleted = await h.form(
+      "/data/empty-weights",
+      { ...unused, confirm: "1" },
+      { cookie },
+    );
+    expect(deleted.status).toBe(303);
+    expect(loadReferenceParts(h.db).emptyWeights?.has("Training bar")).toBe(
+      false,
+    );
+  });
+});

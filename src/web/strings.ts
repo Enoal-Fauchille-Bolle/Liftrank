@@ -1255,6 +1255,38 @@ export const fr = {
             "Les séries de ces dates suivront la règle suivante qui les couvre, ou leur charge telle que saisie.",
         },
       },
+      weights: {
+        title: "Poids à vide",
+        empty:
+          "Aucun poids à vide. Ajoutez-en un, ou chargez empty-weights.csv depuis « Données ».",
+        newTitle: "Nouvel équipement",
+        equipment: "Équipement",
+        weight: "Poids à vide (kg)",
+        kg: (kg: string) => `${kg} kg`,
+        rules: (n: number) => plural(n, "règle", "règles"),
+        saved: (name: string) => `${name} enregistré.`,
+        deleted: (name: string) => `${name} supprimé.`,
+        rule: "Règle de charge",
+        inUse:
+          "Cet équipement est utilisé, il n'a pas été supprimé. Changez d'abord ce qui l'utilise :",
+        problems: {
+          equipmentEmpty: "Donnez un nom à l'équipement.",
+          taken: (name: string) => `L'équipement ${name} existe déjà.`,
+          weightInvalid: "Donnez le poids en kg, par exemple 20 ou 7,5.",
+          missing: (name: string) => `L'équipement ${name} n'existe plus.`,
+        },
+        rename: {
+          title: "Renommer l'équipement",
+          intro: (from: string, to: string) =>
+            `${from} devient ${to}. Les règles de charge qui l'utilisent passent au nouveau nom :`,
+          confirm: "Renommer",
+        },
+        remove: {
+          title: "Supprimer l'équipement",
+          intro: (name: string) =>
+            `${name} sera supprimé. Aucune règle ne l'utilise.`,
+        },
+      },
     },
   },
   bodyweight: {

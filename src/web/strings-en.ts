@@ -1237,6 +1237,37 @@ export const en: Strings = {
             "Sets on those dates will follow the next rule that covers them, or their load as entered.",
         },
       },
+      weights: {
+        title: "Empty weights",
+        empty:
+          "No empty weights. Add one, or load empty-weights.csv from “Data”.",
+        newTitle: "New equipment",
+        equipment: "Equipment",
+        weight: "Empty weight (kg)",
+        kg: (kg: string) => `${kg} kg`,
+        rules: (n: number) => plural(n, "rule", "rules"),
+        saved: (name: string) => `${name} saved.`,
+        deleted: (name: string) => `${name} deleted.`,
+        rule: "Load rule",
+        inUse:
+          "This equipment is in use, it was not deleted. First change what uses it:",
+        problems: {
+          equipmentEmpty: "Give the equipment a name.",
+          taken: (name: string) => `The equipment ${name} already exists.`,
+          weightInvalid: "Give the weight in kg, for example 20 or 7.5.",
+          missing: (name: string) => `The equipment ${name} no longer exists.`,
+        },
+        rename: {
+          title: "Rename the equipment",
+          intro: (from: string, to: string) =>
+            `${from} becomes ${to}. The load rules that use it move to the new name:`,
+          confirm: "Rename",
+        },
+        remove: {
+          title: "Delete the equipment",
+          intro: (name: string) => `${name} will be deleted. No rule uses it.`,
+        },
+      },
     },
   },
   bodyweight: {

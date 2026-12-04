@@ -101,6 +101,22 @@ import {
   ruleLabel,
 } from "./pages/load-rules-edit.tsx";
 import {
+  emptyWeightTyped,
+  equipmentUsers,
+  NEW_EMPTY_WEIGHT,
+  readEmptyWeight,
+  renamedEquipment,
+  withEmptyWeight,
+  type EmptyWeightProblem,
+  type EmptyWeightTyped,
+} from "./empty-weight-form.ts";
+import {
+  EmptyWeightDeletePage,
+  EmptyWeightFormPage,
+  EmptyWeightRenamePage,
+  EmptyWeightsPage,
+} from "./pages/empty-weights-edit.tsx";
+import {
   ExerciseDeletePage,
   ExerciseFormPage,
   ExerciseRenamePage,
@@ -238,6 +254,7 @@ import {
   EXERCISE_NAMES_PATH,
   EXERCISES_PATH,
   LOAD_RULES_PATH,
+  EMPTY_WEIGHTS_PATH,
   type FileOutcome,
   ImportPage,
   isRemovable,
@@ -1767,6 +1784,152 @@ export function createApp(deps: AppDeps): Hono {
     saveHandEdit(db, changes);
     return c.redirect(
       `${LOAD_RULES_PATH}?saved=${encodeURIComponent(ruleLabel(row))}`,
+      303,
+    );
+  });
+
+  /** The empty-weight form, with the load rules using the saved equipment. */
+  const emptyWeightForm = (
+    c: Context,
+    typed: EmptyWeightTyped,
+    extra: {
+      problem?: EmptyWeightProblem;
+      refused?: readonly string[];
+      inUse?: boolean;
+    } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const rules = loadReferenceParts(db).loadRules ?? [];
+    const users =
+      typed.original === "" ? [] : equipmentUsers(rules, typed.original);
+    return page(
+      c,
+      <EmptyWeightFormPage typed={typed} users={users} {...extra} />,
+      status,
+    );
+  };
+
+  app.get(EMPTY_WEIGHTS_PATH, signedIn, (c) => {
+    const f = s().edit.weights;
+    const saved = c.req.query("saved");
+    const deleted = c.req.query("deleted");
+    const notice =
+      saved !== undefined
+        ? f.saved(saved)
+        : deleted !== undefined
+          ? f.deleted(deleted)
+          : undefined;
+    const parts = loadReferenceParts(db);
+    return page(
+      c,
+      <EmptyWeightsPage
+        weights={parts.emptyWeights ?? new Map()}
+        rules={parts.loadRules ?? []}
+        notice={notice}
+      />,
+    );
+  });
+
+  app.get(`${EMPTY_WEIGHTS_PATH}/new`, signedIn, (c) =>
+    emptyWeightForm(c, NEW_EMPTY_WEIGHT),
+  );
+
+  app.get(`${EMPTY_WEIGHTS_PATH}/edit`, signedIn, (c) => {
+    const equipment = c.req.query("equipment") ?? "";
+    const kg = loadReferenceParts(db).emptyWeights?.get(equipment);
+    if (kg === undefined) return c.notFound();
+    return emptyWeightForm(c, emptyWeightTyped(equipment, kg));
+  });
+
+  app.post(EMPTY_WEIGHTS_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed: EmptyWeightTyped = {
+      original: field(body, "original"),
+      equipment: field(body, "equipment"),
+      weight: field(body, "weight"),
+    };
+    const f = s().edit.weights;
+    const parts = loadReferenceParts(db);
+    const weights: ReadonlyMap<string, number> =
+      parts.emptyWeights ?? new Map();
+    const rules = parts.loadRules ?? [];
+    const { original } = typed;
+    const saved = weights.get(original);
+    if (original !== "" && saved === undefined) {
+      return emptyWeightForm(
+        c,
+        { ...typed, original: "" },
+        {
+          problem: {
+            field: "equipment",
+            message: f.problems.missing(original),
+          },
+        },
+        409,
+      );
+    }
+    const users = original === "" ? [] : equipmentUsers(rules, original);
+    // Sent by the form's script: the confirmation page if one is needed, else nothing,
+    // and nothing saved either way.
+    const check = field(body, "check") === "1";
+
+    if (field(body, "intent") === "delete") {
+      if (saved === undefined) return c.redirect(EMPTY_WEIGHTS_PATH, 303);
+      if (users.length > 0) {
+        return emptyWeightForm(
+          c,
+          emptyWeightTyped(original, saved),
+          { inUse: true },
+          409,
+        );
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(c, <EmptyWeightDeletePage equipment={original} />);
+      }
+      if (check) return c.body(null, 204);
+      const next = new Map(weights);
+      next.delete(original);
+      saveHandEdit(db, { emptyWeights: next });
+      return c.redirect(
+        `${EMPTY_WEIGHTS_PATH}?deleted=${encodeURIComponent(original)}`,
+        303,
+      );
+    }
+
+    const row = readEmptyWeight(typed, weights);
+    if ("field" in row) {
+      return emptyWeightForm(c, typed, { problem: row }, 400);
+    }
+    const renamed = original !== "" && row.equipment !== original;
+    if (renamed && users.length > 0 && field(body, "confirm") !== "1") {
+      return page(
+        c,
+        <EmptyWeightRenamePage
+          typed={typed}
+          to={row.equipment}
+          users={users}
+        />,
+      );
+    }
+    const changes = {
+      emptyWeights: withEmptyWeight(weights, original, row),
+      ...(renamed && users.length > 0
+        ? { loadRules: renamedEquipment(rules, original, row.equipment) }
+        : {}),
+    };
+    const checked = checkReferenceParts(changes, parts);
+    if (checked.refused.size > 0) {
+      return emptyWeightForm(
+        c,
+        typed,
+        { refused: [...checked.refused.values()].flat() },
+        400,
+      );
+    }
+    if (check) return c.body(null, 204);
+    saveHandEdit(db, changes);
+    return c.redirect(
+      `${EMPTY_WEIGHTS_PATH}?saved=${encodeURIComponent(row.equipment)}`,
       303,
     );
   });
