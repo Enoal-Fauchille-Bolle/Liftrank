@@ -68,7 +68,7 @@ volumes:
 
 Then run `docker compose up -d`, and `docker compose logs liftrank` to read the setup code, a line such as `setup_code M5KK-5ATD-FYQ8`. Open `http://127.0.0.1:3000`, enter the code, then choose a username and a password of at least 15 characters. This creates the only account of the instance.
 
-The site then asks for the reference files and a workout export, on its Import page: see [Data formats](docs/data-formats.md). With `LIFTRANK_EXAMPLES` uncommented, invented examples are already loaded, enough to look around.
+The site then asks for the reference files and a workout export, on its Data page: see [Data formats](docs/data-formats.md). With `LIFTRANK_EXAMPLES` uncommented, invented examples are already loaded, enough to look around.
 
 ### Without Docker
 

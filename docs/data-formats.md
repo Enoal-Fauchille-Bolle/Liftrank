@@ -44,7 +44,7 @@ An instance describes its reference data in one directory. The loader in `src/re
 
 - **Weights**: each has a `date` (`YYYY-MM-DD`) and a `bodyweight` in kilograms, above 0. A date appears once. The order does not matter.
 - **No undated weight**: the earlier form `{ "bodyweight": 70 }` is refused, because a weight without a date would be a guess for every past session.
-- **Merge**: a load adds the file's weights to those already stored. A date that already holds another weight is replaced only after confirmation: the import page shows what changes in a dialog, and without its script the server refuses the load and offers a box to tick. Weights missing from the file stay.
+- **Merge**: a load adds the file's weights to those already stored. A date that already holds another weight is replaced only after confirmation: the Data page shows what changes in a dialog, and without its script the server refuses the load and offers a box to tick. Weights missing from the file stay.
 - **Without the file**: nothing changes in the stored weights.
 
 ### exercises.csv

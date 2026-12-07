@@ -8,7 +8,7 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 - **Tools**: Node 24 and pnpm (the version is in `packageManager`, in `package.json`).
 - **Install**: `pnpm install` installs the dependencies and the Git hooks (lefthook).
-- **Run**: `pnpm dev` starts the web server and restarts it whenever a source file is saved. The files in `examples/` are enough to try it: load them on the Import page, or with `pnpm rank` as in [Command line](README.md#command-line).
+- **Run**: `pnpm dev` starts the web server and restarts it whenever a source file is saved. The files in `examples/` are enough to try it: load them on the Data page, or with `pnpm rank` as in [Command line](README.md#command-line).
 - **Image**: `docker build -f deploy/Dockerfile -t liftrank:dev .` builds the image from the checkout. The `dev` tag keeps a local build from replacing the published one.
 
 ## Checks
