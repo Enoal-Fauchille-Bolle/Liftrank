@@ -12,6 +12,7 @@ import {
   scaleColors,
   scaleFamilies,
   shareTotal,
+  type RankHolder,
   type RankProblem,
   type RankTyped,
   type ScalePart,
@@ -474,10 +475,68 @@ export function RankFormPage({
             <a class="button quiet" href={SCALE_PATH}>
               {s.cancel}
             </a>
+            {!isNew && (
+              <button
+                type="submit"
+                class="danger"
+                name="intent"
+                value="delete"
+                data-busy={s.busy}
+                formnovalidate
+              >
+                {s.delete}
+              </button>
+            )}
           </div>
         </form>
       </FormCard>
       <script type="module" src="/static/edit.js"></script>
+    </Layout>
+  );
+}
+
+/**
+ * The confirmation of a rank's delete: what holds it at the last session, before →
+ * after, then « Annuler » back to the form or « Supprimer ». With the script, the form
+ * page shows it in a window instead.
+ */
+export function RankDeletePage({
+  name,
+  holders,
+}: {
+  name: string;
+  holders: readonly RankHolder[];
+}) {
+  const s = strings();
+  const d = s.scale.remove;
+  return (
+    <Layout title={`${d.title} · ${text().appName}`} nav="import">
+      <EditTop href={rankEditPath(name)} label={name} />
+      <h1>{d.title}</h1>
+      <p>{d.intro(name)}</p>
+      <p>{holders.length === 0 ? d.none : d.holders}</p>
+      {holders.length > 0 && (
+        <ul class="edit-users">
+          {holders.map((h) => (
+            <li>
+              {d.line(h.kind === "overall" ? d.overall : h.name, name, h.after)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form method="post" action={SCALE_PATH} class="edit-confirm">
+        <input type="hidden" name="original" value={name} />
+        <input type="hidden" name="intent" value="delete" />
+        <input type="hidden" name="confirm" value="1" />
+        <div class="mark-actions">
+          <a class="button quiet" href={rankEditPath(name)}>
+            {s.cancel}
+          </a>
+          <button type="submit" class="danger" data-busy={s.busy}>
+            {s.delete}
+          </button>
+        </div>
+      </form>
     </Layout>
   );
 }

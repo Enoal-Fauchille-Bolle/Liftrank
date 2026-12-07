@@ -1476,8 +1476,20 @@ export const fr = {
         up: (name: string) => `Monter : ${name}`,
         down: (name: string) => `Descendre : ${name}`,
         saved: (name: string) => `${name} enregistré.`,
+        deleted: (name: string) => `${name} supprimé.`,
+        remove: {
+          title: "Supprimer le rang",
+          intro: (name: string) => `${name} sera supprimé de l'échelle.`,
+          holders: "Ils ont ce rang à la dernière séance (avant → après) :",
+          none: "Aucun muscle ni exercice n'a ce rang aujourd'hui.",
+          overall: "Rang global",
+          line: (label: string, before: string, after: string) =>
+            `${label} : ${before} → ${after}`,
+        },
         stale: "L'échelle a changé entre-temps : rien n'a été déplacé.",
         problems: {
+          lastRank:
+            "L'échelle garde au moins un rang : ajoutez-en un autre avant de supprimer celui-ci.",
           name: "Donnez un nom.",
           nameTaken: (name: string) =>
             `Le rang ${name} est déjà dans l'échelle.`,

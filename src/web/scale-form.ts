@@ -4,10 +4,12 @@
 import {
   compensatedSum,
   type PercentileScale,
+  type RankingData,
   type RankScale,
 } from "../ranking/index.ts";
 import { splitFamilies } from "../reference/files.ts";
 import type { RankEmblem, ReferenceParts } from "../reference/types.ts";
+import { currentRanks } from "./current-ranks.ts";
 import { text } from "./language.ts";
 import { scaleNames } from "./level-form.ts";
 import { numberText, typedNumber } from "./standard-form.ts";
@@ -228,6 +230,64 @@ export function withRank(
     scale: percentileLadder(scale, [...order].reverse(), shares),
     emblems,
   };
+}
+
+/** The scale without `name` and its emblem; the other shares keep their values. */
+export function withoutRank(part: ScalePart, name: string): ScalePart {
+  const scale = part.scale;
+  const emblems = new Map(part.emblems);
+  emblems.delete(name);
+  if (scale.basis !== "percentile") return part;
+  return {
+    scale: { ...scale, ranks: scale.ranks.filter((r) => r.name !== name) },
+    emblems,
+  };
+}
+
+/** A muscle, an exercise or the overall rank holding a deleted rank today. */
+export interface RankHolder {
+  readonly kind: "overall" | "muscle" | "exercise";
+  /** The muscle or exercise; empty for the overall rank. */
+  readonly name: string;
+  readonly after: string;
+}
+
+/**
+ * What holds `rank` at the last session, and its rank once the scale is `next`: the
+ * overall rank first, then the muscles, then the exercises.
+ */
+export function rankHolders(
+  data: RankingData,
+  rank: string,
+  next: RankScale,
+): RankHolder[] {
+  const ranked = (scale: RankScale) => {
+    const rows = new Map<string, { kind: RankHolder["kind"]; rank: string }>();
+    for (const row of currentRanks({ ...data, scale }).rows) {
+      if (row.kind === "unranked_exercise") continue;
+      const name =
+        row.kind === "overall"
+          ? ""
+          : row.kind === "muscle"
+            ? row.muscle
+            : row.exercise;
+      rows.set(`${row.kind}:${name}`, { kind: row.kind, rank: row.rank });
+    }
+    return rows;
+  };
+  const after = ranked(next);
+  const holders: RankHolder[] = [];
+  for (const [key, row] of ranked(data.scale)) {
+    const now = after.get(key);
+    if (row.rank !== rank || now === undefined) continue;
+    holders.push({
+      kind: row.kind,
+      name: key.slice(row.kind.length + 1),
+      after: now.rank,
+    });
+  }
+  const order = { overall: 0, muscle: 1, exercise: 2 };
+  return holders.sort((a, b) => order[a.kind] - order[b.kind]);
 }
 
 /** The scale with `name` swapped with its neighbour: « up » is towards the highest. */

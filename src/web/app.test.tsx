@@ -46,6 +46,7 @@ import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
 import { buildHistory, frenchDate, rankLadder } from "./history.ts";
 import { kgText } from "./bodyweight-form.ts";
+import { currentRanks } from "./current-ranks.ts";
 import { ruleKeys } from "./load-rule-form.ts";
 import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
@@ -6801,6 +6802,73 @@ describe("editing the rank scale by hand", () => {
     const gone = await move("Nobody", "down");
     expect(gone.status).toBe(409);
     expect(await gone.text()).toContain("rien n&#39;a été déplacé");
+  });
+
+  it("deletes a rank after listing what holds it, before → after", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    const rows = currentRanks(loadRankingData(h.db)).rows;
+    const overall = rows.find((r) => r.kind === "overall");
+    if (overall?.kind !== "overall") throw new Error("no overall rank");
+    const held = overall.rank;
+    const holders = rows.filter(
+      (r) => r.kind !== "unranked_exercise" && r.rank === held,
+    );
+
+    const form = await (
+      await h.get(`/data/scale/edit?name=${encodeURIComponent(held)}`, cookie)
+    ).text();
+    expect(form).toContain('value="delete"');
+    const ask = await h.form(
+      "/data/scale",
+      rankFields({ original: held, name: held, intent: "delete" }),
+      { cookie },
+    );
+    expect(ask.status).toBe(200);
+    const confirm = await ask.text();
+    expect(confirm).toContain(`${held} sera supprimé de l&#39;échelle.`);
+    expect(confirm).toMatch(new RegExp(`Rang global : ${held} → [^<]+</li>`));
+    expect(confirm.match(/<li>[^<]* → [^<]*<\/li>/g)).toHaveLength(
+      holders.length,
+    );
+    expect(savedScale(h).ranks).toHaveLength(25);
+
+    const done = await h.form(
+      "/data/scale",
+      new URLSearchParams({ original: held, intent: "delete", confirm: "1" }),
+      { cookie },
+    );
+    expect(done.headers.get("location")).toBe(
+      `/data/scale?deleted=${encodeURIComponent(held)}`,
+    );
+    expect(savedScale(h).ranks.map((r) => r.name)).not.toContain(held);
+    expect(loadReferenceParts(h.db).scale?.emblems.has(held)).toBe(false);
+  });
+
+  it("keeps the last rank of the scale", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    saveReferenceParts(h.db, {
+      scale: {
+        scale: {
+          basis: "percentile",
+          ceiling: null,
+          ranks: [{ name: "Solo", share: 100 }],
+        },
+        emblems: new Map(),
+      },
+    });
+    const refused = await h.form(
+      "/data/scale",
+      rankFields({ original: "Solo", name: "Solo", intent: "delete" }),
+      { cookie },
+    );
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain("garde au moins un rang");
+    expect(savedScale(h).ranks).toHaveLength(1);
   });
 
   it("says what to load with no scale saved", async () => {

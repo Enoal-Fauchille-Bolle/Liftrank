@@ -1455,8 +1455,20 @@ export const en: Strings = {
         up: (name: string) => `Move up: ${name}`,
         down: (name: string) => `Move down: ${name}`,
         saved: (name: string) => `${name} saved.`,
+        deleted: (name: string) => `${name} deleted.`,
+        remove: {
+          title: "Delete the rank",
+          intro: (name: string) => `${name} will be removed from the scale.`,
+          holders: "These hold this rank at the last session (before → after):",
+          none: "No muscle or exercise holds this rank today.",
+          overall: "Overall rank",
+          line: (label: string, before: string, after: string) =>
+            `${label}: ${before} → ${after}`,
+        },
         stale: "The scale changed in the meantime: nothing was moved.",
         problems: {
+          lastRank:
+            "The scale keeps at least one rank: add another before deleting this one.",
           name: "Give a name.",
           nameTaken: (name: string) =>
             `The rank ${name} is already in the scale.`,

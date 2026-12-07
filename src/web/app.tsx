@@ -175,15 +175,21 @@ import {
   PercentilesPage,
   type PendingProgress,
 } from "./pages/levels-edit.tsx";
-import { RankFormPage, ScalePage } from "./pages/scale-edit.tsx";
+import {
+  RankDeletePage,
+  RankFormPage,
+  ScalePage,
+} from "./pages/scale-edit.tsx";
 import {
   listOrder,
   movedRank,
   newRankTyped,
   readCeiling,
+  rankHolders,
   readRank,
   rankTyped,
   splitFamily,
+  withoutRank,
   withRank,
   type RankProblem,
   type RankTyped,
@@ -2792,12 +2798,15 @@ export function createApp(deps: AppDeps): Hono {
   app.get(SCALE_PATH, signedIn, (c) => {
     const f = s().edit.scale;
     const saved = c.req.query("saved");
+    const deleted = c.req.query("deleted");
     const notice =
       c.req.query("ceiling") !== undefined
         ? f.ceilingSaved
         : saved !== undefined
           ? f.saved(saved)
-          : undefined;
+          : deleted !== undefined
+            ? f.deleted(deleted)
+            : undefined;
     return scaleScreen(c, { notice });
   });
 
@@ -2884,6 +2893,33 @@ export function createApp(deps: AppDeps): Hono {
         409,
       );
     }
+    if (intent === "delete") {
+      const name = typed.original;
+      if (name === "") return c.redirect(SCALE_PATH, 303);
+      if (listOrder(scale).length <= 1) {
+        return rankForm(
+          c,
+          typed,
+          { field: "name", message: f.problems.lastRank },
+          409,
+        );
+      }
+      const next = withoutRank(part, name);
+      if (field(body, "confirm") !== "1") {
+        const ranking = rankingData();
+        const holders =
+          ranking.state === "ready"
+            ? rankHolders(ranking.data, name, next.scale)
+            : [];
+        return page(c, <RankDeletePage name={name} holders={holders} />);
+      }
+      saveHandEdit(db, { scale: next });
+      return c.redirect(
+        `${SCALE_PATH}?deleted=${encodeURIComponent(name)}`,
+        303,
+      );
+    }
+
     const rank = readRank(typed, part);
     if ("field" in rank) return rankForm(c, typed, rank, 400);
     const next = withRank(part, typed, rank);
