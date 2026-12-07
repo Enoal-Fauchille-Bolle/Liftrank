@@ -215,7 +215,7 @@ describe("rankRecords", () => {
     const changes = Object.fromEntries(
       (ranked?.records ?? []).map((r) => [r.exercise, r.change]),
     );
-    // Across ranks, as on the Évolution page: Bronze 1 · 90 → Bronze 2 · 10 is +20.
+    // Across ranks, as on the Progress page: Bronze 1 · 90 → Bronze 2 · 10 is +20.
     expect(changes).toEqual({
       Curl: { kind: "up", points: 20 },
       Dip: { kind: "gain", points: 35 },

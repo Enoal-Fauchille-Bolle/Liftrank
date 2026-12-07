@@ -19,7 +19,7 @@ export const loadRuleEditPath = (at: number) =>
 
 const strings = () => text().import.edit;
 
-/** « Squat, du 01/01/2024 au 30/06/2024 ». */
+/** "Squat, from 01/01/2024 to 30/06/2024". */
 export const ruleLabel = (r: Pick<LoadRule, "exercise" | "from" | "until">) =>
   strings().rules.label(r.exercise, r.from, r.until);
 
@@ -38,7 +38,7 @@ function entryText(r: LoadRule): string {
 
 /**
  * The rules in file order, since the first rule covering a set's date wins: each opens
- * its form, and « ↑ » « ↓ » swap it with its neighbour in place.
+ * its form, and "↑" "↓" swap it with its neighbour in place.
  */
 export function LoadRulesPage({
   rules,
@@ -119,8 +119,8 @@ export function LoadRulesPage({
 
 /**
  * The form of one rule, a new one when `typed.at` is empty: exercise, dates, entry
- * (with the equipment or comment it uses), « Placer après », then « Enregistrer »,
- * « Annuler » and, for a saved rule, « Supprimer ».
+ * (with the equipment or comment it uses), "Place after", then "Save",
+ * "Cancel" and, for a saved rule, "Delete".
  */
 export function LoadRuleFormPage({
   typed,
@@ -131,7 +131,7 @@ export function LoadRuleFormPage({
   refused,
 }: {
   typed: LoadRuleTyped;
-  /** The saved rules, for « Placer après ». */
+  /** The saved rules, for "Place after". */
   rules: readonly LoadRule[];
   /** The names of the catalog. */
   exercises: readonly string[];
@@ -152,7 +152,7 @@ export function LoadRuleFormPage({
   const equipmentList = [...new Set([...equipment, typed.equipment])]
     .filter((v) => v !== "" && v !== NEW_EQUIPMENT)
     .sort(compareFrench);
-  // Without any equipment to pick, « Autre » is the only choice.
+  // Without any equipment to pick, "Other" is the only choice.
   const pickNew =
     typed.equipment === NEW_EQUIPMENT || equipmentList.length === 0;
   const keys = ruleKeys(rules);
@@ -230,7 +230,7 @@ export function LoadRuleFormPage({
               </option>
             ))}
           </select>
-          {/* Shown by the style while « Ajouter le poids à vide » is picked. */}
+          {/* Shown by the style while "Add the empty weight" is picked. */}
           <div class="rule-equipment">
             <label for="rule-equipment">{f.equipment}</label>
             <select
@@ -257,7 +257,7 @@ export function LoadRuleFormPage({
               />
             </div>
           </div>
-          {/* Shown by the style while « Non comparable » is picked. */}
+          {/* Shown by the style while "Not comparable" is picked. */}
           <div class="rule-comment">
             <label for="rule-comment">{f.comment}</label>
             <input id="rule-comment" name="comment" value={typed.comment} />

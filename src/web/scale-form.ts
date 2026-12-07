@@ -1,6 +1,6 @@
-// The forms of « Échelle des rangs »: the ceiling of a percentile scale, and the form of
+// The forms of "Rank scale": the ceiling of a percentile scale, and the form of
 // one rank (name, share or zone, colour, dots, family, place). The list shows the highest
-// rank first, so « Placer après » and « ↑ » « ↓ » follow that order.
+// rank first, so "Place after" and "↑" "↓" follow that order.
 import {
   compensatedSum,
   type PercentileScale,
@@ -17,11 +17,11 @@ import { numberText, typedNumber } from "./standard-form.ts";
 /** A saved scale with its emblems, as `ReferenceParts` holds it. */
 export type ScalePart = NonNullable<ReferenceParts["scale"]>;
 
-/** The value of « + Nouvelle famille » in the family list. */
+/** The value of "+ New family" in the family list. */
 export const NEW_FAMILY = "+";
-/** The value of « Autre couleur » among the swatches. */
+/** The value of "Other colour" among the swatches. */
 export const OTHER_COLOR = "other";
-/** The value of « Placer après » that puts the rank at the head of its zone's list. */
+/** The value of "Place after" that puts the rank at the head of its zone's list. */
 export const AT_TOP = "";
 /** The ceiling values of the pick list besides the levels. */
 export const NO_CEILING = "none";
@@ -355,7 +355,7 @@ export function rankHolders(
 }
 
 /**
- * The scale with `name` swapped with its neighbour, « up » being towards the highest.
+ * The scale with `name` swapped with its neighbour, "up" being towards the highest.
  * On a level scale, each zone keeps its number of ranks, so a rank at the edge of its
  * zone trades places with the nearest rank of the next one; the top rank stays.
  */
@@ -402,7 +402,7 @@ export function readCeiling(
   return n;
 }
 
-/** The form of « Partir de zéro », as typed. */
+/** The form of "Start from scratch", as typed. */
 export interface StartTyped {
   /** `percentile`, `level`, or empty before a choice. */
   readonly basis: string;
@@ -423,7 +423,7 @@ export const startTyped = (levels: number): StartTyped => ({
 });
 
 /**
- * The scale « Partir de zéro » gives, or its first problem: a percentile scale with one
+ * The scale "Start from scratch" gives, or its first problem: a percentile scale with one
  * rank holding the whole population, or a level scale with one rank per zone and its
  * top rank. `levels` is the number of levels of the standards, when known.
  */
@@ -466,10 +466,10 @@ export function startScale(
   };
 }
 
-/** The value of a rank's zone that makes it the top rank, in « Changer de type ». */
+/** The value of a rank's zone that makes it the top rank, in "Change the type". */
 export const TOP_ZONE = "top";
 
-/** The form of « Changer de type », as typed: one value per rank, highest first. */
+/** The form of "Change the type", as typed: one value per rank, highest first. */
 export interface SwitchTyped {
   /** The ranks, as the list shows them. */
   readonly ranks: readonly string[];
@@ -478,7 +478,7 @@ export interface SwitchTyped {
 }
 
 /**
- * The first view of « Changer de type ». Towards a level scale, the highest rank is the
+ * The first view of "Change the type". Towards a level scale, the highest rank is the
  * top rank and the others spread over the `levels` zones in ladder order, as evenly as
  * they can; towards a percentile scale, the shares are left to fill.
  */

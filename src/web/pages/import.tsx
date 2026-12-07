@@ -152,7 +152,7 @@ export function savedCounts(
   return counts;
 }
 
-/** How many rows a file holds, in words: « 48 exercices ». */
+/** How many rows a file holds, in words: "48 exercises". */
 export function countText(file: string, n: number): string {
   const parts = text().import.reference.parts;
   const key = TILES.find((t) => t.file === file)?.key;
@@ -170,7 +170,7 @@ export const STANDARDS_PATH = "/data/standards";
 export const PERCENTILES_PATH = "/data/percentiles";
 export const SCALE_PATH = "/data/scale";
 
-/** The screens of « Modifier », for the files that have one so far. */
+/** The screens of "Edit", for the files that have one so far. */
 const EDIT_PATHS: Partial<Record<PartKey, string>> = {
   exercises: EXERCISES_PATH,
   exerciseNames: EXERCISE_NAMES_PATH,
@@ -181,7 +181,7 @@ const EDIT_PATHS: Partial<Record<PartKey, string>> = {
   scale: SCALE_PATH,
 };
 
-/** The « Modifier » screen of a reference file, by file name. */
+/** The "Edit" screen of a reference file, by file name. */
 export function editPath(file: string): string | undefined {
   const key = (Object.keys(FILES) as PartKey[]).find((k) => FILES[k] === file);
   return key === undefined ? undefined : EDIT_PATHS[key];

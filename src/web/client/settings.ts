@@ -1,4 +1,4 @@
-// The « Annuler » button of a folded line of the account card empties its form and folds
+// The "Cancel" button of a folded line of the account card empties its form and folds
 // the line again. The page hides it, and this script shows it, so a browser without the
 // script never shows a button that does nothing; the line still folds from its heading.
 // The listener sits on the document, so lines swapped in after a form work too.

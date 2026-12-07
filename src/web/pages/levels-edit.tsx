@@ -18,7 +18,7 @@ export interface PendingProgress {
   readonly total: number;
 }
 
-/** « Niveau 6 en cours : 30 sur 76 lignes remplies. » with « Remplir le niveau 6 ». */
+/** "Level 6 in progress: 30 of 76 rows filled." with "Fill level 6". */
 export function PendingNotice({ progress }: { progress: PendingProgress }) {
   const f = strings().levels;
   return (
@@ -53,10 +53,10 @@ function Refused({ refused }: { refused?: readonly string[] | undefined }) {
 }
 
 /**
- * « Percentiles des niveaux »: one field per value, « Zéro » then each level, one
- * « Enregistrer »; then « + Ajouter un niveau » and « Supprimer le niveau n », or the
+ * "Level percentiles": one field per value, "Zero" then each level, one
+ * "Save"; then "+ Add a level" and "Delete level n", or the
  * progress of the level being added. With no anchors saved (`start`), the form starts
- * from « Zéro » and two empty levels, and « + Ajouter un niveau » adds a field in place.
+ * from "Zero" and two empty levels, and "+ Add a level" adds a field in place.
  */
 export function PercentilesPage({
   start,
@@ -67,7 +67,7 @@ export function PercentilesPage({
   refused,
 }: {
   start: boolean;
-  /** The values as typed, « Zéro » first. */
+  /** The values as typed, "Zero" first. */
   typed: readonly string[];
   pending?: PendingProgress | undefined;
   notice?: string | undefined;
@@ -214,7 +214,7 @@ export function LevelDeletePage({
 
 /**
  * The new level: its percentile, one field per standard row grouped by standard, and on
- * a level scale the rank names of its gap. One « Enregistrer » keeps what is filled.
+ * a level scale the rank names of its gap. One "Save" keeps what is filled.
  */
 export function PendingLevelPage({
   level,
@@ -229,7 +229,7 @@ export function PendingLevelPage({
 }: {
   /** The number of the new level. */
   level: number;
-  /** Whether it is saved already, which offers « Annuler le niveau n ». */
+  /** Whether it is saved already, which offers "Cancel level n". */
   saved: boolean;
   typed: PendingTyped;
   rows: readonly LevelRow[];
@@ -412,7 +412,7 @@ export function PendingLevelPage({
   );
 }
 
-/** The confirmation of « Annuler le niveau n ». */
+/** The confirmation of "Cancel level n". */
 export function PendingCancelPage({
   level,
   filled,

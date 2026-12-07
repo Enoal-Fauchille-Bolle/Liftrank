@@ -45,9 +45,9 @@ export type HistoryView =
       readonly emblems: ReadonlyMap<string, RankEmblem>;
       /** Set when the current ranks use a later weight than the chart's last point. */
       readonly gap?: WeightGap | undefined;
-      /** The rank if the next session comes later, shown under « À venir ». */
+      /** The rank if the next session comes later, shown under "Ahead". */
       readonly future?: Future | undefined;
-      /** The exercises of each muscle card, as « Classement » lists them. */
+      /** The exercises of each muscle card, as the Ranking page lists them. */
       readonly cards: CardExercises;
       /** The rank curve of each listed exercise. */
       readonly curves: ReadonlyMap<string, Curve>;
@@ -469,7 +469,7 @@ export function SingleSession({ point }: { point: CurvePoint }) {
   return <p class="single">{text().history.single(frenchDate(point.date))}</p>;
 }
 
-/** "79 / 100 Points", or "Rang maximal" at the top of the scale. */
+/** "79 / 100 Points", or "Top rank" at the top of the scale. */
 function score(history: History, p: CurvePoint) {
   return isTop(history, p.rank)
     ? text().home.topRank
@@ -483,7 +483,7 @@ export function HistoryPage({
 }: {
   view: HistoryView;
   pane?: HistoryPane;
-  /** The muscle « Comparer » shows first, from `?muscle=`; « Muscles » otherwise. */
+  /** The muscle "Compare" shows first, from `?muscle=`; "Muscles" otherwise. */
   muscle?: string | undefined;
 }) {
   const s = text().history;
@@ -497,7 +497,7 @@ export function HistoryPage({
     );
   }
   const { history, sessions, emblems, future } = view;
-  // « Comparer » needs a muscle, « À venir » a session still to come.
+  // "Compare" needs a muscle, "Ahead" a session still to come.
   const panes: HistoryPane[] = [
     "history",
     ...(history.muscles.length > 0 ? (["compare"] as const) : []),
@@ -928,7 +928,7 @@ type Trends = Pick<
 >;
 
 /**
- * Under a muscle chart, its exercises as « Classement » lists them, each with its rank,
+ * Under a muscle chart, its exercises as the Ranking page lists them, each with its rank,
  * the change at its last session and its last 28 days. Each opens the exercise page.
  */
 function ExerciseTrends({
@@ -1023,7 +1023,7 @@ function ExerciseTrends({
   );
 }
 
-/** An exercise that does not count: padlock, « Non classé », the reason, a grey curve. */
+/** An exercise that does not count: padlock, "Unranked", the reason, a grey curve. */
 function PausedTrend({
   exercise,
   reason,
@@ -1188,7 +1188,7 @@ function chartData(
   };
 }
 
-// « Comparer »: every muscle and the overall rank on one chart, or one muscle and its
+// "Compare": every muscle and the overall rank on one chart, or one muscle and its
 // exercises. Each view is a group of the page; the chart script shows one at a time.
 
 /** Lines take the colours `--series-1` to `--series-8` in order, then again dashed. */
@@ -1203,7 +1203,7 @@ const COMPARE_COPIES: readonly Copy[] = [
 
 type ReadyView = Extract<HistoryView, { state: "ready" }>;
 
-/** One line of a « Comparer » chart. */
+/** One line of a "Compare" chart. */
 interface CompareSeries {
   readonly name: string;
   readonly curve: Curve;
@@ -1211,12 +1211,12 @@ interface CompareSeries {
   readonly series?: number;
   /** An exercise line: its page. */
   readonly href?: string;
-  /** A muscle line of « Muscles »: the group of that muscle. */
+  /** A muscle line of "Muscles": the group of that muscle. */
   readonly group?: number;
 }
 
 interface CompareGroup {
-  /** None for « Muscles ». */
+  /** None for "Muscles". */
   readonly muscle?: string;
   /** The exercises of the muscle, in row order: lines 0 to n − 1 of the group. */
   readonly rows: readonly {
@@ -1227,7 +1227,7 @@ interface CompareGroup {
   readonly lines: readonly CompareSeries[];
 }
 
-/** « Muscles » first, then one group per muscle in page order. */
+/** "Muscles" first, then one group per muscle in page order. */
 function compareGroups(view: ReadyView): CompareGroup[] {
   const { history, curves, cards } = view;
   const all: CompareGroup = {
@@ -1246,7 +1246,7 @@ function compareGroups(view: ReadyView): CompareGroup[] {
     all,
     ...history.muscles.map((m) => {
       const lists = ofMuscle(cards, m.muscle);
-      // Exercises no longer in the window keep their line, as « Non classé » rows.
+      // Exercises no longer in the window keep their line, as "Unranked" rows.
       const rows = [
         ...lists.ranked.map((e) => ({ exercise: e.exercise, paused: false })),
         ...lists.paused.map((e) => ({ exercise: e.exercise, paused: true })),
@@ -1558,7 +1558,7 @@ function CompareRows({
   );
 }
 
-/** The lines of every « Comparer » group, for the box the chart script draws. */
+/** The lines of every "Compare" group, for the box the chart script draws. */
 function compareData(view: ReadyView): CompareData {
   const { history } = view;
   const groups = compareGroups(view);

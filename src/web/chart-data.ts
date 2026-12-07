@@ -108,9 +108,9 @@ export interface NeededTipData {
   readonly columns: readonly {
     readonly rank: string;
     readonly color: string;
-    /** "À partir de 78,7 kg", absent for a rank no performance reaches. */
+    /** "From 78.7 kg", absent for a rank no performance reaches. */
     readonly start?: string;
-    /** "+42,8 kg" or "Atteint", absent without a current performance. */
+    /** "+42.8 kg" or "Reached", absent without a current performance. */
     readonly gap?: { readonly text: string; readonly up: boolean };
   }[];
   /** Column shown first from the keyboard: the current rank, else the first. */
@@ -131,8 +131,8 @@ interface ByInput {
 }
 
 /**
- * What the « Comparer » charts of the history page hand to the chart script: one group
- * per view, « Muscles » first, then one per muscle, in the order of the page.
+ * What the "Compare" charts of the history page hand to the chart script: one group
+ * per view, "Muscles" first, then one per muscle, in the order of the page.
  */
 export interface CompareData {
   /** Rank names from the lowest to the highest. */
@@ -146,12 +146,12 @@ export interface CompareData {
   readonly groups: readonly (readonly CompareLine[])[];
 }
 
-/** One line of a « Comparer » chart, in drawing order. */
+/** One line of a "Compare" chart, in drawing order. */
 export interface CompareLine {
   readonly name: string;
   /** An exercise line: the address of its page. */
   readonly href?: string;
-  /** A muscle line of « Muscles »: the index of that muscle's group. */
+  /** A muscle line of "Muscles": the index of that muscle's group. */
   readonly group?: number;
   /** One per session: index into `dates`, index into `ladder`, then the points. */
   readonly points: readonly (readonly [number, number, number])[];

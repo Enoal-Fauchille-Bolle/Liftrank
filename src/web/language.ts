@@ -8,13 +8,13 @@ export type Language = "fr" | "en";
 
 export const LANGUAGES: readonly Language[] = ["fr", "en"];
 
-/** The choice of the « Langue » card; `auto` follows the browser. */
+/** The choice of the "Language" card; `auto` follows the browser. */
 export type LanguageChoice = "auto" | Language;
 
-/** In the order of the « Langue » card. */
+/** In the order of the "Language" card. */
 export const LANGUAGE_CHOICES: readonly LanguageChoice[] = ["auto", "en", "fr"];
 
-/** Set by the « Langue » card only; without it, the browser's languages decide. */
+/** Set by the "Language" card only; without it, the browser's languages decide. */
 export const LANGUAGE_COOKIE = "liftrank_language";
 
 /** For a browser that asks for neither French nor English. */
@@ -42,8 +42,8 @@ export type Strings = Widen<typeof fr>;
 const TEXTS: Record<Language, Strings> = { fr, en };
 
 /**
- * Reads the cookie of the « Langue » card, then the languages the browser asks for, in
- * its order of preference. It writes no cookie of its own, so that « Auto »
+ * Reads the cookie of the "Language" card, then the languages the browser asks for, in
+ * its order of preference. It writes no cookie of its own, so that "Auto"
  * keeps following the browser.
  */
 export const detectLanguage = () =>

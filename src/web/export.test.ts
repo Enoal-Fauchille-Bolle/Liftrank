@@ -382,7 +382,7 @@ describe("buildExport", () => {
     ]);
   });
 
-  it("lists the sets taken out of the ranking only when asked, in « Séances » only", () => {
+  it("lists the sets taken out of the ranking only when asked, in Sessions only", () => {
     const kept = set("2026-11-15", "Curl", { load: 30, reps: 1 });
     const out = set("2026-11-15", "Curl", { load: 50, reps: 1 });
     const all = [stored(kept), stored(out, "10:00", true)];

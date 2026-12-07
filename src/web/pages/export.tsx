@@ -55,7 +55,7 @@ function Check({
   );
 }
 
-/** What the document holds; « Poids de corps » stays unticked, as it is personal. */
+/** What the document holds; "Body weight" stays unticked, as it is personal. */
 function PartsCard({ marked }: { marked: boolean }) {
   const p = text().export.parts;
   return (
@@ -90,7 +90,7 @@ function PartsCard({ marked }: { marked: boolean }) {
   );
 }
 
-/** The ready-made periods, then two dates that only « Personnalisé » shows. */
+/** The ready-made periods, then two dates that only "Custom" shows. */
 function PeriodCard() {
   const p = text().export.period;
   return (
@@ -111,7 +111,7 @@ function PeriodCard() {
           ))}
         </div>
       </fieldset>
-      {/* Shown by the style sheet once « Personnalisé » is picked. */}
+      {/* Shown by the style sheet once "Custom" is picked. */}
       <div class="export-dates">
         <div>
           <label for="export-from">{p.from}</label>
@@ -249,13 +249,13 @@ const longDay = localized(
 );
 const dateText = (date: IsoDate) =>
   longDate().format(new Date(`${date}T00:00:00Z`));
-/** "Mardi 17 novembre 2026", as the title of a day page. */
+/** "Tuesday, 17 November 2026", as the title of a day page. */
 function dayTitle(date: IsoDate): string {
   const text = longDay().format(new Date(`${date}T00:00:00Z`));
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** "Du 27 octobre 2026 au 27 novembre 2026", or « Toutes les séances ». */
+/** "From 27 October 2026 to 27 November 2026", or "All sessions". */
 function periodText({ from, to }: DateRange): string {
   const d = text().export.doc;
   if (from !== undefined && to !== undefined) {

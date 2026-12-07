@@ -8,7 +8,7 @@ import type { ScalePart } from "./scale-form.ts";
 
 /**
  * The ladder of `examples/scale.json`, 25 ranks by percentile from Iron 1 to Titan,
- * which « Partir de l'exemple » copies. The image ships that file beside `dist`.
+ * which "Start from the example" copies. The image ships that file beside `dist`.
  */
 export function exampleScale(): ScalePart {
   const file = readFileSync(

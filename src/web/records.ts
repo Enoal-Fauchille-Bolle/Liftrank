@@ -100,7 +100,7 @@ export type RankChange =
   | { readonly kind: "unranked" }
   /** No rank on the previous session day: no set of the exercise in its window. */
   | { readonly kind: "new" }
-  /** Points counted across ranks, as on the Évolution page; "up" when the rank itself rose. */
+  /** Points counted across ranks, as on the Progress page; "up" when the rank itself rose. */
   | { readonly kind: "up" | "gain"; readonly points: number }
   /** Less than one point. */
   | { readonly kind: "same" };

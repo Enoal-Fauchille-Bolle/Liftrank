@@ -1,10 +1,10 @@
-// The exercise form of « Données »: what was typed, its checks, and the catalog it gives.
+// The exercise form of the Data page: what was typed, its checks, and the catalog it gives.
 import type { Exercise, MappingStatus, Measure } from "../ranking/index.ts";
 import { MAPPINGS, MEASURES } from "../reference/enums.ts";
 import type { ReferenceParts } from "../reference/types.ts";
 import { text } from "./language.ts";
 
-/** The value of « + Nouveau muscle » in the muscle list. */
+/** The value of "+ New muscle" in the muscle list. */
 export const NEW_MUSCLE = "+";
 
 /** The fields of the exercise form, as typed. */

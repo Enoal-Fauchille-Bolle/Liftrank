@@ -88,7 +88,7 @@ function Users({ rules }: { rules: readonly RuleUser[] }) {
 
 /**
  * The form of one equipment, a new one when `typed.original` is empty: name and weight,
- * what uses it, then « Enregistrer », « Annuler » and, for a saved one, « Supprimer ».
+ * what uses it, then "Save", "Cancel" and, for a saved one, "Delete".
  */
 export function EmptyWeightFormPage({
   typed,

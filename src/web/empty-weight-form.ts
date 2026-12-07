@@ -1,4 +1,4 @@
-// The empty-weight form of « Données »: what was typed, its checks, and the weights and
+// The empty-weight form of the Data page: what was typed, its checks, and the weights and
 // load rules it gives.
 import type { LoadRule } from "../ranking/index.ts";
 import { localized, text } from "./language.ts";

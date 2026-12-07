@@ -110,8 +110,8 @@ async function check(
 }
 
 /**
- * « Appliquer » waits until every conflict, and every line a block picked line by line
- * must hold, has a side. Lines count only while « Ligne par ligne » is picked.
+ * "Apply" waits until every conflict, and every line a block picked line by line
+ * must hold, has a side. Lines count only while "Line by line" is picked.
  */
 function checkMerge(form: HTMLFormElement) {
   for (const block of form.querySelectorAll("[data-block]")) {
@@ -132,7 +132,7 @@ function checkMerge(form: HTMLFormElement) {
 }
 
 /**
- * Shows the merge in a window. « Annuler » closes it and saves nothing; « Appliquer »
+ * Shows the merge in a window. "Cancel" closes it and saves nothing; "Apply"
  * sends its form, which swap.js sends in the background as any other.
  */
 function openMerge(fresh: HTMLElement, button: HTMLButtonElement | undefined) {

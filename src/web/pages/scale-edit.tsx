@@ -29,9 +29,9 @@ import { ERROR_ID, fieldAria } from "./fields.ts";
 import { PERCENTILES_PATH, REFERENCE_CARD, SCALE_PATH } from "./import.tsx";
 import { EditTop, FormCard, Layout } from "./layout.tsx";
 
-/** « Partir de zéro »: the type of the new scale and its first ranks. */
+/** "Start from scratch": the type of the new scale and its first ranks. */
 export const SCALE_START_PATH = `${SCALE_PATH}/start`;
-/** « Changer de type »: percentiles to levels, or back. */
+/** "Change the type": percentiles to levels, or back. */
 export const SCALE_SWITCH_PATH = `${SCALE_PATH}/switch`;
 
 export const rankEditPath = (name: string) =>
@@ -41,11 +41,11 @@ const strings = () => text().import.edit;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
-/** « 4 % », « 2,5 % »: a share as typed, in the language of the page. */
+/** "4%", "2.5%": a share as typed, in the language of the page. */
 const percentText = (value: number) =>
   strings().scale.percent(numberText(value));
 
-/** The ceiling's pick list as typed: a level's percentile, « none » or « other ». */
+/** The ceiling's pick list as typed: a level's percentile, "none" or "other". */
 export interface CeilingTyped {
   readonly choice: string;
   readonly other: string;
@@ -84,7 +84,7 @@ function Message({
   );
 }
 
-/** « Plafond » of a percentile scale: a pick list with its own « Enregistrer ». */
+/** "Ceiling" of a percentile scale: a pick list with its own "Save". */
 function CeilingForm({
   typed,
   anchors,
@@ -130,7 +130,7 @@ function CeilingForm({
             {f.otherCeiling}
           </option>
         </select>
-        {/* Shown by the style while « Autre valeur » is picked. */}
+        {/* Shown by the style while "Other value" is picked. */}
         <div class="other-ceiling">
           <label for="scale-other-ceiling">{f.otherCeilingLabel}</label>
           <input
@@ -151,7 +151,7 @@ function CeilingForm({
   );
 }
 
-/** One line of the list: the emblem, the name, its share and family, then « ↑ » « ↓ ». */
+/** One line of the list: the emblem, the name, its share and family, then "↑" "↓". */
 function RankLine({
   part,
   name,
@@ -217,7 +217,7 @@ function RankLine({
   );
 }
 
-/** « Changer de type », under the list. */
+/** "Change the type", under the list. */
 function SwitchLink() {
   return (
     <p class="scale-switch">
@@ -237,8 +237,8 @@ function Total({ scale }: { scale: PercentileScale }) {
 }
 
 /**
- * « Échelle des rangs »: the ceiling of a percentile scale, then the ranks from the
- * highest, each opening its form, with « ↑ » « ↓ » moving it on the ladder in place.
+ * "Rank scale": the ceiling of a percentile scale, then the ranks from the
+ * highest, each opening its form, with "↑" "↓" moving it on the ladder in place.
  */
 export function ScalePage({
   part,
@@ -248,7 +248,7 @@ export function ScalePage({
   problem,
 }: {
   part: ScalePart | undefined;
-  /** The level percentiles, « Zéro » first, offered as ceilings. */
+  /** The level percentiles, "Zero" first, offered as ceilings. */
   anchors: readonly number[];
   ceiling?: CeilingTyped | undefined;
   notice?: string | undefined;
@@ -352,8 +352,8 @@ export function typedEmblem(typed: RankTyped): RankEmblem {
 
 /**
  * The form of one rank, a new one when `typed.original` is empty: name, share, colour
- * swatches, dots, family, a preview the script keeps up to date, « Placer après », then
- * « Enregistrer » and « Annuler ».
+ * swatches, dots, family, a preview the script keeps up to date, "Place after", then
+ * "Save" and "Cancel".
  */
 export function RankFormPage({
   part,
@@ -372,7 +372,7 @@ export function RankFormPage({
     fieldAria(problem?.field === field);
   const colors = scaleColors(part);
   const swatch = colors.some((c) => c.color === typed.color);
-  // A colour typed in « Autre couleur » or saved off the swatches stays picked there.
+  // A colour typed in "Other colour" or saved off the swatches stays picked there.
   const pickOther =
     typed.color === OTHER_COLOR || (typed.color !== "" && !swatch);
   const otherColor = HEX.test(typed.otherColor)
@@ -385,7 +385,7 @@ export function RankFormPage({
   );
   const scale = part.scale;
   const isTop = !isNew && typed.original === topRank(scale);
-  // « Placer après »: the ranks of each zone, highest zone first, without this one.
+  // "Place after": the ranks of each zone, highest zone first, without this one.
   const zones = zonesOf(scale)
     .map((zone, i) => ({
       zone: i,
@@ -489,7 +489,7 @@ export function RankFormPage({
               {f.noColor}
             </label>
           </fieldset>
-          {/* Shown by the style while « Autre couleur » is picked. */}
+          {/* Shown by the style while "Other colour" is picked. */}
           <div class="other-color">
             <label for="rank-other-color">{f.otherColorLabel}</label>
             <input
@@ -528,7 +528,7 @@ export function RankFormPage({
               {f.newFamilyOption}
             </option>
           </select>
-          {/* Shown by the style while « + Nouvelle famille » is picked. */}
+          {/* Shown by the style while "+ New family" is picked. */}
           <div class="edit-new">
             <label for="rank-new-family">{f.newFamily}</label>
             <input
@@ -606,7 +606,7 @@ export function RankFormPage({
 
 /**
  * The confirmation of a rank's delete: what holds it at the last session, before →
- * after, then « Annuler » back to the form or « Supprimer ». With the script, the form
+ * after, then "Cancel" back to the form or "Delete". With the script, the form
  * page shows it in a window instead.
  */
 export function RankDeletePage({
@@ -651,7 +651,7 @@ export function RankDeletePage({
 }
 
 /**
- * « Partir de zéro »: the type of the scale, then its first ranks, one for a percentile
+ * "Start from scratch": the type of the scale, then its first ranks, one for a percentile
  * scale, or one per zone and the top rank for a level scale, which needs the number of
  * levels (`levels`).
  */
@@ -780,7 +780,7 @@ function placeText(scale: RankScale, name: string): string {
 }
 
 /**
- * « Changer de type »: towards a level scale, each rank's zone or « Rang du sommet »;
+ * "Change the type": towards a level scale, each rank's zone or "Top rank";
  * towards a percentile scale, each rank's share. Names and emblems stay.
  */
 export function SwitchScalePage({
@@ -891,8 +891,8 @@ export function SwitchScalePage({
 }
 
 /**
- * The confirmation of « Changer de type »: each rank before → after, then « Annuler »
- * back to the form or « Changer ». With the script, the form page shows it in a window.
+ * The confirmation of "Change the type": each rank before → after, then "Cancel"
+ * back to the form or "Change". With the script, the form page shows it in a window.
  */
 export function SwitchConfirmPage({
   before,

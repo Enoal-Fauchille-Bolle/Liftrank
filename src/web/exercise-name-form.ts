@@ -1,9 +1,9 @@
-// The exercise-name form of « Données »: what was typed, its checks, and the names list
+// The exercise-name form of the Data page: what was typed, its checks, and the names list
 // it gives.
 import type { ExerciseName, ReferenceParts } from "../reference/types.ts";
 import { text } from "./language.ts";
 
-/** The value of « Autre » in the source list. */
+/** The value of "Other" in the source list. */
 export const NEW_SOURCE = "+";
 
 /** The fields of the exercise-name form, as typed. */
@@ -24,7 +24,7 @@ export interface ExerciseNameProblem {
   readonly message: string;
 }
 
-/** « hevy · Bench Press (Barbell) »: how the screens name a row. */
+/** "hevy · Bench Press (Barbell)": how the screens name a row. */
 export const nameLabel = (n: { source: string; name: string }) =>
   `${n.source} · ${n.name}`;
 
@@ -40,7 +40,7 @@ export function exerciseNameTyped(n: ExerciseName): ExerciseNameTyped {
   };
 }
 
-/** A form for a new row; « Associer » gives the source and name of the sets. */
+/** A form for a new row; "Link" gives the source and name of the sets. */
 export const newExerciseName = (source = "", name = ""): ExerciseNameTyped => ({
   originalSource: "",
   originalName: "",

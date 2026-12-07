@@ -21,7 +21,7 @@ const strings = () => text().import.edit;
 const measureText = (measure: Exercise["measure"]) =>
   strings().exercises.measures[measure ?? "cardio"];
 
-/** « Chest · 1RM · bench-press »: a row of the list. */
+/** "Chest · 1RM · bench-press": a row of the list. */
 function summary(e: Exercise) {
   return [e.muscle, measureText(e.measure), e.standard]
     .filter((part) => part !== "")
@@ -108,7 +108,7 @@ function Users({ name, users }: { name: string; users: ExerciseUsers }) {
 
 /**
  * The form of one exercise, a new one when `typed.original` is empty: one field per line,
- * then « Enregistrer », « Annuler » and, for a saved one, « Supprimer ».
+ * then "Save", "Cancel" and, for a saved one, "Delete".
  */
 export function ExerciseFormPage({
   typed,
@@ -210,7 +210,7 @@ export function ExerciseFormPage({
               {f.newMuscleOption}
             </option>
           </select>
-          {/* Shown by the style while « + Nouveau muscle » is picked. */}
+          {/* Shown by the style while "+ New muscle" is picked. */}
           <div class="new-muscle">
             <label for="exercise-new-muscle">{f.newMuscle}</label>
             <input
@@ -294,7 +294,7 @@ export function ExerciseFormPage({
 
 /**
  * The confirmation of a rename: what moves to the new name, then the same fields sent
- * again with `confirm`, or « Annuler » back to the form. With the script, the form page
+ * again with `confirm`, or "Cancel" back to the form. With the script, the form page
  * shows its title, text and form in a window instead.
  */
 export function ExerciseRenamePage({
@@ -352,8 +352,8 @@ export function ExerciseRenamePage({
 }
 
 /**
- * The confirmation of a delete, for an exercise nothing uses: « Annuler » back to the
- * form, « Supprimer » sends the delete again with `confirm`. With the script, the form
+ * The confirmation of a delete, for an exercise nothing uses: "Cancel" back to the
+ * form, "Delete" sends the delete again with `confirm`. With the script, the form
  * page shows it in a window instead.
  */
 export function ExerciseDeletePage({ name }: { name: string }) {

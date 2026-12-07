@@ -1,6 +1,6 @@
 // Forms marked `data-marks` change what counts towards the ranking. Before saving, the
 // script asks the server what the change would do and shows it in a window with
-// « Annuler » and « Confirmer »; once confirmed, it saves and draws the page again in
+// "Cancel" and "Confirm"; once confirmed, it saves and draws the page again in
 // place. Without it, the server answers with a confirmation page holding the same text.
 
 const FORM = "form[data-marks]";
@@ -162,7 +162,7 @@ function dimSet(event: Event) {
 
 /**
  * On an exercise page the chart switch changes `?chart=` in place: the links and the
- * return address of the « Séances » edit mode follow it before they are used. It runs in
+ * return address of the "Sessions" edit mode follow it before they are used. It runs in
  * the capture phase, so before the scripts that load or send them.
  */
 function keepChart() {

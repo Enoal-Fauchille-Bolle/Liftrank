@@ -17,7 +17,7 @@ const byName = (a: { exercise: string }, b: { exercise: string }) =>
   compareFrench(a.exercise, b.exercise);
 
 /**
- * The exercises of every muscle card, as « Classement » lists them. An exercise the
+ * The exercises of every muscle card, as the Ranking page lists them. An exercise the
  * marks take out shows as such, not by what its other sets give.
  */
 export function cardExercises(

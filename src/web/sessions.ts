@@ -302,7 +302,7 @@ export function sessionDetail(input: {
   };
 }
 
-/** The id of a muscle's line on the day page, which the Évolution charts link to. */
+/** The id of a muscle's line on the day page, which the Progress charts link to. */
 export const muscleAnchor = (muscle: string) =>
   `muscle-${muscle
     .normalize("NFD")

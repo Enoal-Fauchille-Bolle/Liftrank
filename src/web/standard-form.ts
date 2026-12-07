@@ -1,4 +1,4 @@
-// The forms of « Standards de force »: a standard's name, and one body-weight row with
+// The forms of "Strength standards": a standard's name, and one body-weight row with
 // its level thresholds. Drafts (fewer than two rows) are kept apart from the saved
 // standards, in `src/db/standard-drafts.ts`.
 import type { Exercise, StandardRow } from "../ranking/index.ts";

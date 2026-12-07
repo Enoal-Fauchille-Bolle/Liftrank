@@ -31,7 +31,7 @@ const byName = (
 
 /**
  * The names in alphabetical order, each opening its form, after the names of sessions
- * that lead to no exercise, each with « Associer ».
+ * that lead to no exercise, each with "Link".
  */
 export function ExerciseNamesPage({
   names,
@@ -101,8 +101,8 @@ export function ExerciseNamesPage({
 
 /**
  * The form of one name, a new one when `typed.originalName` is empty: source (with
- * « Autre »), name in the app, exercise, then « Enregistrer », « Annuler » and, for a
- * saved one, « Supprimer ».
+ * "Other"), name in the app, exercise, then "Save", "Cancel" and, for a
+ * saved one, "Delete".
  */
 export function ExerciseNameFormPage({
   typed,
@@ -131,7 +131,7 @@ export function ExerciseNameFormPage({
   const sourceList = [...new Set([...sources, typed.source])]
     .filter((v) => v !== "" && v !== NEW_SOURCE)
     .sort(compareFrench);
-  // Without any source to pick, « Autre » is the only choice.
+  // Without any source to pick, "Other" is the only choice.
   const pickNew = typed.source === NEW_SOURCE || sourceList.length === 0;
   const exerciseList = [...exercises].sort(compareFrench);
   return (
@@ -177,7 +177,7 @@ export function ExerciseNameFormPage({
               {f.otherSource}
             </option>
           </select>
-          {/* Shown by the style while « Autre » is picked. */}
+          {/* Shown by the style while "Other" is picked. */}
           <div class="edit-new">
             <label for="name-new-source">{f.newSource}</label>
             <input

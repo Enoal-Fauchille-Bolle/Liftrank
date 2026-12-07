@@ -1,4 +1,4 @@
-// The load-rule form of « Données »: what was typed, its checks, and the rules list it
+// The load-rule form of the Data page: what was typed, its checks, and the rules list it
 // gives. Rules have no key of their own and keep their file order, since the first rule
 // covering a set's date wins: a rule is found by its position, and its `ruleKeys` entry
 // tells whether that position still holds the same rule.
@@ -8,9 +8,9 @@ import { LOAD_ENTRY_KINDS } from "../reference/enums.ts";
 import type { ReferenceParts } from "../reference/types.ts";
 import { text } from "./language.ts";
 
-/** The value of « Autre » in the equipment list. */
+/** The value of "Other" in the equipment list. */
 export const NEW_EQUIPMENT = "+";
-/** The value of « En premier » in « Placer après ». */
+/** The value of "First" in "Place after". */
 export const AT_START = "start";
 
 export type LoadEntryKind = (typeof LOAD_ENTRY_KINDS)[number];

@@ -31,7 +31,7 @@ const shown = (value: string | null | undefined) =>
     ? strings().empty
     : value;
 
-/** « muscle = Pecs, … »: a row or a line, its key left out when it names the line. */
+/** "muscle = Chest, …": a row or a line, its key left out when it names the line. */
 function cellsShown(cells: Cells | Row) {
   if (cells === undefined) return strings().noRow;
   return [...cells]
@@ -43,7 +43,7 @@ function cellsShown(cells: Cells | Row) {
     .join(", ");
 }
 
-/** « Bench press · muscle »: where a change sits in its file. */
+/** "Bench press · muscle": where a change sits in its file. */
 function place(change: MergeChange) {
   if (change.kind === "block") return "";
   const id = change.kind === "cell" ? change.cell : change.row;
@@ -276,7 +276,7 @@ function byFile(merge: Merge) {
 
 /**
  * The merge window's content, a page of its own without the script: every change with
- * its switch, the weights replaced, then the files sent again with « Appliquer ».
+ * its switch, the weights replaced, then the files sent again with "Apply".
  */
 export function ReferenceMergePage({
   merge,
@@ -289,7 +289,7 @@ export function ReferenceMergePage({
   merge: Merge;
   /** The files sent, by name, sent back as they are. */
   texts: ReadonlyMap<string, string>;
-  /** Names sent that are no reference file, reported after « Appliquer ». */
+  /** Names sent that are no reference file, reported after "Apply". */
   unknown: readonly string[];
   weights: WeightMerge;
   /** The fields of the form sent back, when the page comes again. */

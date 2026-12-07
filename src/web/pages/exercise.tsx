@@ -59,7 +59,7 @@ export type ExerciseView =
         | { readonly to: "out" | "back" | "follow"; readonly out: boolean }
         | undefined;
       /**
-       * The « Séances » list: `true` in its edit mode, `false` with the button that opens
+       * The "Sessions" list: `true` in its edit mode, `false` with the button that opens
        * it, absent when no listed set can be switched.
        */
       readonly edit?: boolean | undefined;
@@ -94,7 +94,7 @@ const numberFormat = localized(
 );
 const format = (n: number) => numberFormat().format(n);
 
-/** "60 kg × 10 · RIR 2", "12 rép.", "1 min 15 s". */
+/** "60 kg × 10 · RIR 2", "12 reps", "1 min 15 s". */
 export function setText(set: LoggedSet): string {
   const s = text().exercise;
   const parts: string[] = [];
@@ -379,7 +379,7 @@ export function exerciseChartData(
   };
 }
 
-/** A performance in its unit: "44 kg (1RM estimé)", "17 rép.". */
+/** A performance in its unit: "44 kg (estimated 1RM)", "17 reps". */
 export function measureText(measure: Measure, value: number) {
   const home = text().home;
   switch (measure) {
@@ -392,12 +392,12 @@ export function measureText(measure: Measure, value: number) {
   }
 }
 
-/** "Plus fort que ~26 %", rounded and capped at 99 so it never reads as stronger than everyone. */
+/** "Stronger than ~26%", rounded and capped at 99 so it never reads as stronger than everyone. */
 export function strongerText(percentile: number) {
   return text().exercise.stronger(Math.min(99, Math.round(percentile)));
 }
 
-/** A performance short enough for a chart, without "(1RM estimé)": "70 kg". */
+/** A performance short enough for a chart, without "(estimated 1RM)": "70 kg". */
 export function shortMeasureText(measure: Measure, value: number) {
   return measure === "time"
     ? text().home.duration(value)
@@ -750,7 +750,7 @@ export const chartChoice = (query: string | undefined): ChartChoice =>
 /**
  * Two links that show one chart or the other. The client script switches them in
  * place; without it, each link loads the page with that chart shown. Both keep the
- * edit mode of the « Séances » list when it is open.
+ * edit mode of the "Sessions" list when it is open.
  */
 function ChartSwitch({
   name,

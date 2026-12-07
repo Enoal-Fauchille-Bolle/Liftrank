@@ -30,7 +30,7 @@ const mappingNames: Record<MappingStatus, string> = {
 const plural = (n: number, one: string, many: string) =>
   `${String(n)} ${n < 2 ? one : many}`;
 
-/** "Étape 1 / 2", above the title of a form in several steps. */
+/** "Step 1 / 2", above the title of a form in several steps. */
 const step = (current: number, total: number) =>
   `Étape ${String(current)} / ${String(total)}`;
 
@@ -286,9 +286,9 @@ export const fr = {
       records: "Records",
       bodyweight: "Poids de corps",
     },
-    /** Under « Séances », when some sets are taken out of the ranking. */
+    /** Under "Sessions", when some sets are taken out of the ranking. */
     removed: "Inclure les séries retirées du classement",
-    /** Under « Évolution des performances ». */
+    /** Under "Performance over time". */
     charts: "Graphiques",
     tables: "Tableaux",
     period: {
@@ -337,7 +337,7 @@ export const fr = {
       performance: "Performance",
       record: "Record",
       previous: "Avant",
-      /** The best before a record: "75 kg (1RM estimé) le 03/11/2026". */
+      /** The best before a record: "75 kg (estimated 1RM) on 03/11/2026". */
       previousValue: (value: string, date: string) => `${value} le ${date}`,
       weight: "Poids",
       kg: (kg: string) => `${kg} kg`,
@@ -361,7 +361,7 @@ export const fr = {
     points,
     pointsUnit: "Points",
     progress: (count: number) => `${String(count)} Points sur 100`,
-    /** "21 Points avant Silver 2", with the points emphasised. */
+    /** "21 Points to Silver 2", with the points emphasised. */
     toNext: (missing: number, next: string) => ({
       points: points(missing),
       rest: ` avant ${next}`,
@@ -480,14 +480,14 @@ export const fr = {
         `Séance du ${after} vs ${before}`,
       single: "Une seule séance",
     },
-    /** The « Comparer » part: every muscle on one chart, or one muscle and its exercises. */
+    /** The "Compare" part: every muscle on one chart, or one muscle and its exercises. */
     compare: {
       pane: "Comparer",
       /** Rank and points in the chart box: "Silver 2 · 23 pts". */
       score: "{rank} · {points} pts",
       chartAll: "Tous les muscles et le rang global",
       chartMuscle: (muscle: string) => `${muscle} et ses exercices`,
-      /** "+389 pts depuis le 03/11": the change at the exercise's last session. */
+      /** "+389 pts since 03/11": the change at the exercise's last session. */
       since: (change: string, date: string) => `${change} depuis le ${date}`,
       /** Above the rows of a muscle's exercises, by the device's main input. */
       hint: {
@@ -510,7 +510,7 @@ export const fr = {
         },
       },
     },
-    /** The « À venir » part: the rank if the next session comes later. */
+    /** The "Ahead" part: the rank if the next session comes later. */
     future: {
       show: "Afficher",
       history: "Historique",
@@ -523,7 +523,7 @@ export const fr = {
       listTitle: "Si votre prochaine séance est…",
       listHint:
         "Rang général si elle ne bat aucun record, et ce qui le fait bouger.",
-      /** Dates written short: "29 nov.". */
+      /** Dates written short: "29 Nov". */
       before: (date: string) => `avant le ${date}`,
       on: (date: string) => `le ${date}`,
       span: (from: string, to: string) => `du ${from} au ${to}`,
@@ -574,7 +574,7 @@ export const fr = {
       ["S", "samedi"],
       ["D", "dimanche"],
     ] as const,
-    /** "2 séances · 10:12 et 18:30", for a day with several workouts. */
+    /** "2 sessions · 10:12 and 18:30", for a day with several workouts. */
     workouts: (count: number, times: readonly string[]) =>
       times.length === 0
         ? `${String(count)} séances`
@@ -597,7 +597,7 @@ export const fr = {
         : `${points < 0 ? "−" : "+"}${String(Math.abs(points))}`,
     /** Whether the day still counts toward the current ranks (`DayKeep`). */
     keep: {
-      /** `deadline` written short: "18 déc.". */
+      /** `deadline` written short: "18 Dec". */
       until: (deadline: string) =>
         `Revenez avant le ${deadline} pour la garder`,
       next: "Compte jusqu'à votre prochaine séance",
@@ -676,7 +676,7 @@ export const fr = {
     /** Beside the current performance on that chart: "Bronze 3 · 4", the rank alone at the top. */
     neededRank: (rank: string, points?: number) =>
       points === undefined ? rank : `${rank} · ${String(points)}`,
-    /** Under that chart: "Prochain rang : Silver 1 à 12,3 kg". */
+    /** Under that chart: "Next rank: Silver 1 at 12.3 kg". */
     nextRank: (rank: string, value: string) =>
       `Prochain rang : ${rank} à ${value}`,
     /** In the box of a column of that chart. */
@@ -734,10 +734,10 @@ export const fr = {
     unranked: "Non classé",
     /** A workout taken out. */
     unrankedWorkout: "Non classée",
-    /** What a thing taken out would be worth: "Silver 1 · 40 pts si compté". */
+    /** What a thing taken out would be worth: "Silver 1 · 40 pts if counted". */
     ifCounted: (rank: string, points?: number) =>
       `${points === undefined ? rank : `${rank} · ${String(points)} pts`} si compté`,
-    /** The same, after « Non classé » on one line. */
+    /** The same, after "Unranked" on one line. */
     unrankedIfCounted: (rank: string, points?: number) =>
       `Non classé · ${points === undefined ? rank : `${rank} · ${String(points)} pts`} si compté`,
     /** The reason in the list of unranked exercises. */
@@ -1018,7 +1018,7 @@ export const fr = {
       weightsDetail: (added: number, replaced: number) =>
         `${plural(added, "poids ajouté", "poids ajoutés")}, ${plural(replaced, "remplacé", "remplacés")}`,
       fileLoaded: (file: string, detail: string) => `${file} : ${detail}`,
-      /** Beside a file whose conflict took one side whole, after « Appliquer ». */
+      /** Beside a file whose conflict took one side whole, after "Apply". */
       editAfter: (file: string) => `Modifier ${file}`,
       fileRefused: (file: string, kept: boolean) =>
         `${file} : refusé${kept ? ", la version enregistrée reste" : ""}.`,
@@ -1036,7 +1036,7 @@ export const fr = {
     /** Above the sets with a ranking mark whose values the import changed. */
     toCheck:
       "À vérifier : ces séries ont une marque de classement et l'import a changé leurs valeurs. La marque reste sur la série ; ouvrez la séance pour la garder ou la changer.",
-    /** "Bench Press (Barbell), 03/03/2026 à 18:30 : reste non classée, passée de 60 kg × 5 à 100 kg × 5". */
+    /** "Bench Press (Barbell), 03/03/2026 at 18:30: stays unranked, changed from 60 kg × 5 to 100 kg × 5". */
     markedChange: (
       exercise: string,
       date: string,
@@ -1096,7 +1096,7 @@ export const fr = {
       apply: "Appliquer",
       busy: "Enregistrement…",
     },
-    /** The screens that edit a reference file by hand, opened by « Modifier ». */
+    /** The screens that edit a reference file by hand, opened by "Edit". */
     edit: {
       back: "Données",
       modify: "Modifier",
@@ -1235,7 +1235,7 @@ export const fr = {
         atStart: "En premier",
         up: "Monter",
         down: "Descendre",
-        /** « Squat, du 01/01/2024 au 30/06/2024 »: a rule in a sentence. */
+        /** "Squat, from 01/01/2024 to 30/06/2024": a rule in a sentence. */
         label: (exercise: string, from: string, until: string | null) =>
           until === null
             ? `${exercise}, depuis le ${day(from)}`

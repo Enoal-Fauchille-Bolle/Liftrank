@@ -53,7 +53,7 @@ The first-visit page asks for this code alone. Once the code is accepted, a seco
 
 ## Password reset
 
-The link "Mot de passe oublié ?" on the login page leads to `/reset`, which takes three steps:
+The link "Forgot your password?" on the login page leads to `/reset`, which takes three steps:
 
 1. A button prints a reset code in the logs:
 
@@ -70,14 +70,14 @@ A successful reset replaces the password, ends every session, clears the login t
 
 ## Settings page
 
-`/settings`, reached from the gear icon of the top bar, has eight cards, « Classement » only once sets and reference data are imported. The cards described here:
+`/settings`, reached from the gear icon of the top bar, has eight cards, "Ranking" only once sets and reference data are imported. The cards described here:
 
 - **Username**: the new name and the current password. The other sessions stay.
-- **Password**: the current password, then the new one twice under the same rules as the first visit. The box "Déconnecter les autres appareils", ticked by default, ends every session and logs the browser in again.
-- **Logged-in devices** (« Appareils connectés »): one line per login that has not expired, this browser first, then the others by last use. Each line names the browser and the system read from the User-Agent, the login and expiry dates and the last use. A part the rules do not recognise reads « Navigateur inconnu » or « système inconnu », and the full User-Agent opens in a box on hover, focus or tap. Each other line has a « Déconnecter » button, and « Déconnecter les autres appareils » ends every login but this one. Neither asks for the current password.
+- **Password**: the current password, then the new one twice under the same rules as the first visit. The box "Log out the other devices", ticked by default, ends every session and logs the browser in again.
+- **Logged-in devices**: one line per login that has not expired, this browser first, then the others by last use. Each line names the browser and the system read from the User-Agent, the login and expiry dates and the last use. A part the rules do not recognise reads "Unknown browser" or "unknown system", and the full User-Agent opens in a box on hover, focus or tap. Each other line has a "Log out" button, and "Log out the other devices" ends every login but this one. Neither asks for the current password.
 - **Theme**: three tiles (device, light, dark), each with a small preview of the site in that theme. The device tile shows both, split along a diagonal.
-- **Body weight**: the dated weights, newest first, and a form to add one (date and kg, today by default). Each row changes its weight or deletes it; its date stays fixed, so a weight moves to another day by deleting it and adding it again. A date already holding a weight, a date after today and a weight outside 1 to 500 kg or finer than a tenth are refused. The weights need no password. An alert at the top names the sessions no weight covers, with a button "Ajouter un poids à cette date" that puts the first of them in the add form. A weight stored before weights had dates gets an alert of its own, with a date field to give it one.
-- **Danger zone** (« Zone de danger »), under both columns: one choice among four, then the current password. Each choice erases what the one before it erases, and more: « Effacer les séances » erases the sets and what is taken out of the ranking; « Effacer les séances et les poids de corps » adds every body weight, typed or imported; « Effacer toutes les données » adds the reference data, so nothing ranks until its files are imported again; « Tout effacer, compte compris » adds the account and every session, prints a new setup code in the logs and opens `/setup`. No choice is ticked at first, and a refused password keeps the choice ticked. Nothing erased can be brought back.
+- **Body weight**: the dated weights, newest first, and a form to add one (date and kg, today by default). Each row changes its weight or deletes it; its date stays fixed, so a weight moves to another day by deleting it and adding it again. A date already holding a weight, a date after today and a weight outside 1 to 500 kg or finer than a tenth are refused. The weights need no password. An alert at the top names the sessions no weight covers, with a button "Add a weight on this date" that puts the first of them in the add form. A weight stored before weights had dates gets an alert of its own, with a date field to give it one.
+- **Danger zone**, under both columns: one choice among four, then the current password. Each choice erases what the one before it erases, and more: "Erase the sessions" erases the sets and what is taken out of the ranking; "Erase the sessions and the body weights" adds every body weight, typed or imported; "Erase all the data" adds the reference data, so nothing ranks until its files are imported again; "Erase everything, account included" adds the account and every session, prints a new setup code in the logs and opens `/setup`. No choice is ticked at first, and a refused password keeps the choice ticked. Nothing erased can be brought back.
 
 A wrong current password shows the tries left. The 5th wrong one of a session, counted across the three forms, ends that session and shows the login page. The counts live in memory and never touch the login throttle. A new value that breaks the rules, or a danger zone form sent without a choice, is refused before the current password is checked, and costs no try.
 

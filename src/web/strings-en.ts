@@ -287,9 +287,9 @@ export const en: Strings = {
       records: "Records",
       bodyweight: "Body weight",
     },
-    /** Under « Sessions », when some sets are taken out of the ranking. */
+    /** Under "Sessions", when some sets are taken out of the ranking. */
     removed: "Include the sets taken out of the ranking",
-    /** Under « Performance over time ». */
+    /** Under "Performance over time". */
     charts: "Charts",
     tables: "Tables",
     period: {
@@ -478,7 +478,7 @@ export const en: Strings = {
         `Session of ${after} vs ${before}`,
       single: "Only one session",
     },
-    /** The « Compare » part: every muscle on one chart, or one muscle and its exercises. */
+    /** The "Compare" part: every muscle on one chart, or one muscle and its exercises. */
     compare: {
       pane: "Compare",
       /** Rank and points in the chart box: "Silver 2 · 23 pts". */
@@ -508,7 +508,7 @@ export const en: Strings = {
         },
       },
     },
-    /** The « Ahead » part: the rank if the next session comes later. */
+    /** The "Ahead" part: the rank if the next session comes later. */
     future: {
       show: "Show",
       history: "History",
@@ -731,7 +731,7 @@ export const en: Strings = {
     /** What a thing taken out would be worth: "Silver 1 · 40 pts if counted". */
     ifCounted: (rank: string, points?: number) =>
       `${points === undefined ? rank : `${rank} · ${String(points)} pts`} if counted`,
-    /** The same, after « Unranked » on one line. */
+    /** The same, after "Unranked" on one line. */
     unrankedIfCounted: (rank: string, points?: number) =>
       `Unranked · ${points === undefined ? rank : `${rank} · ${String(points)} pts`} if counted`,
     /** The reason in the list of unranked exercises. */
@@ -1006,7 +1006,7 @@ export const en: Strings = {
       weightsDetail: (added: number, replaced: number) =>
         `${plural(added, "weight added", "weights added")}, ${String(replaced)} replaced`,
       fileLoaded: (file: string, detail: string) => `${file}: ${detail}`,
-      /** Beside a file whose conflict took one side whole, after « Apply ». */
+      /** Beside a file whose conflict took one side whole, after "Apply". */
       editAfter: (file: string) => `Edit ${file}`,
       fileRefused: (file: string, kept: boolean) =>
         `${file}: refused${kept ? ", the saved one stays" : ""}.`,
@@ -1082,7 +1082,7 @@ export const en: Strings = {
       apply: "Apply",
       busy: "Saving…",
     },
-    /** The screens that edit a reference file by hand, opened by « Modifier ». */
+    /** The screens that edit a reference file by hand, opened by "Edit". */
     edit: {
       back: "Data",
       modify: "Edit",
