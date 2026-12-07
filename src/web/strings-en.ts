@@ -1380,7 +1380,7 @@ export const en: Strings = {
           ranksTitle: (n: number) =>
             `Ranks between Level ${String(n - 1)} and Level ${String(n)}`,
           ranksHint:
-            "From lowest to highest. Their colour, dots and family then come from scale.json.",
+            "From lowest to highest. Their colour, dots and family are then set in “Rank scale”.",
           rank: (i: number) => `Rank ${String(i)}`,
           addRank: "+ Add a rank",
           saved: "Values saved.",
@@ -1417,8 +1417,6 @@ export const en: Strings = {
         title: "Rank scale",
         hint: "From the highest rank to the lowest. Tap a rank to change it.",
         noScale: "No scale. Load scale.json from “Data”.",
-        levelBasis:
-          "This scale splits the levels of the standards: change it by loading scale.json from “Data”.",
         ceiling: "Ceiling",
         ceilingHint:
           "The percentile that counts as the top of the scale: from there on, the rank is the highest.",
@@ -1433,6 +1431,15 @@ export const en: Strings = {
             ? `Total: ${total}%`
             : `Total: ${total}%, brought back to 100% when ranking`,
         percent: (value: string) => `${value}%`,
+        topRank: "Top rank",
+        topHint:
+          "The rank reached at the last level of the standards. It can be renamed, not deleted.",
+        zone: "Zone",
+        zoneName: (zone: number) =>
+          zone === 0
+            ? "Below level 1"
+            : `Between Level ${String(zone)} and Level ${String(zone + 1)}`,
+        atZoneTop: "First in the zone",
         newTitle: "New rank",
         name: "Name",
         share: "Share (%)",
@@ -1467,6 +1474,11 @@ export const en: Strings = {
         },
         stale: "The scale changed in the meantime: nothing was moved.",
         problems: {
+          zone: "Pick a zone from the list.",
+          afterZone: "Pick a rank of the same zone, or “First in the zone”.",
+          lastInZone: (zone: string) =>
+            `“${zone}” keeps at least one rank: add another first.`,
+          topKept: "The top rank cannot be deleted: it can only be renamed.",
           lastRank:
             "The scale keeps at least one rank: add another before deleting this one.",
           name: "Give a name.",

@@ -16,6 +16,8 @@ import {
   type RankProblem,
   type RankTyped,
   type ScalePart,
+  topRank,
+  zonesOf,
 } from "../scale-form.ts";
 import { numberText } from "../standard-form.ts";
 import { dotCount, Emblem, NEUTRAL } from "./emblem.tsx";
@@ -146,11 +148,14 @@ function RankLine({
   name,
   first,
   last,
+  fixed = false,
 }: {
   part: ScalePart;
   name: string;
   first: boolean;
   last: boolean;
+  /** The top rank of a level scale, which does not move. */
+  fixed?: boolean;
 }) {
   const f = strings().scale;
   const emblem = emblemOf(part, name);
@@ -174,29 +179,31 @@ function RankLine({
           )}
         </span>
       </a>
-      <form method="post" action={SCALE_PATH} data-swap="">
-        <input type="hidden" name="name" value={name} />
-        <button
-          type="submit"
-          class="quiet small"
-          name="intent"
-          value="up"
-          aria-label={f.up(name)}
-          disabled={first}
-        >
-          ↑
-        </button>
-        <button
-          type="submit"
-          class="quiet small"
-          name="intent"
-          value="down"
-          aria-label={f.down(name)}
-          disabled={last}
-        >
-          ↓
-        </button>
-      </form>
+      {!fixed && (
+        <form method="post" action={SCALE_PATH} data-swap="">
+          <input type="hidden" name="name" value={name} />
+          <button
+            type="submit"
+            class="quiet small"
+            name="intent"
+            value="up"
+            aria-label={f.up(name)}
+            disabled={first}
+          >
+            ↑
+          </button>
+          <button
+            type="submit"
+            class="quiet small"
+            name="intent"
+            value="down"
+            aria-label={f.down(name)}
+            disabled={last}
+          >
+            ↓
+          </button>
+        </form>
+      )}
     </li>
   );
 }
@@ -230,25 +237,32 @@ export function ScalePage({
   const s = strings();
   const f = s.scale;
   const scale = part?.scale;
-  const order = scale === undefined ? [] : listOrder(scale);
   const percentile = scale?.basis === "percentile" ? scale : undefined;
+  // The lines below the top rank, highest first: ends of this list have no arrow.
+  const moving = scale === undefined ? [] : zonesOf(scale).flat().reverse();
+  const line = (p: ScalePart, name: string) => (
+    <RankLine
+      part={p}
+      name={name}
+      first={moving[0] === name}
+      last={moving.at(-1) === name}
+    />
+  );
   return (
     <Layout title={`${f.title} · ${text().appName}`} nav="import">
       <EditTop href={`/data#${REFERENCE_CARD}`} label={s.back} />
       <div class="edit-head">
         <h1>{f.title}</h1>
-        {percentile !== undefined && (
+        {part !== undefined && (
           <a class="button" href={`${SCALE_PATH}/new`}>
             {s.add}
           </a>
         )}
       </div>
       <Message notice={notice} problem={problem?.message} />
-      {part === undefined ? (
+      {part === undefined || scale === undefined ? (
         <p class="hint">{f.noScale}</p>
-      ) : percentile === undefined ? (
-        <p class="hint">{f.levelBasis}</p>
-      ) : (
+      ) : percentile !== undefined ? (
         <>
           <CeilingForm
             typed={ceiling ?? ceilingTyped(percentile.ceiling, anchors)}
@@ -257,16 +271,33 @@ export function ScalePage({
           />
           <p class="hint rank-hint">{f.hint}</p>
           <ol class="edit-list edit-ordered rank-list">
-            {order.map((name, at) => (
-              <RankLine
-                part={part}
-                name={name}
-                first={at === 0}
-                last={at === order.length - 1}
-              />
-            ))}
+            {listOrder(scale).map((name) => line(part, name))}
           </ol>
           <Total scale={percentile} />
+        </>
+      ) : (
+        <>
+          <p class="hint">{f.hint}</p>
+          <h2 class="zone-head">{f.topRank}</h2>
+          <ol class="edit-list edit-ordered rank-list">
+            <RankLine
+              part={part}
+              name={topRank(scale) ?? ""}
+              first
+              last
+              fixed
+            />
+          </ol>
+          {zonesOf(scale)
+            .map((zone, i) => (
+              <>
+                <h2 class="zone-head">{f.zoneName(i)}</h2>
+                <ol class="edit-list edit-ordered rank-list">
+                  {[...zone].reverse().map((name) => line(part, name))}
+                </ol>
+              </>
+            ))
+            .reverse()}
         </>
       )}
       <script type="module" src="/static/swap.js"></script>
@@ -318,7 +349,15 @@ export function RankFormPage({
   const families = [...new Set([...scaleFamilies(part), typed.family])].filter(
     (name) => name !== "" && name !== NEW_FAMILY,
   );
-  const places = listOrder(part.scale).filter((n) => n !== typed.original);
+  const scale = part.scale;
+  const isTop = !isNew && typed.original === topRank(scale);
+  // « Placer après »: the ranks of each zone, highest zone first, without this one.
+  const zones = zonesOf(scale)
+    .map((zone, i) => ({
+      zone: i,
+      ranks: [...zone].reverse().filter((n) => n !== typed.original),
+    }))
+    .reverse();
   const preview = typedEmblem(typed);
   const previewName = typed.name.trim() === "" ? typed.original : typed.name;
   const autoDots = dotCount(previewName, undefined);
@@ -348,7 +387,27 @@ export function RankFormPage({
             required
             {...marked("name")}
           />
-          {part.scale.basis === "percentile" && (
+          {isTop && (
+            <p class="hint" id="rank-top-hint">
+              {f.topHint}
+            </p>
+          )}
+          {scale.basis === "level" && !isTop && (
+            <>
+              <label for="rank-zone">{f.zone}</label>
+              <select id="rank-zone" name="zone" {...marked("zone")}>
+                {zones.map(({ zone }) => (
+                  <option
+                    value={String(zone)}
+                    selected={String(zone) === typed.zone}
+                  >
+                    {f.zoneName(zone)}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          {scale.basis === "percentile" && (
             <>
               <label for="rank-share">{f.share}</label>
               <p class="hint" id="rank-share-hint">
@@ -450,24 +509,40 @@ export function RankFormPage({
             <Emblem rank={previewName} emblem={preview} size={64} />
             <strong>{previewName}</strong>
           </div>
-          <label for="rank-after">{f.after}</label>
-          <p class="hint" id="rank-after-hint">
-            {f.afterHint}
-          </p>
-          <select
-            id="rank-after"
-            name="after"
-            {...fieldAria(problem?.field === "after", "rank-after-hint")}
-          >
-            <option value={AT_TOP} selected={typed.after === AT_TOP}>
-              {f.atTop}
-            </option>
-            {places.map((name) => (
-              <option value={name} selected={name === typed.after}>
-                {name}
-              </option>
-            ))}
-          </select>
+          {!isTop && (
+            <>
+              <label for="rank-after">{f.after}</label>
+              <p class="hint" id="rank-after-hint">
+                {f.afterHint}
+              </p>
+              <select
+                id="rank-after"
+                name="after"
+                {...fieldAria(problem?.field === "after", "rank-after-hint")}
+              >
+                <option value={AT_TOP} selected={typed.after === AT_TOP}>
+                  {scale.basis === "level" ? f.atZoneTop : f.atTop}
+                </option>
+                {scale.basis === "level"
+                  ? zones.map(({ zone, ranks }) => (
+                      <optgroup label={f.zoneName(zone)}>
+                        {ranks.map((name) => (
+                          <option value={name} selected={name === typed.after}>
+                            {name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))
+                  : zones.flatMap(({ ranks }) =>
+                      ranks.map((name) => (
+                        <option value={name} selected={name === typed.after}>
+                          {name}
+                        </option>
+                      )),
+                    )}
+              </select>
+            </>
+          )}
           <div class="edit-actions">
             <button type="submit" name="intent" value="save" data-busy={s.busy}>
               {s.save}
@@ -475,7 +550,7 @@ export function RankFormPage({
             <a class="button quiet" href={SCALE_PATH}>
               {s.cancel}
             </a>
-            {!isNew && (
+            {!isNew && !isTop && (
               <button
                 type="submit"
                 class="danger"

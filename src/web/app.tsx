@@ -181,6 +181,7 @@ import {
   ScalePage,
 } from "./pages/scale-edit.tsx";
 import {
+  emptyZone,
   listOrder,
   movedRank,
   newRankTyped,
@@ -189,6 +190,7 @@ import {
   readRank,
   rankTyped,
   splitFamily,
+  topRank,
   withoutRank,
   withRank,
   type RankProblem,
@@ -2812,14 +2814,14 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get(`${SCALE_PATH}/new`, signedIn, (c) => {
     const part = loadReferenceParts(db).scale;
-    if (part?.scale.basis !== "percentile") return c.redirect(SCALE_PATH, 303);
-    return rankForm(c, newRankTyped());
+    if (part === undefined) return c.redirect(SCALE_PATH, 303);
+    return rankForm(c, newRankTyped(part.scale));
   });
 
   app.get(`${SCALE_PATH}/edit`, signedIn, (c) => {
     const part = loadReferenceParts(db).scale;
     const name = c.req.query("name") ?? "";
-    if (part?.scale.basis !== "percentile") return c.redirect(SCALE_PATH, 303);
+    if (part === undefined) return c.redirect(SCALE_PATH, 303);
     if (!listOrder(part.scale).includes(name)) return c.notFound();
     return rankForm(c, rankTyped(part, name));
   });
@@ -2830,10 +2832,13 @@ export function createApp(deps: AppDeps): Hono {
     const f = s().edit.scale;
     const part = loadReferenceParts(db).scale;
     const intent = field(body, "intent");
-    if (part?.scale.basis !== "percentile") return c.redirect(SCALE_PATH, 303);
+    if (part === undefined) return c.redirect(SCALE_PATH, 303);
     const scale = part.scale;
+    const lastInZone = (zone: number) =>
+      f.problems.lastInZone(f.zoneName(zone));
 
     if (intent === "ceiling") {
+      if (scale.basis !== "percentile") return c.redirect(SCALE_PATH, 303);
       const typed = {
         choice: field(body, "ceiling"),
         other: field(body, "otherCeiling"),
@@ -2878,6 +2883,7 @@ export function createApp(deps: AppDeps): Hono {
       original: field(body, "original"),
       name: field(body, "name"),
       share: field(body, "share"),
+      zone: field(body, "zone"),
       color: field(body, "color"),
       otherColor: field(body, "otherColor"),
       dots: field(body, "dots"),
@@ -2896,15 +2902,19 @@ export function createApp(deps: AppDeps): Hono {
     if (intent === "delete") {
       const name = typed.original;
       if (name === "") return c.redirect(SCALE_PATH, 303);
-      if (listOrder(scale).length <= 1) {
-        return rankForm(
-          c,
-          typed,
-          { field: "name", message: f.problems.lastRank },
-          409,
-        );
-      }
       const next = withoutRank(part, name);
+      const empty = emptyZone(next.scale);
+      const kept =
+        name === topRank(scale)
+          ? f.problems.topKept
+          : scale.basis === "percentile" && scale.ranks.length <= 1
+            ? f.problems.lastRank
+            : empty !== undefined && scale.basis === "level"
+              ? lastInZone(empty)
+              : undefined;
+      if (kept !== undefined) {
+        return rankForm(c, typed, { field: "name", message: kept }, 409);
+      }
       if (field(body, "confirm") !== "1") {
         const ranking = rankingData();
         const holders =
@@ -2923,6 +2933,16 @@ export function createApp(deps: AppDeps): Hono {
     const rank = readRank(typed, part);
     if ("field" in rank) return rankForm(c, typed, rank, 400);
     const next = withRank(part, typed, rank);
+    // Moving the last rank of a zone to another one would leave a gap without a rank.
+    const empty = emptyZone(next.scale);
+    if (empty !== undefined) {
+      return rankForm(
+        c,
+        typed,
+        { field: "zone", message: lastInZone(empty) },
+        400,
+      );
+    }
     const split = splitFamily(next);
     if (split !== undefined && split !== splitFamily(part)) {
       return rankForm(

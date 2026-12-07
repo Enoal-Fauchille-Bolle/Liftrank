@@ -4,6 +4,7 @@ import { readReferenceFiles } from "../reference/files.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import {
   AT_TOP,
+  emptyZone,
   listOrder,
   movedRank,
   NEW_FAMILY,
@@ -15,6 +16,7 @@ import {
   scaleColors,
   scaleFamilies,
   splitFamily,
+  withoutRank,
   withRank,
   type RankRead,
   type RankTyped,
@@ -39,6 +41,7 @@ describe("the rank form", () => {
       original: "Iron 2",
       name: "Iron 2",
       share: "7,3",
+      zone: "",
       color: "#6b7076",
       otherColor: "",
       dots: "",
@@ -58,7 +61,7 @@ describe("the rank form", () => {
   });
 
   it("refuses an empty or taken name, a share of 0 and a bad colour", () => {
-    const typed = { ...newRankTyped(), name: "Mythic", share: "1" };
+    const typed = { ...newRankTyped(scale), name: "Mythic", share: "1" };
     const problem = (t: RankTyped) => {
       const r = readRank(t, part);
       return "field" in r ? r.field : undefined;
@@ -78,7 +81,7 @@ describe("the rank form", () => {
 
   it("adds a rank above the highest, with its emblem", () => {
     const typed = {
-      ...newRankTyped(),
+      ...newRankTyped(scale),
       name: "Mythic",
       share: "0,5",
       color: OTHER_COLOR,
@@ -133,6 +136,63 @@ describe("the rank form", () => {
     // Iron 3 below Bronze 1 splits both families.
     expect(splitFamily(part)).toBeUndefined();
     expect(splitFamily(movedRank(part, "Iron 3", "up"))).toBe("Iron");
+  });
+});
+
+describe("a level scale", () => {
+  // Two levels: zone 0 below level 1, zone 1 between levels 1 and 2, then the top.
+  const level: ScalePart = {
+    scale: {
+      basis: "level",
+      levels: [{ divisions: ["A1", "A2"] }, { divisions: ["B1"] }],
+      top: "Top",
+    },
+    emblems: new Map([["Top", { color: "#ffd700", dots: null, family: null }]]),
+  };
+  const readLevel = (typed: RankTyped): RankRead => {
+    const rank = readRank(typed, level);
+    if ("field" in rank) throw new Error(rank.message);
+    return rank;
+  };
+  const levelsOf = (p: ScalePart) =>
+    p.scale.basis === "level" ? p.scale.levels.map((l) => l.divisions) : [];
+
+  it("puts a new rank at the head of the highest zone, below the top rank", () => {
+    const typed = { ...newRankTyped(level.scale), name: "B2" };
+    expect(typed.zone).toBe("1");
+    const next = withRank(level, typed, readLevel(typed));
+    expect(levelsOf(next)).toEqual([
+      ["A1", "A2"],
+      ["B1", "B2"],
+    ]);
+  });
+
+  it("moves a rank to another zone, placed after a rank of that zone", () => {
+    const typed = { ...rankTyped(level, "A1"), zone: "1", after: "B1" };
+    expect(rankTyped(level, "A1")).toMatchObject({ zone: "0", after: "A2" });
+    const next = withRank(level, typed, readLevel(typed));
+    expect(levelsOf(next)).toEqual([["A2"], ["A1", "B1"]]);
+    const other = readRank({ ...typed, after: "A2" }, level);
+    expect(other).toHaveProperty("field", "after");
+  });
+
+  it("renames the top rank, which has no zone", () => {
+    const typed = { ...rankTyped(level, "Top"), name: "Summit" };
+    expect(rankTyped(level, "Top").zone).toBe("");
+    const next = withRank(level, typed, readLevel(typed));
+    expect(next.scale).toMatchObject({ top: "Summit" });
+    expect(next.emblems.get("Summit")?.color).toBe("#ffd700");
+    expect(levelsOf(next)).toEqual(levelsOf(level));
+  });
+
+  it("swaps across zones with each zone keeping its count, and finds an empty zone", () => {
+    expect(levelsOf(movedRank(level, "A2", "up"))).toEqual([
+      ["A1", "B1"],
+      ["A2"],
+    ]);
+    expect(movedRank(level, "B1", "up")).toBe(level);
+    expect(emptyZone(withoutRank(level, "B1").scale)).toBe(1);
+    expect(emptyZone(withoutRank(level, "A1").scale)).toBeUndefined();
   });
 });
 

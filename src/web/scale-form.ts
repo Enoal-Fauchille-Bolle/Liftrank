@@ -1,6 +1,6 @@
 // The forms of « Échelle des rangs »: the ceiling of a percentile scale, and the form of
-// one rank (name, share, colour, dots, family, place). The list shows the highest rank
-// first, so « Placer après » and « ↑ » « ↓ » follow that order.
+// one rank (name, share or zone, colour, dots, family, place). The list shows the highest
+// rank first, so « Placer après » and « ↑ » « ↓ » follow that order.
 import {
   compensatedSum,
   type PercentileScale,
@@ -21,7 +21,7 @@ export type ScalePart = NonNullable<ReferenceParts["scale"]>;
 export const NEW_FAMILY = "+";
 /** The value of « Autre couleur » among the swatches. */
 export const OTHER_COLOR = "other";
-/** The value of « Placer après » that puts the rank at the head of the list: the highest. */
+/** The value of « Placer après » that puts the rank at the head of its zone's list. */
 export const AT_TOP = "";
 /** The ceiling values of the pick list besides the levels. */
 export const NO_CEILING = "none";
@@ -36,6 +36,8 @@ export interface RankTyped {
   readonly original: string;
   readonly name: string;
   readonly share: string;
+  /** The zone of a level scale's rank, from 0 below level 1; empty otherwise. */
+  readonly zone: string;
   /** A `#rrggbb` swatch, `OTHER_COLOR` or empty for none. */
   readonly color: string;
   /** The colour chooser's value, read with `OTHER_COLOR`. */
@@ -50,7 +52,7 @@ export interface RankTyped {
 }
 
 export type RankField =
-  "name" | "share" | "color" | "dots" | "family" | "after" | "ceiling";
+  "name" | "share" | "zone" | "color" | "dots" | "family" | "after" | "ceiling";
 
 export interface RankProblem {
   readonly field: RankField;
@@ -89,33 +91,93 @@ export function scaleFamilies(part: ScalePart): string[] {
 export const shareTotal = (scale: PercentileScale) =>
   compensatedSum(scale.ranks.map((r) => r.share));
 
+/** The top rank of a level scale, reached at the last level; undefined otherwise. */
+export const topRank = (scale: RankScale) =>
+  scale.basis === "level" ? scale.top : undefined;
+
+/**
+ * The ranks of each zone, from the lowest: a level scale has one zone per gap below a
+ * level, its top rank aside; a percentile scale has a single zone.
+ */
+export const zonesOf = (scale: RankScale): string[][] =>
+  scale.basis === "percentile"
+    ? [scale.ranks.map((r) => r.name)]
+    : scale.levels.map((l) => [...l.divisions]);
+
+/** The zone holding `name`; undefined for the top rank or a name not in the scale. */
+export function zoneOf(scale: RankScale, name: string): number | undefined {
+  const at = zonesOf(scale).findIndex((zone) => zone.includes(name));
+  return at < 0 ? undefined : at;
+}
+
+/** The first zone with no rank left, if any. */
+export function emptyZone(scale: RankScale): number | undefined {
+  const at = zonesOf(scale).findIndex((zone) => zone.length === 0);
+  return at < 0 ? undefined : at;
+}
+
+const sharesOf = (scale: RankScale) =>
+  new Map(
+    scale.basis === "percentile"
+      ? scale.ranks.map((r): [string, number] => [r.name, r.share])
+      : [],
+  );
+
+/** `scale` with `zones` (each from the lowest), the top rank `top` and the shares. */
+function rebuilt(
+  scale: RankScale,
+  zones: readonly (readonly string[])[],
+  top: string,
+  shares: ReadonlyMap<string, number>,
+): RankScale {
+  if (scale.basis === "percentile") {
+    return {
+      ...scale,
+      ranks: (zones[0] ?? []).map((name) => ({
+        name,
+        share: shares.get(name) ?? 0,
+      })),
+    };
+  }
+  return {
+    ...scale,
+    levels: zones.map((divisions) => ({ divisions: [...divisions] })),
+    top,
+  };
+}
+
 /** The form of a saved rank, before any change. */
 export function rankTyped(part: ScalePart, name: string): RankTyped {
-  const order = listOrder(part.scale);
-  const at = order.indexOf(name);
+  const zone = zoneOf(part.scale, name);
+  const list =
+    zone === undefined ? [] : [...(zonesOf(part.scale)[zone] ?? [])].reverse();
+  const at = list.indexOf(name);
   const emblem = emblemOf(part, name);
-  const share =
-    part.scale.basis === "percentile"
-      ? part.scale.ranks.find((r) => r.name === name)?.share
-      : undefined;
+  const share = sharesOf(part.scale).get(name);
   return {
     original: name,
     name,
     share: share === undefined ? "" : numberText(share),
+    zone:
+      part.scale.basis === "level" && zone !== undefined ? String(zone) : "",
     color: emblem.color?.toLowerCase() ?? "",
     otherColor: "",
     dots: emblem.dots === null ? "" : String(emblem.dots),
     family: emblem.family ?? "",
     newFamily: "",
-    after: at <= 0 ? AT_TOP : (order[at - 1] ?? AT_TOP),
+    after: at <= 0 ? AT_TOP : (list[at - 1] ?? AT_TOP),
   };
 }
 
-/** The form of a new rank: above the highest, with nothing else filled. */
-export const newRankTyped = (): RankTyped => ({
+/**
+ * The form of a new rank, with nothing else filled: above the highest, or on a level
+ * scale at the head of the highest zone, below the top rank.
+ */
+export const newRankTyped = (scale: RankScale): RankTyped => ({
   original: "",
   name: "",
   share: "",
+  zone: scale.basis === "level" ? String(scale.levels.length - 1) : "",
   color: "",
   otherColor: "",
   dots: "",
@@ -127,7 +189,10 @@ export const newRankTyped = (): RankTyped => ({
 /** What the rank form gives once read. */
 export interface RankRead {
   readonly name: string;
+  /** 0 on a level scale, which has no shares. */
   readonly share: number;
+  /** The zone it goes into; undefined for the top rank of a level scale. */
+  readonly zone: number | undefined;
   readonly emblem: RankEmblem;
 }
 
@@ -137,17 +202,28 @@ export function readRank(
   part: ScalePart,
 ): RankRead | RankProblem {
   const p = text().import.edit.scale.problems;
+  const scale = part.scale;
   const name = typed.name.trim();
   if (name === "") return { field: "name", message: p.name };
-  const others = scaleNames(part.scale).filter((n) => n !== typed.original);
+  const others = scaleNames(scale).filter((n) => n !== typed.original);
   if (others.includes(name)) {
     return { field: "name", message: p.nameTaken(name) };
   }
   let share = 0;
-  if (part.scale.basis === "percentile") {
+  if (scale.basis === "percentile") {
     const n = typedNumber(typed.share);
     if (n === undefined || n <= 0) return { field: "share", message: p.share };
     share = n;
+  }
+  const isTop = typed.original !== "" && typed.original === topRank(scale);
+  let zone: number | undefined = 0;
+  if (isTop) {
+    zone = undefined;
+  } else if (scale.basis === "level") {
+    zone = /^\d+$/.test(typed.zone) ? Number(typed.zone) : -1;
+    if (zone < 0 || zone >= scale.levels.length) {
+      return { field: "zone", message: p.zone };
+    }
   }
   const color =
     typed.color === OTHER_COLOR ? typed.otherColor.trim() : typed.color.trim();
@@ -166,12 +242,18 @@ export function readRank(
   if (typed.family === NEW_FAMILY && family === "") {
     return { field: "family", message: p.family };
   }
-  if (typed.after !== AT_TOP && !others.includes(typed.after)) {
-    return { field: "after", message: p.after };
+  if (zone !== undefined && typed.after !== AT_TOP) {
+    if (!others.includes(typed.after)) {
+      return { field: "after", message: p.after };
+    }
+    if (zoneOf(scale, typed.after) !== zone) {
+      return { field: "after", message: p.afterZone };
+    }
   }
   return {
     name,
     share,
+    zone,
     emblem: {
       color: color === "" ? null : color.toLowerCase(),
       dots,
@@ -180,32 +262,9 @@ export function readRank(
   };
 }
 
-/** A percentile scale whose ranks follow `ladder`, from the lowest, sharing out `shares`. */
-function percentileLadder(
-  scale: PercentileScale,
-  ladder: readonly string[],
-  shares: ReadonlyMap<string, number>,
-): PercentileScale {
-  return {
-    ...scale,
-    ranks: ladder.map((name) => ({ name, share: shares.get(name) ?? 0 })),
-  };
-}
-
-/** The scale with its ranks put in `order`, the list order (highest first). */
-function reordered(part: ScalePart, order: readonly string[]): ScalePart {
-  const scale = part.scale;
-  if (scale.basis !== "percentile") return part;
-  const shares = new Map(scale.ranks.map((r) => [r.name, r.share]));
-  return {
-    ...part,
-    scale: percentileLadder(scale, [...order].reverse(), shares),
-  };
-}
-
 /**
  * The scale with `rank` saved: a renamed rank keeps its emblem under the new name, and
- * the rank goes right after `typed.after` in the list, or at its head.
+ * the rank goes right after `typed.after` in the list of its zone, or at its head.
  */
 export function withRank(
   part: ScalePart,
@@ -213,23 +272,28 @@ export function withRank(
   rank: RankRead,
 ): ScalePart {
   const scale = part.scale;
-  if (scale.basis !== "percentile") return part;
-  const shares = new Map(scale.ranks.map((r) => [r.name, r.share]));
+  const shares = sharesOf(scale);
   shares.delete(typed.original);
   shares.set(rank.name, rank.share);
-  const rest = listOrder(scale).filter((n) => n !== typed.original);
-  const at = typed.after === AT_TOP ? 0 : rest.indexOf(typed.after) + 1;
-  const order = [...rest.slice(0, at), rank.name, ...rest.slice(at)];
+  const zones = zonesOf(scale).map((z) =>
+    z.filter((n) => n !== typed.original),
+  );
+  let top = topRank(scale) ?? "";
+  if (rank.zone === undefined) {
+    top = rank.name;
+  } else {
+    const list = [...(zones[rank.zone] ?? [])].reverse();
+    const at = typed.after === AT_TOP ? 0 : list.indexOf(typed.after) + 1;
+    list.splice(at, 0, rank.name);
+    zones[rank.zone] = list.reverse();
+  }
   const emblems = new Map(part.emblems);
   emblems.delete(typed.original);
   const { color, dots, family } = rank.emblem;
   if (color !== null || dots !== null || family !== null) {
     emblems.set(rank.name, rank.emblem);
   }
-  return {
-    scale: percentileLadder(scale, [...order].reverse(), shares),
-    emblems,
-  };
+  return { scale: rebuilt(scale, zones, top, shares), emblems };
 }
 
 /** The scale without `name` and its emblem; the other shares keep their values. */
@@ -237,9 +301,9 @@ export function withoutRank(part: ScalePart, name: string): ScalePart {
   const scale = part.scale;
   const emblems = new Map(part.emblems);
   emblems.delete(name);
-  if (scale.basis !== "percentile") return part;
+  const zones = zonesOf(scale).map((z) => z.filter((n) => n !== name));
   return {
-    scale: { ...scale, ranks: scale.ranks.filter((r) => r.name !== name) },
+    scale: rebuilt(scale, zones, topRank(scale) ?? "", sharesOf(scale)),
     emblems,
   };
 }
@@ -290,18 +354,34 @@ export function rankHolders(
   return holders.sort((a, b) => order[a.kind] - order[b.kind]);
 }
 
-/** The scale with `name` swapped with its neighbour: « up » is towards the highest. */
+/**
+ * The scale with `name` swapped with its neighbour, « up » being towards the highest.
+ * On a level scale, each zone keeps its number of ranks, so a rank at the edge of its
+ * zone trades places with the nearest rank of the next one; the top rank stays.
+ */
 export function movedRank(
   part: ScalePart,
   name: string,
   direction: "up" | "down",
 ): ScalePart {
-  const order = listOrder(part.scale);
+  const scale = part.scale;
+  const zones = zonesOf(scale);
+  const order = zones.flat().reverse();
   const at = order.indexOf(name);
   const to = direction === "up" ? at - 1 : at + 1;
   if (at < 0 || to < 0 || to >= order.length) return part;
   [order[at], order[to]] = [order[to] ?? name, name];
-  return reordered(part, order);
+  const ladder = order.reverse();
+  let start = 0;
+  const moved = zones.map((zone) => {
+    const next = ladder.slice(start, start + zone.length);
+    start += zone.length;
+    return next;
+  });
+  return {
+    ...part,
+    scale: rebuilt(scale, moved, topRank(scale) ?? "", sharesOf(scale)),
+  };
 }
 
 /** The first family whose ranks would no longer follow each other, if any. */

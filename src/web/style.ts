@@ -911,6 +911,8 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 /* « Échelle des rangs »: lines with their emblem, colour swatches and a live preview. */
 .edit-list a.rank-line { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
 .rank-hint { margin-top: 16px; }
+.zone-head { margin: 20px 0 0; font-size: 1.05rem; }
+.zone-head + .rank-list { margin-top: 8px; }
 .rank-line > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .other-ceiling, .other-color { display: none; }
 .edit-form:has(#scale-ceiling option[value="other"]:checked) .other-ceiling, .edit-form:has(input[name="color"][value="other"]:checked) .other-color { display: block; }

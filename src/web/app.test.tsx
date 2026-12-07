@@ -6871,6 +6871,74 @@ describe("editing the rank scale by hand", () => {
     expect(savedScale(h).ranks).toHaveLength(1);
   });
 
+  it("edits a level scale zone by zone, keeping its top rank and each zone's last rank", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    // The example standards have five levels: five zones, then the top rank.
+    saveReferenceParts(h.db, {
+      scale: {
+        scale: {
+          basis: "level",
+          levels: [
+            { divisions: ["Z0"] },
+            { divisions: ["Z1"] },
+            { divisions: ["Z2"] },
+            { divisions: ["Z3a", "Z3b"] },
+            { divisions: ["Z4"] },
+          ],
+          top: "Top",
+        },
+        emblems: new Map(),
+      },
+    });
+    const levelScale = () => {
+      const scale = loadReferenceParts(h.db).scale?.scale;
+      if (scale?.basis !== "level") throw new Error("no level scale");
+      return scale;
+    };
+    const screen = await (await h.get("/data/scale", cookie)).text();
+    const heads = [
+      "Rang du sommet",
+      "Entre Niveau 4 et Niveau 5",
+      "Entre Niveau 3 et Niveau 4",
+      "Sous le niveau 1",
+    ].map((head) => screen.indexOf(`<h2 class="zone-head">${head}</h2>`));
+    expect(heads.every((at) => at > 0)).toBe(true);
+    expect([...heads].sort((a, b) => a - b)).toEqual(heads);
+    expect(screen).not.toContain("Plafond");
+
+    const top = await (await h.get("/data/scale/edit?name=Top", cookie)).text();
+    expect(top).toContain("Il se renomme, mais ne se supprime pas.");
+    expect(top).not.toContain('value="delete"');
+    expect(top).not.toContain('name="zone"');
+    const fresh = await (await h.get("/data/scale/new", cookie)).text();
+    expect(fresh).toMatch(/value="4" selected[^>]*>Entre Niveau 4 et Niveau 5/);
+    expect(fresh).toContain("En tête de la zone");
+
+    const send = (fields: Record<string, string>) =>
+      h.form("/data/scale", rankFields(fields), { cookie });
+    expect((await send({ name: "Z4b", zone: "4" })).status).toBe(303);
+    expect(levelScale().levels[4]?.divisions).toEqual(["Z4", "Z4b"]);
+    await send({ original: "Top", name: "Summit" });
+    expect(levelScale().top).toBe("Summit");
+
+    const lonely = await send({ original: "Z0", intent: "delete" });
+    expect(lonely.status).toBe(409);
+    expect(await lonely.text()).toContain(
+      "« Sous le niveau 1 » garde au moins un rang",
+    );
+    const moved = await send({ original: "Z0", name: "Z0", zone: "3" });
+    expect(moved.status).toBe(400);
+    const summit = await send({ original: "Summit", intent: "delete" });
+    expect(summit.status).toBe(409);
+    expect(await summit.text()).toContain("ne se supprime pas");
+    expect(
+      (await send({ original: "Z3a", intent: "delete", confirm: "1" })).status,
+    ).toBe(303);
+    expect(levelScale().levels[3]?.divisions).toEqual(["Z3b"]);
+  });
+
   it("says what to load with no scale saved", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

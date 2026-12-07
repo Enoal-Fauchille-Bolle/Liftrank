@@ -1401,7 +1401,7 @@ export const fr = {
           ranksTitle: (n: number) =>
             `Rangs entre Niveau ${String(n - 1)} et Niveau ${String(n)}`,
           ranksHint:
-            "Du plus bas au plus haut. Leur couleur, leurs points et leur famille viennent ensuite de scale.json.",
+            "Du plus bas au plus haut. Leur couleur, leurs points et leur famille se règlent ensuite dans « Échelle des rangs ».",
           rank: (i: number) => `Rang ${String(i)}`,
           addRank: "+ Ajouter un rang",
           saved: "Valeurs enregistrées.",
@@ -1438,8 +1438,6 @@ export const fr = {
         title: "Échelle des rangs",
         hint: "Du rang le plus haut au plus bas. Touchez un rang pour le modifier.",
         noScale: "Aucune échelle. Chargez scale.json depuis « Données ».",
-        levelBasis:
-          "Cette échelle découpe les niveaux des standards : elle se modifie en chargeant scale.json depuis « Données ».",
         ceiling: "Plafond",
         ceilingHint:
           "Le percentile qui compte comme le sommet de l'échelle : à partir de lui, on a le rang le plus haut.",
@@ -1454,6 +1452,15 @@ export const fr = {
             ? `Total : ${total} %`
             : `Total : ${total} %, ramené à 100 % au calcul`,
         percent: (value: string) => `${value} %`,
+        topRank: "Rang du sommet",
+        topHint:
+          "Le rang atteint au dernier niveau des standards. Il se renomme, mais ne se supprime pas.",
+        zone: "Zone",
+        zoneName: (zone: number) =>
+          zone === 0
+            ? "Sous le niveau 1"
+            : `Entre Niveau ${String(zone)} et Niveau ${String(zone + 1)}`,
+        atZoneTop: "En tête de la zone",
         newTitle: "Nouveau rang",
         name: "Nom",
         share: "Part (%)",
@@ -1488,6 +1495,13 @@ export const fr = {
         },
         stale: "L'échelle a changé entre-temps : rien n'a été déplacé.",
         problems: {
+          zone: "Choisissez une zone de la liste.",
+          afterZone:
+            "Choisissez un rang de la même zone, ou « En tête de la zone ».",
+          lastInZone: (zone: string) =>
+            `« ${zone} » garde au moins un rang : ajoutez-en un autre avant.`,
+          topKept:
+            "Le rang du sommet ne se supprime pas : il se renomme seulement.",
           lastRank:
             "L'échelle garde au moins un rang : ajoutez-en un autre avant de supprimer celui-ci.",
           name: "Donnez un nom.",
