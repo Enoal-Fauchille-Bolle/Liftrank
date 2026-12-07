@@ -401,6 +401,11 @@ button.device-label { display: inline; width: auto; padding: 0; font: inherit; l
 .slot-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 8px; }
 .slot-tag { font-family: var(--condensed); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .slot form { margin: 0; }
+/* The buttons sit under the tag, side by side when the tile is wide enough. A picked
+   tile has only its ✕, which stays beside the tag. */
+.slot:not(.picked) .slot-tag { flex-basis: 100%; }
+.slot-foot > .button, .slot-foot > form { flex: 1 1 7.5rem; text-align: center; }
+.slot-foot form button { width: 100%; }
 .slot.empty, .slot.missing { background: var(--locked); border-style: dashed; border-color: var(--locked-line); }
 .slot.empty .slot-state, .slot.missing .slot-state { color: var(--muted); }
 .slot.missing .slot-state { color: var(--error); font-weight: 600; }
