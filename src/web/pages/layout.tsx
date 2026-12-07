@@ -200,7 +200,7 @@ export function ThemeSwitch({ anchor }: { anchor?: string }) {
   );
 }
 
-/** A globe for « Auto », a flag for each language. */
+/** A globe for "Auto", a flag for each language. */
 function LanguageIcon({ choice }: { choice: LanguageChoice }) {
   if (choice === "auto") {
     return (
@@ -393,7 +393,7 @@ export function FormCard({
   );
 }
 
-/** The top of an edit screen: « ← Données » above the title, or « ← Exercices » on a form. */
+/** The top of an edit screen: "← Data" above the title, or "← Exercises" on a form. */
 export function EditTop({ href, label }: { href: string; label: string }) {
   return (
     <div class="page-top">

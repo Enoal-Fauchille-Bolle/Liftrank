@@ -1,4 +1,4 @@
-// The forms of « Percentiles des niveaux »: the list of percentiles, and a new level at
+// The forms of "Level percentiles": the list of percentiles, and a new level at
 // the top, which waits in `src/db/pending-level.ts` until every standard row has it.
 import type { PendingLevel, PendingRowId } from "../db/pending-level.ts";
 import { pendingRowKey } from "../db/pending-level.ts";

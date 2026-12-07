@@ -833,8 +833,8 @@ export type Query = Readonly<Record<string, string | undefined>>;
 export const formKey = (exercise: string, mode: Mode) => `${exercise}|${mode}`;
 
 /**
- * The calculator filled with a logged set: its load under today's rule, as « Revenir à
- * votre meilleure série » does, its reps, its effort in RIR, its duration and the body
+ * The calculator filled with a logged set: its load under today's rule, as "Back to
+ * your best set of" does, its reps, its effort in RIR, its duration and the body
  * weight of its day, so the calculator ranks it as the page did. `undefined` when the
  * calculator cannot rank the exercise today.
  */

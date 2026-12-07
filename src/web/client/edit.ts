@@ -75,7 +75,7 @@ class ConfirmWindow {
     const title = page.querySelector("main h1");
     if (confirm === null || title === null) return false;
     const text = [...page.querySelectorAll("main > p, main > ul")];
-    // « Annuler » closes the window and keeps what was typed in the form.
+    // "Cancel" closes the window and keeps what was typed in the form.
     const cancel = confirm.querySelector("a.button");
     if (cancel !== null) {
       const button = document.createElement("button");
@@ -96,7 +96,7 @@ class ConfirmWindow {
 
 new ConfirmWindow();
 
-// « + Ajouter un rang » and « + Ajouter un niveau » add an empty field in place,
+// "+ Add a rank" and "+ Add a level" add an empty field in place,
 // numbered after the last one.
 // Without the script, the server sends the page back with one more field.
 document.addEventListener("click", (event) => {
@@ -117,7 +117,7 @@ document.addEventListener("click", (event) => {
   input.value = "";
   input.removeAttribute("aria-invalid");
   label.htmlFor = id;
-  // `data-skip` counts leading fields left out of the numbering, such as « Zéro ».
+  // `data-skip` counts leading fields left out of the numbering, such as "Zero".
   const skip = Number(button.dataset["skip"] ?? "0");
   label.textContent = (button.dataset["label"] ?? "#").replace(
     "#",

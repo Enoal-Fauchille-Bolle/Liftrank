@@ -104,7 +104,7 @@ describe("the rank form", () => {
     });
   });
 
-  it("renames a rank in place, its emblem following, and moves it with « Placer après »", () => {
+  it("renames a rank in place, its emblem following, and moves it with Place after", () => {
     const renamed = { ...rankTyped(part, "Iron 2"), name: "Fer 2" };
     const next = withRank(part, renamed, read(renamed));
     expect(ranks(next)[1]).toEqual({ name: "Fer 2", share: 7.3 });
@@ -128,7 +128,7 @@ describe("the rank form", () => {
     );
   });
 
-  it("swaps a rank with its neighbour, « up » towards the highest", () => {
+  it("swaps a rank with its neighbour, up towards the highest", () => {
     const up = movedRank(part, "Iron 1", "up");
     expect(
       ranks(up)

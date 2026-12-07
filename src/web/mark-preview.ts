@@ -155,7 +155,7 @@ const numberFormat = localized(
     }),
 );
 
-/** "60 kg × 8", "15 rép.", "1 min 15 s": enough to tell the sets of a day apart. */
+/** "60 kg × 8", "15 reps", "1 min 15 s": enough to tell the sets of a day apart. */
 function setText(set: MarkedSet["set"]): string {
   const parts: string[] = [];
   if (set.load !== null) parts.push(`${numberFormat().format(set.load)} kg`);

@@ -39,7 +39,7 @@ export interface ExportChoices {
   readonly to: IsoDate | undefined;
   /** The name shown in the title, empty for none. */
   readonly name: string;
-  /** Whether « Séances » also lists the sets taken out of the ranking. */
+  /** Whether "Sessions" also lists the sets taken out of the ranking. */
   readonly removed: boolean;
   /** Exercises kept: every one, only those listed, or every one but those listed. */
   readonly exercises:
@@ -214,9 +214,9 @@ export interface ExportDocument {
   readonly tables: boolean;
   readonly bests?: readonly MuscleGroup<ExportBest>[];
   readonly evolution?: readonly MuscleGroup<ExportEvolution>[];
-  /** Newest first, as on the « Séances » page. */
+  /** Newest first, as on the Sessions page. */
   readonly sessions?: readonly ExportDay[];
-  /** Newest first, as on the « Records » page. */
+  /** Newest first, as on the Records page. */
   readonly records?: readonly RecordDay[];
   /** Newest first, as in the settings. */
   readonly bodyweights?: readonly DatedBodyweight[];
@@ -227,7 +227,7 @@ const tenths = (n: number) => Math.round(n * 10);
 
 /**
  * The export. `data` has the marks applied, so records, bests and evolution are the
- * app's own; `sets` holds every stored set with its mark, for « Séances ».
+ * app's own; `sets` holds every stored set with its mark, for "Sessions".
  */
 export function buildExport(input: {
   readonly choices: ExportChoices;

@@ -27,7 +27,7 @@ const LIGHT = `
   --locked: #e1ded6;
   --locked-line: #8b8f96;
   --track: #dcd8cf;
-  /* Lines of the « Comparer » chart, in order: contrast of 4 or more on the cards. */
+  /* Lines of the "Compare" chart, in order: contrast of 4 or more on the cards. */
   --series-1: #1f66d1;
   --series-2: #c8342f;
   --series-3: #1d8046;
@@ -108,7 +108,7 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .section-head { display: flex; align-items: baseline; gap: 12px; margin: 40px 0 14px; }
 .count { color: var(--muted); font-weight: 600; font-size: 1.125rem; letter-spacing: 0.06em; }
 .eyebrow { margin: 0; color: var(--muted); font-weight: 700; font-size: 1rem; letter-spacing: 0.14em; }
-/* In the rank card of an exercise page, sized like the « Retirer du classement » button. */
+/* In the rank card of an exercise page, sized like the "Take out of the ranking" button. */
 .calc-link { margin: 8px 24px 16px; }
 .calc-link .button { display: inline-block; width: auto; padding: 8px 14px; font-size: 1rem; }
 
@@ -350,7 +350,7 @@ button.quiet, .button.quiet { color: var(--text); background: var(--surface-2); 
 .account-row .notice { margin: 0 0 12px; }
 .row-actions { display: flex; gap: 12px; }
 .row-actions button { flex: 1; }
-/* « Annuler » works only with settings.js, which marks the page when it runs. */
+/* "Cancel" works only with settings.js, which marks the page when it runs. */
 .fold-cancel { display: none; }
 :root[data-fold] .fold-cancel { display: block; }
 .alert { margin: 16px 0 0; padding: 10px 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); border-left: 4px solid var(--accent); border-radius: 4px; }
@@ -492,7 +492,7 @@ button.danger { color: var(--error-text); background: var(--error); box-shadow: 
 .export-muscles details { margin: -6px 0 6px 30px; }
 .export-muscles summary { display: inline-flex; align-items: center; gap: 10px; padding: 8px 0; color: var(--muted); font-weight: 600; list-style: none; cursor: pointer; }
 .export-muscles summary::-webkit-details-marker { display: none; }
-/* The same chevron as « Tous les rangs », down when closed and up when open. */
+/* The same chevron as "See the n ranks", down when closed and up when open. */
 .export-muscles summary::after { content: ""; width: 7px; height: 7px; margin-bottom: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
 .export-muscles details[open] summary::after { margin: 4px 0 0; transform: rotate(-135deg); }
 .export-open, .backup-download { display: inline-block; width: auto; margin-top: 12px; }
@@ -584,7 +584,7 @@ main.center .button { display: inline-block; width: auto; margin-top: 8px; }
 .since strong.down { color: var(--error); }
 .panel .chart { padding: 0 12px 12px; }
 /* One column up to 799 px, two up to 1099 px, then as many 360 px columns as fit. Stacked
-   as the « Classement » cards, so cards of different heights leave no hole. */
+   as the "Ranking" cards, so cards of different heights leave no hole. */
 .chart-grid { column-gap: 16px; }
 .chart-grid > .card { margin-bottom: 16px; break-inside: avoid; }
 @media (min-width: 800px) { .chart-grid { column-count: 2; } }
@@ -673,7 +673,7 @@ svg.chart[data-curve], svg.chart[data-needed] { touch-action: pan-y; cursor: cro
 svg.chart[data-curve].opens, svg.chart[data-needed].opens { cursor: pointer; }
 .chart .level { stroke-width: 1.75; stroke-dasharray: 4 3; }
 .chart .column-focus { fill: var(--text); opacity: 0.08; }
-/* « Comparer »: pills that pick the view, one chart, then its key or the exercises. */
+/* "Compare": pills that pick the view, one chart, then its key or the exercises. */
 .compare-picks { display: flex; flex-wrap: wrap; gap: 6px; padding: 16px 24px 4px; }
 .compare-picks a { padding: 6px 12px; color: var(--text); font: 700 0.9375rem var(--condensed); letter-spacing: 0.04em; text-transform: uppercase; text-decoration: none; background: var(--surface-2); border: 1px solid var(--input-border); border-radius: 99px; }
 .compare-picks a:hover:not([aria-current]) { color: var(--accent); }
@@ -882,7 +882,7 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .merge-lines { margin: 4px 0 0 24px; padding: 0; border: 0; }
 .merge-lines[disabled] { opacity: 0.5; }
 .merge-line { padding: 4px 0; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
-/* « Modifier » screens of « Données »: a list of rows, each opening its form. */
+/* "Edit" screens of the Data page: a list of rows, each opening its form. */
 .edit-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .edit-head .button { width: auto; flex: none; padding: 8px 14px; font-size: 1rem; }
 .edit-list { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
@@ -908,7 +908,7 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .edit-users { margin: 0 0 16px; padding-left: 20px; overflow-wrap: anywhere; }
 .edit-users li + li { margin-top: 4px; }
 .edit-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
-/* « Échelle des rangs »: lines with their emblem, colour swatches and a live preview. */
+/* "Rank scale": lines with their emblem, colour swatches and a live preview. */
 .edit-list a.rank-line { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
 .rank-hint { margin-top: 16px; }
 .zone-head { margin: 20px 0 0; font-size: 1.05rem; }
@@ -941,7 +941,7 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .other-color input { width: 64px; height: 44px; padding: 2px; }
 .rank-preview { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px; background: var(--surface-2); border-radius: 8px; overflow-wrap: anywhere; }
 .rank-preview .label { color: var(--muted); font-size: 0.875rem; }
-/* « Nouveau niveau »: one line per standard row, its level below beside the new value. */
+/* "New level": one line per standard row, its level below beside the new value. */
 .level-group h3 { margin: 16px 0 4px; font-size: 1rem; overflow-wrap: anywhere; }
 .level-row { display: grid; grid-template-columns: 1fr 7.5rem; align-items: center; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
 .level-row label { margin: 0; }
@@ -1032,7 +1032,7 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
   .theme [role="group"] { gap: 8px; }
   .theme button { padding: 6px 6px 10px; letter-spacing: 0.02em; }
   .language button { padding: 12px 6px; }
-  /* "Changer le mot de passe" stays on one line. */
+  /* "Change the password" stays on one line. */
   button, .button { padding-left: 8px; padding-right: 8px; letter-spacing: 0.04em; }
   /* A long rank name such as "Champion 1" stays inside the home and calculator cards. */
   .hero-plate svg { width: 80px; height: 80px; }

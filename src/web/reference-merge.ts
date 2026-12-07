@@ -121,7 +121,7 @@ const isSide = (value: string | undefined): value is Side =>
 
 /**
  * The switches of the merge form: the side picked for each change, and for each block
- * picked « ligne par ligne » the side of each line, by line id.
+ * picked "Line by line" the side of each line, by line id.
  */
 export function parseMergePicks(
   fields: ReadonlyMap<string, string>,

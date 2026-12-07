@@ -86,7 +86,7 @@ function Keep({ keep }: { keep: DayKeep | undefined }) {
   );
 }
 
-/** "Novembre 2026". */
+/** "November 2026". */
 function monthTitle(month: Month): string {
   const text = monthName().format(new Date(`${month}-01T00:00:00Z`));
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -355,7 +355,7 @@ const longDay = localized(
     }),
 );
 
-/** "Mardi 17 novembre 2026". */
+/** "Tuesday, 17 November 2026". */
 function longTitle(date: IsoDate): string {
   const text = longDay().format(new Date(`${date}T00:00:00Z`));
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -368,7 +368,7 @@ const numberFormat = localized(
     }),
 );
 
-/** "93,3 kg", "17 rép.", "1 min 15 s". */
+/** "93.3 kg", "17 reps", "1 min 15 s". */
 function valueText(measure: Measure, value: number): string {
   const home = text().home;
   switch (measure) {
@@ -396,7 +396,7 @@ function ShareValue({ points, of }: { points: number; of?: string }) {
 }
 
 /**
- * A rank and its change, or « Non classé », followed by the rank it would have with every
+ * A rank and its change, or "Unranked", followed by the rank it would have with every
  * set when the marks take it away.
  */
 function RankAndChange({

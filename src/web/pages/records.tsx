@@ -45,7 +45,7 @@ const numberFormat = localized(
     }),
 );
 
-/** "+2,5 kg", "+3 rép.", "+15 s". */
+/** "+2.5 kg", "+3 reps", "+15 s". */
 function gainText(measure: Measure, gain: number): string {
   const home = text().home;
   switch (measure) {
@@ -60,7 +60,7 @@ function gainText(measure: Measure, gain: number): string {
 
 const fill = (text: string, n: number) => text.replace("{n}", String(n));
 
-/** The texts of the session box of the Évolution charts, so both pages read alike. */
+/** The texts of the session box of the Progress charts, so both pages read alike. */
 function changeText(change: RankChange): string | undefined {
   const tip = text().history.tip;
   switch (change.kind) {
@@ -127,7 +127,7 @@ function RankText({ label, ladder }: { label: RankLabel; ladder: Ladder }) {
   );
 }
 
-/** Rank before → rank after, or "Sans rang" for an exercise without a standard. */
+/** Rank before → rank after, or "No rank" for an exercise without a standard. */
 function RankMove({
   record,
   emblems,

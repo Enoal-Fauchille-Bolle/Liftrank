@@ -548,7 +548,7 @@ const kgFormat = localized(
   (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }),
 );
 
-/** "60 kg × 5", "15 rép.", "1 min 15 s", "–" for a set without values. */
+/** "60 kg × 5", "15 reps", "1 min 15 s", "–" for a set without values. */
 function valuesText(v: SetValues): string {
   const parts: string[] = [];
   if (v.load !== null) parts.push(`${kgFormat().format(v.load)} kg`);
@@ -1283,7 +1283,7 @@ export function createApp(deps: AppDeps): Hono {
     // `confirm` once the person agreed; the box of the page without it sends `confirm` too.
     const checking = body["check"] === "1";
     const confirmed = body["confirm"] === "1";
-    // « Appliquer » of the merge window: the files come back as text, with the switches.
+    // "Apply" of the merge window: the files come back as text, with the switches.
     const applying = body["merge"] === "1";
     const files = (Array.isArray(value) ? value : [value]).filter(
       (f): f is File => f instanceof File && f.size > 0,
@@ -2493,7 +2493,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.redirect(`${back}&${saved}`, 303);
   });
 
-  /** The state of « Percentiles des niveaux »: the saved anchors, the rows, the new level. */
+  /** The state of "Level percentiles": the saved anchors, the rows, the new level. */
   const levelsState = () => {
     const state = standardsState();
     const anchors = state.parts.percentileAnchors ?? [];
@@ -2579,7 +2579,7 @@ export function createApp(deps: AppDeps): Hono {
     const check = field(body, "check") === "1";
     const typed = fieldValues(body, "anchor");
     const intent = field(body, "intent");
-    // With no anchors saved, the form starts from « Zéro » and two levels, and may add more.
+    // With no anchors saved, the form starts from "Zero" and two levels, and may add more.
     const start = st.anchors.length === 0;
     const stale = () =>
       percentilesScreen(
@@ -2591,7 +2591,7 @@ export function createApp(deps: AppDeps): Hono {
     // The page was opened before the number of levels changed.
     if (field(body, "levels") !== String(st.levels)) return stale();
 
-    // Without the script, « + Ajouter un niveau » sends the page back with one more field.
+    // Without the script, "+ Add a level" sends the page back with one more field.
     if (intent === "addLevel") {
       return start
         ? percentilesScreen(c, st, { typed: [...typed, ""] })
@@ -2746,7 +2746,7 @@ export function createApp(deps: AppDeps): Hono {
       return c.redirect(`${PERCENTILES_PATH}?cancelled=${String(level)}`, 303);
     }
 
-    // Without the script, « + Ajouter un rang » sends the page back with one more field.
+    // Without the script, "+ Add a rank" sends the page back with one more field.
     if (intent === "addRank") {
       const ranks = typed.ranks.length > 0 ? typed.ranks : [""];
       return pendingScreen(c, st, {
@@ -2783,7 +2783,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.redirect(`${PERCENTILES_PATH}?added=${String(level)}`, 303);
   });
 
-  /** « Échelle des rangs », with the level percentiles its ceiling may take. */
+  /** "Rank scale", with the level percentiles its ceiling may take. */
   const scaleScreen = (
     c: Context,
     extra: {
@@ -2839,7 +2839,7 @@ export function createApp(deps: AppDeps): Hono {
     return scaleScreen(c, { notice });
   });
 
-  /** « Partir de zéro », for as many zones as the standards have levels. */
+  /** "Start from scratch", for as many zones as the standards have levels. */
   const startScreen = (
     c: Context,
     typed?: StartTyped,
@@ -2865,7 +2865,7 @@ export function createApp(deps: AppDeps): Hono {
     return startScreen(c);
   });
 
-  /** « Changer de type », with the values as typed or as first offered. */
+  /** "Change the type", with the values as typed or as first offered. */
   const switchScreen = (
     c: Context,
     part: NonNullable<ReferenceParts["scale"]>,
@@ -2906,13 +2906,13 @@ export function createApp(deps: AppDeps): Hono {
     return rankForm(c, rankTyped(part, name));
   });
 
-  // The ceiling, the moves of « ↑ » « ↓ », and the rank form.
+  // The ceiling, the moves of "↑" "↓", and the rank form.
   app.post(SCALE_PATH, signedIn, async (c) => {
     const body = await c.req.parseBody({ all: true });
     const f = s().edit.scale;
     const part = loadReferenceParts(db).scale;
     const intent = field(body, "intent");
-    // With no scale saved: « Partir de l'exemple » and « Partir de zéro ».
+    // With no scale saved: "Start from the example" and "Start from scratch".
     if (intent === "example" || intent === "start") {
       if (part !== undefined) return c.redirect(SCALE_PATH, 303);
       if (intent === "example") {
@@ -3814,7 +3814,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.redirect(backPage(body), 303);
   });
 
-  // The language is a preference of the browser too. « Auto » removes the cookie,
+  // The language is a preference of the browser too. "Auto" removes the cookie,
   // so the browser's languages decide again.
   app.post("/language", async (c) => {
     const body = await c.req.parseBody();

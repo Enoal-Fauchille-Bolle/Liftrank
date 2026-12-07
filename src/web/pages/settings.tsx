@@ -314,7 +314,7 @@ function AccountRow({
   );
 }
 
-/** « Annuler », hidden until `settings.js` shows it, then the form's own button. */
+/** "Cancel", hidden until `settings.js` shows it, then the form's own button. */
 function RowActions({ submit }: { submit: string }) {
   return (
     <div class="row-actions">

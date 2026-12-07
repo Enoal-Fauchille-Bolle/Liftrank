@@ -1,7 +1,7 @@
 // A box with the details of the session nearest the pointer or finger on each chart of
 // the history and exercise pages, and of the rank column under it on the chart of what
 // each rank needs. On the history page, a click, a second tap or Enter opens the page of
-// that session; on its « Comparer » charts, the box gives the rank of the nearest line
+// that session; on its "Compare" charts, the box gives the rank of the nearest line
 // and opens that exercise or muscle. The charts read fine without it.
 import type {
   ChartCurve,
@@ -13,7 +13,7 @@ import type {
 } from "../chart-data.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-/** Exercises listed in the box before "+ n autres". */
+/** Exercises listed in the box before "+ n others". */
 const MAX_LINES = 6;
 /** Gap in pixels between the point and the box, and between the box and the screen edge. */
 const GAP = 12;
@@ -645,10 +645,10 @@ class ColumnTip {
   }
 }
 
-// « Comparer » on the history page: one view at a time, and one line picked from the
+// "Compare" on the history page: one view at a time, and one line picked from the
 // chart or from its row while the others fade.
 
-/** The data block of the « Comparer » charts, read again once a page is drawn in place. */
+/** The data block of the "Compare" charts, read again once a page is drawn in place. */
 const compareBlocks = new WeakMap<Element, CompareData>();
 function compareData(): CompareData | undefined {
   const block = document.getElementById("compare-data");
@@ -747,7 +747,7 @@ class CompareTip {
     return this.svg.closest(".compare-group");
   }
 
-  /** An exercise opens its page, a muscle of « Muscles » its own view; others nothing. */
+  /** An exercise opens its page, a muscle of "Muscles" its own view; others nothing. */
   private hint(line: number): string | undefined {
     const target = this.lines[line];
     if (target?.href !== undefined) return this.data.open.exercise[this.input];
@@ -974,7 +974,7 @@ function followRows(list: HTMLElement) {
 
 const PICK_LINK = ".compare-picks a[data-group]";
 
-// The pills above the « Comparer » chart show one view in place, and keep it in the
+// The pills above the "Compare" chart show one view in place, and keep it in the
 // address without a new history entry, as the pane switch does.
 document.addEventListener("click", (event) => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
@@ -995,7 +995,7 @@ document.addEventListener("click", (event) => {
     pickLine(view, undefined);
   }
   history.replaceState(history.state, "", link.href);
-  // Back on « Comparer » from another pane, the same view shows.
+  // Back on "Compare" from another pane, the same view shows.
   const pane = document.querySelector<HTMLAnchorElement>(
     '.pane-switch a[data-pane="compare"]',
   );

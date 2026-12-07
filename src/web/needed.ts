@@ -85,7 +85,7 @@ export function neededChart(
   const per = STEPS_PER_UNIT[measure];
   const shownFor = (index: number, value: number | null) => {
     if (value === null) return null;
-    // Never below zero, which would also write a start of 0 as « -0 ».
+    // Never below zero, which would also write a start of 0 as "-0".
     let steps = Math.max(0, Math.ceil(value * per - 1e-9));
     while (indexAt(steps / per) < index) steps++;
     return steps / per;

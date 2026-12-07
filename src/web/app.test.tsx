@@ -846,7 +846,7 @@ describe("the settings page", () => {
     // Each form sends to its card, so the answer opens scrolled to its message.
     expect(page).toContain('action="/settings/username#username-card"');
     expect(page).toContain('action="/settings/password#password-card"');
-    // Both fold into one line each of the account card, closed until « Modifier ».
+    // Both fold into one line each of the account card, closed until "Edit".
     expect(page).toContain(
       '<section class="form-card account-card"><div class="form-body"><div class="account-row" id="username-card"><details><summary><span class="account-what"><b>Nom d&#39;utilisateur</b><span>Enoal</span></span><span class="button quiet account-edit">Modifier</span></summary>',
     );
@@ -854,7 +854,7 @@ describe("the settings page", () => {
       '<div class="account-row" id="password-card"><details><summary><span class="account-what"><b>Mot de passe</b></span><span class="button quiet account-edit">Modifier</span></summary>',
     );
     expect(page).not.toContain("<details open");
-    // « Annuler » before each submit button, shown by settings.js.
+    // "Cancel" before each submit button, shown by settings.js.
     expect(page).toContain(
       '<div class="row-actions"><button type="button" class="quiet fold-cancel" data-fold="">Annuler</button><button type="submit">Changer le nom</button></div>',
     );
@@ -1782,7 +1782,7 @@ describe("the ranks over time page", () => {
     expect(page).toContain("Évolution des rangs");
     // The overall chart comes in four sizes. In the example, Abs and Biceps have one
     // session each, so only Chest has a chart, in two sizes. The four others draw what
-    // comes next, under « À venir ». « Comparer » draws four sizes of each of its
+    // comes next, under "Ahead". "Compare" draws four sizes of each of its
     // views: every muscle, then each of the three muscles.
     expect(page.match(/<svg class="chart (?!compare-chart)/g)).toHaveLength(10);
     expect(page.match(/<svg class="chart compare-chart /g)).toHaveLength(16);
@@ -1855,7 +1855,7 @@ describe("the ranks over time page", () => {
     expect(page).toContain(
       '<a href="/history?view=compare" data-group="0" aria-current="true">Muscles</a><a href="/history?view=compare&amp;muscle=Abs" data-group="1">Abs</a>',
     );
-    // « Muscles » shows first; each muscle's view waits, hidden.
+    // "Muscles" shows first; each muscle's view waits, hidden.
     expect(page).toContain('<div class="compare-group" data-group="0">');
     expect(page).toContain(
       '<div class="compare-group" data-group="3" hidden="">',
@@ -1899,13 +1899,13 @@ describe("the ranks over time page", () => {
       "Biceps",
       "Chest",
     ]);
-    // A muscle line of « Muscles » opens that muscle's view, an exercise its page.
+    // A muscle line of "Muscles" opens that muscle's view, an exercise its page.
     expect(data.groups[0]?.[2]).toMatchObject({ name: "Chest", group: 3 });
     expect(data.groups[3]?.[0]?.href).toMatch(/^\/exercise\//);
     expect(data.groups[3]?.at(-1)).not.toHaveProperty("href");
     expect(data.dates).toEqual(["02/03/2026", "04/03/2026"]);
 
-    // An unknown muscle falls back to « Muscles ».
+    // An unknown muscle falls back to "Muscles".
     const unknown = await (
       await h.get("/history?view=compare&muscle=Nope", cookie)
     ).text();
@@ -2310,7 +2310,7 @@ describe("the exercise page", () => {
     ).toHaveLength(1);
   });
 
-  it("says « Rang maximal » under the needed chart at the top rank", async () => {
+  it("says Top rank under the needed chart at the top rank", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     seed(h);
@@ -2426,7 +2426,7 @@ describe("the exercise page", () => {
     expect(data.dates).toEqual(["02/03/2026", "06/03/2026"]);
     expect(data.curves).toHaveLength(1);
     expect(data.curves[0]?.points.map(([date]) => date)).toEqual([0, 1]);
-    // Both charts open the day page of a session, as the Évolution charts do.
+    // Both charts open the day page of a session, as the Progress charts do.
     expect(data.links).toEqual([
       "/sessions/2026-03-02",
       "/sessions/2026-03-06",
@@ -3284,7 +3284,7 @@ describe("the import page", () => {
       ],
       { cookie },
     );
-    // empty-weights.csv was loaded before: the merge comes first, then « Appliquer ».
+    // empty-weights.csv was loaded before: the merge comes first, then "Apply".
     const merge = await response.text();
     expect(merge).toContain('id="import-merge"');
     const applied = await h.form("/data/reference", mergeForm(merge), {
@@ -3648,7 +3648,7 @@ describe("the language switch", () => {
       await h.get("/setup", undefined, browser("en-GB"))
     ).text();
     expect(page).toContain(`<h1>${en.setup.title}</h1>`);
-    // Detection alone writes no cookie, so « Auto » keeps following the browser.
+    // Detection alone writes no cookie, so "Auto" keeps following the browser.
     const response = await h.get("/setup", undefined, browser("en"));
     expect(response.headers.get("set-cookie")).toBeNull();
   });
@@ -4644,7 +4644,7 @@ describe("the sessions page", () => {
     expect(page).toContain(
       '<p class="entry-rank"><span>Gold 1 · 70 pts</span><span class="entry-change up">Rang supérieur · +259 pts</span></p><p class="entry-count">3 exercices · 4 séries · 1 record</p>',
     );
-    // Each muscle worked, with an id the Évolution charts link to.
+    // Each muscle worked, with an id the Progress charts link to.
     expect(page).toContain(
       '<li id="muscle-chest" style="--rank:#a9b1ba;--glow-l:61;--glow-d:26"><strong>Chest</strong><span>Silver 2 · 51 pts</span><span class="entry-change up">+40 pts</span></li>',
     );
@@ -5154,7 +5154,7 @@ describe("the logged-in devices", () => {
     h.wait(3600);
     const cookie = await loginFrom(h, FIREFOX);
     const page = await (await h.get("/settings", cookie)).text();
-    // Beside the account card, in the « Compte » group.
+    // Beside the account card, in the "Account" group.
     expect(page).toContain(
       '</form></details></div></div></section><section id="devices-card" class="form-card">',
     );
@@ -5374,7 +5374,7 @@ describe("editing exercises by hand", () => {
       "liftrank-workouts.csv",
     );
 
-  it("opens the list in alphabetical order from « Modifier »", async () => {
+  it("opens the list in alphabetical order from Edit", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
@@ -5633,7 +5633,7 @@ describe("editing exercise names by hand", () => {
     ...fields,
   });
 
-  it("lists names alphabetically under the unlinked ones, each with « Associer »", async () => {
+  it("lists names alphabetically under the unlinked ones, each with Link", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
@@ -5705,7 +5705,7 @@ describe("editing exercise names by hand", () => {
     expect(sets).not.toContain("Hack squat");
   });
 
-  it("takes a new source from « Autre » and refuses a name taken", async () => {
+  it("takes a new source from Other and refuses a name taken", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
@@ -5746,7 +5746,7 @@ describe("editing exercise names by hand", () => {
       { ...row, exercise: "Bench press" },
       { cookie },
     );
-    // « Utilisé par » of the exercise links to the name.
+    // "Used by" of the exercise links to the name.
     expect(
       await (
         await h.get("/data/exercises/edit?name=Bench%20press", cookie)
@@ -5794,8 +5794,8 @@ describe("editing load rules by hand", () => {
   // The example rules, in file order:
   // 0 Barbell curl 2026-01-01 → 2026-03-31, add_empty_weight EZ bar
   // 1 Barbell curl 2026-04-01 →, as_entered
-  // 2 Bench press 2025-12-01 → 2025-12-31, not_comparable « Machine not recorded »
-  // 3 Assisted pull-up 2026-01-01 →, not_comparable « Assisted exercise »
+  // 2 Bench press 2025-12-01 → 2025-12-31, not_comparable "Machine not recorded"
+  // 3 Assisted pull-up 2026-01-01 →, not_comparable "Assisted exercise"
   const rules = (h: { db: OpenDatabase["db"] }) =>
     loadReferenceParts(h.db).loadRules ?? [];
   const ruleFields = (fields: Record<string, string>) => ({
@@ -5813,7 +5813,7 @@ describe("editing load rules by hand", () => {
     ...fields,
   });
 
-  it("lists rules in file order and moves one with « ↑ »", async () => {
+  it("lists rules in file order and moves one with ↑", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
@@ -5947,7 +5947,7 @@ describe("editing load rules by hand", () => {
     expect(rules(h)).toHaveLength(4);
   });
 
-  it("asks before deleting a rule, linked from « Utilisé par »", async () => {
+  it("asks before deleting a rule, linked from Used by", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
@@ -6327,7 +6327,7 @@ describe("editing standards by hand", () => {
     expect(loadReferenceParts(h.db).standards?.get("squat")).toHaveLength(2);
   });
 
-  it("says « standard incomplet » for an exercise whose standard is a draft", async () => {
+  it("says incomplete standard for an exercise whose standard is a draft", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
@@ -6365,7 +6365,7 @@ describe("editing level percentiles by hand", () => {
         ["row", row],
         ["value", value],
       ]),
-      // The button pressed: « Enregistrer » unless `extra` names another.
+      // The button pressed: "Save" unless `extra` names another.
       ...(extra.some(([name]) => name === "intent")
         ? []
         : [["intent", "save"] as [string, string]]),
@@ -6680,7 +6680,7 @@ describe("editing level percentiles by hand", () => {
         ["intent", intent],
       ]);
 
-    // Without the script, « + Ajouter un niveau » sends the page back with a field more.
+    // Without the script, "+ Add a level" sends the page back with a field more.
     const more = await h.form(
       "/data/percentiles",
       anchors("0", ["0", "20", ""], "addLevel"),
@@ -6877,7 +6877,7 @@ describe("editing the rank scale by hand", () => {
     expect(names).not.toContain("Mythic");
   });
 
-  it("moves a rank with « ↑ » « ↓ », but not out of its family", async () => {
+  it("moves a rank with ↑ ↓, but not out of its family", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));

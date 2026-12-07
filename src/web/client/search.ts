@@ -1,9 +1,9 @@
-// The exercise search of the « Classement » page. The server writes every exercise line,
+// The exercise search of the Ranking page. The server writes every exercise line,
 // hidden; this script shows the field and, on each key, the lines whose name holds every
 // word typed, accents and case aside, and the cross that empties the field once something
 // is typed. Without it the field stays hidden.
 
-/** Lower case, accents dropped: « Développé » reads as « developpe ». */
+/** Lower case, accents dropped: "Café" reads as "cafe". */
 const plain = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 

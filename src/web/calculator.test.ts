@@ -721,7 +721,7 @@ describe("buildCalculator, a row of the tiers", () => {
     return { before, row, after: shown({ ...query, tier: String(index) }) };
   };
 
-  it("puts its load in « Charge », keeping the reps and effort", () => {
+  it("puts its load in Load, keeping the reps and effort", () => {
     const { row, after } = pressNext({
       exercise: "Bench press",
       prev: formKey("Bench press", "sets"),
@@ -752,7 +752,7 @@ describe("buildCalculator, a row of the tiers", () => {
     expect(after.result?.rank).toBe(row.rank);
   });
 
-  it("puts its reps in « Répétitions » for a bodyweight exercise", () => {
+  it("puts its reps in Reps for a bodyweight exercise", () => {
     const { row, after } = pressNext({
       exercise: "Push-up",
       prev: formKey("Push-up", "sets"),

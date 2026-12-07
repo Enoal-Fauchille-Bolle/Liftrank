@@ -157,8 +157,8 @@ export function StandardsPage({
 }
 
 /**
- * One standard: « Renommer », the exercises using it, its rows as short lines with
- * « + Ajouter un poids », then « Supprimer le standard ».
+ * One standard: "Rename", the exercises using it, its rows as short lines with
+ * "+ Add a weight", then "Delete the standard".
  */
 export function StandardPage({
   standard,

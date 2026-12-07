@@ -374,7 +374,7 @@ function RetiredLine({
   );
 }
 
-/** Left out of the ranking: the padlock, « Non classé » and the reason. */
+/** Left out of the ranking: the padlock, "Unranked" and the reason. */
 function ReasonLine({
   exercise,
   reason,
@@ -469,7 +469,7 @@ function ExerciseSearch({ lines }: { lines: readonly Child[] }) {
   );
 }
 
-/** A muscle taken out: the padlock, « Non classé » and the rank it would have. */
+/** A muscle taken out: the padlock, "Unranked" and the rank it would have. */
 function RetiredMuscleCard({
   muscle,
   label,

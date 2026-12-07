@@ -3,7 +3,7 @@ import type { MarkPreview, RankMove } from "../mark-preview.ts";
 import { Layout, type NavPage } from "./layout.tsx";
 import { text } from "../language.ts";
 
-/** Dates of the history listed before « Et n autres dates ». */
+/** Dates of the history listed before "And n other dates". */
 export const HISTORY_LIMIT = 12;
 
 function Moves({ moves }: { moves: readonly RankMove[] }) {
