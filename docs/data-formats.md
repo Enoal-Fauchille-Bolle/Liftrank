@@ -17,7 +17,7 @@ Every CSV file, reference or workout, follows the same syntax.
 
 ## Reference files
 
-An instance describes its reference data in one directory. The loader in `src/reference/` reads it, checks it and stores it in the database in a single transaction. From the command line, a load reads the whole directory and replaces the previous reference data, except body weights, which are merged by date. The Import page also takes a few files at a time: each file sent replaces only its own part of the data, the parts not sent stay as saved, and a file with a problem is refused alone while the others load. Each file is checked against the files sent with it and the saved ones, so `exercise-names.csv` may only name an exercise of the `exercises.csv` sent or saved. The ranking starts once the four required files are loaded, and the page can remove `exercise-names.csv`, or `thresholds.csv` together with `percentile-anchors.json`. The `examples/` directory holds an invented set to copy. The copy, usually named `data/`, is ignored by git, so real values such as body weight stay out of commits.
+An instance describes its reference data in one directory. The loader in `src/reference/` reads it, checks it and stores it in the database in a single transaction. From the command line, a load reads the whole directory and replaces the previous reference data, except body weights, which are merged by date. The « Données » page (`/data`) also takes a few files at a time: each file sent replaces only its own part of the data, the parts not sent stay as saved, and a file with a problem is refused alone while the others load. Each file is checked against the files sent with it and the saved ones, so `exercise-names.csv` may only name an exercise of the `exercises.csv` sent or saved. The ranking starts once the four required files are loaded, and the page can remove `exercise-names.csv`, or `thresholds.csv` together with `percentile-anchors.json`. The same page edits each file except `profile.json` by hand, through the « Modifier » button of its tile and with the same checks; a file sent after hand edits is merged with them, see [decisions.md](decisions.md) (2026-12-03). The `examples/` directory holds an invented set to copy. The copy, usually named `data/`, is ignored by git, so real values such as body weight stay out of commits.
 
 | File                      | Format | Content                                                                  |
 | ------------------------- | ------ | ------------------------------------------------------------------------ |
@@ -229,6 +229,19 @@ Both kinds accept three optional maps, read by the site only (the ranking never 
 - **`colors`**: rank name to a colour written `#rrggbb`. A rank without a colour gets a neutral disc.
 - **`dots`**: rank name to a number of dots from 1 to 12 drawn on the disc. Without it, the dots are counted from the number ending the name, so `Bronze 2` gets two. A name that does not end with a number gets none.
 - **`families`**: rank name to the name of its family, such as `Iron` for `Iron 1`. A chart with one column per rank labels each family once, under its ranks. The ranks of a family must follow each other on the ladder. A rank without a family is labelled with its own name.
+
+## Hand edits
+
+The table `reference_notes` keeps, for each part edited by hand, what the last file loaded held, so that a later file can be merged with the edits. Each row has a `file`, a row key in `row_key` and `row_key2`, a `field`, a `kind` and the `original` value written as in the file.
+
+| `kind`    | Meaning                                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `changed` | A cell edited by hand. `original` is its value in the last file, or empty for a cell that file did not hold, such as a level added by hand. |
+| `added`   | A row added by hand. `field` and `original` are empty.                                                                                      |
+| `deleted` | A row deleted by hand, one note per cell outside its key.                                                                                   |
+| `block`   | `load-rules.csv`, `percentile-anchors.json` and `scale.json`: one note per cell of the last file, after a marker row with empty keys.       |
+
+Drafts of standards live in `standard_drafts` and `standard_draft_thresholds`, apart from `thresholds.csv`. A level being added lives in `pending_level` (its percentile), `pending_level_values` (one value per standard row) and, on a level scale, `pending_level_ranks`.
 
 ## Added-load conversion
 

@@ -35,7 +35,7 @@ pnpm check
 
 ## Command line
 
-The site loads the reference files and workout files on its Import page. `pnpm rank` does the same from a terminal and prints the current ranking. The example files in `examples/` are enough to try it.
+The site loads the reference files and workout files on its « Données » page. `pnpm rank` does the same from a terminal and prints the current ranking. The example files in `examples/` are enough to try it.
 
 ```sh
 pnpm rank reference examples                  # load the reference files
