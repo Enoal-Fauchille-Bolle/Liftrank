@@ -360,9 +360,11 @@ import {
   SCALE_PATH,
   type FileOutcome,
   ImportPage,
+  isDownloadable,
   isRemovable,
   savedCounts,
 } from "./pages/import.tsx";
+import { cellsText, partCells, profileText } from "../reference/cells.ts";
 import { LoginPage } from "./pages/login.tsx";
 import { ReferenceMergePage } from "./pages/reference-merge.tsx";
 import {
@@ -1079,8 +1081,14 @@ export function createApp(deps: AppDeps): Hono {
     await next();
   };
   /** The import page, with what each reference file holds now. */
-  const Import = (props: Omit<Parameters<typeof ImportPage>[0], "saved">) => (
-    <ImportPage {...props} saved={savedCounts(loadReferenceParts(db))} />
+  const Import = (
+    props: Omit<Parameters<typeof ImportPage>[0], "saved" | "hasWeights">,
+  ) => (
+    <ImportPage
+      {...props}
+      saved={savedCounts(loadReferenceParts(db))}
+      hasWeights={loadBodyweights(db).length > 0}
+    />
   );
   const importLimit = bodyLimit({
     maxSize: deps.importMaxBytes ?? IMPORT_MAX_BYTES,
@@ -1330,7 +1338,8 @@ export function createApp(deps: AppDeps): Hono {
           : [],
       ),
     );
-    if (merging !== undefined && merging.changes.length > 0) {
+    // Nothing to pick when the files sent already match the saved data: no window.
+    if (merging?.changes.some((change) => change.outcome !== "same")) {
       const mergePage = (unresolved?: readonly string[]) => {
         const weights = update.bodyweights ?? [];
         const plan = planBodyweightMerge(loadBodyweights(db), weights);
@@ -1449,6 +1458,30 @@ export function createApp(deps: AppDeps): Hono {
       />,
       saving ? 200 : 400,
     );
+  });
+
+  // One reference file as saved now, hand edits included, ready to be loaded back.
+  app.get("/data/reference/:file", signedIn, (c) => {
+    const name = c.req.param("file");
+    const file = Object.values(FILES).find((f) => f === name);
+    const parts = loadReferenceParts(db);
+    const weights = loadBodyweights(db);
+    if (
+      file === undefined ||
+      !isDownloadable(file, savedCounts(parts), weights.length > 0)
+    ) {
+      return c.notFound();
+    }
+    const content =
+      file === FILES.profile
+        ? profileText(weights)
+        : cellsText(file, partCells(file, parts));
+    const type = file.endsWith(".json") ? "application/json" : "text/csv";
+    return c.body(content, 200, {
+      "Content-Type": `${type}; charset=utf-8`,
+      "Content-Disposition": `attachment; filename="${file}"`,
+      "Cache-Control": "no-store",
+    });
   });
 
   // Removing asks first. The thresholds and the anchors go together: both go.

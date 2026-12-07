@@ -977,6 +977,7 @@ export const fr = {
       remove: "Supprimer",
       /** Its weights are only removed on the settings page. */
       settings: "Paramètres",
+      download: "Télécharger",
       profileNote: "S'ajoute aux poids de la page Paramètres",
       pairNote: (other: string) => `Va avec ${other}`,
       parts: {

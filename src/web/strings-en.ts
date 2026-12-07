@@ -965,6 +965,7 @@ export const en: Strings = {
       dismiss: "Close",
       remove: "Remove",
       settings: "Settings",
+      download: "Download",
       profileNote: "Adds to the weights of the Settings page",
       pairNote: (other: string) => `Goes with ${other}`,
       parts: {

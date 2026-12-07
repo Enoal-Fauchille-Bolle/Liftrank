@@ -1,4 +1,4 @@
-import type { RankScale } from "../ranking/index.ts";
+import type { DatedBodyweight, RankScale } from "../ranking/index.ts";
 import { FILES, type StoredFile } from "./enums.ts";
 import {
   emptyWeightColumns,
@@ -275,6 +275,15 @@ export function cellsText(file: StoredFile, cells: Cells): string {
     case FILES.scale:
       return `${JSON.stringify(scaleJson(cells), null, 2)}\n`;
   }
+}
+
+/** The text of `profile.json`, in the format the app loads. */
+export function profileText(weights: readonly DatedBodyweight[]): string {
+  const bodyweights = weights.map(({ date, bodyweight }) => ({
+    date,
+    bodyweight,
+  }));
+  return `${JSON.stringify({ bodyweights }, null, 2)}\n`;
 }
 
 /** The values of a list whose position is in `rowKey` (or in `rowKey2` under `section`). */

@@ -3373,6 +3373,50 @@ describe("the import page", () => {
     ]);
   });
 
+  it("gives each file back as saved, and takes it again without asking", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    await h.upload("/data/reference", "files", referenceFiles(), { cookie });
+    benchByHand(h);
+    const saved = loadReferenceData(h.db);
+    const page = await (await h.get("/data", cookie)).text();
+
+    const files: File[] = [];
+    for (const name of Object.values(FILES)) {
+      expect(page).toContain(`href="/data/reference/${name}"`);
+      const got = await h.get(`/data/reference/${name}`, cookie);
+      expect(got.headers.get("content-disposition")).toBe(
+        `attachment; filename="${name}"`,
+      );
+      files.push(new File([await got.text()], name));
+    }
+    const again = await h.upload("/data/reference", "files", files, { cookie });
+    expect(again.status).toBe(200);
+    expect(await again.text()).not.toContain('id="import-merge"');
+    expect(loadReferenceData(h.db)).toEqual(saved);
+    // The file now holds the hand edit, so nothing is left to note.
+    expect(loadReferenceNotes(h.db)).toEqual([]);
+  });
+
+  it("offers no download for what could not be loaded back", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceParts(h.db, { percentileAnchors: [0, 20, 50] });
+    const page = await (await h.get("/data", cookie)).text();
+    expect(page).not.toContain('href="/data/reference/');
+    for (const name of [...Object.values(FILES), "unknown.csv"]) {
+      expect((await h.get(`/data/reference/${name}`, cookie)).status).toBe(404);
+    }
+  });
+
+  it("keeps the downloads behind the login", async () => {
+    const h = setup();
+    await createAccount(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const refused = await h.get(`/data/reference/${FILES.exercises}`);
+    expect(refused.headers.get("location")).toBe("/login");
+  });
+
   it("sends the merge back until each conflict has a side", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
