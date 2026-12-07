@@ -161,6 +161,23 @@ export function countText(file: string, n: number): string {
 
 const required: ReadonlySet<string> = new Set(REQUIRED_FILES);
 
+export const downloadPath = (file: string) => `/data/reference/${file}`;
+
+/**
+ * Whether a file has data that a later load would accept. Without any standard,
+ * neither the thresholds nor the anchors can be loaded back.
+ */
+export function isDownloadable(
+  file: string,
+  saved: ReadonlyMap<StoredFile, number>,
+  hasWeights: boolean,
+): boolean {
+  if (file === FILES.profile) return hasWeights;
+  const rows = (f: StoredFile) => (saved.get(f) ?? 0) > 0;
+  if (file === FILES.percentileAnchors && !rows(FILES.standards)) return false;
+  return rows(file as StoredFile);
+}
+
 /** The list of exercises; each of its forms comes back to it. */
 export const EXERCISES_PATH = "/data/exercises";
 export const EXERCISE_NAMES_PATH = "/data/exercise-names";
@@ -283,9 +300,11 @@ function Tile({
   tile,
   count,
   outcome,
+  downloadable,
 }: {
   tile: (typeof TILES)[number];
   count: number | undefined;
+  downloadable: boolean;
   outcome: FileOutcome | undefined;
 }) {
   const s = text().import.reference;
@@ -371,6 +390,16 @@ function Tile({
             data-status
           >
             {s.settings}
+          </a>
+        )}
+        {downloadable && (
+          <a
+            class="button quiet small"
+            href={downloadPath(file)}
+            download={file}
+            data-status
+          >
+            {s.download}
           </a>
         )}
         {loaded && isRemovable(file) && (
@@ -523,12 +552,15 @@ export const REFERENCE_CARD = "reference-card";
  */
 export function ImportPage({
   saved,
+  hasWeights,
   result,
   check,
   confirmRemove,
 }: {
   /** The rows of each loaded reference file. */
   saved: ReadonlyMap<StoredFile, number>;
+  /** Whether any dated body weight is saved. */
+  hasWeights: boolean;
   result?: ImportResult;
   /** The answer of a check-only request: what the reference files would change. */
   check?: WeightMerge;
@@ -599,6 +631,7 @@ export function ImportPage({
                 tile={tile}
                 count={saved.get(tile.file as StoredFile)}
                 outcome={outcomes?.get(tile.file)}
+                downloadable={isDownloadable(tile.file, saved, hasWeights)}
               />
             ))}
           </ul>
