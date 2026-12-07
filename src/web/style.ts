@@ -388,7 +388,8 @@ button.device-label { display: inline; width: auto; padding: 0; font: inherit; l
 /* As many 200 px columns as fit: one on a phone, four on a wide screen. */
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 10px; margin: 16px 0; padding: 0; list-style: none; }
 .slot { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; background: var(--surface-2); border: 2px solid var(--line); border-radius: 12px; }
-.slot [hidden] { display: none; }
+/* The \`li\` outweighs \`.button.small\`, which would show a hidden button again. */
+li.slot [hidden] { display: none; }
 .slot-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; }
 .slot-icon { display: inline-flex; color: var(--muted); }
 .slot svg, .drop svg, .icon-button svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
