@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { openDatabase } from "../db/client.ts";
+import { openDatabase, type OpenDatabase } from "../db/client.ts";
 import { user } from "../db/schema.ts";
 import { createApp } from "./app.tsx";
 import { PasswordTries } from "./auth/password-tries.ts";
@@ -7,6 +7,7 @@ import { ResetCode } from "./auth/reset-code.ts";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
 import { ConfigError, readConfig } from "./config.ts";
+import { loadExamples } from "./examples.ts";
 
 function fail(message: string): never {
   console.error(message);
@@ -21,8 +22,27 @@ try {
   throw error;
 }
 
-const database = openDatabase(config.dbPath);
+let database: OpenDatabase;
+try {
+  database = openDatabase(config.dbPath);
+} catch (error) {
+  // A missing folder, missing rights or a file that is not SQLite: one line, no stack.
+  fail(
+    `Cannot open the database ${config.dbPath}: ${error instanceof Error ? error.message : String(error)}`,
+  );
+}
 const { db } = database;
+
+if (config.examples) {
+  const result = loadExamples(db);
+  console.log(
+    `${new Date().toISOString()} ${
+      result.loaded
+        ? `examples loaded: ${String(result.exercises)} exercises, ${String(result.sets)} sets`
+        : "examples skipped: the database already holds data"
+    }`,
+  );
+}
 const setupCode = new SetupCode();
 
 const app = createApp({

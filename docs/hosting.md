@@ -1,16 +1,45 @@
-# Web server
+# Hosting
 
-The server shows a first-visit page, a login page and an empty home page behind the login. It speaks plain HTTP; HTTPS is left to a reverse proxy.
+Liftrank is one Node.js server and one SQLite file. It speaks plain HTTP; HTTPS is left to a reverse proxy.
 
 ## Settings
 
 Settings are environment variables:
 
-| Variable        | Default       | Meaning                                                                                              |
-| --------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
-| `LIFTRANK_HOST` | `127.0.0.1`   | Address to listen on. `127.0.0.1` accepts local connections only; `0.0.0.0` accepts every interface. |
-| `LIFTRANK_PORT` | `3000`        | Port to listen on.                                                                                   |
-| `LIFTRANK_DB`   | `liftrank.db` | SQLite file, relative to the folder the server starts from.                                          |
+| Variable            | Default       | Meaning                                                                                                                                                        |
+| ------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LIFTRANK_HOST`     | `127.0.0.1`   | Address to listen on. `127.0.0.1` accepts local connections only; `0.0.0.0` accepts every interface.                                                           |
+| `LIFTRANK_PORT`     | `3000`        | Port to listen on.                                                                                                                                             |
+| `LIFTRANK_DB`       | `liftrank.db` | SQLite file, relative to the folder the server starts from.                                                                                                    |
+| `LIFTRANK_EXAMPLES` | unset         | `1` loads the invented files of `examples/` at start, to try the site, when the database holds no reference file and no set. Any other value stops the server. |
+
+The image sets `LIFTRANK_HOST=0.0.0.0` and `LIFTRANK_DB=/data/liftrank.db`, and runs as the user `node` (uid 1000).
+
+## Docker
+
+The compose file of the [README](../README.md#with-docker), also in [`deploy/docker-compose.yml`](../deploy/docker-compose.yml), runs the image `ghcr.io/enoal-fauchille-bolle/liftrank`, built for `linux/amd64` and `linux/arm64`.
+
+```bash
+docker compose up -d
+docker compose logs liftrank   # shows the setup code
+```
+
+The database lives in the `liftrank-data` volume. By default the port is bound to `127.0.0.1:3000`, for a reverse proxy on the same host. In a `.env` file next to the compose file, `LIFTRANK_BIND=0.0.0.0` opens it to the network and `LIFTRANK_PUBLISHED_PORT` changes the host port. The proxy rules are in [Reverse proxy and other clients](#reverse-proxy-and-other-clients).
+
+## From source
+
+Requires Git, Node 24 and pnpm.
+
+```bash
+git clone https://github.com/Enoal-Fauchille-Bolle/Liftrank.git
+cd Liftrank
+git checkout vX.Y.Z
+pnpm install --frozen-lockfile
+pnpm build
+pnpm start
+```
+
+The server writes `liftrank.db` in the folder it starts from; `LIFTRANK_DB` changes it. It listens on `127.0.0.1:3000`. To keep it running after the machine restarts, start it from a service manager such as systemd.
 
 ## First visit
 
@@ -87,3 +116,29 @@ The jail (log path, ban rules) is not in the repository yet.
 ```sh
 curl -H 'Origin: http://127.0.0.1:3000' -d 'username=...' http://127.0.0.1:3000/login
 ```
+
+## Updating
+
+1. Read the [release notes](https://github.com/Enoal-Fauchille-Bolle/Liftrank/releases) of every version after yours, up to the new one.
+2. Download a backup (see [Backups](#backups)).
+3. Install the new version, as it was installed:
+   - **Docker Compose**: change the version in the `image` line of the compose file, then run `docker compose up -d`.
+   - **From source**: in the checkout, run `git fetch --tags`, `git checkout vX.Y.Z`, `pnpm install --frozen-lockfile` and `pnpm build`, then restart the server.
+4. Check that `/healthz` answers `ok`. If it does not, the log says why: see [Troubleshooting](troubleshooting.md).
+
+The server brings the database up to date when it starts, so an update needs no step of its own.
+
+## Backups
+
+Everything lives in the SQLite file: sessions, reference data, body weights, what is taken out of the ranking, the account. Two ways to copy it:
+
+- **From the site**: "Download a backup" on the settings page gives a file with everything but the account. "Restore a backup", on the same page, replaces the current data with the file's.
+- **The whole file**, account included: stop the server first, so the file is complete on its own. With Docker:
+
+  ```bash
+  docker compose stop
+  docker compose cp liftrank:/data/liftrank.db ./liftrank-backup.db
+  docker compose start
+  ```
+
+  To restore it, stop the server, copy the file back to `/data/liftrank.db` with `docker compose cp`, then start it again.

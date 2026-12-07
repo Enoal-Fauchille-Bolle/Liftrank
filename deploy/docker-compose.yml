@@ -4,6 +4,9 @@ services:
   liftrank:
     image: ghcr.io/enoal-fauchille-bolle/liftrank:latest
     restart: unless-stopped
+    # To try Liftrank on the invented examples, in an empty database, uncomment:
+    # environment:
+    #   LIFTRANK_EXAMPLES: "1"
     ports:
       # Reachable from this machine only, for a reverse proxy on the same host.
       # LIFTRANK_BIND=0.0.0.0 in a .env file next to this file opens it to the network.
