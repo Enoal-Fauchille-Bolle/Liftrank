@@ -1437,7 +1437,30 @@ export const fr = {
       scale: {
         title: "Échelle des rangs",
         hint: "Du rang le plus haut au plus bas. Touchez un rang pour le modifier.",
-        noScale: "Aucune échelle. Chargez scale.json depuis « Données ».",
+        noScale:
+          "Aucune échelle. Partez de l'exemple ou de zéro, ou chargez scale.json depuis « Données ».",
+        start: {
+          example: "Partir de l'exemple",
+          exampleHint:
+            "Copie l'échelle d'exemple : 25 rangs par percentile, de Iron 1 à Titan.",
+          scratch: "Partir de zéro",
+          title: "Nouvelle échelle",
+          basis: "Type",
+          percentile: "Percentiles",
+          percentileHint: "Chaque rang couvre une part de la population.",
+          level: "Niveaux",
+          levelHint:
+            "L'écart entre deux niveaux des standards se découpe en rangs.",
+          noLevels:
+            "Le nombre de niveaux n'est pas encore connu : remplissez d'abord les percentiles des niveaux.",
+          first: "Premier rang",
+          firstHint:
+            "Il couvre toute la population ; les autres rangs s'ajoutent ensuite un par un.",
+          zonesHint:
+            "Un rang par zone pour commencer ; les autres s'ajoutent ensuite un par un.",
+          create: "Créer l'échelle",
+          created: "Échelle créée.",
+        },
         ceiling: "Plafond",
         ceilingHint:
           "Le percentile qui compte comme le sommet de l'échelle : à partir de lui, on a le rang le plus haut.",
@@ -1496,6 +1519,7 @@ export const fr = {
         stale: "L'échelle a changé entre-temps : rien n'a été déplacé.",
         problems: {
           zone: "Choisissez une zone de la liste.",
+          basis: "Choisissez un type d'échelle.",
           afterZone:
             "Choisissez un rang de la même zone, ou « En tête de la zone ».",
           lastInZone: (zone: string) =>

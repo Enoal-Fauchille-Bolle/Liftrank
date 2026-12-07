@@ -401,3 +401,67 @@ export function readCeiling(
   }
   return n;
 }
+
+/** The form of « Partir de zéro », as typed. */
+export interface StartTyped {
+  /** `percentile`, `level`, or empty before a choice. */
+  readonly basis: string;
+  /** The first rank of a percentile scale. */
+  readonly first: string;
+  /** The top rank of a level scale. */
+  readonly top: string;
+  /** One rank per zone of a level scale, from below level 1 upwards. */
+  readonly zones: readonly string[];
+}
+
+/** An empty form for `levels` zones. */
+export const startTyped = (levels: number): StartTyped => ({
+  basis: "",
+  first: "",
+  top: "",
+  zones: Array.from({ length: levels }, () => ""),
+});
+
+/**
+ * The scale « Partir de zéro » gives, or its first problem: a percentile scale with one
+ * rank holding the whole population, or a level scale with one rank per zone and its
+ * top rank. `levels` is the number of levels of the standards, when known.
+ */
+export function startScale(
+  typed: StartTyped,
+  levels: number | undefined,
+): ScalePart | RankProblem {
+  const p = text().import.edit.scale.problems;
+  const emblems = new Map<string, RankEmblem>();
+  if (typed.basis === "percentile") {
+    const name = typed.first.trim();
+    if (name === "") return { field: "name", message: p.name };
+    return {
+      scale: {
+        basis: "percentile",
+        ceiling: null,
+        ranks: [{ name, share: 100 }],
+      },
+      emblems,
+    };
+  }
+  if (typed.basis !== "level" || levels === undefined) {
+    return { field: "zone", message: p.basis };
+  }
+  const names = [...typed.zones, typed.top].map((n) => n.trim());
+  if (typed.zones.length !== levels || names.some((n) => n === "")) {
+    return { field: "name", message: p.name };
+  }
+  const taken = names.find((n, i) => names.indexOf(n) !== i);
+  if (taken !== undefined) {
+    return { field: "name", message: p.nameTaken(taken) };
+  }
+  return {
+    scale: {
+      basis: "level",
+      levels: names.slice(0, -1).map((name) => ({ divisions: [name] })),
+      top: names.at(-1) ?? "",
+    },
+    emblems,
+  };
+}

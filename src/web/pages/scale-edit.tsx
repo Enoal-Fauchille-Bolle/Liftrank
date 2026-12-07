@@ -16,14 +16,18 @@ import {
   type RankProblem,
   type RankTyped,
   type ScalePart,
+  type StartTyped,
   topRank,
   zonesOf,
 } from "../scale-form.ts";
 import { numberText } from "../standard-form.ts";
 import { dotCount, Emblem, NEUTRAL } from "./emblem.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
-import { REFERENCE_CARD, SCALE_PATH } from "./import.tsx";
+import { PERCENTILES_PATH, REFERENCE_CARD, SCALE_PATH } from "./import.tsx";
 import { EditTop, FormCard, Layout } from "./layout.tsx";
+
+/** « Partir de zéro »: the type of the new scale and its first ranks. */
+export const SCALE_START_PATH = `${SCALE_PATH}/start`;
 
 export const rankEditPath = (name: string) =>
   `${SCALE_PATH}/edit?name=${encodeURIComponent(name)}`;
@@ -261,7 +265,19 @@ export function ScalePage({
       </div>
       <Message notice={notice} problem={problem?.message} />
       {part === undefined || scale === undefined ? (
-        <p class="hint">{f.noScale}</p>
+        <>
+          <p class="hint">{f.noScale}</p>
+          <form method="post" action={SCALE_PATH} class="scale-start">
+            <input type="hidden" name="intent" value="example" />
+            <button type="submit" data-busy={s.busy}>
+              {f.start.example}
+            </button>
+            <p class="hint">{f.start.exampleHint}</p>
+          </form>
+          <a class="button quiet" href={SCALE_START_PATH}>
+            {f.start.scratch}
+          </a>
+        </>
       ) : percentile !== undefined ? (
         <>
           <CeilingForm
@@ -612,6 +628,125 @@ export function RankDeletePage({
           </button>
         </div>
       </form>
+    </Layout>
+  );
+}
+
+/**
+ * « Partir de zéro »: the type of the scale, then its first ranks, one for a percentile
+ * scale, or one per zone and the top rank for a level scale, which needs the number of
+ * levels (`levels`).
+ */
+export function StartScalePage({
+  typed,
+  levels,
+  problem,
+}: {
+  typed: StartTyped;
+  levels: number | undefined;
+  problem?: RankProblem | undefined;
+}) {
+  const s = strings();
+  const f = s.scale;
+  const t = f.start;
+  return (
+    <Layout title={`${t.title} · ${text().appName}`} nav="import">
+      <EditTop href={SCALE_PATH} label={f.title} />
+      <h1>{t.title}</h1>
+      <FormCard className="edit-card">
+        {problem !== undefined && (
+          <p class="error" role="alert" id={ERROR_ID}>
+            {problem.message}
+          </p>
+        )}
+        <form method="post" action={SCALE_PATH} class="edit-form">
+          <input type="hidden" name="intent" value="start" />
+          <fieldset class="choices">
+            <legend>{t.basis}</legend>
+            <label>
+              <input
+                type="radio"
+                name="basis"
+                value="percentile"
+                checked={typed.basis === "percentile"}
+              />
+              <span>
+                {t.percentile}
+                <span class="muted">{t.percentileHint}</span>
+              </span>
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="basis"
+                value="level"
+                checked={typed.basis === "level"}
+                disabled={levels === undefined}
+              />
+              <span>
+                {t.level}
+                <span class="muted">{t.levelHint}</span>
+              </span>
+            </label>
+          </fieldset>
+          {levels === undefined && (
+            <div class="start-no-levels">
+              <p class="hint">{t.noLevels}</p>
+              <a class="button quiet" href={PERCENTILES_PATH}>
+                {s.standards.fillPercentiles}
+              </a>
+            </div>
+          )}
+          {/* Each part is shown by the style while its type is picked. */}
+          <div class="start-percentile">
+            <label for="start-first">{t.first}</label>
+            <p class="hint" id="start-first-hint">
+              {t.firstHint}
+            </p>
+            <input
+              id="start-first"
+              name="first"
+              value={typed.first}
+              {...fieldAria(problem !== undefined, "start-first-hint")}
+            />
+          </div>
+          {levels !== undefined && (
+            <div class="start-level">
+              <p class="hint">{t.zonesHint}</p>
+              <label for="start-top">{f.topRank}</label>
+              <input
+                id="start-top"
+                name="top"
+                value={typed.top}
+                {...fieldAria(problem !== undefined)}
+              />
+              {typed.zones
+                .map((name, i) => (
+                  <>
+                    <label for={`start-zone-${String(i)}`}>
+                      {f.zoneName(i)}
+                    </label>
+                    <input
+                      id={`start-zone-${String(i)}`}
+                      name={`zone-${String(i)}`}
+                      value={name}
+                      {...fieldAria(problem !== undefined)}
+                    />
+                  </>
+                ))
+                .reverse()}
+            </div>
+          )}
+          <div class="edit-actions">
+            <button type="submit" data-busy={s.busy}>
+              {t.create}
+            </button>
+            <a class="button quiet" href={SCALE_PATH}>
+              {s.cancel}
+            </a>
+          </div>
+        </form>
+      </FormCard>
     </Layout>
   );
 }

@@ -179,7 +179,10 @@ import {
   RankDeletePage,
   RankFormPage,
   ScalePage,
+  SCALE_START_PATH,
+  StartScalePage,
 } from "./pages/scale-edit.tsx";
+import { exampleScale } from "./example-scale.ts";
 import {
   emptyZone,
   listOrder,
@@ -190,11 +193,14 @@ import {
   readRank,
   rankTyped,
   splitFamily,
+  startScale,
+  startTyped,
   topRank,
   withoutRank,
   withRank,
   type RankProblem,
   type RankTyped,
+  type StartTyped,
 } from "./scale-form.ts";
 import {
   EmptyWeightDeletePage,
@@ -2802,14 +2808,42 @@ export function createApp(deps: AppDeps): Hono {
     const saved = c.req.query("saved");
     const deleted = c.req.query("deleted");
     const notice =
-      c.req.query("ceiling") !== undefined
-        ? f.ceilingSaved
-        : saved !== undefined
-          ? f.saved(saved)
-          : deleted !== undefined
-            ? f.deleted(deleted)
-            : undefined;
+      c.req.query("created") !== undefined
+        ? f.start.created
+        : c.req.query("ceiling") !== undefined
+          ? f.ceilingSaved
+          : saved !== undefined
+            ? f.saved(saved)
+            : deleted !== undefined
+              ? f.deleted(deleted)
+              : undefined;
     return scaleScreen(c, { notice });
+  });
+
+  /** « Partir de zéro », for as many zones as the standards have levels. */
+  const startScreen = (
+    c: Context,
+    typed?: StartTyped,
+    problem?: RankProblem,
+    status?: ContentfulStatusCode,
+  ) => {
+    const levels = levelCount(loadReferenceParts(db));
+    return page(
+      c,
+      <StartScalePage
+        typed={typed ?? startTyped(levels ?? 0)}
+        levels={levels}
+        problem={problem}
+      />,
+      status,
+    );
+  };
+
+  app.get(SCALE_START_PATH, signedIn, (c) => {
+    if (loadReferenceParts(db).scale !== undefined) {
+      return c.redirect(SCALE_PATH, 303);
+    }
+    return startScreen(c);
   });
 
   app.get(`${SCALE_PATH}/new`, signedIn, (c) => {
@@ -2832,6 +2866,27 @@ export function createApp(deps: AppDeps): Hono {
     const f = s().edit.scale;
     const part = loadReferenceParts(db).scale;
     const intent = field(body, "intent");
+    // With no scale saved: « Partir de l'exemple » and « Partir de zéro ».
+    if (intent === "example" || intent === "start") {
+      if (part !== undefined) return c.redirect(SCALE_PATH, 303);
+      if (intent === "example") {
+        saveHandEdit(db, { scale: exampleScale() });
+        return c.redirect(`${SCALE_PATH}?created=1`, 303);
+      }
+      const levels = levelCount(loadReferenceParts(db));
+      const typed: StartTyped = {
+        basis: field(body, "basis"),
+        first: field(body, "first"),
+        top: field(body, "top"),
+        zones: Array.from({ length: levels ?? 0 }, (_, i) =>
+          field(body, `zone-${String(i)}`),
+        ),
+      };
+      const started = startScale(typed, levels);
+      if ("field" in started) return startScreen(c, typed, started, 400);
+      saveHandEdit(db, { scale: started });
+      return c.redirect(`${SCALE_PATH}?created=1`, 303);
+    }
     if (part === undefined) return c.redirect(SCALE_PATH, 303);
     const scale = part.scale;
     const lastInZone = (zone: number) =>

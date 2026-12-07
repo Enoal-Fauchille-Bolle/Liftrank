@@ -6939,11 +6939,93 @@ describe("editing the rank scale by hand", () => {
     expect(levelScale().levels[3]?.divisions).toEqual(["Z3b"]);
   });
 
-  it("says what to load with no scale saved", async () => {
+  it("starts from the example or from scratch with no scale saved", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const screen = await (await h.get("/data/scale", cookie)).text();
     expect(screen).toContain("Aucune échelle.");
+    expect(screen).toContain('value="example"');
+    expect(screen).toContain('href="/data/scale/start"');
     expect((await h.get("/data/scale/new", cookie)).status).toBe(303);
+
+    const example = await h.form(
+      "/data/scale",
+      new URLSearchParams({ intent: "example" }),
+      { cookie },
+    );
+    expect(example.headers.get("location")).toBe("/data/scale?created=1");
+    const copied = loadReferenceParts(h.db).scale;
+    const file = readReferenceFiles(EXAMPLES_DIR);
+    expect(copied?.scale).toEqual(file.scale);
+    expect(copied?.emblems).toEqual(file.emblems);
+    // Once a scale is saved, neither start is offered.
+    expect((await h.get("/data/scale/start", cookie)).status).toBe(303);
+  });
+
+  it("starts a percentile scale or, once levels are known, a level scale", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const start = (fields: Record<string, string>) =>
+      h.form(
+        "/data/scale",
+        new URLSearchParams({ intent: "start", ...fields }),
+        { cookie },
+      );
+    // No levels yet: only percentiles.
+    const page = await (await h.get("/data/scale/start", cookie)).text();
+    expect(page).toMatch(/value="level"[^>]*disabled/);
+    expect(page).toContain('href="/data/percentiles"');
+    expect((await start({ basis: "level" })).status).toBe(400);
+    expect((await start({ basis: "percentile", first: " " })).status).toBe(400);
+    expect(
+      (await start({ basis: "percentile", first: "Rookie" })).headers.get(
+        "location",
+      ),
+    ).toBe("/data/scale?created=1");
+    expect(loadReferenceParts(h.db).scale?.scale).toEqual({
+      basis: "percentile",
+      ceiling: null,
+      ranks: [{ name: "Rookie", share: 100 }],
+    });
+
+    const h2 = setup();
+    const cookie2 = await loggedIn(h2);
+    const parts = readReferenceFiles(EXAMPLES_DIR);
+    saveReferenceParts(h2.db, {
+      percentileAnchors: parts.percentileAnchors,
+      standards: parts.standards,
+    });
+    const levelPage = await (await h2.get("/data/scale/start", cookie2)).text();
+    expect(levelPage).toContain("Entre Niveau 4 et Niveau 5");
+    const zones = Object.fromEntries(
+      [0, 1, 2, 3, 4].map((i) => [`zone-${String(i)}`, `Z${String(i)}`]),
+    );
+    const twice = await h2.form(
+      "/data/scale",
+      new URLSearchParams({
+        intent: "start",
+        basis: "level",
+        top: "Z4",
+        ...zones,
+      }),
+      { cookie: cookie2 },
+    );
+    expect(twice.status).toBe(400);
+    expect(await twice.text()).toContain("Le rang Z4 est déjà dans l");
+    await h2.form(
+      "/data/scale",
+      new URLSearchParams({
+        intent: "start",
+        basis: "level",
+        top: "Top",
+        ...zones,
+      }),
+      { cookie: cookie2 },
+    );
+    expect(loadReferenceParts(h2.db).scale?.scale).toEqual({
+      basis: "level",
+      levels: [0, 1, 2, 3, 4].map((i) => ({ divisions: [`Z${String(i)}`] })),
+      top: "Top",
+    });
   });
 });

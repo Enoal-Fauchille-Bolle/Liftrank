@@ -1416,7 +1416,30 @@ export const en: Strings = {
       scale: {
         title: "Rank scale",
         hint: "From the highest rank to the lowest. Tap a rank to change it.",
-        noScale: "No scale. Load scale.json from “Data”.",
+        noScale:
+          "No scale. Start from the example or from scratch, or load scale.json from “Data”.",
+        start: {
+          example: "Start from the example",
+          exampleHint:
+            "Copies the example scale: 25 ranks by percentile, from Iron 1 to Titan.",
+          scratch: "Start from scratch",
+          title: "New scale",
+          basis: "Type",
+          percentile: "Percentiles",
+          percentileHint: "Each rank covers a share of the population.",
+          level: "Levels",
+          levelHint:
+            "The gap between two levels of the standards splits into ranks.",
+          noLevels:
+            "The number of levels is not known yet: fill the level percentiles first.",
+          first: "First rank",
+          firstHint:
+            "It covers the whole population; the other ranks are then added one by one.",
+          zonesHint:
+            "One rank per zone to begin with; the others are then added one by one.",
+          create: "Create the scale",
+          created: "Scale created.",
+        },
         ceiling: "Ceiling",
         ceilingHint:
           "The percentile that counts as the top of the scale: from there on, the rank is the highest.",
@@ -1475,6 +1498,7 @@ export const en: Strings = {
         stale: "The scale changed in the meantime: nothing was moved.",
         problems: {
           zone: "Pick a zone from the list.",
+          basis: "Pick a type of scale.",
           afterZone: "Pick a rank of the same zone, or “First in the zone”.",
           lastInZone: (zone: string) =>
             `“${zone}” keeps at least one rank: add another first.`,

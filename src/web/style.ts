@@ -912,6 +912,19 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .edit-list a.rank-line { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
 .rank-hint { margin-top: 16px; }
 .zone-head { margin: 20px 0 0; font-size: 1.05rem; }
+.scale-start { margin: 16px 0 12px; }
+.scale-start .hint { margin-top: 8px; }
+.choices { margin: 0 0 16px; padding: 0; border: 0; }
+.choices legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.choices label { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 6px 0; font-weight: 600; }
+.choices label:has(input:disabled) { opacity: 0.5; }
+.choices input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; padding: 0; accent-color: var(--accent); }
+.choices .muted { display: block; font-weight: 400; font-size: 0.875rem; }
+.start-no-levels { margin: 0 0 16px; }
+.start-no-levels .hint { margin-bottom: 8px; }
+.start-percentile, .start-level { display: none; }
+.start-level > .hint:first-child { margin-bottom: 12px; }
+.edit-form:has(input[name="basis"][value="percentile"]:checked) .start-percentile, .edit-form:has(input[name="basis"][value="level"]:checked) .start-level { display: block; }
 .zone-head + .rank-list { margin-top: 8px; }
 .rank-line > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .other-ceiling, .other-color { display: none; }
