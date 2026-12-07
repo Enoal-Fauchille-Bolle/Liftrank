@@ -1,4 +1,4 @@
-import type { PercentileScale } from "../../ranking/index.ts";
+import type { PercentileScale, RankScale } from "../../ranking/index.ts";
 import type { RankEmblem } from "../../reference/types.ts";
 import { text } from "../language.ts";
 import {
@@ -17,7 +17,10 @@ import {
   type RankTyped,
   type ScalePart,
   type StartTyped,
+  type SwitchTyped,
+  TOP_ZONE,
   topRank,
+  zoneOf,
   zonesOf,
 } from "../scale-form.ts";
 import { numberText } from "../standard-form.ts";
@@ -28,6 +31,8 @@ import { EditTop, FormCard, Layout } from "./layout.tsx";
 
 /** « Partir de zéro »: the type of the new scale and its first ranks. */
 export const SCALE_START_PATH = `${SCALE_PATH}/start`;
+/** « Changer de type »: percentiles to levels, or back. */
+export const SCALE_SWITCH_PATH = `${SCALE_PATH}/switch`;
 
 export const rankEditPath = (name: string) =>
   `${SCALE_PATH}/edit?name=${encodeURIComponent(name)}`;
@@ -212,6 +217,17 @@ function RankLine({
   );
 }
 
+/** « Changer de type », under the list. */
+function SwitchLink() {
+  return (
+    <p class="scale-switch">
+      <a class="button quiet" href={SCALE_SWITCH_PATH}>
+        {strings().scale.switch.button}
+      </a>
+    </p>
+  );
+}
+
 /** The share total, and what the ranking does when it is not 100. */
 function Total({ scale }: { scale: PercentileScale }) {
   const total = shareTotal(scale);
@@ -290,6 +306,7 @@ export function ScalePage({
             {listOrder(scale).map((name) => line(part, name))}
           </ol>
           <Total scale={percentile} />
+          <SwitchLink />
         </>
       ) : (
         <>
@@ -314,6 +331,7 @@ export function ScalePage({
               </>
             ))
             .reverse()}
+          <SwitchLink />
         </>
       )}
       <script type="module" src="/static/swap.js"></script>
@@ -747,6 +765,176 @@ export function StartScalePage({
           </div>
         </form>
       </FormCard>
+    </Layout>
+  );
+}
+
+/** Where a rank sits: its share on a percentile scale, its zone on a level scale. */
+function placeText(scale: RankScale, name: string): string {
+  const f = strings().scale;
+  if (scale.basis === "percentile") {
+    return percentText(scale.ranks.find((r) => r.name === name)?.share ?? 0);
+  }
+  const zone = zoneOf(scale, name);
+  return zone === undefined ? f.topRank : f.zoneName(zone);
+}
+
+/**
+ * « Changer de type »: towards a level scale, each rank's zone or « Rang du sommet »;
+ * towards a percentile scale, each rank's share. Names and emblems stay.
+ */
+export function SwitchScalePage({
+  part,
+  typed,
+  levels,
+  problem,
+}: {
+  part: ScalePart;
+  typed: SwitchTyped;
+  levels: number | undefined;
+  problem?: RankProblem | undefined;
+}) {
+  const s = strings();
+  const f = s.scale;
+  const w = f.switch;
+  const toLevel = part.scale.basis === "percentile";
+  const tooFew =
+    toLevel && levels !== undefined && typed.ranks.length - 1 < levels;
+  return (
+    <Layout title={`${w.title} · ${text().appName}`} nav="import">
+      <EditTop href={SCALE_PATH} label={f.title} />
+      <h1>{w.title}</h1>
+      <p>{toLevel ? w.toLevel : w.toPercentile}</p>
+      <p class="hint">{w.keep}</p>
+      {toLevel && levels === undefined ? (
+        <div class="start-no-levels">
+          <p class="hint">{f.start.noLevels}</p>
+          <a class="button quiet" href={PERCENTILES_PATH}>
+            {s.standards.fillPercentiles}
+          </a>
+        </div>
+      ) : tooFew ? (
+        <p class="error">{w.tooFew(levels + 1)}</p>
+      ) : (
+        <FormCard className="edit-card">
+          {problem !== undefined && (
+            <p class="error" role="alert" id={ERROR_ID}>
+              {problem.message}
+            </p>
+          )}
+          <form
+            method="post"
+            action={SCALE_PATH}
+            class="edit-form"
+            data-edit-check
+          >
+            <input type="hidden" name="intent" value="switch" />
+            {toLevel && <p class="hint">{w.zonesHint}</p>}
+            {typed.ranks.map((name, i) => {
+              const id = `switch-${String(i)}`;
+              const value = typed.values[i] ?? "";
+              return (
+                <>
+                  <input type="hidden" name="rank" value={name} />
+                  {toLevel ? (
+                    <>
+                      <label for={id}>{name}</label>
+                      <select
+                        id={id}
+                        name="value"
+                        {...fieldAria(problem?.field === "zone")}
+                      >
+                        <option value={TOP_ZONE} selected={value === TOP_ZONE}>
+                          {f.topRank}
+                        </option>
+                        {Array.from({ length: levels ?? 0 }, (_, zone) => zone)
+                          .reverse()
+                          .map((zone) => (
+                            <option
+                              value={String(zone)}
+                              selected={value === String(zone)}
+                            >
+                              {f.zoneName(zone)}
+                            </option>
+                          ))}
+                      </select>
+                    </>
+                  ) : (
+                    <>
+                      <label for={id}>{w.shareOf(name)}</label>
+                      <input
+                        id={id}
+                        name="value"
+                        inputmode="decimal"
+                        value={value}
+                        {...fieldAria(problem?.field === "share")}
+                      />
+                    </>
+                  )}
+                </>
+              );
+            })}
+            <div class="edit-actions">
+              <button type="submit" data-busy={s.busy}>
+                {w.next}
+              </button>
+              <a class="button quiet" href={SCALE_PATH}>
+                {s.cancel}
+              </a>
+            </div>
+          </form>
+        </FormCard>
+      )}
+      <script type="module" src="/static/edit.js"></script>
+    </Layout>
+  );
+}
+
+/**
+ * The confirmation of « Changer de type »: each rank before → after, then « Annuler »
+ * back to the form or « Changer ». With the script, the form page shows it in a window.
+ */
+export function SwitchConfirmPage({
+  before,
+  after,
+  typed,
+}: {
+  before: RankScale;
+  after: RankScale;
+  typed: SwitchTyped;
+}) {
+  const s = strings();
+  const w = s.scale.switch;
+  return (
+    <Layout title={`${w.title} · ${text().appName}`} nav="import">
+      <EditTop href={SCALE_SWITCH_PATH} label={w.title} />
+      <h1>{w.title}</h1>
+      <p>{w.confirmIntro}</p>
+      <ul class="edit-users">
+        {listOrder(after).map((name) => (
+          <li>
+            {w.line(name, placeText(before, name), placeText(after, name))}
+          </li>
+        ))}
+      </ul>
+      <form method="post" action={SCALE_PATH} class="edit-confirm">
+        <input type="hidden" name="intent" value="switch" />
+        <input type="hidden" name="confirm" value="1" />
+        {typed.ranks.map((name, i) => (
+          <>
+            <input type="hidden" name="rank" value={name} />
+            <input type="hidden" name="value" value={typed.values[i] ?? ""} />
+          </>
+        ))}
+        <div class="mark-actions">
+          <a class="button quiet" href={SCALE_SWITCH_PATH}>
+            {s.cancel}
+          </a>
+          <button type="submit" class="button" data-busy={s.busy}>
+            {w.confirm}
+          </button>
+        </div>
+      </form>
     </Layout>
   );
 }

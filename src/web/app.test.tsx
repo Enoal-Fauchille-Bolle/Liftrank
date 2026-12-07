@@ -6939,6 +6939,64 @@ describe("editing the rank scale by hand", () => {
     expect(levelScale().levels[3]?.divisions).toEqual(["Z3b"]);
   });
 
+  it("changes the type after showing each rank before → after", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data/scale", cookie)).text()).toContain(
+      'href="/data/scale/switch"',
+    );
+    const form = await (await h.get("/data/scale/switch", cookie)).text();
+    expect(form).toContain("les parts disparaissent");
+    expect(form).toMatch(/value="top" selected[^>]*>Rang du sommet/);
+    const ranks = savedScale(h)
+      .ranks.map((r) => r.name)
+      .reverse();
+    const values = ranks.map((_, i) =>
+      i === 0 ? "top" : String(Math.min(4, Math.floor(((24 - i) * 5) / 24))),
+    );
+    const fields = (extra: [string, string][] = []) =>
+      new URLSearchParams([
+        ["intent", "switch"],
+        ...ranks.flatMap((name, i): [string, string][] => [
+          ["rank", name],
+          ["value", values[i] ?? ""],
+        ]),
+        ...extra,
+      ]);
+    const ask = await h.form("/data/scale", fields(), { cookie });
+    expect(ask.status).toBe(200);
+    const confirm = await ask.text();
+    expect(confirm).toContain("Titan : 0,4 % → Rang du sommet");
+    expect(confirm).toContain("Iron 1 : 7,6 % → Sous le niveau 1");
+    expect(loadReferenceParts(h.db).scale?.scale.basis).toBe("percentile");
+
+    const done = await h.form("/data/scale", fields([["confirm", "1"]]), {
+      cookie,
+    });
+    expect(done.headers.get("location")).toBe("/data/scale?switched=1");
+    const level = loadReferenceParts(h.db).scale;
+    expect(level?.scale).toMatchObject({ basis: "level", top: "Titan" });
+    expect(level?.emblems.get("Titan")?.dots).toBe(8);
+
+    // Back to percentiles: every share is asked.
+    const back = await (await h.get("/data/scale/switch", cookie)).text();
+    expect(back).toContain("Titan (%)");
+    const missing = await h.form(
+      "/data/scale",
+      new URLSearchParams([
+        ["intent", "switch"],
+        ...ranks.flatMap((name): [string, string][] => [
+          ["rank", name],
+          ["value", ""],
+        ]),
+      ]),
+      { cookie },
+    );
+    expect(missing.status).toBe(400);
+    expect(await missing.text()).toContain("Titan : donnez une part");
+  });
+
   it("starts from the example or from scratch with no scale saved", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

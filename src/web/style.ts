@@ -913,6 +913,7 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .rank-hint { margin-top: 16px; }
 .zone-head { margin: 20px 0 0; font-size: 1.05rem; }
 .scale-start { margin: 16px 0 12px; }
+.scale-switch { margin: 24px 0 0; }
 .scale-start .hint { margin-top: 8px; }
 .choices { margin: 0 0 16px; padding: 0; border: 0; }
 .choices legend { margin-bottom: 8px; padding: 0; font-weight: 600; }

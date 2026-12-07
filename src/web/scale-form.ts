@@ -465,3 +465,98 @@ export function startScale(
     emblems,
   };
 }
+
+/** The value of a rank's zone that makes it the top rank, in « Changer de type ». */
+export const TOP_ZONE = "top";
+
+/** The form of « Changer de type », as typed: one value per rank, highest first. */
+export interface SwitchTyped {
+  /** The ranks, as the list shows them. */
+  readonly ranks: readonly string[];
+  /** Towards a level scale, a zone or `TOP_ZONE`; towards a percentile scale, a share. */
+  readonly values: readonly string[];
+}
+
+/**
+ * The first view of « Changer de type ». Towards a level scale, the highest rank is the
+ * top rank and the others spread over the `levels` zones in ladder order, as evenly as
+ * they can; towards a percentile scale, the shares are left to fill.
+ */
+export function switchTyped(part: ScalePart, levels: number): SwitchTyped {
+  const ranks = listOrder(part.scale);
+  if (part.scale.basis === "level") {
+    return { ranks, values: ranks.map(() => "") };
+  }
+  const below = ranks.length - 1;
+  const values = ranks.map((_, at) => {
+    if (at === 0) return TOP_ZONE;
+    // Counted from the lowest, the i-th rank goes into zone ⌊i × levels / below⌋.
+    const i = below - at;
+    return String(Math.floor((i * levels) / below));
+  });
+  return { ranks, values };
+}
+
+/**
+ * The scale of the other type, or the first problem: a level scale with each rank in
+ * its zone (in ladder order inside it) and one top rank, or a percentile scale with
+ * each rank's share and no ceiling. Names and emblems stay.
+ */
+export function switchedScale(
+  part: ScalePart,
+  typed: SwitchTyped,
+  levels: number | undefined,
+): ScalePart | RankProblem {
+  const p = text().import.edit.scale.problems;
+  const ranks = listOrder(part.scale);
+  if (
+    typed.ranks.length !== ranks.length ||
+    typed.ranks.some((name, i) => name !== ranks[i])
+  ) {
+    return { field: "name", message: p.changed };
+  }
+  if (part.scale.basis === "level") {
+    const shares: { name: string; share: number }[] = [];
+    for (const [i, name] of ranks.entries()) {
+      const share = typedNumber(typed.values[i] ?? "");
+      if (share === undefined || share <= 0) {
+        return { field: "share", message: p.shareOf(name) };
+      }
+      shares.push({ name, share });
+    }
+    return {
+      ...part,
+      scale: { basis: "percentile", ceiling: null, ranks: shares.reverse() },
+    };
+  }
+  if (levels === undefined) return { field: "zone", message: p.basis };
+  const tops = ranks.filter((_, i) => typed.values[i] === TOP_ZONE);
+  const top = tops[0];
+  if (top === undefined || tops.length > 1) {
+    return { field: "zone", message: p.oneTop };
+  }
+  const zones: string[][] = Array.from({ length: levels }, () => []);
+  // From the lowest, so each zone lists its ranks in ladder order.
+  for (const [i, name] of [...ranks.entries()].reverse()) {
+    const value = typed.values[i] ?? "";
+    if (value === TOP_ZONE) continue;
+    const zone = /^\d+$/.test(value) ? zones[Number(value)] : undefined;
+    if (zone === undefined) return { field: "zone", message: p.zone };
+    zone.push(name);
+  }
+  const empty = zones.findIndex((zone) => zone.length === 0);
+  if (empty >= 0) {
+    return {
+      field: "zone",
+      message: p.zoneEmpty(text().import.edit.scale.zoneName(empty)),
+    };
+  }
+  return {
+    ...part,
+    scale: {
+      basis: "level",
+      levels: zones.map((divisions) => ({ divisions })),
+      top,
+    },
+  };
+}

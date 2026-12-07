@@ -1463,6 +1463,26 @@ export const en: Strings = {
             ? "Below level 1"
             : `Between Level ${String(zone)} and Level ${String(zone + 1)}`,
         atZoneTop: "First in the zone",
+        switch: {
+          button: "Change the type",
+          title: "Change the type",
+          toLevel:
+            "The scale will go by levels: the shares go away, and each rank takes a zone between two levels of the standards.",
+          toPercentile:
+            "The scale will go by percentiles: the zones go away, and each rank takes a share of the population.",
+          keep: "Names, colours, dots and families stay.",
+          zonesHint:
+            "One top rank only, and at least one rank per zone. Inside a zone, the ranks keep their order.",
+          shareOf: (name: string) => `${name} (%)`,
+          tooFew: (needed: number) =>
+            `Going by levels needs at least ${String(needed)} ranks: one per zone, plus the top rank.`,
+          next: "Continue",
+          confirmIntro: "Each rank, before → after:",
+          line: (name: string, before: string, after: string) =>
+            `${name}: ${before} → ${after}`,
+          confirm: "Change",
+          switched: "Scale type changed.",
+        },
         newTitle: "New rank",
         name: "Name",
         share: "Share (%)",
@@ -1499,6 +1519,12 @@ export const en: Strings = {
         problems: {
           zone: "Pick a zone from the list.",
           basis: "Pick a type of scale.",
+          oneTop: "Pick a single top rank.",
+          zoneEmpty: (zone: string) =>
+            `“${zone}” has no rank: give it at least one.`,
+          shareOf: (name: string) =>
+            `${name}: give a share above 0, for example 4 or 2.5.`,
+          changed: "The scale changed since this page was opened. Reload it.",
           afterZone: "Pick a rank of the same zone, or “First in the zone”.",
           lastInZone: (zone: string) =>
             `“${zone}” keeps at least one rank: add another first.`,

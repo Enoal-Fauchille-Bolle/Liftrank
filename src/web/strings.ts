@@ -1484,6 +1484,26 @@ export const fr = {
             ? "Sous le niveau 1"
             : `Entre Niveau ${String(zone)} et Niveau ${String(zone + 1)}`,
         atZoneTop: "En tête de la zone",
+        switch: {
+          button: "Changer de type",
+          title: "Changer de type",
+          toLevel:
+            "L'échelle passera en niveaux : les parts disparaissent, et chaque rang prend une zone entre deux niveaux des standards.",
+          toPercentile:
+            "L'échelle passera en percentiles : les zones disparaissent, et chaque rang prend une part de la population.",
+          keep: "Les noms, couleurs, points et familles restent.",
+          zonesHint:
+            "Un seul rang du sommet, et au moins un rang par zone. Dans une zone, les rangs gardent leur ordre.",
+          shareOf: (name: string) => `${name} (%)`,
+          tooFew: (needed: number) =>
+            `Il faut au moins ${String(needed)} rangs pour passer en niveaux : un par zone, plus le rang du sommet.`,
+          next: "Continuer",
+          confirmIntro: "Chaque rang, avant → après :",
+          line: (name: string, before: string, after: string) =>
+            `${name} : ${before} → ${after}`,
+          confirm: "Changer",
+          switched: "Type de l'échelle changé.",
+        },
         newTitle: "Nouveau rang",
         name: "Nom",
         share: "Part (%)",
@@ -1520,6 +1540,13 @@ export const fr = {
         problems: {
           zone: "Choisissez une zone de la liste.",
           basis: "Choisissez un type d'échelle.",
+          oneTop: "Choisissez un seul rang du sommet.",
+          zoneEmpty: (zone: string) =>
+            `« ${zone} » n'a aucun rang : donnez-lui-en au moins un.`,
+          shareOf: (name: string) =>
+            `${name} : donnez une part plus grande que 0, par exemple 4 ou 2,5.`,
+          changed:
+            "L'échelle a changé depuis l'ouverture de cette page. Rechargez-la.",
           afterZone:
             "Choisissez un rang de la même zone, ou « En tête de la zone ».",
           lastInZone: (zone: string) =>

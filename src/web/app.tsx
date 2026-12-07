@@ -180,7 +180,10 @@ import {
   RankFormPage,
   ScalePage,
   SCALE_START_PATH,
+  SCALE_SWITCH_PATH,
   StartScalePage,
+  SwitchConfirmPage,
+  SwitchScalePage,
 } from "./pages/scale-edit.tsx";
 import { exampleScale } from "./example-scale.ts";
 import {
@@ -195,12 +198,15 @@ import {
   splitFamily,
   startScale,
   startTyped,
+  switchedScale,
+  switchTyped,
   topRank,
   withoutRank,
   withRank,
   type RankProblem,
   type RankTyped,
   type StartTyped,
+  type SwitchTyped,
 } from "./scale-form.ts";
 import {
   EmptyWeightDeletePage,
@@ -2808,15 +2814,17 @@ export function createApp(deps: AppDeps): Hono {
     const saved = c.req.query("saved");
     const deleted = c.req.query("deleted");
     const notice =
-      c.req.query("created") !== undefined
-        ? f.start.created
-        : c.req.query("ceiling") !== undefined
-          ? f.ceilingSaved
-          : saved !== undefined
-            ? f.saved(saved)
-            : deleted !== undefined
-              ? f.deleted(deleted)
-              : undefined;
+      c.req.query("switched") !== undefined
+        ? f.switch.switched
+        : c.req.query("created") !== undefined
+          ? f.start.created
+          : c.req.query("ceiling") !== undefined
+            ? f.ceilingSaved
+            : saved !== undefined
+              ? f.saved(saved)
+              : deleted !== undefined
+                ? f.deleted(deleted)
+                : undefined;
     return scaleScreen(c, { notice });
   });
 
@@ -2846,6 +2854,33 @@ export function createApp(deps: AppDeps): Hono {
     return startScreen(c);
   });
 
+  /** « Changer de type », with the values as typed or as first offered. */
+  const switchScreen = (
+    c: Context,
+    part: NonNullable<ReferenceParts["scale"]>,
+    typed?: SwitchTyped,
+    problem?: RankProblem,
+    status?: ContentfulStatusCode,
+  ) => {
+    const levels = levelCount(loadReferenceParts(db));
+    return page(
+      c,
+      <SwitchScalePage
+        part={part}
+        typed={typed ?? switchTyped(part, levels ?? 0)}
+        levels={levels}
+        problem={problem}
+      />,
+      status,
+    );
+  };
+
+  app.get(SCALE_SWITCH_PATH, signedIn, (c) => {
+    const part = loadReferenceParts(db).scale;
+    if (part === undefined) return c.redirect(SCALE_PATH, 303);
+    return switchScreen(c, part);
+  });
+
   app.get(`${SCALE_PATH}/new`, signedIn, (c) => {
     const part = loadReferenceParts(db).scale;
     if (part === undefined) return c.redirect(SCALE_PATH, 303);
@@ -2862,7 +2897,7 @@ export function createApp(deps: AppDeps): Hono {
 
   // The ceiling, the moves of « ↑ » « ↓ », and the rank form.
   app.post(SCALE_PATH, signedIn, async (c) => {
-    const body = await c.req.parseBody();
+    const body = await c.req.parseBody({ all: true });
     const f = s().edit.scale;
     const part = loadReferenceParts(db).scale;
     const intent = field(body, "intent");
@@ -2889,6 +2924,37 @@ export function createApp(deps: AppDeps): Hono {
     }
     if (part === undefined) return c.redirect(SCALE_PATH, 303);
     const scale = part.scale;
+
+    if (intent === "switch") {
+      const typed: SwitchTyped = {
+        ranks: fieldValues(body, "rank"),
+        values: fieldValues(body, "value"),
+      };
+      const next = switchedScale(
+        part,
+        typed,
+        levelCount(loadReferenceParts(db)),
+      );
+      if ("field" in next) return switchScreen(c, part, typed, next, 400);
+      const split = splitFamily(next);
+      if (split !== undefined && split !== splitFamily(part)) {
+        return switchScreen(
+          c,
+          part,
+          typed,
+          { field: "zone", message: f.problems.familySplit(split) },
+          400,
+        );
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <SwitchConfirmPage before={scale} after={next.scale} typed={typed} />,
+        );
+      }
+      saveHandEdit(db, { scale: next });
+      return c.redirect(`${SCALE_PATH}?switched=1`, 303);
+    }
     const lastInZone = (zone: number) =>
       f.problems.lastInZone(f.zoneName(zone));
 

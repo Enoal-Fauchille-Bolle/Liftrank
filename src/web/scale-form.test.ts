@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PercentileScale } from "../ranking/index.ts";
 import { readReferenceFiles } from "../reference/files.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
+import { scaleNames } from "./level-form.ts";
 import {
   AT_TOP,
   emptyZone,
@@ -16,6 +17,9 @@ import {
   scaleColors,
   scaleFamilies,
   splitFamily,
+  switchedScale,
+  switchTyped,
+  TOP_ZONE,
   withoutRank,
   withRank,
   type RankRead,
@@ -193,6 +197,47 @@ describe("a level scale", () => {
     expect(movedRank(level, "B1", "up")).toBe(level);
     expect(emptyZone(withoutRank(level, "B1").scale)).toBe(1);
     expect(emptyZone(withoutRank(level, "A1").scale)).toBeUndefined();
+  });
+});
+
+describe("changing the type", () => {
+  it("spreads the ranks over the zones, the highest on top, and back with shares", () => {
+    const typed = switchTyped(part, 5);
+    expect(typed.ranks[0]).toBe("Titan");
+    expect(typed.values[0]).toBe(TOP_ZONE);
+    expect(typed.values.at(-1)).toBe("0");
+    const level = switchedScale(part, typed, 5);
+    if ("field" in level) throw new Error(level.message);
+    if (level.scale.basis !== "level") throw new Error("not a level scale");
+    expect(level.scale.top).toBe("Titan");
+    expect(level.scale.levels.map((l) => l.divisions.length)).toEqual([
+      5, 5, 5, 5, 4,
+    ]);
+    expect(level.scale.levels[0]?.divisions[0]).toBe("Iron 1");
+    expect(level.emblems).toBe(part.emblems);
+
+    const back = switchTyped(level, 5);
+    expect(back.values.every((v) => v === "")).toBe(true);
+    expect(switchedScale(level, back, 5)).toHaveProperty("field", "share");
+    const shares = { ...back, values: back.ranks.map(() => "4") };
+    const percentile = switchedScale(level, shares, 5);
+    if ("field" in percentile) throw new Error(percentile.message);
+    expect(ranks(percentile).map((r) => r.name)).toEqual(scaleNames(scale));
+    expect(percentile.scale).toMatchObject({ ceiling: null });
+  });
+
+  it("needs one top rank and a rank in every zone", () => {
+    const typed = switchTyped(part, 5);
+    const twoTops = {
+      ...typed,
+      values: [TOP_ZONE, TOP_ZONE, ...typed.values.slice(2)],
+    };
+    expect(switchedScale(part, twoTops, 5)).toHaveProperty("field", "zone");
+    const empty = {
+      ...typed,
+      values: typed.values.map((v) => (v === "4" ? "3" : v)),
+    };
+    expect(switchedScale(part, empty, 5)).toHaveProperty("field", "zone");
   });
 });
 
