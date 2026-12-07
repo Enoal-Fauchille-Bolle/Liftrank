@@ -597,7 +597,7 @@ export function createApp(deps: AppDeps): Hono {
 
   const account = () => db.select().from(user).get();
 
-  // Ranks are computed on each visit, never stored (docs/decisions.md, 2026-11-03).
+  // Ranks are computed on each visit, never stored (docs/adr/0005).
   // `data` has the marks applied; `views` also holds the ranking with every set.
   const rankingData = ():
     | {

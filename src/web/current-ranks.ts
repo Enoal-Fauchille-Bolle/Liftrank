@@ -14,7 +14,7 @@ const EMPTY_DATE: IsoDate = "1970-01-01";
 
 /**
  * The ranks at the last session, with the latest body weight rather than that day's,
- * so a weight entered since counts (docs/decisions.md, 2026-11-15).
+ * so a weight entered since counts (docs/adr/0008).
  */
 export function currentRanks(data: RankingData): RankingSnapshot {
   const latest = data.bodyweights.at(-1);
