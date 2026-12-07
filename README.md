@@ -102,7 +102,7 @@ pnpm rank show                                # print the current ranking
 - [Hosting](docs/hosting.md): settings, Docker, from source, the first visit, password reset, logs and Fail2Ban, reverse proxy, updates, backups.
 - [Troubleshooting](docs/troubleshooting.md): what a message in the log means, and the usual fixes.
 - [Ranking method](docs/methods.md) and [Data formats](docs/data-formats.md).
-- [Project decisions](docs/decisions.md).
+- [Architecture decision records](docs/adr/README.md).
 
 ## Development
 
