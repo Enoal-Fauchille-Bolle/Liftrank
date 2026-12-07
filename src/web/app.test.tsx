@@ -6553,4 +6553,86 @@ describe("editing level percentiles by hand", () => {
     expect(done.headers.get("location")).toBe("/data/percentiles?cancelled=6");
     expect(loadPendingLevel(h.db)).toBeUndefined();
   });
+  it("starts the percentiles from nothing, then standards can follow", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const empty = await (await h.get("/data/percentiles", cookie)).text();
+    expect(empty).toContain("Aucun percentile. Remplissez « Zéro »");
+    expect(empty).toContain('id="anchor-2"');
+    expect(empty).not.toContain('id="anchor-3"');
+    expect(empty).toContain('data-add-field="anchors"');
+    expect(empty).not.toContain("Supprimer le niveau");
+    const anchors = (
+      levels: string,
+      values: readonly string[],
+      intent = "save",
+    ) =>
+      new URLSearchParams([
+        ["levels", levels],
+        ...values.map((v): [string, string] => ["anchor", v]),
+        ["intent", intent],
+      ]);
+
+    // Without the script, « + Ajouter un niveau » sends the page back with a field more.
+    const more = await h.form(
+      "/data/percentiles",
+      anchors("0", ["0", "20", ""], "addLevel"),
+      { cookie },
+    );
+    expect(more.status).toBe(200);
+    const moreText = await more.text();
+    expect(moreText).toContain('id="anchor-3"');
+    expect(moreText).toContain("Niveau 3 (%)");
+    expect(moreText).toContain('value="20"');
+
+    const stale = await h.form(
+      "/data/percentiles",
+      anchors("5", ["0", "20", "60", "95"]),
+      { cookie },
+    );
+    expect(stale.status).toBe(409);
+    const saved = await h.form(
+      "/data/percentiles",
+      anchors("0", ["0", "20", "60", "95"]),
+      { cookie },
+    );
+    expect(saved.headers.get("location")).toBe("/data/percentiles?saved=1");
+    const parts = loadReferenceParts(h.db);
+    expect(parts.percentileAnchors).toEqual([0, 20, 60, 95]);
+    expect(parts.standards).toBeUndefined();
+    expect(await (await h.get("/data/percentiles", cookie)).text()).toContain(
+      "Supprimer le niveau 3",
+    );
+
+    // A standard now gets its three levels from the anchors.
+    const row = (bodyweight: string, levels: readonly string[]) =>
+      new URLSearchParams([
+        ["standard", "squat"],
+        ["original", ""],
+        ["bodyweight", bodyweight],
+        ...levels.map((l): [string, string] => ["level", l]),
+        ["intent", "save"],
+        ["draft", "1"],
+      ]);
+    await h.form(
+      "/data/standards",
+      { original: "", key: "squat", intent: "save" },
+      { cookie },
+    );
+    expect(
+      (
+        await h.form("/data/standards/row", row("60", ["40", "70", "100"]), {
+          cookie,
+        })
+      ).status,
+    ).toBe(303);
+    expect(
+      (
+        await h.form("/data/standards/row", row("80", ["50", "90", "130"]), {
+          cookie,
+        })
+      ).status,
+    ).toBe(303);
+    expect(loadReferenceParts(h.db).standards?.get("squat")).toHaveLength(2);
+  });
 });

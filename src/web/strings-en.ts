@@ -1347,8 +1347,8 @@ export const en: Strings = {
       levels: {
         title: "Level percentiles",
         hint: "The share of the population below each level of the standards, from 0 to 100. “Zero” is that of a performance of nothing.",
-        empty:
-          "No percentiles. Load thresholds.csv and percentile-anchors.json from “Data” first.",
+        start:
+          "No percentiles. Fill “Zero” and at least two levels, or load thresholds.csv and percentile-anchors.json from “Data”.",
         zero: "Zero (%)",
         level: (n: number) => `Level ${String(n)} (%)`,
         saved: "Percentiles saved.",

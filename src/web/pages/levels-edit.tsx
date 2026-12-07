@@ -55,16 +55,19 @@ function Refused({ refused }: { refused?: readonly string[] | undefined }) {
 /**
  * « Percentiles des niveaux »: one field per value, « Zéro » then each level, one
  * « Enregistrer »; then « + Ajouter un niveau » and « Supprimer le niveau n », or the
- * progress of the level being added.
+ * progress of the level being added. With no anchors saved (`start`), the form starts
+ * from « Zéro » and two empty levels, and « + Ajouter un niveau » adds a field in place.
  */
 export function PercentilesPage({
+  start,
   typed,
   pending,
   notice,
   problem,
   refused,
 }: {
-  /** The values as typed, « Zéro » first; empty when no anchors are saved. */
+  start: boolean;
+  /** The values as typed, « Zéro » first. */
   typed: readonly string[];
   pending?: PendingProgress | undefined;
   notice?: string | undefined;
@@ -73,7 +76,7 @@ export function PercentilesPage({
 }) {
   const s = strings();
   const f = s.levels;
-  const levels = typed.length - 1;
+  const levels = start ? 0 : typed.length - 1;
   return (
     <Layout title={`${f.title} · ${text().appName}`} nav="import">
       <EditTop href={`/data#${REFERENCE_CARD}`} label={s.back} />
@@ -83,81 +86,87 @@ export function PercentilesPage({
           {notice}
         </p>
       )}
-      {typed.length === 0 ? (
-        <p class="hint">{f.empty}</p>
-      ) : (
-        <>
-          {pending !== undefined && <PendingNotice progress={pending} />}
-          <FormCard className="edit-card">
-            <Problem problem={problem} />
-            <Refused refused={refused} />
-            <form method="post" action={PERCENTILES_PATH} class="edit-form">
-              <input type="hidden" name="levels" value={String(levels)} />
-              <p class="hint" id="anchors-hint">
-                {f.hint}
-              </p>
-              {typed.map((value, i) => (
-                <>
-                  <label for={`anchor-${String(i)}`}>
-                    {i === 0 ? f.zero : f.level(i)}
-                  </label>
-                  <input
-                    id={`anchor-${String(i)}`}
-                    name="anchor"
-                    value={value}
-                    inputmode="decimal"
-                    required
-                    {...fieldAria(
-                      problem?.field === `anchor-${String(i)}`,
-                      "anchors-hint",
-                    )}
-                  />
-                </>
-              ))}
-              <div class="edit-actions">
-                <button
-                  type="submit"
-                  name="intent"
-                  value="save"
-                  data-busy={s.busy}
-                >
-                  {s.save}
-                </button>
-                <a class="button quiet" href={`/data#${REFERENCE_CARD}`}>
-                  {s.cancel}
-                </a>
+      {start && <p class="hint">{f.start}</p>}
+      {pending !== undefined && <PendingNotice progress={pending} />}
+      <FormCard className="edit-card">
+        <Problem problem={problem} />
+        <Refused refused={refused} />
+        <form method="post" action={PERCENTILES_PATH} class="edit-form">
+          <input type="hidden" name="levels" value={String(levels)} />
+          <p class="hint" id="anchors-hint">
+            {f.hint}
+          </p>
+          <div id="anchors">
+            {typed.map((value, i) => (
+              <div>
+                <label for={`anchor-${String(i)}`}>
+                  {i === 0 ? f.zero : f.level(i)}
+                </label>
+                <input
+                  id={`anchor-${String(i)}`}
+                  name="anchor"
+                  value={value}
+                  inputmode="decimal"
+                  required
+                  {...fieldAria(
+                    problem?.field === `anchor-${String(i)}`,
+                    "anchors-hint",
+                  )}
+                />
               </div>
-            </form>
-          </FormCard>
-          {pending === undefined && (
-            <div class="edit-actions">
-              <a class="button quiet" href={PENDING_LEVEL_PATH}>
-                {f.addLevel}
-              </a>
-              {levels > 2 ? (
-                <form
-                  method="post"
-                  action={PERCENTILES_PATH}
-                  class="edit-form"
-                  data-edit-check
-                >
-                  <input type="hidden" name="levels" value={String(levels)} />
-                  <button
-                    type="submit"
-                    class="danger"
-                    name="intent"
-                    value="deleteLevel"
-                    data-busy={s.busy}
-                  >
-                    {f.deleteLevel(levels)}
-                  </button>
-                </form>
-              ) : (
-                <p class="hint">{f.lastLevels}</p>
-              )}
-            </div>
+            ))}
+          </div>
+          {start && (
+            <button
+              type="submit"
+              class="quiet"
+              name="intent"
+              value="addLevel"
+              formnovalidate
+              data-add-field="anchors"
+              data-label={f.level(0).replace("0", "#")}
+              data-skip="1"
+            >
+              {f.addLevel}
+            </button>
           )}
-        </>
+          <div class="edit-actions">
+            <button type="submit" name="intent" value="save" data-busy={s.busy}>
+              {s.save}
+            </button>
+            <a class="button quiet" href={`/data#${REFERENCE_CARD}`}>
+              {s.cancel}
+            </a>
+          </div>
+        </form>
+      </FormCard>
+      {!start && pending === undefined && (
+        <div class="edit-actions">
+          <a class="button quiet" href={PENDING_LEVEL_PATH}>
+            {f.addLevel}
+          </a>
+          {levels > 2 ? (
+            <form
+              method="post"
+              action={PERCENTILES_PATH}
+              class="edit-form"
+              data-edit-check
+            >
+              <input type="hidden" name="levels" value={String(levels)} />
+              <button
+                type="submit"
+                class="danger"
+                name="intent"
+                value="deleteLevel"
+                data-busy={s.busy}
+              >
+                {f.deleteLevel(levels)}
+              </button>
+            </form>
+          ) : (
+            <p class="hint">{f.lastLevels}</p>
+          )}
+        </div>
       )}
       <script type="module" src="/static/edit.js"></script>
     </Layout>

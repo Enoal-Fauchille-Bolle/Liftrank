@@ -735,4 +735,12 @@ describe("checkReferenceParts", () => {
       "percentile-anchors.json: has 3 values, expected 4 (one more than the 3 levels of thresholds.csv)",
     ]);
   });
+
+  it("accepts anchors without thresholds only when typed by hand", () => {
+    const anchors = { percentileAnchors: [0, 50, 90] };
+    expect(checkReferenceParts(anchors, {}).refused.size).toBe(1);
+    const byHand = checkReferenceParts(anchors, {}, undefined, true);
+    expect(byHand.refused).toEqual(new Map());
+    expect(byHand.accepted).toEqual(anchors);
+  });
 });

@@ -514,12 +514,15 @@ function readReferenceUpdate(source: ReferenceSource) {
  * data already stored. A file with a problem is refused alone and the other files are
  * checked against the saved version of it, so a file that relies on a refused one can
  * be refused in turn. `levels` is the number of levels of the sent thresholds, needed
- * only when they have no row; otherwise their rows tell it.
+ * only when they have no row; otherwise their rows tell it. `byHand` accepts anchors
+ * without thresholds, so an instance can start its percentiles from nothing; a file
+ * of anchors still needs the thresholds.
  */
 export function checkReferenceParts(
   sent: ReferenceParts,
   saved: ReferenceParts,
   levels?: number,
+  byHand = false,
 ): Pick<ReferenceUpdate, "accepted" | "refused"> {
   const accepted: Mutable<ReferenceParts> = { ...sent };
   const refused = new Map<string, string[]>();
@@ -588,7 +591,7 @@ export function checkReferenceParts(
         `${FILES.standards}: needs ${FILES.percentileAnchors}, sent with it or already loaded`,
       ]);
       changed = true;
-    } else if (accepted.percentileAnchors && !standards) {
+    } else if (accepted.percentileAnchors && !standards && !byHand) {
       refuse(FILES.percentileAnchors, "percentileAnchors", [
         `${FILES.percentileAnchors}: needs ${FILES.standards}, sent with it or already loaded`,
       ]);

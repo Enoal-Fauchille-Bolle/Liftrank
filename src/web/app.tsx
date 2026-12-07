@@ -2097,7 +2097,7 @@ export function createApp(deps: AppDeps): Hono {
     parts: ReferenceParts,
     refusedPage: (refused: readonly string[]) => Response | Promise<Response>,
   ) => {
-    const checked = checkReferenceParts(changes, parts);
+    const checked = checkReferenceParts(changes, parts, undefined, true);
     if (checked.refused.size === 0) return undefined;
     return refusedPage([...checked.refused.values()].flat());
   };
@@ -2452,7 +2452,8 @@ export function createApp(deps: AppDeps): Hono {
   const levelsState = () => {
     const state = standardsState();
     const anchors = state.parts.percentileAnchors ?? [];
-    const levels = anchors.length - 1;
+    // 0 with no anchors saved: the screen then starts from nothing.
+    const levels = Math.max(anchors.length - 1, 0);
     const pending = loadPendingLevel(db);
     const rows = levelRows(state.standards, state.drafts);
     const progress: PendingProgress | undefined = pending && {
@@ -2487,7 +2488,11 @@ export function createApp(deps: AppDeps): Hono {
     page(
       c,
       <PercentilesPage
-        typed={extra.typed ?? st.anchors.map(numberText)}
+        start={st.anchors.length === 0}
+        typed={
+          extra.typed ??
+          (st.anchors.length === 0 ? ["", "", ""] : st.anchors.map(numberText))
+        }
         pending={st.progress}
         notice={extra.notice}
         problem={extra.problem}
@@ -2528,20 +2533,27 @@ export function createApp(deps: AppDeps): Hono {
     const st = levelsState();
     const check = field(body, "check") === "1";
     const typed = fieldValues(body, "anchor");
-    // The page was opened before the number of levels changed.
-    if (
-      st.anchors.length === 0 ||
-      field(body, "levels") !== String(st.levels)
-    ) {
-      return percentilesScreen(
+    const intent = field(body, "intent");
+    // With no anchors saved, the form starts from « Zéro » and two levels, and may add more.
+    const start = st.anchors.length === 0;
+    const stale = () =>
+      percentilesScreen(
         c,
         st,
         { problem: { field: "", message: f.problems.stale } },
         409,
       );
+    // The page was opened before the number of levels changed.
+    if (field(body, "levels") !== String(st.levels)) return stale();
+
+    // Without the script, « + Ajouter un niveau » sends the page back with one more field.
+    if (intent === "addLevel") {
+      return start
+        ? percentilesScreen(c, st, { typed: [...typed, ""] })
+        : stale();
     }
 
-    if (field(body, "intent") === "deleteLevel") {
+    if (intent === "deleteLevel") {
       if (st.progress !== undefined) {
         return percentilesScreen(
           c,
@@ -2589,13 +2601,8 @@ export function createApp(deps: AppDeps): Hono {
       );
     }
 
-    if (typed.length !== st.anchors.length) {
-      return percentilesScreen(
-        c,
-        st,
-        { problem: { field: "", message: f.problems.stale } },
-        409,
-      );
+    if (start ? typed.length < 3 : typed.length !== st.anchors.length) {
+      return stale();
     }
     const anchors = readAnchors(typed);
     if ("field" in anchors) {

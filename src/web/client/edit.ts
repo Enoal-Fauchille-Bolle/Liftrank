@@ -96,7 +96,8 @@ class ConfirmWindow {
 
 new ConfirmWindow();
 
-// « + Ajouter un rang » adds an empty field in place, numbered after the last one.
+// « + Ajouter un rang » and « + Ajouter un niveau » add an empty field in place,
+// numbered after the last one.
 // Without the script, the server sends the page back with one more field.
 document.addEventListener("click", (event) => {
   const target = event.target;
@@ -116,9 +117,11 @@ document.addEventListener("click", (event) => {
   input.value = "";
   input.removeAttribute("aria-invalid");
   label.htmlFor = id;
+  // `data-skip` counts leading fields left out of the numbering, such as « Zéro ».
+  const skip = Number(button.dataset["skip"] ?? "0");
   label.textContent = (button.dataset["label"] ?? "#").replace(
     "#",
-    String(n + 1),
+    String(n + 1 - skip),
   );
   list.append(copy);
   input.focus();

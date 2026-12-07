@@ -1368,8 +1368,8 @@ export const fr = {
       levels: {
         title: "Percentiles des niveaux",
         hint: "Le pourcentage de la population sous chaque niveau des standards, de 0 à 100. « Zéro » est celui d'une performance nulle.",
-        empty:
-          "Aucun percentile. Chargez d'abord thresholds.csv et percentile-anchors.json depuis « Données ».",
+        start:
+          "Aucun percentile. Remplissez « Zéro » et au moins deux niveaux, ou chargez thresholds.csv et percentile-anchors.json depuis « Données ».",
         zero: "Zéro (%)",
         level: (n: number) => `Niveau ${String(n)} (%)`,
         saved: "Percentiles enregistrés.",
