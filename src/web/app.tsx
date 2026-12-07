@@ -175,6 +175,19 @@ import {
   PercentilesPage,
   type PendingProgress,
 } from "./pages/levels-edit.tsx";
+import { RankFormPage, ScalePage } from "./pages/scale-edit.tsx";
+import {
+  listOrder,
+  movedRank,
+  newRankTyped,
+  readCeiling,
+  readRank,
+  rankTyped,
+  splitFamily,
+  withRank,
+  type RankProblem,
+  type RankTyped,
+} from "./scale-form.ts";
 import {
   EmptyWeightDeletePage,
   EmptyWeightFormPage,
@@ -323,6 +336,7 @@ import {
   EMPTY_WEIGHTS_PATH,
   STANDARDS_PATH,
   PERCENTILES_PATH,
+  SCALE_PATH,
   type FileOutcome,
   ImportPage,
   isRemovable,
@@ -2736,6 +2750,158 @@ export function createApp(deps: AppDeps): Hono {
       deletePendingLevel(tx);
     });
     return c.redirect(`${PERCENTILES_PATH}?added=${String(level)}`, 303);
+  });
+
+  /** « Échelle des rangs », with the level percentiles its ceiling may take. */
+  const scaleScreen = (
+    c: Context,
+    extra: {
+      notice?: string | undefined;
+      problem?: RankProblem;
+      ceiling?: { choice: string; other: string };
+    } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const parts = loadReferenceParts(db);
+    return page(
+      c,
+      <ScalePage
+        part={parts.scale}
+        anchors={parts.percentileAnchors ?? []}
+        {...extra}
+      />,
+      status,
+    );
+  };
+
+  const rankForm = (
+    c: Context,
+    typed: RankTyped,
+    problem?: RankProblem,
+    status?: ContentfulStatusCode,
+  ) => {
+    const part = loadReferenceParts(db).scale;
+    if (part === undefined) return c.redirect(SCALE_PATH, 303);
+    return page(
+      c,
+      <RankFormPage part={part} typed={typed} problem={problem} />,
+      status,
+    );
+  };
+
+  app.get(SCALE_PATH, signedIn, (c) => {
+    const f = s().edit.scale;
+    const saved = c.req.query("saved");
+    const notice =
+      c.req.query("ceiling") !== undefined
+        ? f.ceilingSaved
+        : saved !== undefined
+          ? f.saved(saved)
+          : undefined;
+    return scaleScreen(c, { notice });
+  });
+
+  app.get(`${SCALE_PATH}/new`, signedIn, (c) => {
+    const part = loadReferenceParts(db).scale;
+    if (part?.scale.basis !== "percentile") return c.redirect(SCALE_PATH, 303);
+    return rankForm(c, newRankTyped());
+  });
+
+  app.get(`${SCALE_PATH}/edit`, signedIn, (c) => {
+    const part = loadReferenceParts(db).scale;
+    const name = c.req.query("name") ?? "";
+    if (part?.scale.basis !== "percentile") return c.redirect(SCALE_PATH, 303);
+    if (!listOrder(part.scale).includes(name)) return c.notFound();
+    return rankForm(c, rankTyped(part, name));
+  });
+
+  // The ceiling, the moves of « ↑ » « ↓ », and the rank form.
+  app.post(SCALE_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const f = s().edit.scale;
+    const part = loadReferenceParts(db).scale;
+    const intent = field(body, "intent");
+    if (part?.scale.basis !== "percentile") return c.redirect(SCALE_PATH, 303);
+    const scale = part.scale;
+
+    if (intent === "ceiling") {
+      const typed = {
+        choice: field(body, "ceiling"),
+        other: field(body, "otherCeiling"),
+      };
+      const ceiling = readCeiling(typed.choice, typed.other);
+      if (ceiling !== null && typeof ceiling === "object") {
+        return scaleScreen(c, { problem: ceiling, ceiling: typed }, 400);
+      }
+      saveHandEdit(db, { scale: { ...part, scale: { ...scale, ceiling } } });
+      return c.redirect(`${SCALE_PATH}?ceiling=1#ceiling`, 303);
+    }
+
+    if (intent === "up" || intent === "down") {
+      const name = field(body, "name");
+      // Another tab may have renamed or deleted the rank since.
+      if (!listOrder(scale).includes(name)) {
+        return scaleScreen(
+          c,
+          { problem: { field: "after", message: f.stale } },
+          409,
+        );
+      }
+      const next = movedRank(part, name, intent);
+      const split = splitFamily(next);
+      if (split !== undefined && split !== splitFamily(part)) {
+        return scaleScreen(
+          c,
+          {
+            problem: {
+              field: "family",
+              message: f.problems.familySplit(split),
+            },
+          },
+          409,
+        );
+      }
+      saveHandEdit(db, { scale: next });
+      return c.redirect(SCALE_PATH, 303);
+    }
+
+    const typed: RankTyped = {
+      original: field(body, "original"),
+      name: field(body, "name"),
+      share: field(body, "share"),
+      color: field(body, "color"),
+      otherColor: field(body, "otherColor"),
+      dots: field(body, "dots"),
+      family: field(body, "family"),
+      newFamily: field(body, "newFamily"),
+      after: field(body, "after"),
+    };
+    if (typed.original !== "" && !listOrder(scale).includes(typed.original)) {
+      return rankForm(
+        c,
+        { ...typed, original: "" },
+        { field: "name", message: f.problems.missing },
+        409,
+      );
+    }
+    const rank = readRank(typed, part);
+    if ("field" in rank) return rankForm(c, typed, rank, 400);
+    const next = withRank(part, typed, rank);
+    const split = splitFamily(next);
+    if (split !== undefined && split !== splitFamily(part)) {
+      return rankForm(
+        c,
+        typed,
+        { field: "family", message: f.problems.familySplit(split) },
+        400,
+      );
+    }
+    if (field(body, "check") === "1") return c.body(null, 204);
+    saveHandEdit(db, { scale: next });
+    return c.redirect(
+      `${SCALE_PATH}?saved=${encodeURIComponent(rank.name)}`,
+      303,
+    );
   });
 
   app.get("/setup", (c) => {

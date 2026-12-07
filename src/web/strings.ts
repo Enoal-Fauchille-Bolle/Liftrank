@@ -1434,6 +1434,66 @@ export const fr = {
             "Le nombre de niveaux a changé depuis l'ouverture de cette page. Rechargez-la.",
         },
       },
+      scale: {
+        title: "Échelle des rangs",
+        hint: "Du rang le plus haut au plus bas. Touchez un rang pour le modifier.",
+        noScale: "Aucune échelle. Chargez scale.json depuis « Données ».",
+        levelBasis:
+          "Cette échelle découpe les niveaux des standards : elle se modifie en chargeant scale.json depuis « Données ».",
+        ceiling: "Plafond",
+        ceilingHint:
+          "Le percentile qui compte comme le sommet de l'échelle : à partir de lui, on a le rang le plus haut.",
+        noCeiling: "Aucun (100 %)",
+        levelCeiling: (n: number, percentile: string) =>
+          `Niveau ${String(n)} (${percentile} %)`,
+        otherCeiling: "Autre valeur",
+        otherCeilingLabel: "Plafond (%)",
+        ceilingSaved: "Plafond enregistré.",
+        total: (total: string, exact: boolean) =>
+          exact
+            ? `Total : ${total} %`
+            : `Total : ${total} %, ramené à 100 % au calcul`,
+        percent: (value: string) => `${value} %`,
+        newTitle: "Nouveau rang",
+        name: "Nom",
+        share: "Part (%)",
+        shareHint: "La part de la population qui a ce rang.",
+        color: "Couleur",
+        colorOf: (ranks: readonly string[]) => `Couleur de ${ranks.join(", ")}`,
+        otherColor: "Autre couleur",
+        otherColorLabel: "Couleur choisie",
+        noColor: "Aucune",
+        dots: "Points",
+        autoDots: (n: number) => `Automatique (${String(n)})`,
+        family: "Famille",
+        noFamily: "Aucune",
+        newFamilyOption: "+ Nouvelle famille",
+        newFamily: "Nouvelle famille",
+        after: "Placer après",
+        afterHint: "Dans l'ordre de la liste, du plus haut au plus bas.",
+        atTop: "En tête (le plus haut)",
+        preview: "Aperçu",
+        up: (name: string) => `Monter : ${name}`,
+        down: (name: string) => `Descendre : ${name}`,
+        saved: (name: string) => `${name} enregistré.`,
+        stale: "L'échelle a changé entre-temps : rien n'a été déplacé.",
+        problems: {
+          name: "Donnez un nom.",
+          nameTaken: (name: string) =>
+            `Le rang ${name} est déjà dans l'échelle.`,
+          share: "Donnez une part plus grande que 0, par exemple 4 ou 2,5.",
+          color: "Choisissez une couleur.",
+          dots: "Choisissez un nombre de points de la liste.",
+          family: "Donnez un nom à la nouvelle famille.",
+          familySplit: (family: string) =>
+            `Les rangs de la famille ${family} doivent se suivre dans l'échelle.`,
+          after: "Ce rang n'est plus dans l'échelle : choisissez-en un autre.",
+          ceiling:
+            "Donnez un pourcentage plus grand que 0, jusqu'à 100, par exemple 99.",
+          missing:
+            "Ce rang n'est plus dans l'échelle : il a été renommé ou supprimé entre-temps.",
+        },
+      },
     },
   },
   bodyweight: {

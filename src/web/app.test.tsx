@@ -6642,3 +6642,172 @@ describe("editing level percentiles by hand", () => {
     expect(loadReferenceParts(h.db).standards?.get("squat")).toHaveLength(2);
   });
 });
+
+describe("editing the rank scale by hand", () => {
+  // The example scale: 25 ranks by percentile, Iron 1 to Titan, no ceiling, and the
+  // example anchors [0, 8, 25, 55, 85, 97].
+  const savedScale = (h: ReturnType<typeof setup>) => {
+    const scale = loadReferenceParts(h.db).scale?.scale;
+    if (scale?.basis !== "percentile") throw new Error("no percentile scale");
+    return scale;
+  };
+  const rankFields = (fields: Record<string, string>) =>
+    new URLSearchParams({
+      original: "",
+      name: "",
+      share: "",
+      color: "",
+      otherColor: "#8a9099",
+      dots: "",
+      family: "",
+      newFamily: "",
+      after: "",
+      intent: "save",
+      ...fields,
+    });
+
+  it("lists the ranks from the highest with their total, and saves the ceiling", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/scale"',
+    );
+    const screen = await (await h.get("/data/scale", cookie)).text();
+    expect(screen.indexOf("<strong>Titan</strong>")).toBeLessThan(
+      screen.indexOf("<strong>Iron 1</strong>"),
+    );
+    expect(screen).toContain("7,6 % · Iron");
+    expect(screen).toContain("Total : 100 %");
+    expect(screen).toContain("Niveau 5 (97 %)");
+
+    const ceiling = (choice: string, other = "") =>
+      h.form(
+        "/data/scale",
+        new URLSearchParams({
+          intent: "ceiling",
+          ceiling: choice,
+          otherCeiling: other,
+        }),
+        { cookie },
+      );
+    const refused = await ceiling("other", "0");
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toContain("plus grand que 0");
+    expect((await ceiling("97")).headers.get("location")).toBe(
+      "/data/scale?ceiling=1#ceiling",
+    );
+    expect(savedScale(h).ceiling).toBe(97);
+    const ceilingNoted = () =>
+      loadReferenceNotes(h.db, "scale.json").some(
+        (n) => n.rowKey === "ceiling",
+      );
+    await ceiling("other", "99,5");
+    expect(savedScale(h).ceiling).toBe(99.5);
+    // Noted against the file sent, so a merge keeps the hand edit.
+    expect(ceilingNoted()).toBe(true);
+    expect(await (await h.get("/data/scale", cookie)).text()).toMatch(
+      /value="other" selected[^>]*>Autre valeur/,
+    );
+    await ceiling("none");
+    expect(savedScale(h).ceiling).toBeNull();
+    expect(ceilingNoted()).toBe(false);
+  });
+
+  it("adds a rank above the highest, then renames and moves it", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const form = await (await h.get("/data/scale/new", cookie)).text();
+    expect(form).toContain("Automatique (0)");
+    expect(form).toContain('data-auto="Automatique (#)"');
+    expect(form).toContain(
+      '<span class="visually-hidden">Couleur de Iron 3, Iron 2, Iron 1</span>',
+    );
+    expect(form).toContain("En tête (le plus haut)");
+
+    const taken = await h.form(
+      "/data/scale",
+      rankFields({ name: "Titan", share: "1" }),
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    expect(await taken.text()).toContain("Le rang Titan est déjà dans l");
+    const added = await h.form(
+      "/data/scale",
+      rankFields({
+        name: "Mythic",
+        share: "1,4",
+        color: "other",
+        otherColor: "#aa00ff",
+        family: "+",
+        newFamily: "Legends",
+      }),
+      { cookie },
+    );
+    expect(added.headers.get("location")).toBe("/data/scale?saved=Mythic");
+    expect(savedScale(h).ranks.at(-1)).toEqual({ name: "Mythic", share: 1.4 });
+    const listed = await (
+      await h.get("/data/scale?saved=Mythic", cookie)
+    ).text();
+    expect(listed).toContain("Mythic enregistré.");
+    expect(listed).toContain("Total : 101,4 %, ramené à 100 % au calcul");
+
+    // The new colour is now a swatch, picked on the rank's form.
+    const edit = await (
+      await h.get("/data/scale/edit?name=Mythic", cookie)
+    ).text();
+    expect(edit).toMatch(/value="#aa00ff" checked/);
+
+    await h.form(
+      "/data/scale",
+      rankFields({
+        original: "Mythic",
+        name: "Mythique",
+        share: "1,4",
+        color: "#aa00ff",
+        family: "Legends",
+        after: "Titan",
+      }),
+      { cookie },
+    );
+    const names = savedScale(h).ranks.map((r) => r.name);
+    expect(names.slice(-2)).toEqual(["Mythique", "Titan"]);
+    expect(loadReferenceParts(h.db).scale?.emblems.get("Mythique")).toEqual({
+      color: "#aa00ff",
+      dots: null,
+      family: "Legends",
+    });
+    expect(names).not.toContain("Mythic");
+  });
+
+  it("moves a rank with « ↑ » « ↓ », but not out of its family", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const move = (name: string, intent: string) =>
+      h.form("/data/scale", new URLSearchParams({ name, intent }), { cookie });
+    expect((await move("Iron 1", "up")).status).toBe(303);
+    expect(
+      savedScale(h)
+        .ranks.slice(0, 2)
+        .map((r) => r.name),
+    ).toEqual(["Iron 2", "Iron 1"]);
+    const split = await move("Iron 3", "up");
+    expect(split.status).toBe(409);
+    expect(await split.text()).toContain(
+      "Les rangs de la famille Iron doivent se suivre",
+    );
+    const gone = await move("Nobody", "down");
+    expect(gone.status).toBe(409);
+    expect(await gone.text()).toContain("rien n&#39;a été déplacé");
+  });
+
+  it("says what to load with no scale saved", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const screen = await (await h.get("/data/scale", cookie)).text();
+    expect(screen).toContain("Aucune échelle.");
+    expect((await h.get("/data/scale/new", cookie)).status).toBe(303);
+  });
+});

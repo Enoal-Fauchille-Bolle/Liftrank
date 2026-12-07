@@ -1,0 +1,483 @@
+import type { PercentileScale } from "../../ranking/index.ts";
+import type { RankEmblem } from "../../reference/types.ts";
+import { text } from "../language.ts";
+import {
+  AT_TOP,
+  emblemOf,
+  listOrder,
+  NEW_FAMILY,
+  NO_CEILING,
+  OTHER_CEILING,
+  OTHER_COLOR,
+  scaleColors,
+  scaleFamilies,
+  shareTotal,
+  type RankProblem,
+  type RankTyped,
+  type ScalePart,
+} from "../scale-form.ts";
+import { numberText } from "../standard-form.ts";
+import { dotCount, Emblem, NEUTRAL } from "./emblem.tsx";
+import { ERROR_ID, fieldAria } from "./fields.ts";
+import { REFERENCE_CARD, SCALE_PATH } from "./import.tsx";
+import { EditTop, FormCard, Layout } from "./layout.tsx";
+
+export const rankEditPath = (name: string) =>
+  `${SCALE_PATH}/edit?name=${encodeURIComponent(name)}`;
+
+const strings = () => text().import.edit;
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** « 4 % », « 2,5 % »: a share as typed, in the language of the page. */
+const percentText = (value: number) =>
+  strings().scale.percent(numberText(value));
+
+/** The ceiling's pick list as typed: a level's percentile, « none » or « other ». */
+export interface CeilingTyped {
+  readonly choice: string;
+  readonly other: string;
+}
+
+/** The pick list of a saved ceiling: its level when one has that percentile. */
+export function ceilingTyped(
+  ceiling: number | null,
+  anchors: readonly number[],
+): CeilingTyped {
+  if (ceiling === null) return { choice: NO_CEILING, other: "" };
+  if (anchors.slice(1).includes(ceiling)) {
+    return { choice: String(ceiling), other: "" };
+  }
+  return { choice: OTHER_CEILING, other: numberText(ceiling) };
+}
+
+function Message({
+  notice,
+  problem,
+}: {
+  notice?: string | undefined;
+  problem?: string | undefined;
+}) {
+  if (problem !== undefined) {
+    return (
+      <p class="error" role="alert" id={ERROR_ID}>
+        {problem}
+      </p>
+    );
+  }
+  return notice === undefined ? null : (
+    <p class="notice" role="status">
+      {notice}
+    </p>
+  );
+}
+
+/** « Plafond » of a percentile scale: a pick list with its own « Enregistrer ». */
+function CeilingForm({
+  typed,
+  anchors,
+  problem,
+}: {
+  typed: CeilingTyped;
+  anchors: readonly number[];
+  problem?: RankProblem | undefined;
+}) {
+  const s = strings();
+  const f = s.scale;
+  const invalid = problem?.field === "ceiling";
+  return (
+    <FormCard id="ceiling" className="edit-card">
+      <form
+        method="post"
+        action={`${SCALE_PATH}#ceiling`}
+        class="edit-form"
+        data-swap=""
+      >
+        <input type="hidden" name="intent" value="ceiling" />
+        <label for="scale-ceiling">{f.ceiling}</label>
+        <p class="hint" id="scale-ceiling-hint">
+          {f.ceilingHint}
+        </p>
+        <select
+          id="scale-ceiling"
+          name="ceiling"
+          {...fieldAria(invalid, "scale-ceiling-hint")}
+        >
+          <option value={NO_CEILING} selected={typed.choice === NO_CEILING}>
+            {f.noCeiling}
+          </option>
+          {anchors.slice(1).map((p, i) => (
+            <option value={String(p)} selected={typed.choice === String(p)}>
+              {f.levelCeiling(i + 1, numberText(p))}
+            </option>
+          ))}
+          <option
+            value={OTHER_CEILING}
+            selected={typed.choice === OTHER_CEILING}
+          >
+            {f.otherCeiling}
+          </option>
+        </select>
+        {/* Shown by the style while « Autre valeur » is picked. */}
+        <div class="other-ceiling">
+          <label for="scale-other-ceiling">{f.otherCeilingLabel}</label>
+          <input
+            id="scale-other-ceiling"
+            name="otherCeiling"
+            inputmode="decimal"
+            value={typed.other}
+            {...fieldAria(invalid)}
+          />
+        </div>
+        <div class="edit-actions">
+          <button type="submit" data-busy={s.busy}>
+            {s.save}
+          </button>
+        </div>
+      </form>
+    </FormCard>
+  );
+}
+
+/** One line of the list: the emblem, the name, its share and family, then « ↑ » « ↓ ». */
+function RankLine({
+  part,
+  name,
+  first,
+  last,
+}: {
+  part: ScalePart;
+  name: string;
+  first: boolean;
+  last: boolean;
+}) {
+  const f = strings().scale;
+  const emblem = emblemOf(part, name);
+  const share =
+    part.scale.basis === "percentile"
+      ? part.scale.ranks.find((r) => r.name === name)?.share
+      : undefined;
+  const details = [
+    share === undefined ? undefined : percentText(share),
+    emblem.family ?? undefined,
+  ].filter((d) => d !== undefined);
+  return (
+    // The id follows the rank when it moves, so its button keeps the focus.
+    <li id={`rank-${encodeURIComponent(name)}`}>
+      <a href={rankEditPath(name)} class="rank-line">
+        <Emblem rank={name} emblem={emblem} size={36} />
+        <span>
+          <strong>{name}</strong>
+          {details.length > 0 && (
+            <span class="muted">{details.join(" · ")}</span>
+          )}
+        </span>
+      </a>
+      <form method="post" action={SCALE_PATH} data-swap="">
+        <input type="hidden" name="name" value={name} />
+        <button
+          type="submit"
+          class="quiet small"
+          name="intent"
+          value="up"
+          aria-label={f.up(name)}
+          disabled={first}
+        >
+          ↑
+        </button>
+        <button
+          type="submit"
+          class="quiet small"
+          name="intent"
+          value="down"
+          aria-label={f.down(name)}
+          disabled={last}
+        >
+          ↓
+        </button>
+      </form>
+    </li>
+  );
+}
+
+/** The share total, and what the ranking does when it is not 100. */
+function Total({ scale }: { scale: PercentileScale }) {
+  const total = shareTotal(scale);
+  const shown = Math.round(total * 100) / 100;
+  const exact = Math.abs(total - 100) < 1e-9;
+  return <p class="hint">{strings().scale.total(numberText(shown), exact)}</p>;
+}
+
+/**
+ * « Échelle des rangs »: the ceiling of a percentile scale, then the ranks from the
+ * highest, each opening its form, with « ↑ » « ↓ » moving it on the ladder in place.
+ */
+export function ScalePage({
+  part,
+  anchors,
+  ceiling,
+  notice,
+  problem,
+}: {
+  part: ScalePart | undefined;
+  /** The level percentiles, « Zéro » first, offered as ceilings. */
+  anchors: readonly number[];
+  ceiling?: CeilingTyped | undefined;
+  notice?: string | undefined;
+  problem?: RankProblem | undefined;
+}) {
+  const s = strings();
+  const f = s.scale;
+  const scale = part?.scale;
+  const order = scale === undefined ? [] : listOrder(scale);
+  const percentile = scale?.basis === "percentile" ? scale : undefined;
+  return (
+    <Layout title={`${f.title} · ${text().appName}`} nav="import">
+      <EditTop href={`/data#${REFERENCE_CARD}`} label={s.back} />
+      <div class="edit-head">
+        <h1>{f.title}</h1>
+        {percentile !== undefined && (
+          <a class="button" href={`${SCALE_PATH}/new`}>
+            {s.add}
+          </a>
+        )}
+      </div>
+      <Message notice={notice} problem={problem?.message} />
+      {part === undefined ? (
+        <p class="hint">{f.noScale}</p>
+      ) : percentile === undefined ? (
+        <p class="hint">{f.levelBasis}</p>
+      ) : (
+        <>
+          <CeilingForm
+            typed={ceiling ?? ceilingTyped(percentile.ceiling, anchors)}
+            anchors={anchors}
+            problem={problem}
+          />
+          <p class="hint rank-hint">{f.hint}</p>
+          <ol class="edit-list edit-ordered rank-list">
+            {order.map((name, at) => (
+              <RankLine
+                part={part}
+                name={name}
+                first={at === 0}
+                last={at === order.length - 1}
+              />
+            ))}
+          </ol>
+          <Total scale={percentile} />
+        </>
+      )}
+      <script type="module" src="/static/swap.js"></script>
+    </Layout>
+  );
+}
+
+/** The emblem the form shows: its colour, dots and family as typed, when they are valid. */
+export function typedEmblem(typed: RankTyped): RankEmblem {
+  const color = typed.color === OTHER_COLOR ? typed.otherColor : typed.color;
+  const dots = Number(typed.dots);
+  return {
+    color: HEX.test(color) ? color : null,
+    dots: typed.dots !== "" && Number.isInteger(dots) ? dots : null,
+    family: null,
+  };
+}
+
+/**
+ * The form of one rank, a new one when `typed.original` is empty: name, share, colour
+ * swatches, dots, family, a preview the script keeps up to date, « Placer après », then
+ * « Enregistrer » and « Annuler ».
+ */
+export function RankFormPage({
+  part,
+  typed,
+  problem,
+}: {
+  part: ScalePart;
+  typed: RankTyped;
+  problem?: RankProblem | undefined;
+}) {
+  const s = strings();
+  const f = s.scale;
+  const isNew = typed.original === "";
+  const title = isNew ? f.newTitle : typed.original;
+  const marked = (field: RankProblem["field"]) =>
+    fieldAria(problem?.field === field);
+  const colors = scaleColors(part);
+  const swatch = colors.some((c) => c.color === typed.color);
+  // A colour typed in « Autre couleur » or saved off the swatches stays picked there.
+  const pickOther =
+    typed.color === OTHER_COLOR || (typed.color !== "" && !swatch);
+  const otherColor = HEX.test(typed.otherColor)
+    ? typed.otherColor
+    : pickOther && HEX.test(typed.color)
+      ? typed.color
+      : NEUTRAL;
+  const families = [...new Set([...scaleFamilies(part), typed.family])].filter(
+    (name) => name !== "" && name !== NEW_FAMILY,
+  );
+  const places = listOrder(part.scale).filter((n) => n !== typed.original);
+  const preview = typedEmblem(typed);
+  const previewName = typed.name.trim() === "" ? typed.original : typed.name;
+  const autoDots = dotCount(previewName, undefined);
+  return (
+    <Layout title={`${title} · ${text().appName}`} nav="import">
+      <EditTop href={SCALE_PATH} label={f.title} />
+      <h1>{title}</h1>
+      <FormCard className="edit-card">
+        {problem !== undefined && (
+          <p class="error" role="alert" id={ERROR_ID}>
+            {problem.message}
+          </p>
+        )}
+        <form
+          method="post"
+          action={SCALE_PATH}
+          class="edit-form"
+          data-edit-check
+          data-rank-form
+        >
+          <input type="hidden" name="original" value={typed.original} />
+          <label for="rank-name">{f.name}</label>
+          <input
+            id="rank-name"
+            name="name"
+            value={typed.name}
+            required
+            {...marked("name")}
+          />
+          {part.scale.basis === "percentile" && (
+            <>
+              <label for="rank-share">{f.share}</label>
+              <p class="hint" id="rank-share-hint">
+                {f.shareHint}
+              </p>
+              <input
+                id="rank-share"
+                name="share"
+                inputmode="decimal"
+                value={typed.share}
+                required
+                {...fieldAria(problem?.field === "share", "rank-share-hint")}
+              />
+            </>
+          )}
+          <fieldset class="swatches" {...marked("color")}>
+            <legend>{f.color}</legend>
+            {colors.map((c) => (
+              <label class="swatch" style={`--swatch:${c.color}`}>
+                <input
+                  type="radio"
+                  name="color"
+                  value={c.color}
+                  checked={c.color === typed.color}
+                />
+                <span class="visually-hidden">{f.colorOf(c.ranks)}</span>
+              </label>
+            ))}
+            <label class="swatch-text">
+              <input
+                type="radio"
+                name="color"
+                value={OTHER_COLOR}
+                checked={pickOther}
+              />
+              {f.otherColor}
+            </label>
+            <label class="swatch-text">
+              <input
+                type="radio"
+                name="color"
+                value=""
+                checked={typed.color === ""}
+              />
+              {f.noColor}
+            </label>
+          </fieldset>
+          {/* Shown by the style while « Autre couleur » is picked. */}
+          <div class="other-color">
+            <label for="rank-other-color">{f.otherColorLabel}</label>
+            <input
+              type="color"
+              id="rank-other-color"
+              name="otherColor"
+              value={otherColor}
+            />
+          </div>
+          <label for="rank-dots">{f.dots}</label>
+          <select id="rank-dots" name="dots" {...marked("dots")}>
+            <option
+              value=""
+              selected={typed.dots === ""}
+              data-auto={f.autoDots(0).replace("0", "#")}
+            >
+              {f.autoDots(autoDots)}
+            </option>
+            {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((n) => (
+              <option value={n} selected={n === typed.dots}>
+                {n}
+              </option>
+            ))}
+          </select>
+          <label for="rank-family">{f.family}</label>
+          <select id="rank-family" name="family" {...marked("family")}>
+            <option value="" selected={typed.family === ""}>
+              {f.noFamily}
+            </option>
+            {families.map((name) => (
+              <option value={name} selected={name === typed.family}>
+                {name}
+              </option>
+            ))}
+            <option value={NEW_FAMILY} selected={typed.family === NEW_FAMILY}>
+              {f.newFamilyOption}
+            </option>
+          </select>
+          {/* Shown by the style while « + Nouvelle famille » is picked. */}
+          <div class="edit-new">
+            <label for="rank-new-family">{f.newFamily}</label>
+            <input
+              id="rank-new-family"
+              name="newFamily"
+              value={typed.newFamily}
+              {...marked("family")}
+            />
+          </div>
+          <div class="rank-preview" data-neutral={NEUTRAL}>
+            <span class="label">{f.preview}</span>
+            <Emblem rank={previewName} emblem={preview} size={64} />
+            <strong>{previewName}</strong>
+          </div>
+          <label for="rank-after">{f.after}</label>
+          <p class="hint" id="rank-after-hint">
+            {f.afterHint}
+          </p>
+          <select
+            id="rank-after"
+            name="after"
+            {...fieldAria(problem?.field === "after", "rank-after-hint")}
+          >
+            <option value={AT_TOP} selected={typed.after === AT_TOP}>
+              {f.atTop}
+            </option>
+            {places.map((name) => (
+              <option value={name} selected={name === typed.after}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <div class="edit-actions">
+            <button type="submit" name="intent" value="save" data-busy={s.busy}>
+              {s.save}
+            </button>
+            <a class="button quiet" href={SCALE_PATH}>
+              {s.cancel}
+            </a>
+          </div>
+        </form>
+      </FormCard>
+      <script type="module" src="/static/edit.js"></script>
+    </Layout>
+  );
+}

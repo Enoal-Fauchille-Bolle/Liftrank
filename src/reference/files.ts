@@ -657,20 +657,34 @@ function splitScaleFile(
   for (const [name, family] of Object.entries(file.families ?? {})) {
     set("families", name, { family });
   }
-  // A chart labels each family once, under one run of ranks.
+  for (const family of splitFamilies(ladder, emblems)) {
+    problems.push(
+      `${FILES.scale}: families: the ranks of "${family}" are not next to each other`,
+    );
+  }
+  return { scale, emblems };
+}
+
+/**
+ * The families whose ranks do not follow each other on the ladder, which runs from the
+ * lowest rank. A chart labels each family once, under one run of ranks.
+ */
+export function splitFamilies(
+  ladder: readonly string[],
+  emblems: ReadonlyMap<string, RankEmblem>,
+): string[] {
+  const split: string[] = [];
   const seen = new Set<string>();
   let previous: string | null = null;
   for (const name of ladder) {
     const family = emblems.get(name)?.family ?? null;
     if (family !== null && family !== previous && seen.has(family)) {
-      problems.push(
-        `${FILES.scale}: families: the ranks of "${family}" are not next to each other`,
-      );
+      split.push(family);
     }
     if (family !== null) seen.add(family);
     previous = family;
   }
-  return { scale, emblems };
+  return split;
 }
 
 function fileExists(source: ReferenceSource, file: string) {

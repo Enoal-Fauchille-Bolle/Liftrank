@@ -1413,6 +1413,65 @@ export const en: Strings = {
             "The number of levels changed since this page was opened. Reload it.",
         },
       },
+      scale: {
+        title: "Rank scale",
+        hint: "From the highest rank to the lowest. Tap a rank to change it.",
+        noScale: "No scale. Load scale.json from “Data”.",
+        levelBasis:
+          "This scale splits the levels of the standards: change it by loading scale.json from “Data”.",
+        ceiling: "Ceiling",
+        ceilingHint:
+          "The percentile that counts as the top of the scale: from there on, the rank is the highest.",
+        noCeiling: "None (100%)",
+        levelCeiling: (n: number, percentile: string) =>
+          `Level ${String(n)} (${percentile}%)`,
+        otherCeiling: "Other value",
+        otherCeilingLabel: "Ceiling (%)",
+        ceilingSaved: "Ceiling saved.",
+        total: (total: string, exact: boolean) =>
+          exact
+            ? `Total: ${total}%`
+            : `Total: ${total}%, brought back to 100% when ranking`,
+        percent: (value: string) => `${value}%`,
+        newTitle: "New rank",
+        name: "Name",
+        share: "Share (%)",
+        shareHint: "The share of the population holding this rank.",
+        color: "Colour",
+        colorOf: (ranks: readonly string[]) => `Colour of ${ranks.join(", ")}`,
+        otherColor: "Other colour",
+        otherColorLabel: "Chosen colour",
+        noColor: "None",
+        dots: "Dots",
+        autoDots: (n: number) => `Automatic (${String(n)})`,
+        family: "Family",
+        noFamily: "None",
+        newFamilyOption: "+ New family",
+        newFamily: "New family",
+        after: "Place after",
+        afterHint: "In the list's order, from the highest to the lowest.",
+        atTop: "First (the highest)",
+        preview: "Preview",
+        up: (name: string) => `Move up: ${name}`,
+        down: (name: string) => `Move down: ${name}`,
+        saved: (name: string) => `${name} saved.`,
+        stale: "The scale changed in the meantime: nothing was moved.",
+        problems: {
+          name: "Give a name.",
+          nameTaken: (name: string) =>
+            `The rank ${name} is already in the scale.`,
+          share: "Give a share above 0, for example 4 or 2.5.",
+          color: "Pick a colour.",
+          dots: "Pick a number of dots from the list.",
+          family: "Give the new family a name.",
+          familySplit: (family: string) =>
+            `The ranks of the ${family} family must follow each other on the scale.`,
+          after: "That rank is no longer in the scale: pick another one.",
+          ceiling: "Give a percentage above 0, up to 100, for example 99.",
+          missing:
+            "This rank is no longer in the scale: it was renamed or deleted in the meantime.",
+        },
+      },
     },
   },
   bodyweight: {

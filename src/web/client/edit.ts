@@ -126,3 +126,80 @@ document.addEventListener("click", (event) => {
   list.append(copy);
   input.focus();
 });
+
+// The rank form's preview follows the name, colour and dots as they are typed. It draws
+// like `Emblem` in `src/web/pages/emblem.tsx`, which the server uses for the first view.
+const SVG = "http://www.w3.org/2000/svg";
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** WCAG relative luminance, as `luminance` in `emblem.tsx`. */
+function luminance(color: string): number {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((start) => {
+    const channel = parseInt(color.slice(start, start + 2), 16) / 255;
+    return channel <= 0.03928
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Up to 3 dots in an arc at the top, more in a full ring, as `dotPositions`. */
+function dotPositions(count: number): { x: number; y: number }[] {
+  return Array.from({ length: count }, (_, i) => {
+    const degrees =
+      count > 3 ? -90 + (i * 360) / count : -90 + (i - (count - 1) / 2) * 28;
+    const radians = (degrees * Math.PI) / 180;
+    return {
+      x: Math.round((32 + 25.5 * Math.cos(radians)) * 10) / 10,
+      y: Math.round((32 + 25.5 * Math.sin(radians)) * 10) / 10,
+    };
+  });
+}
+
+function updatePreview(form: HTMLFormElement) {
+  const preview = form.querySelector<HTMLElement>(".rank-preview");
+  const svg = preview?.querySelector("svg");
+  if (preview == null || svg == null) return;
+  const data = new FormData(form);
+  const read = (name: string) => {
+    const value = data.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  const name = read("name").trim() || read("original");
+  let color = read("color");
+  if (color === "other") color = read("otherColor");
+  if (!HEX.test(color)) color = preview.dataset["neutral"] ?? "#8a9099";
+  const trailing = /(\d+)$/.exec(name)?.[1];
+  const auto = trailing === undefined ? 0 : Math.min(Number(trailing), 12);
+  const autoOption = form.querySelector<HTMLOptionElement>("option[data-auto]");
+  if (autoOption !== null) {
+    autoOption.textContent = (autoOption.dataset["auto"] ?? "#").replace(
+      "#",
+      String(auto),
+    );
+  }
+  const dots = read("dots") === "" ? auto : Number(read("dots"));
+  svg.querySelector("circle")?.setAttribute("fill", color);
+  for (const dot of svg.querySelectorAll("circle.dot")) dot.remove();
+  const fill = luminance(color) > 0.35 ? "#1b1d20" : "#ffffff";
+  for (const { x, y } of dotPositions(dots)) {
+    const dot = document.createElementNS(SVG, "circle");
+    dot.setAttribute("class", "dot");
+    dot.setAttribute("cx", String(x));
+    dot.setAttribute("cy", String(y));
+    dot.setAttribute("r", "2.8");
+    dot.setAttribute("fill", fill);
+    dot.setAttribute("fill-opacity", ".9");
+    svg.append(dot);
+  }
+  const label = preview.querySelector("strong");
+  if (label !== null) label.textContent = name;
+}
+
+for (const type of ["input", "change"]) {
+  document.addEventListener(type, (event) => {
+    if (!(event.target instanceof Element)) return;
+    const form = event.target.closest<HTMLFormElement>("form[data-rank-form]");
+    if (form !== null) updatePreview(form);
+  });
+}

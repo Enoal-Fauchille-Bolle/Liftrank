@@ -908,6 +908,23 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .edit-users { margin: 0 0 16px; padding-left: 20px; overflow-wrap: anywhere; }
 .edit-users li + li { margin-top: 4px; }
 .edit-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+/* « Échelle des rangs »: lines with their emblem, colour swatches and a live preview. */
+.edit-list a.rank-line { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
+.rank-hint { margin-top: 16px; }
+.rank-line > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.other-ceiling, .other-color { display: none; }
+.edit-form:has(#scale-ceiling option[value="other"]:checked) .other-ceiling, .edit-form:has(input[name="color"][value="other"]:checked) .other-color { display: block; }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+.swatches legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.swatch { position: relative; width: 40px; height: 40px; margin: 0; background: var(--swatch); border: 2px solid var(--line); border-radius: 50%; cursor: pointer; }
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.swatch:has(input:checked) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.swatch:has(input:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
+.swatch-text { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-weight: 400; }
+.swatch-text input { width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--accent); }
+.other-color input { width: 64px; height: 44px; padding: 2px; }
+.rank-preview { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px; background: var(--surface-2); border-radius: 8px; overflow-wrap: anywhere; }
+.rank-preview .label { color: var(--muted); font-size: 0.875rem; }
 /* « Nouveau niveau »: one line per standard row, its level below beside the new value. */
 .level-group h3 { margin: 16px 0 4px; font-size: 1rem; overflow-wrap: anywhere; }
 .level-row { display: grid; grid-template-columns: 1fr 7.5rem; align-items: center; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
