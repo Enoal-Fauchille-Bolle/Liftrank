@@ -216,6 +216,7 @@ function Change({
         <p class="merge-place">{s.thresholdsAnchors}</p>
       )}
       {conflict && <p class="merge-conflict">{s.conflict}</p>}
+      {conflict && <p class="muted small">{s.blockHint}</p>}
       <Choice
         name={name}
         value="file"

@@ -1006,6 +1006,8 @@ export const en: Strings = {
       weightsDetail: (added: number, replaced: number) =>
         `${plural(added, "weight added", "weights added")}, ${String(replaced)} replaced`,
       fileLoaded: (file: string, detail: string) => `${file}: ${detail}`,
+      /** Beside a file whose conflict took one side whole, after « Apply ». */
+      editAfter: (file: string) => `Edit ${file}`,
       fileRefused: (file: string, kept: boolean) =>
         `${file}: refused${kept ? ", the saved one stays" : ""}.`,
       confirmPair:
@@ -1067,6 +1069,7 @@ export const en: Strings = {
       lines: "Line by line",
       last: (value: string) => `Last file loaded: ${value}`,
       conflict: "Conflict: both sides changed.",
+      blockHint: "To mix both, pick a side, then edit it after “Apply”.",
       same: (value: string) => `Same value on both sides: ${value}`,
       empty: "(empty)",
       noRow: "(no row)",

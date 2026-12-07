@@ -91,7 +91,12 @@ export const CHECK_DIALOG = "import-check";
 
 /** What one reference file of the last load became. */
 export type FileOutcome =
-  | { readonly state: "updated"; readonly detail: string }
+  | {
+      readonly state: "updated";
+      readonly detail: string;
+      /** The screen to edit it, after a merge conflict that took one side whole. */
+      readonly edit?: string;
+    }
   | { readonly state: "refused"; readonly problems: readonly string[] };
 
 /** What the last form sent did, shown in its own card. */
@@ -175,6 +180,12 @@ const EDIT_PATHS: Partial<Record<PartKey, string>> = {
   percentileAnchors: PERCENTILES_PATH,
   scale: SCALE_PATH,
 };
+
+/** The « Modifier » screen of a reference file, by file name. */
+export function editPath(file: string): string | undefined {
+  const key = (Object.keys(FILES) as PartKey[]).find((k) => FILES[k] === file);
+  return key === undefined ? undefined : EDIT_PATHS[key];
+}
 
 /** One tile per file, in this order; `icon` is the path of a 24 × 24 drawing. */
 const TILES: readonly { key: PartKey; file: string; icon: string }[] = [
@@ -395,7 +406,21 @@ function ReferenceOutcome({ result }: { result: ImportResult }) {
         <ul class="outcome">
           {files.map(([file, outcome]) =>
             outcome.state === "updated" ? (
-              <li class="ok-line">✓ {s.fileLoaded(file, outcome.detail)}</li>
+              <li class="ok-line">
+                ✓ {s.fileLoaded(file, outcome.detail)}
+                {outcome.edit !== undefined && (
+                  <>
+                    {" "}
+                    <a
+                      class="button quiet small"
+                      href={outcome.edit}
+                      aria-label={s.editAfter(file)}
+                    >
+                      {text().import.edit.modify}
+                    </a>
+                  </>
+                )}
+              </li>
             ) : (
               <li class="bad-line">
                 ✗ {file}

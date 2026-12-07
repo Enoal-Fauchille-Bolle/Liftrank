@@ -3404,6 +3404,47 @@ describe("the import page", () => {
     expect(loadReferenceNotes(h.db)).toEqual([]);
   });
 
+  it("offers to edit a block taken whole after a conflict", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.form(
+      "/data/scale",
+      new URLSearchParams({
+        intent: "ceiling",
+        ceiling: "other",
+        otherCeiling: "97",
+      }),
+      { cookie },
+    );
+    const sent = new File(
+      [
+        readFileSync(join(EXAMPLES_DIR, "scale.json"), "utf8").replace(
+          '"ceiling": null',
+          '"ceiling": 98',
+        ),
+      ],
+      "scale.json",
+    );
+    const merge = await (
+      await h.upload("/data/reference", "files", [sent], { cookie })
+    ).text();
+    expect(merge).toContain("Pour mélanger les deux, choisissez un côté");
+
+    const applied = await h.form(
+      "/data/reference",
+      mergeForm(merge, { [pickName(`block:${FILES.scale}`)]: "yours" }),
+      { cookie },
+    );
+    const page = await applied.text();
+    expect(page).toContain(
+      'href="/data/scale" aria-label="Modifier scale.json"',
+    );
+    expect(loadReferenceParts(h.db).scale?.scale).toMatchObject({
+      ceiling: 97,
+    });
+  });
+
   it("asks before removing the exercise names", async () => {
     const h = setup();
     const cookie = await loggedIn(h);

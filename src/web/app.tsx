@@ -350,6 +350,7 @@ import {
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import {
   countText,
+  editPath,
   EXERCISE_NAMES_PATH,
   EXERCISES_PATH,
   LOAD_RULES_PATH,
@@ -1321,6 +1322,14 @@ export function createApp(deps: AppDeps): Hono {
     // Files loaded before are merged with the saved data and its hand edits.
     const merging = planReferenceMerge(db, update.accepted);
     let notes: ReferenceNote[] = [];
+    // Files of a block conflict: one side was taken whole, to edit after if need be.
+    const toEdit = new Set<string>(
+      (merging?.changes ?? []).flatMap((change) =>
+        change.kind === "block" && change.outcome === "conflict"
+          ? change.files
+          : [],
+      ),
+    );
     if (merging !== undefined && merging.changes.length > 0) {
       const mergePage = (unresolved?: readonly string[]) => {
         const weights = update.bodyweights ?? [];
@@ -1397,9 +1406,11 @@ export function createApp(deps: AppDeps): Hono {
       if (problems !== undefined) {
         outcomes.set(file, { state: "refused", problems });
       } else if (count !== undefined) {
+        const edit = toEdit.has(file) ? editPath(file) : undefined;
         outcomes.set(file, {
           state: "updated",
           detail: countText(file, count),
+          ...(edit === undefined ? {} : { edit }),
         });
       } else if (file === FILES.profile && update.bodyweights !== undefined) {
         outcomes.set(file, {

@@ -1018,6 +1018,8 @@ export const fr = {
       weightsDetail: (added: number, replaced: number) =>
         `${plural(added, "poids ajouté", "poids ajoutés")}, ${plural(replaced, "remplacé", "remplacés")}`,
       fileLoaded: (file: string, detail: string) => `${file} : ${detail}`,
+      /** Beside a file whose conflict took one side whole, after « Appliquer ». */
+      editAfter: (file: string) => `Modifier ${file}`,
       fileRefused: (file: string, kept: boolean) =>
         `${file} : refusé${kept ? ", la version enregistrée reste" : ""}.`,
       confirmPair:
@@ -1080,6 +1082,8 @@ export const fr = {
       lines: "Ligne par ligne",
       last: (value: string) => `Dernier fichier chargé : ${value}`,
       conflict: "Conflit : les deux côtés ont changé.",
+      blockHint:
+        "Pour mélanger les deux, choisissez un côté, puis modifiez-le après « Appliquer ».",
       same: (value: string) => `Même valeur des deux côtés : ${value}`,
       empty: "(vide)",
       noRow: "(pas de ligne)",
