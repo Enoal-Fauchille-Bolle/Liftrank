@@ -73,19 +73,27 @@ export function mergedTexts(
 
 /**
  * The notes to save once a merge is applied: what the saved result keeps against each
- * merged file sent, so a hand edit kept stays noted.
+ * merged file sent, so a hand edit kept stays noted. A file refused by the check after
+ * "Apply" keeps its data and its notes, so it gets none here.
  */
 export function mergedNotes(
   merge: Merge,
   saved: ReferenceParts,
 ): ReferenceNote[] {
-  return [...merge.sent].flatMap((file) =>
-    diffNotes(
-      file,
-      merge.sides.get(file)?.file ?? new Map(),
-      partCells(file, saved),
-    ),
+  const kept = new Set(
+    (Object.keys(PART_FILES) as (keyof ReferenceParts)[])
+      .filter((key) => saved[key] !== undefined)
+      .map((key) => PART_FILES[key]),
   );
+  return [...merge.sent]
+    .filter((file) => kept.has(file))
+    .flatMap((file) =>
+      diffNotes(
+        file,
+        merge.sides.get(file)?.file ?? new Map(),
+        partCells(file, saved),
+      ),
+    );
 }
 
 /** The form field of a change's switch: ids hold NUL characters, which HTML drops. */

@@ -3404,6 +3404,60 @@ describe("the import page", () => {
     expect(loadReferenceNotes(h.db)).toEqual([]);
   });
 
+  it("keeps the notes of a merged file that the check after Apply refuses", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    // Plank is linked to Running by hand, then a file drops Running.
+    const saved = readReferenceFiles(EXAMPLES_DIR).exerciseNames;
+    const edited = saved.map((n) =>
+      n.name === "Plank" ? { ...n, exercise: "Running" } : n,
+    );
+    saveReferenceParts(
+      h.db,
+      { exerciseNames: edited },
+      [],
+      diffNotes(
+        FILES.exerciseNames,
+        partCells(FILES.exerciseNames, { exerciseNames: saved }),
+        partCells(FILES.exerciseNames, { exerciseNames: edited }),
+      ),
+    );
+    const notes = loadReferenceNotes(h.db);
+    const names = new File(
+      [readFileSync(join(EXAMPLES_DIR, "exercise-names.csv"), "utf8")],
+      "exercise-names.csv",
+    );
+    // A file the second check accepts, so the load saves something.
+    const weights = new File(
+      [
+        readFileSync(join(EXAMPLES_DIR, "empty-weights.csv"), "utf8").replace(
+          "Training bar,0",
+          "Training bar,1",
+        ),
+      ],
+      "empty-weights.csv",
+    );
+    const merge = await (
+      await h.upload(
+        "/data/reference",
+        "files",
+        [exercisesFile("Running,Cardio,,,none\n", ""), names, weights],
+        { cookie },
+      )
+    ).text();
+
+    const applied = await h.form("/data/reference", mergeForm(merge), {
+      cookie,
+    });
+    expect(applied.status).toBe(200);
+    const parts = loadReferenceParts(h.db);
+    expect(parts.emptyWeights?.get("Training bar")).toBe(1);
+    expect(parts.exerciseNames).toEqual(edited);
+    expect(parts.exercises?.has("Running")).toBe(true);
+    expect(loadReferenceNotes(h.db)).toEqual(notes);
+  });
+
   it("offers to edit a block taken whole after a conflict", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
