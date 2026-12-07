@@ -5,8 +5,18 @@ import { loadRankingData, loadRankingViews } from "../db/ranking-data.ts";
 import {
   loadRankEmblems,
   loadReferenceData,
+  loadReferenceNotes,
+  loadReferenceParts,
   saveReferenceData,
+  saveReferenceParts,
 } from "../db/reference.ts";
+import {
+  loadStandardDrafts,
+  saveStandardDraft,
+} from "../db/standard-drafts.ts";
+import { loadPendingLevel, pendingRowKey } from "../db/pending-level.ts";
+import { partCells } from "../reference/cells.ts";
+import { diffNotes } from "../reference/notes.ts";
 import { loadBodyweights, mergeBodyweights } from "../db/bodyweights.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,8 +46,11 @@ import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
 import { buildHistory, frenchDate, rankLadder } from "./history.ts";
 import { kgText } from "./bodyweight-form.ts";
+import { currentRanks } from "./current-ranks.ts";
+import { ruleKeys } from "./load-rule-form.ts";
 import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
+import { pickName } from "./reference-merge.ts";
 import { MessagePage } from "./pages/message.tsx";
 import type { ChartData, CompareData, NeededTipData } from "./chart-data.ts";
 import { en } from "./strings-en.ts";
@@ -109,7 +122,7 @@ function setup(options: { readonly importMaxBytes?: number } = {}) {
   });
   const form = (
     path: string,
-    fields: Record<string, string>,
+    fields: Record<string, string> | URLSearchParams,
     headers: Record<string, string> = {},
   ) =>
     app.request(
@@ -170,6 +183,40 @@ function setup(options: { readonly importMaxBytes?: number } = {}) {
 }
 
 type Harness = ReturnType<typeof setup>;
+
+const unescapeHtml = (value: string) =>
+  value
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+
+/**
+ * The fields the merge form of `html` sends as the browser would: hidden fields, and the
+ * radios and boxes ticked; `picks` ticks others, by field name.
+ */
+function mergeForm(
+  html: string,
+  picks: Record<string, string> = {},
+): Record<string, string> {
+  const start = html.indexOf('id="import-merge"');
+  const form = html.slice(start, html.indexOf("</form>", start));
+  const fields: Record<string, string> = {};
+  for (const [tag] of form.matchAll(/<input\b[^>]*>/g)) {
+    const attr = (name: string) => {
+      const found = new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1];
+      return found === undefined ? undefined : unescapeHtml(found);
+    };
+    const name = attr("name");
+    const type = attr("type");
+    if (name === undefined) continue;
+    const box = type === "radio" || type === "checkbox";
+    if (box && !/ checked[ =/>]/.test(tag)) continue;
+    fields[name] = attr("value") ?? "";
+  }
+  return { ...fields, ...picks };
+}
 
 const createAccount = (h: Harness, password = PASSWORD) =>
   h.form("/setup/account", {
@@ -889,7 +936,7 @@ describe("the settings page", () => {
       'id="username-card"',
       'id="password-card"',
       'id="devices-card"',
-      '<h2 class="group-title">Mes données</h2>',
+      '<h2 class="group-title">Sauvegarde et export</h2>',
       'id="export-card"',
       'id="erase-card"',
     ].map((part) => page.indexOf(part));
@@ -1692,7 +1739,7 @@ describe("the ranking on the home page", () => {
     const page = await response.text();
     expect(page).toContain("ne sont pas encore chargées");
     expect(page).toContain(
-      '<a class="button" href="/import">Charger les données de référence</a>',
+      '<a class="button" href="/data">Charger les données de référence</a>',
     );
     expect(page).not.toContain("pnpm");
   });
@@ -1704,7 +1751,7 @@ describe("the ranking on the home page", () => {
     const page = await (await h.get("/", cookie)).text();
     expect(page).toContain("Aucune séance importée");
     expect(page).toContain(
-      '<a class="button" href="/import">Importer des séances</a>',
+      '<a class="button" href="/data">Importer des séances</a>',
     );
     expect(page).not.toContain("pnpm");
   });
@@ -2913,25 +2960,33 @@ describe("the import page", () => {
   const referenceFiles = () => Object.values(FILES).map(exampleFile);
   const hevy = () => exampleFile("hevy-workouts.csv");
 
+  it("sends its old address to the new one, for a while only", async () => {
+    const h = setup();
+    await createAccount(h);
+    const old = await h.get("/import");
+    expect(old.status).toBe(302);
+    expect(old.headers.get("location")).toBe("/data");
+  });
+
   it("stays behind the login and is linked from the top bar", async () => {
     const h = setup();
     await createAccount(h);
-    expect((await h.get("/import")).headers.get("location")).toBe("/login");
-    const refused = await h.upload("/import/workouts", "file", [hevy()]);
+    expect((await h.get("/data")).headers.get("location")).toBe("/login");
+    const refused = await h.upload("/data/workouts", "file", [hevy()]);
     expect(refused.headers.get("location")).toBe("/login");
     expect(h.db.select().from(sets).all()).toHaveLength(0);
 
     const cookie = await loggedIn(h);
-    const page = await (await h.get("/import", cookie)).text();
+    const page = await (await h.get("/data", cookie)).text();
     expect(page).toMatch(
-      /<a href="\/import" aria-current="page"><svg [^>]*><path [^>]*><\/path><\/svg><span>Importer<\/span><\/a>/,
+      /<a href="\/data" aria-current="page"><svg [^>]*><path [^>]*><\/path><\/svg><span>Données<\/span><\/a>/,
     );
     expect(page).toContain('enctype="multipart/form-data"');
     expect(page).toContain('<input id="reference" name="files" type="file"');
     // Each form sends to its card, so the answer opens scrolled to its result.
-    expect(page).toContain('action="/import/workouts#workouts-card"');
+    expect(page).toContain('action="/data/workouts#workouts-card"');
     expect(page).toContain('<section id="workouts-card" class="form-card">');
-    expect(page).toContain('action="/import/reference#reference-card"');
+    expect(page).toContain('action="/data/reference#reference-card"');
     expect(page).toContain('<section id="reference-card" class="form-card">');
   });
 
@@ -2939,7 +2994,7 @@ describe("the import page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const loaded = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       referenceFiles(),
       {
@@ -2954,9 +3009,9 @@ describe("the import page", () => {
       "✓ profile.json : 1 poids ajouté, 0 remplacé</li>",
     );
 
-    const first = await h.upload("/import/workouts", "file", [hevy()], {
+    const first = await h.upload("/data/workouts", "file", [hevy()], {
       cookie,
-      referer: `${ORIGIN}/import`,
+      referer: `${ORIGIN}/data`,
     });
     expect(first.status).toBe(200);
     const stored = h.db.select().from(sets).all().length;
@@ -2964,7 +3019,7 @@ describe("the import page", () => {
     expect(await first.text()).toContain(
       `Import terminé : ${String(stored)} séries ajoutées, 0 modifiée, 0 déjà à jour.`,
     );
-    const again = await h.upload("/import/workouts", "file", [hevy()], {
+    const again = await h.upload("/data/workouts", "file", [hevy()], {
       cookie,
     });
     expect(await again.text()).toContain(
@@ -2976,18 +3031,13 @@ describe("the import page", () => {
   it("merges the body weights by date, and asks before replacing one", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
-    const first = await h.upload(
-      "/import/reference",
-      "files",
-      referenceFiles(),
-      {
-        cookie,
-      },
-    );
+    const first = await h.upload("/data/reference", "files", referenceFiles(), {
+      cookie,
+    });
     expect(await first.text()).toContain(
       "✓ profile.json : 1 poids ajouté, 0 remplacé</li>",
     );
-    await h.upload("/import/workouts", "file", [hevy()], { cookie });
+    await h.upload("/data/workouts", "file", [hevy()], { cookie });
 
     const profile = (weights: string) => [
       ...referenceFiles().filter((f) => f.name !== "profile.json"),
@@ -2999,7 +3049,7 @@ describe("the import page", () => {
     const stored = () => loadBodyweights(h.db).map((w) => w.bodyweight);
 
     const check = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       changed,
       { cookie },
@@ -3014,7 +3064,7 @@ describe("the import page", () => {
     expect(asked).toContain("<li>01/01/2026 : 70 kg → 72 kg</li>");
     expect(stored()).toEqual([70]);
 
-    const refused = await h.upload("/import/reference", "files", changed, {
+    const refused = await h.upload("/data/reference", "files", changed, {
       cookie,
     });
     expect(refused.status).toBe(409);
@@ -3026,7 +3076,7 @@ describe("the import page", () => {
     expect(stored()).toEqual([70]);
 
     const confirmed = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       changed,
       { cookie },
@@ -3041,7 +3091,7 @@ describe("the import page", () => {
     expect(stored()).toEqual([72, 71]);
 
     const same = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       changed,
       { cookie },
@@ -3062,12 +3112,12 @@ describe("the import page", () => {
         "profile.json",
       ),
     ];
-    await h.upload("/import/reference", "files", late, { cookie });
-    await h.upload("/import/workouts", "file", [hevy()], { cookie });
+    await h.upload("/data/reference", "files", late, { cookie });
+    await h.upload("/data/workouts", "file", [hevy()], { cookie });
     const warning =
       "Séance du 02/03/2026 non classée : aucun poids connu avant le 03/03/2026.";
     const check = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       late,
       { cookie },
@@ -3076,7 +3126,7 @@ describe("the import page", () => {
       },
     );
     expect(await check.text()).toContain(warning);
-    const again = await h.upload("/import/reference", "files", late, {
+    const again = await h.upload("/data/reference", "files", late, {
       cookie,
     });
     expect(await again.text()).toContain(warning);
@@ -3086,7 +3136,7 @@ describe("the import page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const response = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       referenceFiles().filter((f) => f.name !== "profile.json"),
       { cookie },
@@ -3111,7 +3161,7 @@ describe("the import page", () => {
       "odd.csv",
     );
     const page = await (
-      await h.upload("/import/workouts", "file", [odd], { cookie })
+      await h.upload("/data/workouts", "file", [odd], { cookie })
     ).text();
     expect(page).toContain("Exercices inconnus");
     expect(page).toContain("<li>Mystery press</li>");
@@ -3126,7 +3176,7 @@ describe("the import page", () => {
       "notes.csv",
     );
     const page = await (
-      await h.upload("/import/workouts", "file", [notes], { cookie })
+      await h.upload("/data/workouts", "file", [notes], { cookie })
     ).text();
     expect(page).toContain(
       "Import terminé : 5 séries ajoutées, 0 modifiée, 0 déjà à jour.",
@@ -3138,7 +3188,7 @@ describe("the import page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const broken = await h.upload(
-      "/import/workouts",
+      "/data/workouts",
       "file",
       [new File(["title,nothing\n1,2\n"], "broken.csv")],
       { cookie },
@@ -3149,12 +3199,12 @@ describe("the import page", () => {
     expect(text).toContain("broken.csv: unknown format");
     expect(h.db.select().from(sets).all()).toHaveLength(0);
 
-    const empty = await h.upload("/import/workouts", "file", [], { cookie });
+    const empty = await h.upload("/data/workouts", "file", [], { cookie });
     expect(empty.status).toBe(400);
     expect(await empty.text()).toContain("Choisissez au moins un fichier.");
 
     const unknown = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       [...referenceFiles(), new File(["x"], "notes.txt")],
       { cookie },
@@ -3166,7 +3216,7 @@ describe("the import page", () => {
     expect(report).toContain("<li>notes.txt : nom de fichier inattendu</li>");
 
     const nothing = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       [new File(["x"], "notes.txt")],
       { cookie },
@@ -3179,7 +3229,7 @@ describe("the import page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const first = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       [exampleFile("exercises.csv")],
       { cookie },
@@ -3195,7 +3245,7 @@ describe("the import page", () => {
     );
 
     await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       ["load-rules.csv", "empty-weights.csv", "scale.json"].map(exampleFile),
       { cookie },
@@ -3203,7 +3253,7 @@ describe("the import page", () => {
     expect(await (await h.get("/", cookie)).text()).not.toContain(
       "ne sont pas encore chargées",
     );
-    const page = await (await h.get("/import", cookie)).text();
+    const page = await (await h.get("/data", cookie)).text();
     expect(page).toContain(
       '<li class="slot loaded" data-file="exercises.csv">',
     );
@@ -3222,7 +3272,7 @@ describe("the import page", () => {
       "utf8",
     );
     const response = await h.upload(
-      "/import/reference",
+      "/data/reference",
       "files",
       [
         new File(
@@ -3234,8 +3284,14 @@ describe("the import page", () => {
       ],
       { cookie },
     );
-    expect(response.status).toBe(200);
-    const page = await response.text();
+    // empty-weights.csv was loaded before: the merge comes first, then « Appliquer ».
+    const merge = await response.text();
+    expect(merge).toContain('id="import-merge"');
+    const applied = await h.form("/data/reference", mergeForm(merge), {
+      cookie,
+    });
+    expect(applied.status).toBe(200);
+    const page = await applied.text();
     expect(page).toContain("1 fichier chargé, 2 refusés.");
     expect(page).toContain(
       '<li class="slot refused" data-file="exercises.csv">',
@@ -3250,19 +3306,212 @@ describe("the import page", () => {
     expect(loadReferenceData(h.db).exercises.has("Dip")).toBe(false);
   });
 
+  /** The example data with Bench press counted as Pecs by hand, noted. */
+  function benchByHand(h: Harness) {
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const saved = readReferenceFiles(EXAMPLES_DIR).exercises;
+    const edited = new Map(saved);
+    const bench = saved.get("Bench press");
+    if (bench) edited.set("Bench press", { ...bench, muscle: "Pecs" });
+    saveReferenceParts(
+      h.db,
+      { exercises: edited },
+      [],
+      diffNotes(
+        FILES.exercises,
+        partCells(FILES.exercises, { exercises: saved }),
+        partCells(FILES.exercises, { exercises: edited }),
+      ),
+    );
+  }
+  const exercisesFile = (from: string, to: string) =>
+    new File(
+      [
+        readFileSync(join(EXAMPLES_DIR, "exercises.csv"), "utf8").replace(
+          from,
+          to,
+        ),
+      ],
+      "exercises.csv",
+    );
+  const benchMuscle = pickName(
+    `cell:${FILES.exercises}:Bench press\u0000\u0000muscle`,
+  );
+
+  it("merges a file loaded before with a hand edit, saving nothing first", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    benchByHand(h);
+    const sent = exercisesFile("Push-up,Chest", "Push-up,Triceps");
+    const asked = await h.upload("/data/reference", "files", [sent], {
+      cookie,
+    });
+    const merge = await asked.text();
+    expect(merge).toContain('id="import-merge"');
+    expect(merge).toContain("Bench press · muscle");
+    expect(merge).toContain("Push-up · muscle");
+    expect(loadReferenceParts(h.db).exercises?.get("Push-up")?.muscle).toBe(
+      "Chest",
+    );
+
+    const applied = await h.form("/data/reference", mergeForm(merge), {
+      cookie,
+    });
+    expect(applied.status).toBe(200);
+    const saved = loadReferenceParts(h.db).exercises;
+    expect(saved?.get("Bench press")?.muscle).toBe("Pecs");
+    expect(saved?.get("Push-up")?.muscle).toBe("Triceps");
+    expect(loadReferenceNotes(h.db)).toEqual([
+      {
+        file: FILES.exercises,
+        rowKey: "Bench press",
+        rowKey2: "",
+        field: "muscle",
+        kind: "changed",
+        original: "Chest",
+      },
+    ]);
+  });
+
+  it("sends the merge back until each conflict has a side", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    benchByHand(h);
+    const sent = exercisesFile("Bench press,Chest", "Bench press,Back");
+    const merge = await (
+      await h.upload("/data/reference", "files", [sent], { cookie })
+    ).text();
+    expect(merge).toContain("Conflit : les deux côtés ont changé.");
+
+    const refused = await h.form("/data/reference", mergeForm(merge), {
+      cookie,
+    });
+    expect(refused.status).toBe(400);
+    const again = await refused.text();
+    expect(again).toContain("Choisissez un côté pour chaque point marqué.");
+    expect(loadReferenceParts(h.db).exercises?.get("Bench press")?.muscle).toBe(
+      "Pecs",
+    );
+
+    await h.form(
+      "/data/reference",
+      mergeForm(again, { [benchMuscle]: "file" }),
+      { cookie },
+    );
+    expect(loadReferenceParts(h.db).exercises?.get("Bench press")?.muscle).toBe(
+      "Back",
+    );
+    expect(loadReferenceNotes(h.db)).toEqual([]);
+  });
+
+  it("keeps the notes of a merged file that the check after Apply refuses", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    // Plank is linked to Running by hand, then a file drops Running.
+    const saved = readReferenceFiles(EXAMPLES_DIR).exerciseNames;
+    const edited = saved.map((n) =>
+      n.name === "Plank" ? { ...n, exercise: "Running" } : n,
+    );
+    saveReferenceParts(
+      h.db,
+      { exerciseNames: edited },
+      [],
+      diffNotes(
+        FILES.exerciseNames,
+        partCells(FILES.exerciseNames, { exerciseNames: saved }),
+        partCells(FILES.exerciseNames, { exerciseNames: edited }),
+      ),
+    );
+    const notes = loadReferenceNotes(h.db);
+    const names = new File(
+      [readFileSync(join(EXAMPLES_DIR, "exercise-names.csv"), "utf8")],
+      "exercise-names.csv",
+    );
+    // A file the second check accepts, so the load saves something.
+    const weights = new File(
+      [
+        readFileSync(join(EXAMPLES_DIR, "empty-weights.csv"), "utf8").replace(
+          "Training bar,0",
+          "Training bar,1",
+        ),
+      ],
+      "empty-weights.csv",
+    );
+    const merge = await (
+      await h.upload(
+        "/data/reference",
+        "files",
+        [exercisesFile("Running,Cardio,,,none\n", ""), names, weights],
+        { cookie },
+      )
+    ).text();
+
+    const applied = await h.form("/data/reference", mergeForm(merge), {
+      cookie,
+    });
+    expect(applied.status).toBe(200);
+    const parts = loadReferenceParts(h.db);
+    expect(parts.emptyWeights?.get("Training bar")).toBe(1);
+    expect(parts.exerciseNames).toEqual(edited);
+    expect(parts.exercises?.has("Running")).toBe(true);
+    expect(loadReferenceNotes(h.db)).toEqual(notes);
+  });
+
+  it("offers to edit a block taken whole after a conflict", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.form(
+      "/data/scale",
+      new URLSearchParams({
+        intent: "ceiling",
+        ceiling: "other",
+        otherCeiling: "97",
+      }),
+      { cookie },
+    );
+    const sent = new File(
+      [
+        readFileSync(join(EXAMPLES_DIR, "scale.json"), "utf8").replace(
+          '"ceiling": null',
+          '"ceiling": 98',
+        ),
+      ],
+      "scale.json",
+    );
+    const merge = await (
+      await h.upload("/data/reference", "files", [sent], { cookie })
+    ).text();
+    expect(merge).toContain("Pour mélanger les deux, choisissez un côté");
+
+    const applied = await h.form(
+      "/data/reference",
+      mergeForm(merge, { [pickName(`block:${FILES.scale}`)]: "yours" }),
+      { cookie },
+    );
+    const page = await applied.text();
+    expect(page).toContain(
+      'href="/data/scale" aria-label="Modifier scale.json"',
+    );
+    expect(loadReferenceParts(h.db).scale?.scale).toMatchObject({
+      ceiling: 97,
+    });
+  });
+
   it("asks before removing the exercise names", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
     const asked = await h.form(
-      "/import/reference/remove",
+      "/data/reference/remove",
       { file: "exercise-names.csv" },
       { cookie },
     );
     expect(await asked.text()).toContain("exercise-names.csv sera supprimé");
     expect(loadReferenceData(h.db).exerciseNames).not.toEqual([]);
     const response = await h.form(
-      "/import/reference/remove",
+      "/data/reference/remove",
       { file: "exercise-names.csv", confirm: "1" },
       { cookie },
     );
@@ -3276,7 +3525,7 @@ describe("the import page", () => {
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
     const asked = await h.form(
-      "/import/reference/remove",
+      "/data/reference/remove",
       { file: "percentile-anchors.json" },
       { cookie },
     );
@@ -3287,7 +3536,7 @@ describe("the import page", () => {
     expect(loadReferenceData(h.db).percentileAnchors).not.toEqual([]);
 
     const removed = await h.form(
-      "/import/reference/remove",
+      "/data/reference/remove",
       { file: "percentile-anchors.json", confirm: "1" },
       { cookie },
     );
@@ -3304,7 +3553,7 @@ describe("the import page", () => {
     const cookie = await loggedIn(h);
     saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
     const response = await h.form(
-      "/import/reference/remove",
+      "/data/reference/remove",
       { file: "exercises.csv" },
       { cookie },
     );
@@ -3319,7 +3568,7 @@ describe("the import page", () => {
     const h = setup();
     const cookie = await loggedIn(h);
     const big = new File(["x".repeat(65 * 1024)], "big.csv");
-    const response = await h.upload("/import/workouts", "file", [big], {
+    const response = await h.upload("/data/workouts", "file", [big], {
       cookie,
     });
     expect(response.status).toBe(413);
@@ -3329,7 +3578,7 @@ describe("the import page", () => {
   it("refuses an upload from another site", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
-    const response = await h.upload("/import/workouts", "file", [hevy()], {
+    const response = await h.upload("/data/workouts", "file", [hevy()], {
       cookie,
       origin: "http://evil.example",
       "sec-fetch-site": "cross-site",
@@ -3356,7 +3605,7 @@ describe("forms sent in the background", () => {
     expect(settings).toContain(
       '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/devices.js"></script><script type="module" src="/static/settings.js"></script></main>',
     );
-    const page = await (await h.get("/import", cookie)).text();
+    const page = await (await h.get("/data", cookie)).text();
     expect(
       page.match(
         /enctype="multipart\/form-data" data-swap=""( data-check="")? data-pick="[a-z]*">/g,
@@ -3364,7 +3613,7 @@ describe("forms sent in the background", () => {
     ).toHaveLength(2);
     // The reference form asks what its weights change before it is sent.
     expect(page).toContain(
-      'action="/import/reference#reference-card" enctype="multipart/form-data" data-swap="" data-check="" data-pick="">',
+      'action="/data/reference#reference-card" enctype="multipart/form-data" data-swap="" data-check="" data-pick="">',
     );
     expect(page).toContain(
       '<script type="module" src="/static/import.js"></script><script type="module" src="/static/swap.js"></script>',
@@ -4806,7 +5055,7 @@ describe("changing ranking marks", () => {
     ).replace('1,"normal",60,8', '1,"normal",62.5,8');
     const page = await (
       await h.upload(
-        "/import/workouts",
+        "/data/workouts",
         "file",
         [new File([csv], "hevy-workouts.csv")],
         { cookie },
@@ -5098,5 +5347,1838 @@ describe("the logged-in devices", () => {
       "Logged in on 04/11 · expires on 11/11 · active just now",
     );
     expect(devices).toContain("Log out the other devices");
+  });
+});
+
+describe("editing exercises by hand", () => {
+  const exerciseFields = (fields: Record<string, string>) => ({
+    original: "",
+    name: "",
+    muscle: "",
+    newMuscle: "",
+    standard: "",
+    measure: "1rm",
+    mapping: "exact",
+    intent: "save",
+    ...fields,
+  });
+  const bench = exerciseFields({
+    original: "Bench press",
+    name: "Bench press",
+    muscle: "Chest",
+    standard: "bench-press",
+  });
+  const liftrankSets = () =>
+    new File(
+      [readFileSync(join(EXAMPLES_DIR, "liftrank-workouts.csv"), "utf8")],
+      "liftrank-workouts.csv",
+    );
+
+  it("opens the list in alphabetical order from « Modifier »", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/exercises"',
+    );
+    const list = await (await h.get("/data/exercises", cookie)).text();
+    const order = [
+      "Assisted pull-up",
+      "Barbell curl",
+      "Bench press",
+      "Running",
+    ];
+    const places = order.map((name) => list.indexOf(`<strong>${name}`));
+    expect(places.every((p) => p > 0)).toBe(true);
+    expect([...places].sort((a, b) => a - b)).toEqual(places);
+    expect(list).toContain("Chest · 1RM · bench-press");
+    expect(list).toContain('href="/data/exercises/edit?name=Bench%20press"');
+  });
+
+  it("adds an exercise with a new muscle, noted so the next file merges", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const added = await h.form(
+      "/data/exercises",
+      exerciseFields({ name: " Squat ", muscle: "+", newMuscle: "Quads" }),
+      { cookie },
+    );
+    expect(added.status).toBe(303);
+    expect(added.headers.get("location")).toBe("/data/exercises?saved=Squat");
+    const saved = loadReferenceParts(h.db).exercises;
+    expect([...(saved?.keys() ?? [])].at(-1)).toBe("Squat");
+    expect(saved?.get("Squat")).toEqual({
+      name: "Squat",
+      muscle: "Quads",
+      standard: "",
+      measure: "1rm",
+      mapping: "exact",
+    });
+    expect(loadReferenceNotes(h.db)).toEqual([
+      {
+        file: FILES.exercises,
+        rowKey: "Squat",
+        rowKey2: "",
+        field: "",
+        kind: "added",
+        original: null,
+      },
+    ]);
+    expect(
+      await (await h.get("/data/exercises?saved=Squat", cookie)).text(),
+    ).toContain("Squat enregistré.");
+
+    const sent = new File(
+      [readFileSync(join(EXAMPLES_DIR, "exercises.csv"), "utf8")],
+      "exercises.csv",
+    );
+    const merge = await (
+      await h.upload("/data/reference", "files", [sent], { cookie })
+    ).text();
+    expect(merge).toContain('id="import-merge"');
+    expect(merge).toContain("Squat");
+  });
+
+  it("notes a changed cell and drops the note once set back", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.form(
+      "/data/exercises",
+      { ...bench, muscle: "+", newMuscle: "Pecs" },
+      {
+        cookie,
+      },
+    );
+    expect(loadReferenceNotes(h.db)).toEqual([
+      {
+        file: FILES.exercises,
+        rowKey: "Bench press",
+        rowKey2: "",
+        field: "muscle",
+        kind: "changed",
+        original: "Chest",
+      },
+    ]);
+    // A check with nothing to confirm answers 204 and saves nothing.
+    const checked = await h.form(
+      "/data/exercises",
+      { ...bench, check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(204);
+    expect(loadReferenceNotes(h.db)).toHaveLength(1);
+    await h.form("/data/exercises", bench, { cookie });
+    expect(loadReferenceNotes(h.db)).toEqual([]);
+    expect(loadReferenceParts(h.db).exercises?.get("Bench press")?.muscle).toBe(
+      "Chest",
+    );
+  });
+
+  it("sends the form back with the problem of a field", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const taken = await h.form(
+      "/data/exercises",
+      { ...bench, name: "Plank" },
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    const html = await taken.text();
+    expect(html).toContain("Un exercice s&#39;appelle déjà Plank.");
+    expect(html).toMatch(/id="exercise-name"[^>]*aria-invalid="true"/);
+    expect(loadReferenceParts(h.db).exercises?.has("Bench press")).toBe(true);
+  });
+
+  it("asks before a rename, then carries it to every user", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.upload("/data/workouts", "file", [liftrankSets()], { cookie });
+    h.db
+      .insert(rankingMarks)
+      .values({ kind: "exercise", name: "Bench press", counted: false })
+      .run();
+    const renamed = { ...bench, name: "Développé couché" };
+
+    const asked = await h.form("/data/exercises", renamed, { cookie });
+    expect(asked.status).toBe(200);
+    const html = await asked.text();
+    expect(html).toContain("Renommer l&#39;exercice");
+    expect(html).toContain(
+      "Noms d&#39;exercices : hevy · Bench Press (Barbell)",
+    );
+    expect(html).toContain("Une marque du classement");
+    expect(html).toContain(
+      "Nouveau nom d&#39;exercice liftrank · Bench press → Développé couché",
+    );
+    expect(loadReferenceParts(h.db).exercises?.has("Bench press")).toBe(true);
+
+    // The form's script asks first: the same page for its window, nothing saved.
+    const form = await (
+      await h.get("/data/exercises/edit?name=Bench%20press", cookie)
+    ).text();
+    expect(form).toContain("data-edit-check");
+    expect(form).toContain('<script type="module" src="/static/edit.js">');
+    const checked = await h.form(
+      "/data/exercises",
+      { ...renamed, check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(200);
+    expect(await checked.text()).toContain('class="edit-confirm"');
+    expect(loadReferenceParts(h.db).exercises?.has("Bench press")).toBe(true);
+
+    const done = await h.form(
+      "/data/exercises",
+      { ...renamed, confirm: "1" },
+      { cookie },
+    );
+    expect(done.status).toBe(303);
+    const parts = loadReferenceParts(h.db);
+    expect(parts.exercises?.has("Bench press")).toBe(false);
+    expect([...(parts.exercises?.keys() ?? [])][0]).toBe("Développé couché");
+    expect(parts.exerciseNames).toContainEqual({
+      source: "hevy",
+      name: "Bench Press (Barbell)",
+      exercise: "Développé couché",
+    });
+    expect(parts.exerciseNames?.at(-1)).toEqual({
+      source: "liftrank",
+      name: "Bench press",
+      exercise: "Développé couché",
+    });
+    expect(h.db.select().from(rankingMarks).all()).toEqual([
+      { kind: "exercise", name: "Développé couché", counted: false },
+    ]);
+    // Every set still reaches the exercise, and the mark still takes it out.
+    const views = loadRankingViews(h.db);
+    const names = new Set(views.all.sets.map((s) => s.exercise));
+    expect(names.has("Développé couché")).toBe(true);
+    expect(names.has("Bench press")).toBe(false);
+    expect(
+      views.counted.sets.some((s) => s.exercise === "Développé couché"),
+    ).toBe(false);
+  });
+
+  it("refuses to delete an exercise in use and asks before deleting one that is not", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const refused = await h.form(
+      "/data/exercises",
+      { ...bench, intent: "delete" },
+      { cookie },
+    );
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain("Cet exercice est utilisé");
+    expect(loadReferenceParts(h.db).exercises?.has("Bench press")).toBe(true);
+
+    const running = exerciseFields({
+      original: "Running",
+      name: "Running",
+      intent: "delete",
+    });
+    const asked = await h.form("/data/exercises", running, { cookie });
+    expect(asked.status).toBe(200);
+    const html = await asked.text();
+    expect(html).toContain("Supprimer l&#39;exercice");
+    expect(html).toContain("Running sera supprimé. Rien ne l&#39;utilise.");
+    expect(html).toContain('class="edit-confirm"');
+    const checked = await h.form(
+      "/data/exercises",
+      { ...running, confirm: "1", check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(204);
+    expect(loadReferenceParts(h.db).exercises?.has("Running")).toBe(true);
+
+    const deleted = await h.form(
+      "/data/exercises",
+      { ...running, confirm: "1" },
+      { cookie },
+    );
+    expect(deleted.status).toBe(303);
+    expect(loadReferenceParts(h.db).exercises?.has("Running")).toBe(false);
+    expect(loadReferenceNotes(h.db)).toContainEqual({
+      file: FILES.exercises,
+      rowKey: "Running",
+      rowKey2: "",
+      field: "muscle",
+      kind: "deleted",
+      original: "Cardio",
+    });
+  });
+});
+
+describe("editing exercise names by hand", () => {
+  // Sets of the app's own CSV: two of a name the catalog does not know.
+  const unknownSets = () =>
+    new File(
+      [
+        "date,exercise,set,load_kg,reps,rir,duration_s,warmup\n2026-02-20,Hack squat,1,60,10,,,\n2026-02-20,Hack squat,2,70,8,,,\n",
+      ],
+      "liftrank-workouts.csv",
+    );
+  const nameFields = (fields: Record<string, string>) => ({
+    originalSource: "",
+    originalName: "",
+    source: "hevy",
+    newSource: "",
+    name: "",
+    exercise: "",
+    intent: "save",
+    ...fields,
+  });
+
+  it("lists names alphabetically under the unlinked ones, each with « Associer »", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/exercise-names"',
+    );
+    await h.upload("/data/workouts", "file", [unknownSets()], { cookie });
+    const list = await (await h.get("/data/exercise-names", cookie)).text();
+    const unlinked = list.indexOf("À associer");
+    expect(unlinked).toBeGreaterThan(0);
+    expect(list).toContain("liftrank · 2 séries");
+    expect(list).toContain(
+      'href="/data/exercise-names/new?source=liftrank&amp;name=Hack%20squat"',
+    );
+    const order = ["Barbell Curl", "Bench Press (Barbell)", "Plank", "Push Up"];
+    const places = order.map((name) => list.indexOf(`<strong>${name}`));
+    expect(places.every((p) => p > unlinked)).toBe(true);
+    expect([...places].sort((a, b) => a - b)).toEqual(places);
+    expect(list).toContain("hevy → Bench press");
+  });
+
+  it("links an unlinked name to the exercise picked by hand", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.upload("/data/workouts", "file", [unknownSets()], { cookie });
+    const form = await (
+      await h.get(
+        "/data/exercise-names/new?source=liftrank&name=Hack%20squat",
+        cookie,
+      )
+    ).text();
+    expect(form).toContain('<option value="liftrank" selected="">liftrank');
+    expect(form).toContain('value="Hack squat"');
+    expect(form).toContain('<option value="" selected="">—</option>');
+
+    const fields = nameFields({ source: "liftrank", name: "Hack squat" });
+    const none = await h.form("/data/exercise-names", fields, { cookie });
+    expect(none.status).toBe(400);
+    expect(await none.text()).toContain("Choisissez un exercice de la liste.");
+
+    const saved = await h.form(
+      "/data/exercise-names",
+      { ...fields, exercise: "Bench press" },
+      { cookie },
+    );
+    expect(saved.status).toBe(303);
+    expect(saved.headers.get("location")).toBe(
+      "/data/exercise-names?saved=liftrank%20%C2%B7%20Hack%20squat",
+    );
+    expect(loadReferenceParts(h.db).exerciseNames?.at(-1)).toEqual({
+      source: "liftrank",
+      name: "Hack squat",
+      exercise: "Bench press",
+    });
+    expect(loadReferenceNotes(h.db)).toContainEqual({
+      file: FILES.exerciseNames,
+      rowKey: "liftrank",
+      rowKey2: "Hack squat",
+      field: "",
+      kind: "added",
+      original: null,
+    });
+    const list = await (
+      await h.get("/data/exercise-names?saved=x", cookie)
+    ).text();
+    expect(list).not.toContain("À associer");
+    const sets = loadRankingViews(h.db).all.sets.map((s) => s.exercise);
+    expect(sets).not.toContain("Hack squat");
+  });
+
+  it("takes a new source from « Autre » and refuses a name taken", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const taken = await h.form(
+      "/data/exercise-names",
+      nameFields({ name: "Plank", exercise: "Push-up" }),
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    expect(await taken.text()).toContain("hevy · Plank mène déjà à Plank.");
+
+    const added = await h.form(
+      "/data/exercise-names",
+      nameFields({
+        source: "+",
+        newSource: " strong ",
+        name: "Bench",
+        exercise: "Bench press",
+      }),
+      { cookie },
+    );
+    expect(added.status).toBe(303);
+    expect(loadReferenceParts(h.db).exerciseNames).toContainEqual({
+      source: "strong",
+      name: "Bench",
+      exercise: "Bench press",
+    });
+  });
+
+  it("asks before deleting a name, saying how many sets lose their exercise", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.upload("/data/workouts", "file", [unknownSets()], { cookie });
+    const row = nameFields({ source: "liftrank", name: "Hack squat" });
+    await h.form(
+      "/data/exercise-names",
+      { ...row, exercise: "Bench press" },
+      { cookie },
+    );
+    // « Utilisé par » of the exercise links to the name.
+    expect(
+      await (
+        await h.get("/data/exercises/edit?name=Bench%20press", cookie)
+      ).text(),
+    ).toContain(
+      'href="/data/exercise-names/edit?source=liftrank&amp;name=Hack%20squat"',
+    );
+    const saved = { originalSource: "liftrank", originalName: "Hack squat" };
+    const asked = await h.form(
+      "/data/exercise-names",
+      { ...saved, intent: "delete" },
+      { cookie },
+    );
+    expect(asked.status).toBe(200);
+    const html = await asked.text();
+    expect(html).toContain("liftrank · Hack squat sera supprimé.");
+    expect(html).toContain("2 séries sont écrites sous ce nom");
+    const checked = await h.form(
+      "/data/exercise-names",
+      { ...saved, intent: "delete", confirm: "1", check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(204);
+    expect(loadReferenceParts(h.db).exerciseNames?.at(-1)?.name).toBe(
+      "Hack squat",
+    );
+    const deleted = await h.form(
+      "/data/exercise-names",
+      { ...saved, intent: "delete", confirm: "1" },
+      { cookie },
+    );
+    expect(deleted.status).toBe(303);
+    expect(
+      loadReferenceParts(h.db).exerciseNames?.some(
+        (n) => n.name === "Hack squat",
+      ),
+    ).toBe(false);
+    expect(
+      await (await h.get("/data/exercise-names", cookie)).text(),
+    ).toContain("À associer");
+  });
+});
+
+describe("editing load rules by hand", () => {
+  // The example rules, in file order:
+  // 0 Barbell curl 2026-01-01 → 2026-03-31, add_empty_weight EZ bar
+  // 1 Barbell curl 2026-04-01 →, as_entered
+  // 2 Bench press 2025-12-01 → 2025-12-31, not_comparable « Machine not recorded »
+  // 3 Assisted pull-up 2026-01-01 →, not_comparable « Assisted exercise »
+  const rules = (h: { db: OpenDatabase["db"] }) =>
+    loadReferenceParts(h.db).loadRules ?? [];
+  const ruleFields = (fields: Record<string, string>) => ({
+    at: "",
+    key: "",
+    exercise: "",
+    from: "",
+    until: "",
+    entry: "as_entered",
+    equipment: "",
+    newEquipment: "",
+    comment: "",
+    after: "start",
+    intent: "save",
+    ...fields,
+  });
+
+  it("lists rules in file order and moves one with « ↑ »", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/load-rules"',
+    );
+    const list = await (await h.get("/data/load-rules", cookie)).text();
+    const order = ["Barbell curl", "Barbell curl", "Bench press", "Assisted"];
+    let place = 0;
+    for (const name of order) {
+      place = list.indexOf(`<strong>${name}`, place + 1);
+      expect(place).toBeGreaterThan(0);
+    }
+    expect(list).toContain("Ajouter le poids à vide (EZ bar)");
+    expect(list).toContain("Non comparable : Machine not recorded");
+
+    const keys = ruleKeys(rules(h));
+    const stale = await h.form(
+      "/data/load-rules",
+      { at: "2", key: keys[1] ?? "", intent: "up" },
+      { cookie },
+    );
+    expect(stale.headers.get("location")).toBe("/data/load-rules?stale=1");
+    expect(rules(h)[2]?.exercise).toBe("Bench press");
+
+    const moved = await h.form(
+      "/data/load-rules",
+      { at: "2", key: keys[2] ?? "", intent: "up" },
+      { cookie },
+    );
+    expect(moved.status).toBe(303);
+    expect(moved.headers.get("location")).toBe("/data/load-rules");
+    expect(rules(h).map((r) => r.exercise)).toEqual([
+      "Barbell curl",
+      "Bench press",
+      "Barbell curl",
+      "Assisted pull-up",
+    ]);
+    expect(
+      loadReferenceNotes(h.db).some((n) => n.file === FILES.loadRules),
+    ).toBe(true);
+  });
+
+  it("adds a rule after the one picked, the equipment counting only for its entry", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const form = await (await h.get("/data/load-rules/new", cookie)).text();
+    expect(form).toContain('<option value="" selected="">—</option>');
+    const keys = ruleKeys(rules(h));
+    // A new rule goes after the last one unless moved.
+    expect(form).toContain(`<option value="${keys[3] ?? ""}" selected="">`);
+
+    const fields = ruleFields({
+      exercise: "Bench press",
+      from: "2026-02-01",
+      entry: "add_empty_weight",
+      equipment: "+",
+      newEquipment: " Smith machine ",
+      comment: "dropped",
+      after: keys[0] ?? "",
+    });
+    const backwards = await h.form(
+      "/data/load-rules",
+      { ...fields, until: "2026-01-31" },
+      { cookie },
+    );
+    expect(backwards.status).toBe(400);
+    expect(await backwards.text()).toContain(
+      "La fin ne peut pas précéder le début.",
+    );
+    const noEquipment = await h.form(
+      "/data/load-rules",
+      { ...fields, newEquipment: "" },
+      { cookie },
+    );
+    expect(noEquipment.status).toBe(400);
+
+    const saved = await h.form("/data/load-rules", fields, { cookie });
+    expect(saved.status).toBe(303);
+    expect(saved.headers.get("location")).toBe(
+      `/data/load-rules?saved=${encodeURIComponent("Bench press, depuis le 01/02/2026")}`,
+    );
+    expect(rules(h)[1]).toEqual({
+      exercise: "Bench press",
+      from: "2026-02-01",
+      until: null,
+      entry: { kind: "add_empty_weight", equipment: "Smith machine" },
+    });
+    expect(rules(h)).toHaveLength(5);
+  });
+
+  it("edits a rule in place and refuses an edit of a rule that moved", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const keys = ruleKeys(rules(h));
+    const form = await (
+      await h.get("/data/load-rules/edit?at=2", cookie)
+    ).text();
+    expect(form).toContain("Bench press, du 01/12/2025 au 31/12/2025");
+    expect(form).toContain(`<option value="${keys[1] ?? ""}" selected="">`);
+    // A rule cannot follow itself.
+    expect(form).not.toContain(`<option value="${keys[2] ?? ""}"`);
+
+    const fields = ruleFields({
+      at: "2",
+      key: keys[2] ?? "",
+      exercise: "Bench press",
+      from: "2025-12-01",
+      until: "2025-12-31",
+      comment: "dropped",
+      after: keys[1] ?? "",
+    });
+    const stale = await h.form(
+      "/data/load-rules",
+      { ...fields, key: keys[3] ?? "" },
+      { cookie },
+    );
+    expect(stale.status).toBe(409);
+    expect(await stale.text()).toContain("Cette règle a changé");
+
+    const saved = await h.form("/data/load-rules", fields, { cookie });
+    expect(saved.status).toBe(303);
+    expect(rules(h)[2]).toEqual({
+      exercise: "Bench press",
+      from: "2025-12-01",
+      until: "2025-12-31",
+      entry: { kind: "as_entered" },
+    });
+    expect(rules(h)).toHaveLength(4);
+  });
+
+  it("asks before deleting a rule, linked from « Utilisé par »", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(
+      await (
+        await h.get("/data/exercises/edit?name=Bench%20press", cookie)
+      ).text(),
+    ).toContain('href="/data/load-rules/edit?at=2"');
+    const keys = ruleKeys(rules(h));
+    const rule = { at: "2", key: keys[2] ?? "", intent: "delete" };
+    const asked = await h.form("/data/load-rules", rule, { cookie });
+    expect(asked.status).toBe(200);
+    const html = await asked.text();
+    expect(html).toContain(
+      "La règle Bench press, du 01/12/2025 au 31/12/2025 sera supprimée.",
+    );
+    expect(html).toContain("edit-confirm");
+
+    const checked = await h.form(
+      "/data/load-rules",
+      { ...rule, confirm: "1", check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(204);
+    expect(rules(h)).toHaveLength(4);
+    const deleted = await h.form(
+      "/data/load-rules",
+      { ...rule, confirm: "1" },
+      { cookie },
+    );
+    expect(deleted.status).toBe(303);
+    expect(rules(h).map((r) => r.exercise)).toEqual([
+      "Barbell curl",
+      "Barbell curl",
+      "Assisted pull-up",
+    ]);
+  });
+});
+
+describe("editing empty weights by hand", () => {
+  // The example weights: EZ bar 8 kg, used by load rule 0; Training bar 0 kg, unused.
+  const weightFields = (fields: Record<string, string>) => ({
+    original: "",
+    equipment: "",
+    weight: "",
+    intent: "save",
+    ...fields,
+  });
+
+  it("lists equipment alphabetically and adds one with a comma weight", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/empty-weights"',
+    );
+    const list = await (await h.get("/data/empty-weights", cookie)).text();
+    expect(list.indexOf("<strong>EZ bar")).toBeLessThan(
+      list.indexOf("<strong>Training bar"),
+    );
+    expect(list).toContain("8 kg · 1 règle");
+
+    const taken = await h.form(
+      "/data/empty-weights",
+      weightFields({ equipment: "EZ bar", weight: "9" }),
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    expect(await taken.text()).toContain("équipement EZ bar existe déjà.");
+    const bad = await h.form(
+      "/data/empty-weights",
+      weightFields({ equipment: "Trap bar", weight: "-2" }),
+      { cookie },
+    );
+    expect(bad.status).toBe(400);
+
+    const added = await h.form(
+      "/data/empty-weights",
+      weightFields({ equipment: " Trap bar ", weight: "22,5" }),
+      { cookie },
+    );
+    expect(added.status).toBe(303);
+    expect(added.headers.get("location")).toBe(
+      "/data/empty-weights?saved=Trap%20bar",
+    );
+    expect(loadReferenceParts(h.db).emptyWeights?.get("Trap bar")).toBe(22.5);
+    expect(
+      await (
+        await h.get("/data/empty-weights/edit?equipment=Trap%20bar", cookie)
+      ).text(),
+    ).toContain('value="22,5"');
+  });
+
+  it("carries a rename to the load rules after asking", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const form = await (
+      await h.get("/data/empty-weights/edit?equipment=EZ%20bar", cookie)
+    ).text();
+    expect(form).toContain('href="/data/load-rules/edit?at=0"');
+    const fields = weightFields({
+      original: "EZ bar",
+      equipment: "Curl bar",
+      weight: "8",
+    });
+    const asked = await h.form("/data/empty-weights", fields, { cookie });
+    expect(asked.status).toBe(200);
+    const html = await asked.text();
+    expect(html).toContain("EZ bar devient Curl bar.");
+    expect(html).toContain("Barbell curl, du 01/01/2026 au 31/03/2026");
+    expect(loadReferenceParts(h.db).emptyWeights?.has("EZ bar")).toBe(true);
+
+    const checked = await h.form(
+      "/data/empty-weights",
+      { ...fields, confirm: "1", check: "1" },
+      { cookie },
+    );
+    expect(checked.status).toBe(204);
+    const saved = await h.form(
+      "/data/empty-weights",
+      { ...fields, confirm: "1" },
+      { cookie },
+    );
+    expect(saved.status).toBe(303);
+    const parts = loadReferenceParts(h.db);
+    expect([...(parts.emptyWeights?.keys() ?? [])]).toEqual([
+      "Curl bar",
+      "Training bar",
+    ]);
+    expect(parts.loadRules?.[0]?.entry).toEqual({
+      kind: "add_empty_weight",
+      equipment: "Curl bar",
+    });
+  });
+
+  it("refuses to delete used equipment and asks before deleting unused", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const used = await h.form(
+      "/data/empty-weights",
+      { original: "EZ bar", intent: "delete" },
+      { cookie },
+    );
+    expect(used.status).toBe(409);
+    expect(await used.text()).toContain("Cet équipement est utilisé");
+    expect(loadReferenceParts(h.db).emptyWeights?.has("EZ bar")).toBe(true);
+
+    const unused = { original: "Training bar", intent: "delete" };
+    const asked = await h.form("/data/empty-weights", unused, { cookie });
+    expect(asked.status).toBe(200);
+    expect(await asked.text()).toContain(
+      "Training bar sera supprimé. Aucune règle ne l&#39;utilise.",
+    );
+    const deleted = await h.form(
+      "/data/empty-weights",
+      { ...unused, confirm: "1" },
+      { cookie },
+    );
+    expect(deleted.status).toBe(303);
+    expect(loadReferenceParts(h.db).emptyWeights?.has("Training bar")).toBe(
+      false,
+    );
+  });
+});
+
+describe("editing standards by hand", () => {
+  // The example standards: bench-press, barbell-curl, push-up and plank, each at 60 and
+  // 80 kg over five levels; bench-press is used by Bench press.
+  const rowFields = (
+    standard: string,
+    bodyweight: string,
+    levels: readonly string[],
+    extra: Record<string, string> = {},
+  ) =>
+    new URLSearchParams([
+      ["standard", standard],
+      ["original", ""],
+      ["bodyweight", bodyweight],
+      ...levels.map((l): [string, string] => ["level", l]),
+      ["intent", "save"],
+      ...Object.entries(extra),
+    ]);
+
+  it("creates a draft that counts only from its second weight", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/standards"',
+    );
+    const list = await (await h.get("/data/standards", cookie)).text();
+    expect(list.indexOf("<strong>barbell-curl")).toBeLessThan(
+      list.indexOf("<strong>bench-press"),
+    );
+    expect(list).toContain("2 poids · 1 exercice");
+
+    const taken = await h.form(
+      "/data/standards",
+      { original: "", key: "plank", intent: "save" },
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    const created = await h.form(
+      "/data/standards",
+      { original: "", key: " front-squat ", intent: "save" },
+      { cookie },
+    );
+    expect(created.headers.get("location")).toBe(
+      "/data/standards/standard?key=front-squat&draft=1&created=1",
+    );
+    expect(loadReferenceParts(h.db).standards?.has("front-squat")).toBe(false);
+    expect(await (await h.get("/data/standards", cookie)).text()).toContain(
+      "Brouillon · 0 poids",
+    );
+    expect(await (await h.get("/data/exercises/new", cookie)).text()).toContain(
+      "front-squat (brouillon)",
+    );
+
+    const first = await h.form(
+      "/data/standards/row",
+      rowFields("front-squat", "90", ["60", "90", "120", "150", "180"], {
+        draft: "1",
+      }),
+      { cookie },
+    );
+    expect(first.status).toBe(303);
+    expect(loadStandardDrafts(h.db).get("front-squat")).toHaveLength(1);
+    const flat = await h.form(
+      "/data/standards/row",
+      rowFields("front-squat", "70", ["50", "50", "100", "130", "160"], {
+        draft: "1",
+      }),
+      { cookie },
+    );
+    expect(flat.status).toBe(400);
+    expect(await flat.text()).toContain(
+      "Niveau 2 : il doit être plus grand que le niveau 1.",
+    );
+    const second = await h.form(
+      "/data/standards/row",
+      rowFields("front-squat", "70,5", ["50", "75", "100", "130", "160"], {
+        draft: "1",
+      }),
+      { cookie },
+    );
+    expect(second.headers.get("location")).toBe(
+      "/data/standards/standard?key=front-squat&completed=1",
+    );
+    expect(loadStandardDrafts(h.db).size).toBe(0);
+    expect(loadReferenceParts(h.db).standards?.get("front-squat")).toEqual([
+      { bodyweight: 70.5, thresholds: [50, 75, 100, 130, 160] },
+      { bodyweight: 90, thresholds: [60, 90, 120, 150, 180] },
+    ]);
+    const screen = await (
+      await h.get(
+        "/data/standards/standard?key=front-squat&completed=1",
+        cookie,
+      )
+    ).text();
+    expect(screen).toContain("70,5 kg");
+    expect(screen).toContain("50 · 75 · 100 · 130 · 160");
+  });
+
+  it("renames a standard after asking and keeps two weights", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const ask = await h.form(
+      "/data/standards",
+      { original: "bench-press", key: "bench", intent: "save" },
+      { cookie },
+    );
+    expect(ask.status).toBe(200);
+    const asked = await ask.text();
+    expect(asked).toContain("bench-press devient bench.");
+    expect(asked).toContain("<li>Bench press</li>");
+    const renamed = await h.form(
+      "/data/standards",
+      { original: "bench-press", key: "bench", intent: "save", confirm: "1" },
+      { cookie },
+    );
+    expect(renamed.headers.get("location")).toBe(
+      "/data/standards/standard?key=bench&renamed=1",
+    );
+    const parts = loadReferenceParts(h.db);
+    expect(parts.exercises?.get("Bench press")?.standard).toBe("bench");
+    expect([...(parts.standards?.keys() ?? [])][0]).toBe("bench");
+
+    const used = await h.form(
+      "/data/standards",
+      { original: "bench", intent: "delete" },
+      { cookie },
+    );
+    expect(used.status).toBe(409);
+    expect(await used.text()).toContain(
+      'href="/data/exercises/edit?name=Bench%20press"',
+    );
+
+    const last = await h.form(
+      "/data/standards/row",
+      { standard: "bench", original: "60", intent: "delete" },
+      { cookie },
+    );
+    expect(last.status).toBe(409);
+    expect(await last.text()).toContain("garde au moins deux poids");
+
+    const third = await h.form(
+      "/data/standards/row",
+      rowFields("bench", "100", ["50", "70", "100", "130", "170"]),
+      { cookie },
+    );
+    expect(third.status).toBe(303);
+    const remove = { standard: "bench", original: "60", intent: "delete" };
+    expect(
+      await (await h.form("/data/standards/row", remove, { cookie })).text(),
+    ).toContain("La ligne 60 kg de bench sera supprimée.");
+    const removed = await h.form(
+      "/data/standards/row",
+      { ...remove, confirm: "1" },
+      { cookie },
+    );
+    expect(removed.headers.get("location")).toBe(
+      "/data/standards/standard?key=bench&deleted=60",
+    );
+    expect(
+      loadReferenceParts(h.db)
+        .standards?.get("bench")
+        ?.map((r) => r.bodyweight),
+    ).toEqual([80, 100]);
+  });
+
+  it("keeps a draft apart from a standard of the same name a file brings", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    saveStandardDraft(h.db, "squat", [
+      { bodyweight: 80, thresholds: [60, 90, 120, 150, 180] },
+    ]);
+    const parts = loadReferenceParts(h.db);
+    saveReferenceParts(h.db, {
+      standards: new Map([
+        ...(parts.standards ?? []),
+        [
+          "squat",
+          [
+            { bodyweight: 60, thresholds: [40, 60, 80, 100, 120] },
+            { bodyweight: 80, thresholds: [50, 70, 90, 110, 130] },
+          ],
+        ],
+      ]),
+    });
+    const list = await (await h.get("/data/standards", cookie)).text();
+    expect(list).toContain(
+      'href="/data/standards/standard?key=squat&amp;draft=1"',
+    );
+    expect(list).toContain('href="/data/standards/standard?key=squat"');
+    const complete = await h.form(
+      "/data/standards/row",
+      rowFields("squat", "100", ["70", "100", "130", "160", "190"], {
+        draft: "1",
+      }),
+      { cookie },
+    );
+    expect(complete.status).toBe(409);
+    expect(await complete.text()).toContain("Renommez le brouillon");
+    expect(loadStandardDrafts(h.db).get("squat")).toHaveLength(1);
+
+    const deleted = await h.form(
+      "/data/standards",
+      { original: "squat", draft: "1", intent: "delete", confirm: "1" },
+      { cookie },
+    );
+    expect(deleted.status).toBe(303);
+    expect(loadStandardDrafts(h.db).size).toBe(0);
+    expect(loadReferenceParts(h.db).standards?.get("squat")).toHaveLength(2);
+  });
+
+  it("says « standard incomplet » for an exercise whose standard is a draft", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    saveStandardDraft(h.db, "push", []);
+    const exercises = new Map(loadReferenceParts(h.db).exercises);
+    const pushUp = exercises.get("Push-up");
+    if (pushUp === undefined) throw new Error("Push-up missing");
+    exercises.set("Push-up", { ...pushUp, standard: "push" });
+    saveReferenceParts(h.db, { exercises });
+    expect(await (await h.get("/", cookie)).text()).toContain(
+      "standard incomplet",
+    );
+    expect(await (await h.get("/exercise/Push-up", cookie)).text()).toContain(
+      "standard incomplet",
+    );
+  });
+});
+
+describe("editing level percentiles by hand", () => {
+  // The example anchors are [0, 8, 25, 55, 85, 97]: five levels. The four example
+  // standards have rows at 60 and 80 kg, so eight rows.
+  const STANDARDS = ["bench-press", "barbell-curl", "push-up", "plank"];
+  const key = (standard: string, bodyweight: number, draft = false) =>
+    pendingRowKey({ standard, draft, bodyweight });
+  const levelFields = (
+    percentile: string,
+    values: readonly (readonly [string, string])[],
+    extra: readonly (readonly [string, string])[] = [],
+  ) =>
+    new URLSearchParams([
+      ["levels", "5"] as [string, string],
+      ["percentile", percentile],
+      ...values.flatMap(([row, value]): [string, string][] => [
+        ["row", row],
+        ["value", value],
+      ]),
+      // The button pressed: « Enregistrer » unless `extra` names another.
+      ...(extra.some(([name]) => name === "intent")
+        ? []
+        : [["intent", "save"] as [string, string]]),
+      ...extra.map(([name, value]): [string, string] => [name, value]),
+    ]);
+  /** A value above level 5 for every example row. */
+  const everyRow = (): [string, string][] =>
+    STANDARDS.flatMap((standard) =>
+      [60, 80].map((bw): [string, string] => [key(standard, bw), "999"]),
+    );
+
+  it("saves the list of percentiles, each from 0 to 100", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/percentiles"',
+    );
+    const screen = await (await h.get("/data/percentiles", cookie)).text();
+    expect(screen).toContain("Niveau 5 (%)");
+    expect(screen).toContain("Supprimer le niveau 5");
+    const anchors = (values: readonly string[]) =>
+      new URLSearchParams([
+        ["levels", "5"],
+        ...values.map((v): [string, string] => ["anchor", v]),
+        ["intent", "save"],
+      ]);
+    const above = await h.form(
+      "/data/percentiles",
+      anchors(["0", "8", "25", "55", "85", "101"]),
+      { cookie },
+    );
+    expect(above.status).toBe(400);
+    expect(await above.text()).toContain("de 0 à 100");
+    const saved = await h.form(
+      "/data/percentiles",
+      anchors(["0", "8", "25", "55", "85", "97,5"]),
+      { cookie },
+    );
+    expect(saved.headers.get("location")).toBe("/data/percentiles?saved=1");
+    expect(loadReferenceParts(h.db).percentileAnchors).toEqual([
+      0, 8, 25, 55, 85, 97.5,
+    ]);
+    expect(loadReferenceNotes(h.db, "percentile-anchors.json")).not.toEqual([]);
+  });
+
+  it("adds a level once every row has it, drafts included", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    saveStandardDraft(h.db, "squat", [
+      { bodyweight: 80, thresholds: [60, 90, 120, 150, 180] },
+    ]);
+    const screen = await (
+      await h.get("/data/percentiles/level", cookie)
+    ).text();
+    expect(screen).toContain("Nouveau niveau 6");
+    expect(screen).toContain("Niveau 5 : 115");
+    expect(screen).not.toContain("Rangs entre");
+
+    const low = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", [[key("bench-press", 60), "100"]]),
+      { cookie },
+    );
+    expect(low.status).toBe(400);
+    expect(await low.text()).toContain(
+      "bench-press, 60 kg : la valeur doit être plus grande que 115",
+    );
+    const some = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", [
+        [key("bench-press", 60), "140"],
+        [key("plank", 80), ""],
+      ]),
+      { cookie },
+    );
+    expect(some.headers.get("location")).toBe(
+      "/data/percentiles/level?saved=1",
+    );
+    expect(loadPendingLevel(h.db)?.values.size).toBe(1);
+    expect(loadReferenceParts(h.db).percentileAnchors).toHaveLength(6);
+    expect(await (await h.get("/data/standards", cookie)).text()).toContain(
+      "Niveau 6 en cours : 1 ligne sur 9 remplie.",
+    );
+    expect(
+      await (await h.get("/data/percentiles", cookie)).text(),
+    ).not.toContain("Supprimer le niveau 5");
+
+    // A rename carries the value typed for the standard.
+    await h.form(
+      "/data/standards",
+      { original: "bench-press", key: "bench", intent: "save", confirm: "1" },
+      { cookie },
+    );
+    expect([...(loadPendingLevel(h.db)?.values.keys() ?? [])]).toEqual([
+      key("bench", 60),
+    ]);
+
+    const rows = everyRow().map(([row, v]): [string, string] => [
+      row.replace('"bench-press"', '"bench"'),
+      v,
+    ]);
+    const withoutDraft = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", rows),
+      { cookie },
+    );
+    expect(withoutDraft.status).toBe(303);
+    expect(loadPendingLevel(h.db)?.values.size).toBe(8);
+    const done = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", [...rows, [key("squat", 80, true), "200"]]),
+      { cookie },
+    );
+    expect(done.headers.get("location")).toBe("/data/percentiles?added=6");
+    expect(loadPendingLevel(h.db)).toBeUndefined();
+    const parts = loadReferenceParts(h.db);
+    expect(parts.percentileAnchors).toEqual([0, 8, 25, 55, 85, 97, 99]);
+    expect(parts.standards?.get("bench")?.[0]?.thresholds).toEqual([
+      30, 45, 65, 90, 115, 999,
+    ]);
+    expect(loadStandardDrafts(h.db).get("squat")?.[0]?.thresholds).toEqual([
+      60, 90, 120, 150, 180, 200,
+    ]);
+  });
+
+  it("asks the ranks of the new gap on a level scale", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    saveReferenceParts(h.db, {
+      scale: {
+        scale: {
+          basis: "level",
+          levels: ["A", "B", "C", "D", "E"].map((n) => ({ divisions: [n] })),
+          top: "Top",
+        },
+        emblems: new Map(),
+      },
+    });
+    expect(
+      await (await h.get("/data/percentiles/level", cookie)).text(),
+    ).toContain("Rangs entre Niveau 5 et Niveau 6");
+    const more = await h.form(
+      "/data/percentiles/level",
+      levelFields(
+        "99",
+        [],
+        [
+          ["rank", "F1"],
+          ["intent", "addRank"],
+        ],
+      ),
+      { cookie },
+    );
+    expect(await more.text()).toContain('id="pending-rank-1"');
+    const taken = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", everyRow(), [["rank", "Top"]]),
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    const noRanks = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", everyRow()),
+      { cookie },
+    );
+    expect(noRanks.headers.get("location")).toBe(
+      "/data/percentiles/level?saved=1",
+    );
+    const done = await h.form(
+      "/data/percentiles/level",
+      levelFields("99", everyRow(), [
+        ["rank", "F1"],
+        ["rank", ""],
+        ["rank", "F2"],
+      ]),
+      { cookie },
+    );
+    expect(done.headers.get("location")).toBe("/data/percentiles?added=6");
+    const scale = loadReferenceParts(h.db).scale?.scale;
+    expect(scale?.basis === "level" && scale.levels.at(-1)).toEqual({
+      divisions: ["F1", "F2"],
+    });
+  });
+
+  it("deletes the top level after asking, its gap's ranks with it", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    saveReferenceParts(h.db, {
+      scale: {
+        scale: {
+          basis: "level",
+          levels: ["A", "B", "C", "D", "E"].map((n) => ({ divisions: [n] })),
+          top: "Top",
+        },
+        emblems: new Map([
+          ["E", { color: "#ffffff", dots: null, family: null }],
+        ]),
+      },
+    });
+    const ask = await h.form(
+      "/data/percentiles",
+      { levels: "5", intent: "deleteLevel" },
+      { cookie },
+    );
+    const asked = await ask.text();
+    expect(asked).toContain(
+      "Le niveau 5 (97 %) sera supprimé, avec sa valeur dans 8 lignes des standards.",
+    );
+    expect(asked).toContain("seront aussi supprimés : E.");
+    const stale = await h.form(
+      "/data/percentiles",
+      { levels: "4", intent: "deleteLevel", confirm: "1" },
+      { cookie },
+    );
+    expect(stale.status).toBe(409);
+    const done = await h.form(
+      "/data/percentiles",
+      { levels: "5", intent: "deleteLevel", confirm: "1" },
+      { cookie },
+    );
+    expect(done.headers.get("location")).toBe("/data/percentiles?deleted=5");
+    const parts = loadReferenceParts(h.db);
+    expect(parts.percentileAnchors).toEqual([0, 8, 25, 55, 85]);
+    expect(parts.standards?.get("plank")?.[0]?.thresholds).toHaveLength(4);
+    const scale = parts.scale?.scale;
+    expect(scale?.basis === "level" && scale.levels).toHaveLength(4);
+    expect(loadRankEmblems(h.db).has("E")).toBe(false);
+  });
+
+  it("drops a level being added when a file changes the number of levels", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.form(
+      "/data/percentiles/level",
+      levelFields("99", [[key("plank", 60), "999"]]),
+      { cookie },
+    );
+    // Same number of levels: kept.
+    expect(
+      saveReferenceParts(h.db, { percentileAnchors: [0, 8, 25, 55, 85, 96] }),
+    ).toBeUndefined();
+    expect(loadPendingLevel(h.db)).toBeDefined();
+    const removed = await h.form(
+      "/data/reference/remove",
+      { file: "percentile-anchors.json", confirm: "1" },
+      { cookie },
+    );
+    expect(await removed.text()).toContain(
+      "Niveau 6 en cours abandonné : le fichier change le nombre de niveaux.",
+    );
+    expect(loadPendingLevel(h.db)).toBeUndefined();
+  });
+
+  it("cancels a level being added after asking", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    await h.form(
+      "/data/percentiles/level",
+      levelFields("99", [[key("plank", 60), "999"]]),
+      { cookie },
+    );
+    const ask = await h.form(
+      "/data/percentiles/level",
+      { levels: "5", intent: "cancel" },
+      { cookie },
+    );
+    expect(await ask.text()).toContain(
+      "Le niveau 6 et 1 valeur remplie seront supprimés.",
+    );
+    const done = await h.form(
+      "/data/percentiles/level",
+      { levels: "5", intent: "cancel", confirm: "1" },
+      { cookie },
+    );
+    expect(done.headers.get("location")).toBe("/data/percentiles?cancelled=6");
+    expect(loadPendingLevel(h.db)).toBeUndefined();
+  });
+  it("starts the percentiles from nothing, then standards can follow", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    // Before any percentile, a standard's row form points to the percentiles screen.
+    await h.form(
+      "/data/standards",
+      { original: "", key: "squat", intent: "save" },
+      { cookie },
+    );
+    const noLevels = await (
+      await h.get("/data/standards/row/new?key=squat&draft=1", cookie)
+    ).text();
+    expect(noLevels).toContain("les percentiles des niveaux, ou chargez");
+    expect(noLevels).toContain('<a class="button" href="/data/percentiles">');
+    const empty = await (await h.get("/data/percentiles", cookie)).text();
+    expect(empty).toContain("Aucun percentile. Remplissez « Zéro »");
+    expect(empty).toContain('id="anchor-2"');
+    expect(empty).not.toContain('id="anchor-3"');
+    expect(empty).toContain('data-add-field="anchors"');
+    expect(empty).not.toContain("Supprimer le niveau");
+    const anchors = (
+      levels: string,
+      values: readonly string[],
+      intent = "save",
+    ) =>
+      new URLSearchParams([
+        ["levels", levels],
+        ...values.map((v): [string, string] => ["anchor", v]),
+        ["intent", intent],
+      ]);
+
+    // Without the script, « + Ajouter un niveau » sends the page back with a field more.
+    const more = await h.form(
+      "/data/percentiles",
+      anchors("0", ["0", "20", ""], "addLevel"),
+      { cookie },
+    );
+    expect(more.status).toBe(200);
+    const moreText = await more.text();
+    expect(moreText).toContain('id="anchor-3"');
+    expect(moreText).toContain("Niveau 3 (%)");
+    expect(moreText).toContain('value="20"');
+
+    const stale = await h.form(
+      "/data/percentiles",
+      anchors("5", ["0", "20", "60", "95"]),
+      { cookie },
+    );
+    expect(stale.status).toBe(409);
+    const saved = await h.form(
+      "/data/percentiles",
+      anchors("0", ["0", "20", "60", "95"]),
+      { cookie },
+    );
+    expect(saved.headers.get("location")).toBe("/data/percentiles?saved=1");
+    const parts = loadReferenceParts(h.db);
+    expect(parts.percentileAnchors).toEqual([0, 20, 60, 95]);
+    expect(parts.standards).toBeUndefined();
+    expect(await (await h.get("/data/percentiles", cookie)).text()).toContain(
+      "Supprimer le niveau 3",
+    );
+
+    // A standard now gets its three levels from the anchors.
+    const row = (bodyweight: string, levels: readonly string[]) =>
+      new URLSearchParams([
+        ["standard", "squat"],
+        ["original", ""],
+        ["bodyweight", bodyweight],
+        ...levels.map((l): [string, string] => ["level", l]),
+        ["intent", "save"],
+        ["draft", "1"],
+      ]);
+    expect(
+      (
+        await h.form("/data/standards/row", row("60", ["40", "70", "100"]), {
+          cookie,
+        })
+      ).status,
+    ).toBe(303);
+    expect(
+      (
+        await h.form("/data/standards/row", row("80", ["50", "90", "130"]), {
+          cookie,
+        })
+      ).status,
+    ).toBe(303);
+    expect(loadReferenceParts(h.db).standards?.get("squat")).toHaveLength(2);
+  });
+});
+
+describe("editing the rank scale by hand", () => {
+  // The example scale: 25 ranks by percentile, Iron 1 to Titan, no ceiling, and the
+  // example anchors [0, 8, 25, 55, 85, 97].
+  const savedScale = (h: ReturnType<typeof setup>) => {
+    const scale = loadReferenceParts(h.db).scale?.scale;
+    if (scale?.basis !== "percentile") throw new Error("no percentile scale");
+    return scale;
+  };
+  const rankFields = (fields: Record<string, string>) =>
+    new URLSearchParams({
+      original: "",
+      name: "",
+      share: "",
+      color: "",
+      otherColor: "#8a9099",
+      dots: "",
+      family: "",
+      newFamily: "",
+      after: "",
+      intent: "save",
+      ...fields,
+    });
+
+  it("lists the ranks from the highest with their total, and saves the ceiling", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data", cookie)).text()).toContain(
+      'href="/data/scale"',
+    );
+    const screen = await (await h.get("/data/scale", cookie)).text();
+    expect(screen.indexOf("<strong>Titan</strong>")).toBeLessThan(
+      screen.indexOf("<strong>Iron 1</strong>"),
+    );
+    expect(screen).toContain("7,6 % · Iron");
+    expect(screen).toContain("Total : 100 %");
+    expect(screen).toContain("Niveau 5 (97 %)");
+
+    const ceiling = (choice: string, other = "") =>
+      h.form(
+        "/data/scale",
+        new URLSearchParams({
+          intent: "ceiling",
+          ceiling: choice,
+          otherCeiling: other,
+        }),
+        { cookie },
+      );
+    const refused = await ceiling("other", "0");
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toContain("plus grand que 0");
+    expect((await ceiling("97")).headers.get("location")).toBe(
+      "/data/scale?ceiling=1#ceiling",
+    );
+    expect(savedScale(h).ceiling).toBe(97);
+    const ceilingNoted = () =>
+      loadReferenceNotes(h.db, "scale.json").some(
+        (n) => n.rowKey === "ceiling",
+      );
+    await ceiling("other", "99,5");
+    expect(savedScale(h).ceiling).toBe(99.5);
+    // Noted against the file sent, so a merge keeps the hand edit.
+    expect(ceilingNoted()).toBe(true);
+    expect(await (await h.get("/data/scale", cookie)).text()).toMatch(
+      /value="other" selected[^>]*>Autre valeur/,
+    );
+    await ceiling("none");
+    expect(savedScale(h).ceiling).toBeNull();
+    expect(ceilingNoted()).toBe(false);
+  });
+
+  it("adds a rank above the highest, then renames and moves it", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const form = await (await h.get("/data/scale/new", cookie)).text();
+    expect(form).toContain("Automatique (0)");
+    expect(form).toContain('data-auto="Automatique (#)"');
+    expect(form).toContain(
+      '<span class="visually-hidden">Couleur de Iron 3, Iron 2, Iron 1</span>',
+    );
+    expect(form).toContain("En tête (le plus haut)");
+
+    const taken = await h.form(
+      "/data/scale",
+      rankFields({ name: "Titan", share: "1" }),
+      { cookie },
+    );
+    expect(taken.status).toBe(400);
+    expect(await taken.text()).toContain("Le rang Titan est déjà dans l");
+    const added = await h.form(
+      "/data/scale",
+      rankFields({
+        name: "Mythic",
+        share: "1,4",
+        color: "other",
+        otherColor: "#aa00ff",
+        family: "+",
+        newFamily: "Legends",
+      }),
+      { cookie },
+    );
+    expect(added.headers.get("location")).toBe("/data/scale?saved=Mythic");
+    expect(savedScale(h).ranks.at(-1)).toEqual({ name: "Mythic", share: 1.4 });
+    const listed = await (
+      await h.get("/data/scale?saved=Mythic", cookie)
+    ).text();
+    expect(listed).toContain("Mythic enregistré.");
+    expect(listed).toContain("Total : 101,4 %, ramené à 100 % au calcul");
+
+    // The new colour is now a swatch, picked on the rank's form.
+    const edit = await (
+      await h.get("/data/scale/edit?name=Mythic", cookie)
+    ).text();
+    expect(edit).toMatch(/value="#aa00ff" checked/);
+
+    await h.form(
+      "/data/scale",
+      rankFields({
+        original: "Mythic",
+        name: "Mythique",
+        share: "1,4",
+        color: "#aa00ff",
+        family: "Legends",
+        after: "Titan",
+      }),
+      { cookie },
+    );
+    const names = savedScale(h).ranks.map((r) => r.name);
+    expect(names.slice(-2)).toEqual(["Mythique", "Titan"]);
+    expect(loadReferenceParts(h.db).scale?.emblems.get("Mythique")).toEqual({
+      color: "#aa00ff",
+      dots: null,
+      family: "Legends",
+    });
+    expect(names).not.toContain("Mythic");
+  });
+
+  it("moves a rank with « ↑ » « ↓ », but not out of its family", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    const move = (name: string, intent: string) =>
+      h.form("/data/scale", new URLSearchParams({ name, intent }), { cookie });
+    expect((await move("Iron 1", "up")).status).toBe(303);
+    expect(
+      savedScale(h)
+        .ranks.slice(0, 2)
+        .map((r) => r.name),
+    ).toEqual(["Iron 2", "Iron 1"]);
+    const split = await move("Iron 3", "up");
+    expect(split.status).toBe(409);
+    expect(await split.text()).toContain(
+      "Les rangs de la famille Iron doivent se suivre",
+    );
+    const gone = await move("Nobody", "down");
+    expect(gone.status).toBe(409);
+    expect(await gone.text()).toContain("rien n&#39;a été déplacé");
+  });
+
+  it("deletes a rank after listing what holds it, before → after", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    const rows = currentRanks(loadRankingData(h.db)).rows;
+    const overall = rows.find((r) => r.kind === "overall");
+    if (overall?.kind !== "overall") throw new Error("no overall rank");
+    const held = overall.rank;
+    const holders = rows.filter(
+      (r) => r.kind !== "unranked_exercise" && r.rank === held,
+    );
+
+    const form = await (
+      await h.get(`/data/scale/edit?name=${encodeURIComponent(held)}`, cookie)
+    ).text();
+    expect(form).toContain('value="delete"');
+    const ask = await h.form(
+      "/data/scale",
+      rankFields({ original: held, name: held, intent: "delete" }),
+      { cookie },
+    );
+    expect(ask.status).toBe(200);
+    const confirm = await ask.text();
+    expect(confirm).toContain(`${held} sera supprimé de l&#39;échelle.`);
+    expect(confirm).toMatch(new RegExp(`Rang global : ${held} → [^<]+</li>`));
+    expect(confirm.match(/<li>[^<]* → [^<]*<\/li>/g)).toHaveLength(
+      holders.length,
+    );
+    expect(savedScale(h).ranks).toHaveLength(25);
+
+    const done = await h.form(
+      "/data/scale",
+      new URLSearchParams({ original: held, intent: "delete", confirm: "1" }),
+      { cookie },
+    );
+    expect(done.headers.get("location")).toBe(
+      `/data/scale?deleted=${encodeURIComponent(held)}`,
+    );
+    expect(savedScale(h).ranks.map((r) => r.name)).not.toContain(held);
+    expect(loadReferenceParts(h.db).scale?.emblems.has(held)).toBe(false);
+  });
+
+  it("keeps the last rank of the scale", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    saveReferenceParts(h.db, {
+      scale: {
+        scale: {
+          basis: "percentile",
+          ceiling: null,
+          ranks: [{ name: "Solo", share: 100 }],
+        },
+        emblems: new Map(),
+      },
+    });
+    const refused = await h.form(
+      "/data/scale",
+      rankFields({ original: "Solo", name: "Solo", intent: "delete" }),
+      { cookie },
+    );
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain("garde au moins un rang");
+    expect(savedScale(h).ranks).toHaveLength(1);
+  });
+
+  it("edits a level scale zone by zone, keeping its top rank and each zone's last rank", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    // The example standards have five levels: five zones, then the top rank.
+    saveReferenceParts(h.db, {
+      scale: {
+        scale: {
+          basis: "level",
+          levels: [
+            { divisions: ["Z0"] },
+            { divisions: ["Z1"] },
+            { divisions: ["Z2"] },
+            { divisions: ["Z3a", "Z3b"] },
+            { divisions: ["Z4"] },
+          ],
+          top: "Top",
+        },
+        emblems: new Map(),
+      },
+    });
+    const levelScale = () => {
+      const scale = loadReferenceParts(h.db).scale?.scale;
+      if (scale?.basis !== "level") throw new Error("no level scale");
+      return scale;
+    };
+    const screen = await (await h.get("/data/scale", cookie)).text();
+    const heads = [
+      "Rang du sommet",
+      "Entre Niveau 4 et Niveau 5",
+      "Entre Niveau 3 et Niveau 4",
+      "Sous le niveau 1",
+    ].map((head) => screen.indexOf(`<h2 class="zone-head">${head}</h2>`));
+    expect(heads.every((at) => at > 0)).toBe(true);
+    expect([...heads].sort((a, b) => a - b)).toEqual(heads);
+    expect(screen).not.toContain("Plafond");
+
+    const top = await (await h.get("/data/scale/edit?name=Top", cookie)).text();
+    expect(top).toContain("Il se renomme, mais ne se supprime pas.");
+    expect(top).not.toContain('value="delete"');
+    expect(top).not.toContain('name="zone"');
+    const fresh = await (await h.get("/data/scale/new", cookie)).text();
+    expect(fresh).toMatch(/value="4" selected[^>]*>Entre Niveau 4 et Niveau 5/);
+    expect(fresh).toContain("En tête de la zone");
+
+    const send = (fields: Record<string, string>) =>
+      h.form("/data/scale", rankFields(fields), { cookie });
+    expect((await send({ name: "Z4b", zone: "4" })).status).toBe(303);
+    expect(levelScale().levels[4]?.divisions).toEqual(["Z4", "Z4b"]);
+    await send({ original: "Top", name: "Summit" });
+    expect(levelScale().top).toBe("Summit");
+
+    const lonely = await send({ original: "Z0", intent: "delete" });
+    expect(lonely.status).toBe(409);
+    expect(await lonely.text()).toContain(
+      "« Sous le niveau 1 » garde au moins un rang",
+    );
+    const moved = await send({ original: "Z0", name: "Z0", zone: "3" });
+    expect(moved.status).toBe(400);
+    const summit = await send({ original: "Summit", intent: "delete" });
+    expect(summit.status).toBe(409);
+    expect(await summit.text()).toContain("ne se supprime pas");
+    expect(
+      (await send({ original: "Z3a", intent: "delete", confirm: "1" })).status,
+    ).toBe(303);
+    expect(levelScale().levels[3]?.divisions).toEqual(["Z3b"]);
+  });
+
+  it("changes the type after showing each rank before → after", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    expect(await (await h.get("/data/scale", cookie)).text()).toContain(
+      'href="/data/scale/switch"',
+    );
+    const form = await (await h.get("/data/scale/switch", cookie)).text();
+    expect(form).toContain("les parts disparaissent");
+    expect(form).toMatch(/value="top" selected[^>]*>Rang du sommet/);
+    const ranks = savedScale(h)
+      .ranks.map((r) => r.name)
+      .reverse();
+    const values = ranks.map((_, i) =>
+      i === 0 ? "top" : String(Math.min(4, Math.floor(((24 - i) * 5) / 24))),
+    );
+    const fields = (extra: [string, string][] = []) =>
+      new URLSearchParams([
+        ["intent", "switch"],
+        ...ranks.flatMap((name, i): [string, string][] => [
+          ["rank", name],
+          ["value", values[i] ?? ""],
+        ]),
+        ...extra,
+      ]);
+    const ask = await h.form("/data/scale", fields(), { cookie });
+    expect(ask.status).toBe(200);
+    const confirm = await ask.text();
+    expect(confirm).toContain("Titan : 0,4 % → Rang du sommet");
+    expect(confirm).toContain("Iron 1 : 7,6 % → Sous le niveau 1");
+    expect(loadReferenceParts(h.db).scale?.scale.basis).toBe("percentile");
+
+    const done = await h.form("/data/scale", fields([["confirm", "1"]]), {
+      cookie,
+    });
+    expect(done.headers.get("location")).toBe("/data/scale?switched=1");
+    const level = loadReferenceParts(h.db).scale;
+    expect(level?.scale).toMatchObject({ basis: "level", top: "Titan" });
+    expect(level?.emblems.get("Titan")?.dots).toBe(8);
+
+    // Back to percentiles: every share is asked.
+    const back = await (await h.get("/data/scale/switch", cookie)).text();
+    expect(back).toContain("Titan (%)");
+    const missing = await h.form(
+      "/data/scale",
+      new URLSearchParams([
+        ["intent", "switch"],
+        ...ranks.flatMap((name): [string, string][] => [
+          ["rank", name],
+          ["value", ""],
+        ]),
+      ]),
+      { cookie },
+    );
+    expect(missing.status).toBe(400);
+    expect(await missing.text()).toContain("Titan : donnez une part");
+  });
+
+  it("starts from the example or from scratch with no scale saved", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const screen = await (await h.get("/data/scale", cookie)).text();
+    expect(screen).toContain("Aucune échelle.");
+    expect(screen).toContain('value="example"');
+    expect(screen).toContain('href="/data/scale/start"');
+    expect((await h.get("/data/scale/new", cookie)).status).toBe(303);
+
+    const example = await h.form(
+      "/data/scale",
+      new URLSearchParams({ intent: "example" }),
+      { cookie },
+    );
+    expect(example.headers.get("location")).toBe("/data/scale?created=1");
+    const copied = loadReferenceParts(h.db).scale;
+    const file = readReferenceFiles(EXAMPLES_DIR);
+    expect(copied?.scale).toEqual(file.scale);
+    expect(copied?.emblems).toEqual(file.emblems);
+    // Once a scale is saved, neither start is offered.
+    expect((await h.get("/data/scale/start", cookie)).status).toBe(303);
+  });
+
+  it("starts a percentile scale or, once levels are known, a level scale", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const start = (fields: Record<string, string>) =>
+      h.form(
+        "/data/scale",
+        new URLSearchParams({ intent: "start", ...fields }),
+        { cookie },
+      );
+    // No levels yet: only percentiles.
+    const page = await (await h.get("/data/scale/start", cookie)).text();
+    expect(page).toMatch(/value="level"[^>]*disabled/);
+    expect(page).toContain('href="/data/percentiles"');
+    expect((await start({ basis: "level" })).status).toBe(400);
+    expect((await start({ basis: "percentile", first: " " })).status).toBe(400);
+    expect(
+      (await start({ basis: "percentile", first: "Rookie" })).headers.get(
+        "location",
+      ),
+    ).toBe("/data/scale?created=1");
+    expect(loadReferenceParts(h.db).scale?.scale).toEqual({
+      basis: "percentile",
+      ceiling: null,
+      ranks: [{ name: "Rookie", share: 100 }],
+    });
+
+    const h2 = setup();
+    const cookie2 = await loggedIn(h2);
+    const parts = readReferenceFiles(EXAMPLES_DIR);
+    saveReferenceParts(h2.db, {
+      percentileAnchors: parts.percentileAnchors,
+      standards: parts.standards,
+    });
+    const levelPage = await (await h2.get("/data/scale/start", cookie2)).text();
+    expect(levelPage).toContain("Entre Niveau 4 et Niveau 5");
+    const zones = Object.fromEntries(
+      [0, 1, 2, 3, 4].map((i) => [`zone-${String(i)}`, `Z${String(i)}`]),
+    );
+    const twice = await h2.form(
+      "/data/scale",
+      new URLSearchParams({
+        intent: "start",
+        basis: "level",
+        top: "Z4",
+        ...zones,
+      }),
+      { cookie: cookie2 },
+    );
+    expect(twice.status).toBe(400);
+    expect(await twice.text()).toContain("Le rang Z4 est déjà dans l");
+    await h2.form(
+      "/data/scale",
+      new URLSearchParams({
+        intent: "start",
+        basis: "level",
+        top: "Top",
+        ...zones,
+      }),
+      { cookie: cookie2 },
+    );
+    expect(loadReferenceParts(h2.db).scale?.scale).toEqual({
+      basis: "level",
+      levels: [0, 1, 2, 3, 4].map((i) => ({ divisions: [`Z${String(i)}`] })),
+      top: "Top",
+    });
   });
 });

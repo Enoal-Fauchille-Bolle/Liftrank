@@ -3,6 +3,7 @@
 
 import {
   WINDOW_DAYS,
+  type LoadEntry,
   type MappingStatus,
   type UnrankedReason,
 } from "../ranking/index.ts";
@@ -45,7 +46,7 @@ export const fr = {
     sessions: "Séances",
     records: "Records",
     calculator: "Calculer",
-    import: "Importer",
+    import: "Données",
     settings: "Paramètres",
     logout: "Se déconnecter",
   },
@@ -129,7 +130,7 @@ export const fr = {
       training: "Entraînement",
       display: "Affichage",
       account: "Compte",
-      data: "Mes données",
+      data: "Sauvegarde et export",
     },
     /** The folded rows of the account card. */
     edit: "Modifier",
@@ -344,7 +345,7 @@ export const fr = {
   },
   home: {
     title: "Classement",
-    // An empty state: a sentence, then a button to the import page.
+    // An empty state: a sentence, then a button to the Data page.
     noReference: {
       text: "Les données de référence (exercices, standards de force et échelle des rangs) ne sont pas encore chargées.",
       action: "Charger les données de référence",
@@ -419,7 +420,8 @@ export const fr = {
       file: "exercise-names.csv",
       after: " des données de référence.",
     },
-    reason: (reason: UnrankedReason): string => {
+    /** `incomplete`: the exercise's standard is a draft, with fewer than two rows. */
+    reason: (reason: UnrankedReason, incomplete = false): string => {
       switch (reason.code) {
         case "duration_missing":
           return "durée manquante";
@@ -442,7 +444,7 @@ export const fr = {
         case "mapping_uncertain":
           return `correspondance avec le standard : ${mappingNames[reason.mapping]}`;
         case "no_standard":
-          return "aucun standard de force";
+          return incomplete ? "standard incomplet" : "aucun standard de force";
       }
     },
   },
@@ -933,7 +935,7 @@ export const fr = {
       "Aucun exercice ne peut être classé : il manque les standards de force de l'instance.",
   },
   import: {
-    title: "Importer",
+    title: "Données",
     workouts: {
       title: "Séances",
       help: "Un export CSV de Hevy, ou un fichier CSV au format Liftrank, une ligne par série. Un nouveau fichier peut recouvrir le précédent : seules les séries nouvelles ou modifiées changent.",
@@ -1016,6 +1018,8 @@ export const fr = {
       weightsDetail: (added: number, replaced: number) =>
         `${plural(added, "poids ajouté", "poids ajoutés")}, ${plural(replaced, "remplacé", "remplacés")}`,
       fileLoaded: (file: string, detail: string) => `${file} : ${detail}`,
+      /** Beside a file whose conflict took one side whole, after « Appliquer ». */
+      editAfter: (file: string) => `Modifier ${file}`,
       fileRefused: (file: string, kept: boolean) =>
         `${file} : refusé${kept ? ", la version enregistrée reste" : ""}.`,
       confirmPair:
@@ -1066,6 +1070,511 @@ export const fr = {
       conflict:
         "Ces poids remplaceraient des poids déjà enregistrés. Rien n'a changé. Pour les remplacer, cochez « Remplacer ces poids » et choisissez de nouveau les fichiers :",
       replace: "Remplacer ces poids",
+    },
+    /** The merge of files loaded before with the saved data and its hand edits. */
+    merge: {
+      title: "Fusionner les fichiers",
+      intro:
+        "Ces fichiers ont déjà été chargés. Chaque changement est réglé sur son résultat automatique ; changez-le si besoin. Rien n'est enregistré avant « Appliquer ».",
+      missing: "Choisissez un côté pour chaque point marqué.",
+      file: "Fichier",
+      yours: "Vos données",
+      lines: "Ligne par ligne",
+      last: (value: string) => `Dernier fichier chargé : ${value}`,
+      conflict: "Conflit : les deux côtés ont changé.",
+      blockHint:
+        "Pour mélanger les deux, choisissez un côté, puis modifiez-le après « Appliquer ».",
+      same: (value: string) => `Même valeur des deux côtés : ${value}`,
+      empty: "(vide)",
+      noRow: "(pas de ligne)",
+      keep: "Garder",
+      identical: "Identique des deux côtés",
+      thresholdsAnchors:
+        "Standards et percentiles (le nombre de niveaux change)",
+      weights: "Poids de corps",
+      cancel: "Annuler",
+      apply: "Appliquer",
+      busy: "Enregistrement…",
+    },
+    /** The screens that edit a reference file by hand, opened by « Modifier ». */
+    edit: {
+      back: "Données",
+      modify: "Modifier",
+      add: "+ Ajouter",
+      save: "Enregistrer",
+      cancel: "Annuler",
+      delete: "Supprimer",
+      busy: "Enregistrement…",
+      usedBy: "Utilisé par",
+      unused: "Rien ne l'utilise.",
+      refused: "Rien n'a été enregistré :",
+      exercises: {
+        title: "Exercices",
+        empty:
+          "Aucun exercice. Ajoutez-en un, ou chargez exercises.csv depuis « Données ».",
+        newTitle: "Nouvel exercice",
+        name: "Nom",
+        muscle: "Muscle",
+        newMuscleOption: "+ Nouveau muscle",
+        newMuscle: "Nouveau muscle",
+        standard: "Standard",
+        noStandard: "Aucun",
+        standardDraft: (key: string) => `${key} (brouillon)`,
+        measure: "Mesure",
+        measures: {
+          "1rm": "1RM",
+          reps: "Répétitions",
+          time: "Durée",
+          cardio: "Cardio",
+        },
+        mapping: "Correspondance",
+        mappings: {
+          exact: "Exacte",
+          close: "Proche",
+          to_verify: "À vérifier",
+          to_confirm: "À confirmer",
+          none: "Aucune",
+        } satisfies Record<MappingStatus, string>,
+        saved: (name: string) => `${name} enregistré.`,
+        deleted: (name: string) => `${name} supprimé.`,
+        problems: {
+          nameEmpty: "Donnez un nom à l'exercice.",
+          nameTaken: (name: string) => `Un exercice s'appelle déjà ${name}.`,
+          muscleEmpty: "Choisissez un muscle, ou tapez le nouveau.",
+          standardUnknown: "Choisissez un standard de la liste.",
+          measureInvalid: "Choisissez une mesure de la liste.",
+          mappingInvalid: "Choisissez une correspondance de la liste.",
+          missing: (name: string) => `L'exercice ${name} n'existe plus.`,
+        },
+        users: {
+          names: "Noms d'exercices",
+          loadRules: "Règles de charge",
+          rule: (from: string, until: string | null) =>
+            until === null
+              ? `Depuis le ${day(from)}`
+              : `Du ${day(from)} au ${day(until)}`,
+          marked: "Une marque du classement",
+          sets: (n: number) => plural(n, "série", "séries"),
+        },
+        inUse:
+          "Cet exercice est utilisé, il n'a pas été supprimé. Changez d'abord ce qui l'utilise :",
+        rename: {
+          title: "Renommer l'exercice",
+          intro: (from: string, to: string) =>
+            `${from} devient ${to}. Ce qui l'utilise passe au nouveau nom :`,
+          added: (source: string, from: string, to: string, sets: string) =>
+            `Nouveau nom d'exercice ${source} · ${from} → ${to}, pour ${sets} qui écrivent l'ancien nom`,
+          confirm: "Renommer",
+        },
+        remove: {
+          title: "Supprimer l'exercice",
+          intro: (name: string) => `${name} sera supprimé. Rien ne l'utilise.`,
+        },
+      },
+      names: {
+        title: "Noms d'exercices",
+        empty:
+          "Aucun nom. Ajoutez-en un, ou chargez exercise-names.csv depuis « Données ».",
+        unlinked: "À associer",
+        unlinkedHint:
+          "Ces noms viennent de vos séances et ne mènent à aucun exercice : leurs séries ne sont pas classées.",
+        link: "Associer",
+        newTitle: "Nouveau nom",
+        source: "Source",
+        otherSource: "Autre",
+        newSource: "Nouvelle source",
+        name: "Nom dans l'app",
+        exercise: "Exercice",
+        sets: (n: number) => plural(n, "série", "séries"),
+        saved: (label: string) => `${label} enregistré.`,
+        deleted: (label: string) => `${label} supprimé.`,
+        problems: {
+          sourceEmpty: "Choisissez une source, ou tapez la nouvelle.",
+          nameEmpty: "Donnez le nom tel que l'app l'écrit.",
+          taken: (label: string, exercise: string) =>
+            `${label} mène déjà à ${exercise}.`,
+          exerciseUnknown: "Choisissez un exercice de la liste.",
+          missing: (label: string) => `Le nom ${label} n'existe plus.`,
+        },
+        remove: {
+          title: "Supprimer le nom",
+          intro: (label: string) => `${label} sera supprimé.`,
+          sets: (n: number) =>
+            n === 1
+              ? "1 série est écrite sous ce nom : elle ne mènera plus à aucun exercice et ne sera plus classée."
+              : `${String(n)} séries sont écrites sous ce nom : elles ne mèneront plus à aucun exercice et ne seront plus classées.`,
+          noSets: "Aucune série n'est écrite sous ce nom.",
+        },
+      },
+      rules: {
+        title: "Règles de charge",
+        empty:
+          "Aucune règle. Ajoutez-en une, ou chargez load-rules.csv depuis « Données ».",
+        hint: "Pour chaque série, la première règle de la liste qui couvre sa date compte.",
+        newTitle: "Nouvelle règle",
+        exercise: "Exercice",
+        from: "Du",
+        until: "Au",
+        untilHint: "Vide : la règle vaut encore aujourd'hui.",
+        entry: "Saisie",
+        entries: {
+          as_entered: "Telle que saisie",
+          add_empty_weight: "Ajouter le poids à vide",
+          not_comparable: "Non comparable",
+        } satisfies Record<LoadEntry["kind"], string>,
+        /** The entry of a rule in the list. */
+        addsEmpty: (equipment: string) =>
+          `Ajouter le poids à vide (${equipment})`,
+        notComparable: (comment: string | null) =>
+          comment === null ? "Non comparable" : `Non comparable : ${comment}`,
+        equipment: "Équipement",
+        otherEquipment: "Autre",
+        newEquipment: "Nouvel équipement",
+        comment: "Commentaire",
+        after: "Placer après",
+        atStart: "En premier",
+        up: "Monter",
+        down: "Descendre",
+        /** « Squat, du 01/01/2024 au 30/06/2024 »: a rule in a sentence. */
+        label: (exercise: string, from: string, until: string | null) =>
+          until === null
+            ? `${exercise}, depuis le ${day(from)}`
+            : `${exercise}, du ${day(from)} au ${day(until)}`,
+        saved: (label: string) => `Règle enregistrée : ${label}.`,
+        deleted: (label: string) => `Règle supprimée : ${label}.`,
+        stale: "La liste a changé entre-temps : rien n'a été déplacé.",
+        problems: {
+          exerciseUnknown: "Choisissez un exercice de la liste.",
+          fromInvalid: "Donnez la date de début.",
+          untilInvalid: "Donnez une date de fin valide, ou laissez vide.",
+          untilBeforeFrom: "La fin ne peut pas précéder le début.",
+          entryInvalid: "Choisissez une saisie de la liste.",
+          equipmentEmpty: "Choisissez un équipement, ou tapez le nouveau.",
+          afterUnknown: "Choisissez une règle de la liste.",
+          missing:
+            "Cette règle a changé ou n'existe plus. Enregistrer l'ajoute comme nouvelle règle.",
+        },
+        remove: {
+          title: "Supprimer la règle",
+          intro: (label: string) => `La règle ${label} sera supprimée.`,
+          effect:
+            "Les séries de ces dates suivront la règle suivante qui les couvre, ou leur charge telle que saisie.",
+        },
+      },
+      weights: {
+        title: "Poids à vide",
+        empty:
+          "Aucun poids à vide. Ajoutez-en un, ou chargez empty-weights.csv depuis « Données ».",
+        newTitle: "Nouvel équipement",
+        equipment: "Équipement",
+        weight: "Poids à vide (kg)",
+        kg: (kg: string) => `${kg} kg`,
+        rules: (n: number) => plural(n, "règle", "règles"),
+        saved: (name: string) => `${name} enregistré.`,
+        deleted: (name: string) => `${name} supprimé.`,
+        rule: "Règle de charge",
+        inUse:
+          "Cet équipement est utilisé, il n'a pas été supprimé. Changez d'abord ce qui l'utilise :",
+        problems: {
+          equipmentEmpty: "Donnez un nom à l'équipement.",
+          taken: (name: string) => `L'équipement ${name} existe déjà.`,
+          weightInvalid: "Donnez le poids en kg, par exemple 20 ou 7,5.",
+          missing: (name: string) => `L'équipement ${name} n'existe plus.`,
+        },
+        rename: {
+          title: "Renommer l'équipement",
+          intro: (from: string, to: string) =>
+            `${from} devient ${to}. Les règles de charge qui l'utilisent passent au nouveau nom :`,
+          confirm: "Renommer",
+        },
+        remove: {
+          title: "Supprimer l'équipement",
+          intro: (name: string) =>
+            `${name} sera supprimé. Aucune règle ne l'utilise.`,
+        },
+      },
+      standards: {
+        title: "Standards de force",
+        empty:
+          "Aucun standard. Ajoutez-en un, ou chargez thresholds.csv depuis « Données ».",
+        newTitle: "Nouveau standard",
+        key: "Nom du standard",
+        keyHint:
+          "Le nom que les exercices utilisent pour ce standard, par exemple bench-press.",
+        draft: "Brouillon",
+        draftHint:
+          "Ce standard compte dans le classement à partir de deux poids de corps. Jusque-là, il reste un brouillon, hors des fichiers.",
+        rows: (n: number) => plural(n, "poids", "poids"),
+        exercises: (n: number) => plural(n, "exercice", "exercices"),
+        exercise: "Exercice",
+        rename: "Renommer",
+        addRow: "+ Ajouter un poids",
+        deleteStandard: "Supprimer le standard",
+        rowsTitle: "Seuils par poids de corps",
+        noRows: "Aucun poids pour l'instant.",
+        rowLine: (bodyweight: string, levels: readonly string[]) =>
+          `${bodyweight} kg : ${levels.join(" · ")}`,
+        bodyweight: "Poids de corps (kg)",
+        level: (n: number) => `Niveau ${String(n)}`,
+        levelsHint:
+          "Dans la mesure de l'exercice (kg, répétitions ou secondes), du niveau le plus bas au plus haut.",
+        noLevels:
+          "Le nombre de niveaux n'est pas encore connu : remplissez d'abord les percentiles des niveaux, ou chargez percentile-anchors.json depuis « Données ».",
+        fillPercentiles: "Remplir les percentiles",
+        rowTitle: (key: string, bodyweight: string) =>
+          `${key}, ${bodyweight} kg`,
+        newRowTitle: (key: string) => `${key}, nouveau poids`,
+        created: (key: string) => `Brouillon ${key} créé. Ajoutez ses poids.`,
+        renamed: (key: string) => `Standard renommé ${key}.`,
+        rowSaved: (bodyweight: string) => `Poids ${bodyweight} kg enregistré.`,
+        rowDeleted: (bodyweight: string) => `Poids ${bodyweight} kg supprimé.`,
+        completed: (key: string) =>
+          `${key} a deux poids : il compte maintenant dans le classement.`,
+        deleted: (key: string) => `${key} supprimé.`,
+        inUse:
+          "Ce standard est utilisé, il n'a pas été supprimé. Changez d'abord ce qui l'utilise :",
+        problems: {
+          keyEmpty: "Donnez un nom au standard.",
+          taken: (key: string) => `Le standard ${key} existe déjà.`,
+          missing: (key: string) => `Le standard ${key} n'existe plus.`,
+          rowMissing: (bodyweight: string) =>
+            `Le poids ${bodyweight} kg n'existe plus dans ce standard.`,
+          bodyweightInvalid:
+            "Donnez le poids de corps en kg, plus grand que 0, par exemple 80 ou 82,5.",
+          bodyweightTaken: (bodyweight: string) =>
+            `Ce standard a déjà une ligne à ${bodyweight} kg.`,
+          levelInvalid: (n: number) =>
+            `Niveau ${String(n)} : donnez un nombre, 0 ou plus, par exemple 60 ou 62,5.`,
+          notRising: (n: number) =>
+            `Niveau ${String(n)} : il doit être plus grand que le niveau ${String(n - 1)}.`,
+          lastRows:
+            "Un standard complet garde au moins deux poids. Ajoutez d'abord un autre poids, ou supprimez le standard entier.",
+          draftTaken: (key: string) =>
+            `Un standard ${key} est arrivé par un fichier depuis la création de ce brouillon. Renommez le brouillon pour le terminer.`,
+        },
+        renameForm: {
+          title: (key: string) => `Renommer ${key}`,
+          confirmTitle: "Renommer le standard",
+          intro: (from: string, to: string) =>
+            `${from} devient ${to}. Les exercices qui l'utilisent passent au nouveau nom :`,
+          confirm: "Renommer",
+        },
+        remove: {
+          title: "Supprimer le standard",
+          intro: (key: string, rows: number) =>
+            `${key} et ses ${plural(rows, "poids", "poids")} seront supprimés. Aucun exercice ne l'utilise.`,
+        },
+        removeRow: {
+          title: "Supprimer le poids",
+          intro: (key: string, bodyweight: string) =>
+            `La ligne ${bodyweight} kg de ${key} sera supprimée.`,
+        },
+      },
+      levels: {
+        title: "Percentiles des niveaux",
+        hint: "Le pourcentage de la population sous chaque niveau des standards, de 0 à 100. « Zéro » est celui d'une performance nulle.",
+        start:
+          "Aucun percentile. Remplissez « Zéro » et au moins deux niveaux, ou chargez thresholds.csv et percentile-anchors.json depuis « Données ».",
+        zero: "Zéro (%)",
+        level: (n: number) => `Niveau ${String(n)} (%)`,
+        saved: "Percentiles enregistrés.",
+        addLevel: "+ Ajouter un niveau",
+        deleteLevel: (n: number) => `Supprimer le niveau ${String(n)}`,
+        lastLevels:
+          "Les standards gardent au moins deux niveaux : le dernier ne peut pas être supprimé.",
+        pendingLine: (n: number, filled: number, total: number) =>
+          `Niveau ${String(n)} en cours : ${plural(filled, "ligne", "lignes")} sur ${String(total)} ${filled < 2 ? "remplie" : "remplies"}.`,
+        fillLevel: (n: number) => `Remplir le niveau ${String(n)}`,
+        added: (n: number) =>
+          `Niveau ${String(n)} ajouté : le classement compte maintenant ${String(n)} niveaux.`,
+        deleted: (n: number) => `Niveau ${String(n)} supprimé.`,
+        cancelled: (n: number) => `Niveau ${String(n)} annulé.`,
+        dropped: (n: number) =>
+          `Niveau ${String(n)} en cours abandonné : le fichier change le nombre de niveaux.`,
+        pending: {
+          title: (n: number) => `Nouveau niveau ${String(n)}`,
+          intro: (n: number) =>
+            `Le classement garde ${String(n - 1)} niveaux tant que le niveau ${String(n)} n'est pas rempli dans chaque ligne des standards. Les valeurs remplies sont gardées : vous pouvez finir plus tard.`,
+          percentile: (n: number) => `Percentile du niveau ${String(n)} (%)`,
+          rowsTitle: "Valeurs par standard",
+          rowsHint: (n: number) =>
+            `Dans la mesure de l'exercice (kg, répétitions ou secondes), plus grande que celle du niveau ${String(n - 1)}. Une case vide attend.`,
+          previous: (n: number, value: string) =>
+            `Niveau ${String(n - 1)} : ${value}`,
+          noRows: "Aucune ligne de standard pour l'instant.",
+          ranksTitle: (n: number) =>
+            `Rangs entre Niveau ${String(n - 1)} et Niveau ${String(n)}`,
+          ranksHint:
+            "Du plus bas au plus haut. Leur couleur, leurs points et leur famille se règlent ensuite dans « Échelle des rangs ».",
+          rank: (i: number) => `Rang ${String(i)}`,
+          addRank: "+ Ajouter un rang",
+          saved: "Valeurs enregistrées.",
+          cancel: (n: number) => `Annuler le niveau ${String(n)}`,
+        },
+        removeLevel: {
+          title: (n: number) => `Supprimer le niveau ${String(n)}`,
+          intro: (n: number, percentile: string, rows: number) =>
+            `Le niveau ${String(n)} (${percentile} %) sera supprimé, avec sa valeur dans ${plural(rows, "ligne", "lignes")} des standards. Le classement passera à ${String(n - 1)} niveaux.`,
+          ranks: (names: readonly string[]) =>
+            `Les rangs de son écart seront aussi supprimés : ${names.join(", ")}.`,
+        },
+        cancelLevel: {
+          title: (n: number) => `Annuler le niveau ${String(n)}`,
+          intro: (n: number, filled: number) =>
+            `Le niveau ${String(n)} et ${plural(filled, "valeur remplie", "valeurs remplies")} seront supprimés. Le classement garde ${String(n - 1)} niveaux.`,
+        },
+        problems: {
+          percentile:
+            "Donnez un pourcentage de 0 à 100, par exemple 95 ou 97,5.",
+          value: (row: string) =>
+            `${row} : donnez un nombre, par exemple 160 ou 162,5.`,
+          notAbove: (row: string, last: string) =>
+            `${row} : la valeur doit être plus grande que ${last}, celle du niveau précédent.`,
+          rankTaken: (name: string) =>
+            `Le rang ${name} est déjà dans l'échelle.`,
+          pending: (n: number) =>
+            `Le niveau ${String(n)} est en cours : remplissez-le ou annulez-le d'abord.`,
+          stale:
+            "Le nombre de niveaux a changé depuis l'ouverture de cette page. Rechargez-la.",
+        },
+      },
+      scale: {
+        title: "Échelle des rangs",
+        hint: "Du rang le plus haut au plus bas. Touchez un rang pour le modifier.",
+        noScale:
+          "Aucune échelle. Partez de l'exemple ou de zéro, ou chargez scale.json depuis « Données ».",
+        start: {
+          example: "Partir de l'exemple",
+          exampleHint:
+            "Copie l'échelle d'exemple : 25 rangs par percentile, de Iron 1 à Titan.",
+          scratch: "Partir de zéro",
+          title: "Nouvelle échelle",
+          basis: "Type",
+          percentile: "Percentiles",
+          percentileHint: "Chaque rang couvre une part de la population.",
+          level: "Niveaux",
+          levelHint:
+            "L'écart entre deux niveaux des standards se découpe en rangs.",
+          noLevels:
+            "Le nombre de niveaux n'est pas encore connu : remplissez d'abord les percentiles des niveaux.",
+          first: "Premier rang",
+          firstHint:
+            "Il couvre toute la population ; les autres rangs s'ajoutent ensuite un par un.",
+          zonesHint:
+            "Un rang par zone pour commencer ; les autres s'ajoutent ensuite un par un.",
+          create: "Créer l'échelle",
+          created: "Échelle créée.",
+        },
+        ceiling: "Plafond",
+        ceilingHint:
+          "Le percentile qui compte comme le sommet de l'échelle : à partir de lui, on a le rang le plus haut.",
+        noCeiling: "Aucun (100 %)",
+        levelCeiling: (n: number, percentile: string) =>
+          `Niveau ${String(n)} (${percentile} %)`,
+        otherCeiling: "Autre valeur",
+        otherCeilingLabel: "Plafond (%)",
+        ceilingSaved: "Plafond enregistré.",
+        total: (total: string, exact: boolean) =>
+          exact
+            ? `Total : ${total} %`
+            : `Total : ${total} %, ramené à 100 % au calcul`,
+        percent: (value: string) => `${value} %`,
+        topRank: "Rang du sommet",
+        topHint:
+          "Le rang atteint au dernier niveau des standards. Il se renomme, mais ne se supprime pas.",
+        zone: "Zone",
+        zoneName: (zone: number) =>
+          zone === 0
+            ? "Sous le niveau 1"
+            : `Entre Niveau ${String(zone)} et Niveau ${String(zone + 1)}`,
+        atZoneTop: "En tête de la zone",
+        switch: {
+          button: "Changer de type",
+          title: "Changer de type",
+          toLevel:
+            "L'échelle passera en niveaux : les parts disparaissent, et chaque rang prend une zone entre deux niveaux des standards.",
+          toPercentile:
+            "L'échelle passera en percentiles : les zones disparaissent, et chaque rang prend une part de la population.",
+          keep: "Les noms, couleurs, points et familles restent.",
+          zonesHint:
+            "Un seul rang du sommet, et au moins un rang par zone. Dans une zone, les rangs gardent leur ordre.",
+          shareOf: (name: string) => `${name} (%)`,
+          tooFew: (needed: number) =>
+            `Il faut au moins ${String(needed)} rangs pour passer en niveaux : un par zone, plus le rang du sommet.`,
+          next: "Continuer",
+          confirmIntro: "Chaque rang, avant → après :",
+          line: (name: string, before: string, after: string) =>
+            `${name} : ${before} → ${after}`,
+          confirm: "Changer",
+          switched: "Type de l'échelle changé.",
+        },
+        newTitle: "Nouveau rang",
+        name: "Nom",
+        share: "Part (%)",
+        shareHint: "La part de la population qui a ce rang.",
+        color: "Couleur",
+        colorOf: (ranks: readonly string[]) => `Couleur de ${ranks.join(", ")}`,
+        otherColor: "Autre couleur",
+        otherColorLabel: "Couleur choisie",
+        noColor: "Aucune",
+        dots: "Points",
+        autoDots: (n: number) => `Automatique (${String(n)})`,
+        family: "Famille",
+        noFamily: "Aucune",
+        newFamilyOption: "+ Nouvelle famille",
+        newFamily: "Nouvelle famille",
+        after: "Placer après",
+        afterHint: "Dans l'ordre de la liste, du plus haut au plus bas.",
+        atTop: "En tête (le plus haut)",
+        preview: "Aperçu",
+        up: (name: string) => `Monter : ${name}`,
+        down: (name: string) => `Descendre : ${name}`,
+        saved: (name: string) => `${name} enregistré.`,
+        deleted: (name: string) => `${name} supprimé.`,
+        remove: {
+          title: "Supprimer le rang",
+          intro: (name: string) => `${name} sera supprimé de l'échelle.`,
+          holders: "Ils ont ce rang à la dernière séance (avant → après) :",
+          none: "Aucun muscle ni exercice n'a ce rang aujourd'hui.",
+          overall: "Rang global",
+          line: (label: string, before: string, after: string) =>
+            `${label} : ${before} → ${after}`,
+        },
+        stale: "L'échelle a changé entre-temps : rien n'a été déplacé.",
+        problems: {
+          zone: "Choisissez une zone de la liste.",
+          basis: "Choisissez un type d'échelle.",
+          oneTop: "Choisissez un seul rang du sommet.",
+          zoneEmpty: (zone: string) =>
+            `« ${zone} » n'a aucun rang : donnez-lui-en au moins un.`,
+          shareOf: (name: string) =>
+            `${name} : donnez une part plus grande que 0, par exemple 4 ou 2,5.`,
+          changed:
+            "L'échelle a changé depuis l'ouverture de cette page. Rechargez-la.",
+          afterZone:
+            "Choisissez un rang de la même zone, ou « En tête de la zone ».",
+          lastInZone: (zone: string) =>
+            `« ${zone} » garde au moins un rang : ajoutez-en un autre avant.`,
+          topKept:
+            "Le rang du sommet ne se supprime pas : il se renomme seulement.",
+          lastRank:
+            "L'échelle garde au moins un rang : ajoutez-en un autre avant de supprimer celui-ci.",
+          name: "Donnez un nom.",
+          nameTaken: (name: string) =>
+            `Le rang ${name} est déjà dans l'échelle.`,
+          share: "Donnez une part plus grande que 0, par exemple 4 ou 2,5.",
+          color: "Choisissez une couleur.",
+          dots: "Choisissez un nombre de points de la liste.",
+          family: "Donnez un nom à la nouvelle famille.",
+          familySplit: (family: string) =>
+            `Les rangs de la famille ${family} doivent se suivre dans l'échelle.`,
+          after: "Ce rang n'est plus dans l'échelle : choisissez-en un autre.",
+          ceiling:
+            "Donnez un pourcentage plus grand que 0, jusqu'à 100, par exemple 99.",
+          missing:
+            "Ce rang n'est plus dans l'échelle : il a été renommé ou supprimé entre-temps.",
+        },
+      },
     },
   },
   bodyweight: {

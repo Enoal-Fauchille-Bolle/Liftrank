@@ -9,9 +9,11 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import {
+  BLOCK_FILES,
   LOAD_ENTRY_KINDS,
   MAPPINGS,
   MEASURES,
+  NOTE_KINDS,
   SCALE_BASES,
   STORED_FILES,
 } from "../reference/enums.ts";
@@ -131,6 +133,83 @@ export const standardThresholds = sqliteTable(
   ],
 );
 
+/**
+ * Standards typed by hand that have fewer than two body weights yet. They stay out of
+ * the reference files, the merges and the ranking; the second row moves the draft into
+ * `standards`.
+ */
+export const standardDrafts = sqliteTable("standard_drafts", {
+  key: text("key").primaryKey(),
+});
+
+// The rows of a draft, shaped like `standard_thresholds`.
+export const standardDraftThresholds = sqliteTable(
+  "standard_draft_thresholds",
+  {
+    standard: text("standard")
+      .notNull()
+      .references(() => standardDrafts.key, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    bodyweight: real("bodyweight").notNull(),
+    level: integer("level").notNull(),
+    value: real("value").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.standard, t.bodyweight, t.level] }),
+    check(
+      "standard_draft_thresholds_bodyweight_positive",
+      sql`${t.bodyweight} > 0`,
+    ),
+    check("standard_draft_thresholds_level_positive", sql`${t.level} >= 1`),
+  ],
+);
+
+/**
+ * A level added by hand at the top, waiting until every standard row has a value for
+ * it (and, for a level scale, until its gap has ranks). Kept apart from the reference
+ * files like the drafts; single row.
+ */
+export const pendingLevel = sqliteTable(
+  "pending_level",
+  {
+    id: integer("id").primaryKey(),
+    // The number of levels when it was added: the pending one is `levels + 1`.
+    levels: integer("levels").notNull(),
+    percentile: real("percentile").notNull(),
+  },
+  (t) => [
+    check("pending_level_single_row", sql`${t.id} = 1`),
+    check("pending_level_levels", sql`${t.levels} >= 1`),
+    check(
+      "pending_level_percentile",
+      sql`${t.percentile} >= 0 AND ${t.percentile} <= 100`,
+    ),
+  ],
+);
+
+// The values typed so far for the pending level, one per standard or draft row.
+export const pendingLevelValues = sqliteTable(
+  "pending_level_values",
+  {
+    standard: text("standard").notNull(),
+    draft: integer("draft", { mode: "boolean" }).notNull(),
+    bodyweight: real("bodyweight").notNull(),
+    value: real("value").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.standard, t.draft, t.bodyweight] }),
+    check("pending_level_values_not_negative", sql`${t.value} >= 0`),
+  ],
+);
+
+// Level scales: the rank names of the pending level's gap, lowest first.
+export const pendingLevelRanks = sqliteTable("pending_level_ranks", {
+  position: integer("position").primaryKey(),
+  name: text("name").notNull(),
+});
+
 // Percentile at zero (`position` 0) and at each threshold (`position` 1 and up).
 export const percentileAnchors = sqliteTable(
   "percentile_anchors",
@@ -150,6 +229,51 @@ export const referenceFiles = sqliteTable(
   },
   (t) => [
     check("reference_files_known", sql`${t.file} IN (${quoted(STORED_FILES)})`),
+  ],
+);
+
+/**
+ * What each hand edit changed, so a merge can rebuild the last file loaded by undoing
+ * the notes. One original value per row, written as in the file (`82.5`), null for a
+ * JSON null and for the rows that hold no value. Keyed files note cells and rows; block
+ * files keep their whole original content at the first edit, with a marker row (empty
+ * key and field) so an empty original stays distinct from no note.
+ */
+export const referenceNotes = sqliteTable(
+  "reference_notes",
+  {
+    file: text("file", { enum: STORED_FILES }).notNull(),
+    // The row's key, or its position or section in a block file.
+    rowKey: text("row_key").notNull(),
+    // The second part of a two-part key (exercise names, thresholds), empty otherwise.
+    rowKey2: text("row_key2").notNull().default(""),
+    // The file's column, empty for a note about a whole row.
+    field: text("field").notNull(),
+    kind: text("kind", { enum: NOTE_KINDS }).notNull(),
+    original: text("original"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.file, t.rowKey, t.rowKey2, t.field] }),
+    check(
+      "reference_notes_file_known",
+      sql`${t.file} IN (${quoted(STORED_FILES)})`,
+    ),
+    check(
+      "reference_notes_kind_valid",
+      sql`${t.kind} IN (${quoted(NOTE_KINDS)})`,
+    ),
+    check(
+      "reference_notes_kind_matches_file",
+      sql`(${t.kind} = 'block') = (${t.file} IN (${quoted(BLOCK_FILES)}))`,
+    ),
+    check(
+      "reference_notes_added_is_row",
+      sql`${t.kind} <> 'added' OR (${t.field} = '' AND ${t.original} IS NULL)`,
+    ),
+    check(
+      "reference_notes_cell_named",
+      sql`${t.kind} NOT IN ('changed', 'deleted') OR ${t.field} <> ''`,
+    ),
   ],
 );
 

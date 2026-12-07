@@ -3,6 +3,7 @@
 
 import {
   WINDOW_DAYS,
+  type LoadEntry,
   type MappingStatus,
   type UnrankedReason,
 } from "../ranking/index.ts";
@@ -52,7 +53,7 @@ export const en: Strings = {
     sessions: "Sessions",
     records: "Records",
     calculator: "Calculate",
-    import: "Import",
+    import: "Data",
     settings: "Settings",
     logout: "Log out",
   },
@@ -135,7 +136,7 @@ export const en: Strings = {
       training: "Training",
       display: "Display",
       account: "Account",
-      data: "My data",
+      data: "Backup and export",
     },
     edit: "Change",
     cancel: "Cancel",
@@ -343,7 +344,7 @@ export const en: Strings = {
   },
   home: {
     title: "Ranking",
-    // An empty state: a sentence, then a button to the import page.
+    // An empty state: a sentence, then a button to the Data page.
     noReference: {
       text: "The reference data (exercises, strength standards and rank scale) is not loaded yet.",
       action: "Load the reference data",
@@ -418,7 +419,7 @@ export const en: Strings = {
       file: "exercise-names.csv",
       after: " of the reference data.",
     },
-    reason: (reason: UnrankedReason): string => {
+    reason: (reason: UnrankedReason, incomplete = false): string => {
       switch (reason.code) {
         case "duration_missing":
           return "duration missing";
@@ -441,7 +442,7 @@ export const en: Strings = {
         case "mapping_uncertain":
           return `match with the standard: ${mappingNames[reason.mapping]}`;
         case "no_standard":
-          return "no strength standard";
+          return incomplete ? "incomplete standard" : "no strength standard";
       }
     },
   },
@@ -928,7 +929,7 @@ export const en: Strings = {
       "No exercise can be ranked: the instance's strength standards are missing.",
   },
   import: {
-    title: "Import",
+    title: "Data",
     workouts: {
       title: "Sessions",
       help: "A Hevy CSV export, or a CSV file in the Liftrank format, one row per set. A new file can overlap the previous one: only new or changed sets change.",
@@ -1005,6 +1006,8 @@ export const en: Strings = {
       weightsDetail: (added: number, replaced: number) =>
         `${plural(added, "weight added", "weights added")}, ${String(replaced)} replaced`,
       fileLoaded: (file: string, detail: string) => `${file}: ${detail}`,
+      /** Beside a file whose conflict took one side whole, after « Apply ». */
+      editAfter: (file: string) => `Edit ${file}`,
       fileRefused: (file: string, kept: boolean) =>
         `${file}: refused${kept ? ", the saved one stays" : ""}.`,
       confirmPair:
@@ -1054,6 +1057,498 @@ export const en: Strings = {
       conflict:
         "These weights would replace weights already saved. Nothing changed. To replace them, tick “Replace these weights” and choose the files again:",
       replace: "Replace these weights",
+    },
+    /** The merge of files loaded before with the saved data and its hand edits. */
+    merge: {
+      title: "Merge the files",
+      intro:
+        "These files were loaded before. Each change is set to its automatic result; change it if needed. Nothing is saved before “Apply”.",
+      missing: "Choose a side for each marked point.",
+      file: "File",
+      yours: "Your data",
+      lines: "Line by line",
+      last: (value: string) => `Last file loaded: ${value}`,
+      conflict: "Conflict: both sides changed.",
+      blockHint: "To mix both, pick a side, then edit it after “Apply”.",
+      same: (value: string) => `Same value on both sides: ${value}`,
+      empty: "(empty)",
+      noRow: "(no row)",
+      keep: "Keep",
+      identical: "Same on both sides",
+      thresholdsAnchors:
+        "Standards and percentiles (the number of levels changes)",
+      weights: "Body weights",
+      cancel: "Cancel",
+      apply: "Apply",
+      busy: "Saving…",
+    },
+    /** The screens that edit a reference file by hand, opened by « Modifier ». */
+    edit: {
+      back: "Data",
+      modify: "Edit",
+      add: "+ Add",
+      save: "Save",
+      cancel: "Cancel",
+      delete: "Delete",
+      busy: "Saving…",
+      usedBy: "Used by",
+      unused: "Nothing uses it.",
+      refused: "Nothing was saved:",
+      exercises: {
+        title: "Exercises",
+        empty: "No exercise. Add one, or load exercises.csv from “Data”.",
+        newTitle: "New exercise",
+        name: "Name",
+        muscle: "Muscle",
+        newMuscleOption: "+ New muscle",
+        newMuscle: "New muscle",
+        standard: "Standard",
+        noStandard: "None",
+        standardDraft: (key: string) => `${key} (draft)`,
+        measure: "Measure",
+        measures: {
+          "1rm": "1RM",
+          reps: "Reps",
+          time: "Duration",
+          cardio: "Cardio",
+        },
+        mapping: "Match",
+        mappings: {
+          exact: "Exact",
+          close: "Close",
+          to_verify: "To verify",
+          to_confirm: "To confirm",
+          none: "None",
+        } satisfies Record<MappingStatus, string>,
+        saved: (name: string) => `${name} saved.`,
+        deleted: (name: string) => `${name} deleted.`,
+        problems: {
+          nameEmpty: "Give the exercise a name.",
+          nameTaken: (name: string) => `An exercise is already called ${name}.`,
+          muscleEmpty: "Pick a muscle, or type the new one.",
+          standardUnknown: "Pick a standard from the list.",
+          measureInvalid: "Pick a measure from the list.",
+          mappingInvalid: "Pick a match from the list.",
+          missing: (name: string) => `The exercise ${name} no longer exists.`,
+        },
+        users: {
+          names: "Exercise names",
+          loadRules: "Load rules",
+          rule: (from: string, until: string | null) =>
+            until === null
+              ? `Since ${day(from)}`
+              : `From ${day(from)} to ${day(until)}`,
+          marked: "A ranking mark",
+          sets: (n: number) => `${String(n)} ${n === 1 ? "set" : "sets"}`,
+        },
+        inUse:
+          "This exercise is in use, so it was not deleted. First change what uses it:",
+        rename: {
+          title: "Rename the exercise",
+          intro: (from: string, to: string) =>
+            `${from} becomes ${to}. What uses it moves to the new name:`,
+          added: (source: string, from: string, to: string, sets: string) =>
+            `New exercise name ${source} · ${from} → ${to}, for ${sets} that write the old name`,
+          confirm: "Rename",
+        },
+        remove: {
+          title: "Delete the exercise",
+          intro: (name: string) => `${name} will be deleted. Nothing uses it.`,
+        },
+      },
+      names: {
+        title: "Exercise names",
+        empty: "No names. Add one, or load exercise-names.csv from “Data”.",
+        unlinked: "To link",
+        unlinkedHint:
+          "These names come from your sessions and lead to no exercise: their sets are not ranked.",
+        link: "Link",
+        newTitle: "New name",
+        source: "Source",
+        otherSource: "Other",
+        newSource: "New source",
+        name: "Name in the app",
+        exercise: "Exercise",
+        sets: (n: number) => plural(n, "set", "sets"),
+        saved: (label: string) => `${label} saved.`,
+        deleted: (label: string) => `${label} deleted.`,
+        problems: {
+          sourceEmpty: "Pick a source, or type the new one.",
+          nameEmpty: "Give the name as the app writes it.",
+          taken: (label: string, exercise: string) =>
+            `${label} already leads to ${exercise}.`,
+          exerciseUnknown: "Pick an exercise from the list.",
+          missing: (label: string) => `The name ${label} no longer exists.`,
+        },
+        remove: {
+          title: "Delete the name",
+          intro: (label: string) => `${label} will be deleted.`,
+          sets: (n: number) =>
+            n === 1
+              ? "1 set is written under this name: it will lead to no exercise and will no longer be ranked."
+              : `${String(n)} sets are written under this name: they will lead to no exercise and will no longer be ranked.`,
+          noSets: "No set is written under this name.",
+        },
+      },
+      rules: {
+        title: "Load rules",
+        empty: "No rules. Add one, or load load-rules.csv from “Data”.",
+        hint: "For each set, the first rule in the list that covers its date counts.",
+        newTitle: "New rule",
+        exercise: "Exercise",
+        from: "From",
+        until: "To",
+        untilHint: "Empty: the rule still holds today.",
+        entry: "Entry",
+        entries: {
+          as_entered: "As entered",
+          add_empty_weight: "Add the empty weight",
+          not_comparable: "Not comparable",
+        } satisfies Record<LoadEntry["kind"], string>,
+        addsEmpty: (equipment: string) => `Add the empty weight (${equipment})`,
+        notComparable: (comment: string | null) =>
+          comment === null ? "Not comparable" : `Not comparable: ${comment}`,
+        equipment: "Equipment",
+        otherEquipment: "Other",
+        newEquipment: "New equipment",
+        comment: "Comment",
+        after: "Place after",
+        atStart: "First",
+        up: "Move up",
+        down: "Move down",
+        label: (exercise: string, from: string, until: string | null) =>
+          until === null
+            ? `${exercise}, since ${day(from)}`
+            : `${exercise}, from ${day(from)} to ${day(until)}`,
+        saved: (label: string) => `Rule saved: ${label}.`,
+        deleted: (label: string) => `Rule deleted: ${label}.`,
+        stale: "The list changed in the meantime: nothing was moved.",
+        problems: {
+          exerciseUnknown: "Pick an exercise from the list.",
+          fromInvalid: "Give the start date.",
+          untilInvalid: "Give a valid end date, or leave it empty.",
+          untilBeforeFrom: "The end cannot come before the start.",
+          entryInvalid: "Pick an entry from the list.",
+          equipmentEmpty: "Pick an equipment, or type the new one.",
+          afterUnknown: "Pick a rule from the list.",
+          missing:
+            "This rule changed or no longer exists. Saving adds it as a new rule.",
+        },
+        remove: {
+          title: "Delete the rule",
+          intro: (label: string) => `The rule ${label} will be deleted.`,
+          effect:
+            "Sets on those dates will follow the next rule that covers them, or their load as entered.",
+        },
+      },
+      weights: {
+        title: "Empty weights",
+        empty:
+          "No empty weights. Add one, or load empty-weights.csv from “Data”.",
+        newTitle: "New equipment",
+        equipment: "Equipment",
+        weight: "Empty weight (kg)",
+        kg: (kg: string) => `${kg} kg`,
+        rules: (n: number) => plural(n, "rule", "rules"),
+        saved: (name: string) => `${name} saved.`,
+        deleted: (name: string) => `${name} deleted.`,
+        rule: "Load rule",
+        inUse:
+          "This equipment is in use, it was not deleted. First change what uses it:",
+        problems: {
+          equipmentEmpty: "Give the equipment a name.",
+          taken: (name: string) => `The equipment ${name} already exists.`,
+          weightInvalid: "Give the weight in kg, for example 20 or 7.5.",
+          missing: (name: string) => `The equipment ${name} no longer exists.`,
+        },
+        rename: {
+          title: "Rename the equipment",
+          intro: (from: string, to: string) =>
+            `${from} becomes ${to}. The load rules that use it move to the new name:`,
+          confirm: "Rename",
+        },
+        remove: {
+          title: "Delete the equipment",
+          intro: (name: string) => `${name} will be deleted. No rule uses it.`,
+        },
+      },
+      standards: {
+        title: "Strength standards",
+        empty: "No standards. Add one, or load thresholds.csv from “Data”.",
+        newTitle: "New standard",
+        key: "Standard name",
+        keyHint:
+          "The name exercises use for this standard, for example bench-press.",
+        draft: "Draft",
+        draftHint:
+          "This standard counts in the ranking from two body weights on. Until then it stays a draft, outside the files.",
+        rows: (n: number) => plural(n, "weight", "weights"),
+        exercises: (n: number) => plural(n, "exercise", "exercises"),
+        exercise: "Exercise",
+        rename: "Rename",
+        addRow: "+ Add a weight",
+        deleteStandard: "Delete the standard",
+        rowsTitle: "Thresholds by body weight",
+        noRows: "No weight yet.",
+        rowLine: (bodyweight: string, levels: readonly string[]) =>
+          `${bodyweight} kg: ${levels.join(" · ")}`,
+        bodyweight: "Body weight (kg)",
+        level: (n: number) => `Level ${String(n)}`,
+        levelsHint:
+          "In the exercise's measure (kg, reps or seconds), from the lowest level to the highest.",
+        noLevels:
+          "The number of levels is not known yet: fill the level percentiles first, or load percentile-anchors.json from “Data”.",
+        fillPercentiles: "Fill the percentiles",
+        rowTitle: (key: string, bodyweight: string) =>
+          `${key}, ${bodyweight} kg`,
+        newRowTitle: (key: string) => `${key}, new weight`,
+        created: (key: string) => `Draft ${key} created. Add its weights.`,
+        renamed: (key: string) => `Standard renamed ${key}.`,
+        rowSaved: (bodyweight: string) => `Weight ${bodyweight} kg saved.`,
+        rowDeleted: (bodyweight: string) => `Weight ${bodyweight} kg deleted.`,
+        completed: (key: string) =>
+          `${key} has two weights: it now counts in the ranking.`,
+        deleted: (key: string) => `${key} deleted.`,
+        inUse:
+          "This standard is in use, so it was not deleted. First change what uses it:",
+        problems: {
+          keyEmpty: "Give the standard a name.",
+          taken: (key: string) => `The standard ${key} already exists.`,
+          missing: (key: string) => `The standard ${key} no longer exists.`,
+          rowMissing: (bodyweight: string) =>
+            `The weight ${bodyweight} kg is no longer in this standard.`,
+          bodyweightInvalid:
+            "Give the body weight in kg, above 0, for example 80 or 82.5.",
+          bodyweightTaken: (bodyweight: string) =>
+            `This standard already has a row at ${bodyweight} kg.`,
+          levelInvalid: (n: number) =>
+            `Level ${String(n)}: give a number, 0 or more, for example 60 or 62.5.`,
+          notRising: (n: number) =>
+            `Level ${String(n)}: it must be greater than level ${String(n - 1)}.`,
+          lastRows:
+            "A complete standard keeps at least two weights. Add another weight first, or delete the whole standard.",
+          draftTaken: (key: string) =>
+            `A standard ${key} came with a file since this draft was created. Rename the draft to complete it.`,
+        },
+        renameForm: {
+          title: (key: string) => `Rename ${key}`,
+          confirmTitle: "Rename the standard",
+          intro: (from: string, to: string) =>
+            `${from} becomes ${to}. The exercises using it move to the new name:`,
+          confirm: "Rename",
+        },
+        remove: {
+          title: "Delete the standard",
+          intro: (key: string, rows: number) =>
+            `${key} and its ${plural(rows, "weight", "weights")} will be deleted. No exercise uses it.`,
+        },
+        removeRow: {
+          title: "Delete the weight",
+          intro: (key: string, bodyweight: string) =>
+            `The ${bodyweight} kg row of ${key} will be deleted.`,
+        },
+      },
+      levels: {
+        title: "Level percentiles",
+        hint: "The share of the population below each level of the standards, from 0 to 100. “Zero” is that of a performance of nothing.",
+        start:
+          "No percentiles. Fill “Zero” and at least two levels, or load thresholds.csv and percentile-anchors.json from “Data”.",
+        zero: "Zero (%)",
+        level: (n: number) => `Level ${String(n)} (%)`,
+        saved: "Percentiles saved.",
+        addLevel: "+ Add a level",
+        deleteLevel: (n: number) => `Delete level ${String(n)}`,
+        lastLevels:
+          "Standards keep at least two levels: the last one cannot be deleted.",
+        pendingLine: (n: number, filled: number, total: number) =>
+          `Level ${String(n)} in progress: ${plural(filled, "row", "rows")} of ${String(total)} filled.`,
+        fillLevel: (n: number) => `Fill level ${String(n)}`,
+        added: (n: number) =>
+          `Level ${String(n)} added: the ranking now has ${String(n)} levels.`,
+        deleted: (n: number) => `Level ${String(n)} deleted.`,
+        cancelled: (n: number) => `Level ${String(n)} cancelled.`,
+        dropped: (n: number) =>
+          `Level ${String(n)} in progress dropped: the file changes the number of levels.`,
+        pending: {
+          title: (n: number) => `New level ${String(n)}`,
+          intro: (n: number) =>
+            `The ranking keeps ${String(n - 1)} levels until level ${String(n)} is filled in every standard row. Filled values are kept: you can finish later.`,
+          percentile: (n: number) => `Percentile of level ${String(n)} (%)`,
+          rowsTitle: "Values by standard",
+          rowsHint: (n: number) =>
+            `In the exercise's measure (kg, reps or seconds), above level ${String(n - 1)}. An empty box waits.`,
+          previous: (n: number, value: string) =>
+            `Level ${String(n - 1)}: ${value}`,
+          noRows: "No standard rows yet.",
+          ranksTitle: (n: number) =>
+            `Ranks between Level ${String(n - 1)} and Level ${String(n)}`,
+          ranksHint:
+            "From lowest to highest. Their colour, dots and family are then set in “Rank scale”.",
+          rank: (i: number) => `Rank ${String(i)}`,
+          addRank: "+ Add a rank",
+          saved: "Values saved.",
+          cancel: (n: number) => `Cancel level ${String(n)}`,
+        },
+        removeLevel: {
+          title: (n: number) => `Delete level ${String(n)}`,
+          intro: (n: number, percentile: string, rows: number) =>
+            `Level ${String(n)} (${percentile} %) will be deleted, with its value in ${plural(rows, "standard row", "standard rows")}. The ranking will have ${String(n - 1)} levels.`,
+          ranks: (names: readonly string[]) =>
+            `The ranks of its gap will be deleted too: ${names.join(", ")}.`,
+        },
+        cancelLevel: {
+          title: (n: number) => `Cancel level ${String(n)}`,
+          intro: (n: number, filled: number) =>
+            `Level ${String(n)} and ${plural(filled, "filled value", "filled values")} will be deleted. The ranking keeps ${String(n - 1)} levels.`,
+        },
+        problems: {
+          percentile:
+            "Give a percentage from 0 to 100, for example 95 or 97.5.",
+          value: (row: string) =>
+            `${row}: give a number, for example 160 or 162.5.`,
+          notAbove: (row: string, last: string) =>
+            `${row}: the value must be above ${last}, that of the level below.`,
+          rankTaken: (name: string) =>
+            `The rank ${name} is already in the scale.`,
+          pending: (n: number) =>
+            `Level ${String(n)} is in progress: fill it or cancel it first.`,
+          stale:
+            "The number of levels changed since this page was opened. Reload it.",
+        },
+      },
+      scale: {
+        title: "Rank scale",
+        hint: "From the highest rank to the lowest. Tap a rank to change it.",
+        noScale:
+          "No scale. Start from the example or from scratch, or load scale.json from “Data”.",
+        start: {
+          example: "Start from the example",
+          exampleHint:
+            "Copies the example scale: 25 ranks by percentile, from Iron 1 to Titan.",
+          scratch: "Start from scratch",
+          title: "New scale",
+          basis: "Type",
+          percentile: "Percentiles",
+          percentileHint: "Each rank covers a share of the population.",
+          level: "Levels",
+          levelHint:
+            "The gap between two levels of the standards splits into ranks.",
+          noLevels:
+            "The number of levels is not known yet: fill the level percentiles first.",
+          first: "First rank",
+          firstHint:
+            "It covers the whole population; the other ranks are then added one by one.",
+          zonesHint:
+            "One rank per zone to begin with; the others are then added one by one.",
+          create: "Create the scale",
+          created: "Scale created.",
+        },
+        ceiling: "Ceiling",
+        ceilingHint:
+          "The percentile that counts as the top of the scale: from there on, the rank is the highest.",
+        noCeiling: "None (100%)",
+        levelCeiling: (n: number, percentile: string) =>
+          `Level ${String(n)} (${percentile}%)`,
+        otherCeiling: "Other value",
+        otherCeilingLabel: "Ceiling (%)",
+        ceilingSaved: "Ceiling saved.",
+        total: (total: string, exact: boolean) =>
+          exact
+            ? `Total: ${total}%`
+            : `Total: ${total}%, brought back to 100% when ranking`,
+        percent: (value: string) => `${value}%`,
+        topRank: "Top rank",
+        topHint:
+          "The rank reached at the last level of the standards. It can be renamed, not deleted.",
+        zone: "Zone",
+        zoneName: (zone: number) =>
+          zone === 0
+            ? "Below level 1"
+            : `Between Level ${String(zone)} and Level ${String(zone + 1)}`,
+        atZoneTop: "First in the zone",
+        switch: {
+          button: "Change the type",
+          title: "Change the type",
+          toLevel:
+            "The scale will go by levels: the shares go away, and each rank takes a zone between two levels of the standards.",
+          toPercentile:
+            "The scale will go by percentiles: the zones go away, and each rank takes a share of the population.",
+          keep: "Names, colours, dots and families stay.",
+          zonesHint:
+            "One top rank only, and at least one rank per zone. Inside a zone, the ranks keep their order.",
+          shareOf: (name: string) => `${name} (%)`,
+          tooFew: (needed: number) =>
+            `Going by levels needs at least ${String(needed)} ranks: one per zone, plus the top rank.`,
+          next: "Continue",
+          confirmIntro: "Each rank, before → after:",
+          line: (name: string, before: string, after: string) =>
+            `${name}: ${before} → ${after}`,
+          confirm: "Change",
+          switched: "Scale type changed.",
+        },
+        newTitle: "New rank",
+        name: "Name",
+        share: "Share (%)",
+        shareHint: "The share of the population holding this rank.",
+        color: "Colour",
+        colorOf: (ranks: readonly string[]) => `Colour of ${ranks.join(", ")}`,
+        otherColor: "Other colour",
+        otherColorLabel: "Chosen colour",
+        noColor: "None",
+        dots: "Dots",
+        autoDots: (n: number) => `Automatic (${String(n)})`,
+        family: "Family",
+        noFamily: "None",
+        newFamilyOption: "+ New family",
+        newFamily: "New family",
+        after: "Place after",
+        afterHint: "In the list's order, from the highest to the lowest.",
+        atTop: "First (the highest)",
+        preview: "Preview",
+        up: (name: string) => `Move up: ${name}`,
+        down: (name: string) => `Move down: ${name}`,
+        saved: (name: string) => `${name} saved.`,
+        deleted: (name: string) => `${name} deleted.`,
+        remove: {
+          title: "Delete the rank",
+          intro: (name: string) => `${name} will be removed from the scale.`,
+          holders: "These hold this rank at the last session (before → after):",
+          none: "No muscle or exercise holds this rank today.",
+          overall: "Overall rank",
+          line: (label: string, before: string, after: string) =>
+            `${label}: ${before} → ${after}`,
+        },
+        stale: "The scale changed in the meantime: nothing was moved.",
+        problems: {
+          zone: "Pick a zone from the list.",
+          basis: "Pick a type of scale.",
+          oneTop: "Pick a single top rank.",
+          zoneEmpty: (zone: string) =>
+            `“${zone}” has no rank: give it at least one.`,
+          shareOf: (name: string) =>
+            `${name}: give a share above 0, for example 4 or 2.5.`,
+          changed: "The scale changed since this page was opened. Reload it.",
+          afterZone: "Pick a rank of the same zone, or “First in the zone”.",
+          lastInZone: (zone: string) =>
+            `“${zone}” keeps at least one rank: add another first.`,
+          topKept: "The top rank cannot be deleted: it can only be renamed.",
+          lastRank:
+            "The scale keeps at least one rank: add another before deleting this one.",
+          name: "Give a name.",
+          nameTaken: (name: string) =>
+            `The rank ${name} is already in the scale.`,
+          share: "Give a share above 0, for example 4 or 2.5.",
+          color: "Pick a colour.",
+          dots: "Pick a number of dots from the list.",
+          family: "Give the new family a name.",
+          familySplit: (family: string) =>
+            `The ranks of the ${family} family must follow each other on the scale.`,
+          after: "That rank is no longer in the scale: pick another one.",
+          ceiling: "Give a percentage above 0, up to 100, for example 99.",
+          missing:
+            "This rank is no longer in the scale: it was renamed or deleted in the meantime.",
+        },
+      },
     },
   },
   bodyweight: {

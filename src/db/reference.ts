@@ -1,6 +1,12 @@
-import { asc, count, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { DatedBodyweight, RankScale } from "../ranking/index.ts";
+import { PART_FILES, partCells } from "../reference/cells.ts";
 import { FILES, REQUIRED_FILES, type StoredFile } from "../reference/enums.ts";
+import {
+  diffNotes,
+  undoNotes,
+  type ReferenceNote,
+} from "../reference/notes.ts";
 import type {
   RankEmblem,
   ReferenceData,
@@ -8,6 +14,7 @@ import type {
 } from "../reference/types.ts";
 import { loadBodyweights, mergeBodyweights } from "./bodyweights.ts";
 import type { Db } from "./client.ts";
+import { dropStalePendingLevel } from "./pending-level.ts";
 import * as t from "./schema.ts";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -23,18 +30,7 @@ function chunks<T>(items: readonly T[]) {
   return out;
 }
 
-/** The file each part of the reference data comes from. */
-const PART_FILES = {
-  exercises: FILES.exercises,
-  exerciseNames: FILES.exerciseNames,
-  loadRules: FILES.loadRules,
-  emptyWeights: FILES.emptyWeights,
-  standards: FILES.standards,
-  percentileAnchors: FILES.percentileAnchors,
-  scale: FILES.scale,
-} as const satisfies Record<keyof ReferenceParts, StoredFile>;
-
-/** The optional files a person can remove from the Import page. */
+/** The optional files a person can remove from the Data page. */
 export type RemovableFile =
   | typeof FILES.exerciseNames
   | typeof FILES.standards
@@ -148,10 +144,14 @@ function writeParts(tx: Tx, parts: ReferenceParts): void {
  * Replaces every reference table with `data`, all or nothing: a folder holds every
  * file, so a reload never merges with what was stored before, except for body
  * weights: the site records them too, so the file's weights are merged by date. An
- * optional file without rows counts as absent.
+ * optional file without rows counts as absent. Returns the number of a pending level
+ * dropped because the number of levels changed, or undefined.
  */
-export function saveReferenceData(db: Db, data: ReferenceData): void {
-  db.transaction((tx) => {
+export function saveReferenceData(
+  db: Db,
+  data: ReferenceData,
+): number | undefined {
+  return db.transaction((tx) => {
     writeParts(tx, {
       exercises: data.exercises,
       loadRules: data.loadRules,
@@ -167,28 +167,119 @@ export function saveReferenceData(db: Db, data: ReferenceData): void {
           }
         : {}),
     });
+    clearNotes(tx);
     mergeBodyweights(tx, data.bodyweights);
+    return dropStalePendingLevel(tx);
   });
+}
+
+/** Clears the notes of hand edits of some files, or of every file. */
+function clearNotes(tx: Tx, files?: readonly StoredFile[]): void {
+  if (files === undefined) tx.delete(t.referenceNotes).run();
+  else if (files.length > 0) {
+    tx.delete(t.referenceNotes)
+      .where(inArray(t.referenceNotes.file, [...files]))
+      .run();
+  }
 }
 
 /**
  * Saves the parts of the files sent over the saved ones, all or nothing: a part left
- * out keeps its saved data. The weights of `profile.json` are merged by date.
+ * out keeps its saved data. The weights of `profile.json` are merged by date. A file
+ * loaded becomes the new last file, so the notes of its hand edits go; `notes`, those
+ * of a merge that kept hand edits against the file, take their place. Returns the
+ * number of a pending level dropped because the number of levels changed, or undefined.
  */
 export function saveReferenceParts(
   db: Db,
   parts: ReferenceParts,
   bodyweights: readonly DatedBodyweight[] = [],
-): void {
-  db.transaction((tx) => {
+  notes: readonly ReferenceNote[] = [],
+): number | undefined {
+  return db.transaction((tx) => {
     writeParts(tx, { ...loadReferenceParts(tx), ...parts });
+    clearNotes(
+      tx,
+      (Object.keys(PART_FILES) as (keyof ReferenceParts)[])
+        .filter((key) => parts[key] !== undefined)
+        .map((key) => PART_FILES[key]),
+    );
+    for (const chunk of chunks(notes)) {
+      tx.insert(t.referenceNotes).values(chunk).run();
+    }
     mergeBodyweights(tx, bodyweights);
+    return dropStalePendingLevel(tx);
   });
 }
 
-/** Removes an optional file's data; the thresholds and the anchors go together. */
-export function removeReferenceFile(db: Db, file: RemovableFile): void {
+/**
+ * Saves a hand edit: `parts` replace the saved data of their files, and the notes of
+ * those files become the difference between the last file loaded (rebuilt from the
+ * saved data and its notes) and the new data. `exercise` renames an exercise's mark
+ * along with the data, and `also` writes other tables in the same transaction, all or
+ * nothing.
+ */
+export function saveHandEdit(
+  db: Db,
+  parts: ReferenceParts,
+  exercise?: { readonly from: string; readonly to: string },
+  also?: (tx: Tx) => void,
+): void {
   db.transaction((tx) => {
+    const saved = loadReferenceParts(tx);
+    const next = { ...saved, ...parts };
+    const files = (Object.keys(PART_FILES) as (keyof ReferenceParts)[])
+      .filter((key) => parts[key] !== undefined)
+      .map((key) => PART_FILES[key]);
+    const notes = files.flatMap((file) =>
+      diffNotes(
+        file,
+        undoNotes(file, partCells(file, saved), loadReferenceNotes(tx, file)),
+        partCells(file, next),
+      ),
+    );
+    writeParts(tx, next);
+    clearNotes(tx, files);
+    for (const chunk of chunks(notes)) {
+      tx.insert(t.referenceNotes).values(chunk).run();
+    }
+    if (exercise !== undefined && exercise.from !== exercise.to) {
+      tx.update(t.rankingMarks)
+        .set({ name: exercise.to })
+        .where(
+          and(
+            eq(t.rankingMarks.kind, "exercise"),
+            eq(t.rankingMarks.name, exercise.from),
+          ),
+        )
+        .run();
+    }
+    also?.(tx);
+  });
+}
+
+/** The notes of hand edits, every file's or one file's. */
+export function loadReferenceNotes(
+  db: Db | Tx,
+  file?: StoredFile,
+): ReferenceNote[] {
+  const query = db.select().from(t.referenceNotes);
+  return (
+    file === undefined
+      ? query.all()
+      : query.where(inArray(t.referenceNotes.file, [file])).all()
+  ).map((n) => ({ ...n }));
+}
+
+/**
+ * Removes an optional file's data; the thresholds and the anchors go together, and a
+ * pending level with them. Returns the number of that level, or undefined.
+ */
+export function removeReferenceFile(
+  db: Db,
+  file: RemovableFile,
+): number | undefined {
+  return db.transaction((tx) => {
     const { exerciseNames, standards, percentileAnchors, ...kept } =
       loadReferenceParts(tx);
     writeParts(
@@ -201,6 +292,13 @@ export function removeReferenceFile(db: Db, file: RemovableFile): void {
           }
         : { ...kept, ...(exerciseNames ? { exerciseNames } : {}) },
     );
+    clearNotes(
+      tx,
+      file === FILES.exerciseNames
+        ? [FILES.exerciseNames]
+        : [FILES.standards, FILES.percentileAnchors],
+    );
+    return dropStalePendingLevel(tx);
   });
 }
 

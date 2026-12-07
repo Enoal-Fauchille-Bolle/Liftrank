@@ -19,7 +19,8 @@
     "search.ts",
     "export.ts",
     "devices.ts",
-    "settings.ts"
+    "settings.ts",
+    "edit.ts"
   ],
   "exclude": []
 }

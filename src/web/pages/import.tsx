@@ -33,7 +33,7 @@ export const needsConfirmation = (merge: WeightMerge) =>
   merge.replaced.length > 0 ||
   merge.warning !== undefined;
 
-function MergeLists({ merge }: { merge: WeightMerge }) {
+export function MergeLists({ merge }: { merge: WeightMerge }) {
   const s = text().import.bodyweights;
   return (
     <>
@@ -91,7 +91,12 @@ export const CHECK_DIALOG = "import-check";
 
 /** What one reference file of the last load became. */
 export type FileOutcome =
-  | { readonly state: "updated"; readonly detail: string }
+  | {
+      readonly state: "updated";
+      readonly detail: string;
+      /** The screen to edit it, after a merge conflict that took one side whole. */
+      readonly edit?: string;
+    }
   | { readonly state: "refused"; readonly problems: readonly string[] };
 
 /** What the last form sent did, shown in its own card. */
@@ -155,6 +160,32 @@ export function countText(file: string, n: number): string {
 }
 
 const required: ReadonlySet<string> = new Set(REQUIRED_FILES);
+
+/** The list of exercises; each of its forms comes back to it. */
+export const EXERCISES_PATH = "/data/exercises";
+export const EXERCISE_NAMES_PATH = "/data/exercise-names";
+export const LOAD_RULES_PATH = "/data/load-rules";
+export const EMPTY_WEIGHTS_PATH = "/data/empty-weights";
+export const STANDARDS_PATH = "/data/standards";
+export const PERCENTILES_PATH = "/data/percentiles";
+export const SCALE_PATH = "/data/scale";
+
+/** The screens of « Modifier », for the files that have one so far. */
+const EDIT_PATHS: Partial<Record<PartKey, string>> = {
+  exercises: EXERCISES_PATH,
+  exerciseNames: EXERCISE_NAMES_PATH,
+  loadRules: LOAD_RULES_PATH,
+  emptyWeights: EMPTY_WEIGHTS_PATH,
+  standards: STANDARDS_PATH,
+  percentileAnchors: PERCENTILES_PATH,
+  scale: SCALE_PATH,
+};
+
+/** The « Modifier » screen of a reference file, by file name. */
+export function editPath(file: string): string | undefined {
+  const key = (Object.keys(FILES) as PartKey[]).find((k) => FILES[k] === file);
+  return key === undefined ? undefined : EDIT_PATHS[key];
+}
 
 /** One tile per file, in this order; `icon` is the path of a 24 × 24 drawing. */
 const TILES: readonly { key: PartKey; file: string; icon: string }[] = [
@@ -328,6 +359,11 @@ function Tile({
       {note !== undefined && <p class="slot-note">{note}</p>}
       <div class="slot-foot">
         <span class="slot-tag">{isRequired ? s.required : s.optional}</span>
+        {EDIT_PATHS[key] !== undefined && (
+          <a class="button quiet small" href={EDIT_PATHS[key]} data-status>
+            {text().import.edit.modify}
+          </a>
+        )}
         {key === "profile" && (
           <a
             class="button quiet small"
@@ -340,7 +376,7 @@ function Tile({
         {loaded && isRemovable(file) && (
           <form
             method="post"
-            action={`/import/reference/remove#${REFERENCE_CARD}`}
+            action={`/data/reference/remove#${REFERENCE_CARD}`}
             data-swap=""
             data-status
           >
@@ -370,7 +406,21 @@ function ReferenceOutcome({ result }: { result: ImportResult }) {
         <ul class="outcome">
           {files.map(([file, outcome]) =>
             outcome.state === "updated" ? (
-              <li class="ok-line">✓ {s.fileLoaded(file, outcome.detail)}</li>
+              <li class="ok-line">
+                ✓ {s.fileLoaded(file, outcome.detail)}
+                {outcome.edit !== undefined && (
+                  <>
+                    {" "}
+                    <a
+                      class="button quiet small"
+                      href={outcome.edit}
+                      aria-label={s.editAfter(file)}
+                    >
+                      {text().import.edit.modify}
+                    </a>
+                  </>
+                )}
+              </li>
             ) : (
               <li class="bad-line">
                 ✗ {file}
@@ -445,17 +495,13 @@ function ConfirmRemove({ file }: { file: RemovableFile }) {
       <p>{names ? s.confirmNames : s.confirmPair}</p>
       <form
         method="post"
-        action={`/import/reference/remove#${REFERENCE_CARD}`}
+        action={`/data/reference/remove#${REFERENCE_CARD}`}
         data-swap=""
       >
         <input type="hidden" name="file" value={file} />
         <input type="hidden" name="confirm" value="1" />
         <div class="row-actions">
-          <a
-            class="button quiet"
-            href={`/import#${REFERENCE_CARD}`}
-            data-swap=""
-          >
+          <a class="button quiet" href={`/data#${REFERENCE_CARD}`} data-swap="">
             {s.cancel}
           </a>
           <button type="submit">
@@ -469,7 +515,7 @@ function ConfirmRemove({ file }: { file: RemovableFile }) {
 
 // Each form sends to its own card, so the answer opens scrolled to it (FormCard).
 const WORKOUTS_CARD = "workouts-card";
-const REFERENCE_CARD = "reference-card";
+export const REFERENCE_CARD = "reference-card";
 
 /**
  * Two cards: the sessions exported by Hevy, and the reference files of the instance,
@@ -503,7 +549,7 @@ export function ImportPage({
           <p class="muted">{s.workouts.help}</p>
           <form
             method="post"
-            action={`/import/workouts#${WORKOUTS_CARD}`}
+            action={`/data/workouts#${WORKOUTS_CARD}`}
             enctype="multipart/form-data"
             data-swap=""
             data-pick="one"
@@ -562,7 +608,7 @@ export function ImportPage({
           {shown("reference")}
           <form
             method="post"
-            action={`/import/reference#${REFERENCE_CARD}`}
+            action={`/data/reference#${REFERENCE_CARD}`}
             enctype="multipart/form-data"
             data-swap=""
             data-check=""

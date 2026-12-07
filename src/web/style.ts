@@ -869,6 +869,86 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .mark-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 20px 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; }
 .mark-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .mark-dialog h1 { margin-top: 0; font-size: 1.75rem; }
+.merge-dialog { width: min(640px, calc(100vw - 32px)); }
+.merge h2 { margin: 20px 0 8px; font-size: 1.1rem; }
+.merge-changes, .merge-lines ul { margin: 0; padding: 0; list-style: none; }
+.merge-change { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.merge-change.missing, .merge-line.missing { padding-left: 8px; border-left: 4px solid var(--error); }
+.merge-place { margin: 0 0 4px; font-weight: 600; overflow-wrap: anywhere; }
+.merge-conflict { margin: 0 0 4px; color: var(--error); font-weight: 600; }
+.merge-choice { display: flex; gap: 8px; align-items: flex-start; min-height: 32px; padding: 4px 0; overflow-wrap: anywhere; }
+.merge-choice input { flex: none; width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--accent); }
+.merge-change .small { margin: 4px 0 0; font-size: 0.85rem; }
+.merge-lines { margin: 4px 0 0 24px; padding: 0; border: 0; }
+.merge-lines[disabled] { opacity: 0.5; }
+.merge-line { padding: 4px 0; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
+/* « Modifier » screens of « Données »: a list of rows, each opening its form. */
+.edit-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.edit-head .button { width: auto; flex: none; padding: 8px 14px; font-size: 1rem; }
+.edit-list { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.edit-list li { border-bottom: 1px solid var(--line); }
+.edit-list a { display: flex; flex-direction: column; gap: 2px; min-height: 52px; padding: 8px 4px; justify-content: center; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.edit-list a:hover strong { text-decoration: underline; }
+.edit-list .muted { font-size: 0.9rem; }
+.new-muscle, .edit-new { display: none; }
+.edit-form:has(option[value="+"]:checked) :is(.new-muscle, .edit-new) { display: block; }
+.edit-unlinked h2 { margin: 20px 0 4px; font-size: 1.2rem; }
+.edit-unlinked .hint { margin: 0; }
+.edit-unlinked li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 4px; }
+.edit-unlinked li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.edit-list a.button { display: inline-block; flex: none; min-height: 0; padding: 6px 12px; color: var(--accent-text); }
+.rule-equipment, .rule-comment { display: none; }
+.edit-form:has(#rule-entry option[value="add_empty_weight"]:checked) .rule-equipment, .edit-form:has(#rule-entry option[value="not_comparable"]:checked) .rule-comment { display: block; }
+.edit-ordered li { display: flex; align-items: center; gap: 8px; }
+.edit-ordered li > a { flex: 1; min-width: 0; }
+.edit-ordered form { display: flex; flex: none; gap: 6px; }
+.edit-ordered button { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.2rem; }
+.edit-ordered button:disabled { opacity: 0.4; cursor: default; }
+.edit-used h2 { margin: 8px 0 4px; font-size: 1.1rem; }
+.edit-users { margin: 0 0 16px; padding-left: 20px; overflow-wrap: anywhere; }
+.edit-users li + li { margin-top: 4px; }
+.edit-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+/* « Échelle des rangs »: lines with their emblem, colour swatches and a live preview. */
+.edit-list a.rank-line { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
+.rank-hint { margin-top: 16px; }
+.zone-head { margin: 20px 0 0; font-size: 1.05rem; }
+.scale-start { margin: 16px 0 12px; }
+.scale-switch { margin: 24px 0 0; }
+.scale-start .hint { margin-top: 8px; }
+.choices { margin: 0 0 16px; padding: 0; border: 0; }
+.choices legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.choices label { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 6px 0; font-weight: 600; }
+.choices label:has(input:disabled) { opacity: 0.5; }
+.choices input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; padding: 0; accent-color: var(--accent); }
+.choices .muted { display: block; font-weight: 400; font-size: 0.875rem; }
+.start-no-levels { margin: 0 0 16px; }
+.start-no-levels .hint { margin-bottom: 8px; }
+.start-percentile, .start-level { display: none; }
+.start-level > .hint:first-child { margin-bottom: 12px; }
+.edit-form:has(input[name="basis"][value="percentile"]:checked) .start-percentile, .edit-form:has(input[name="basis"][value="level"]:checked) .start-level { display: block; }
+.zone-head + .rank-list { margin-top: 8px; }
+.rank-line > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.other-ceiling, .other-color { display: none; }
+.edit-form:has(#scale-ceiling option[value="other"]:checked) .other-ceiling, .edit-form:has(input[name="color"][value="other"]:checked) .other-color { display: block; }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+.swatches legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.swatch { position: relative; width: 40px; height: 40px; margin: 0; background: var(--swatch); border: 2px solid var(--line); border-radius: 50%; cursor: pointer; }
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.swatch:has(input:checked) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.swatch:has(input:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
+.swatch-text { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-weight: 400; }
+.swatch-text input { width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--accent); }
+.other-color input { width: 64px; height: 44px; padding: 2px; }
+.rank-preview { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px; background: var(--surface-2); border-radius: 8px; overflow-wrap: anywhere; }
+.rank-preview .label { color: var(--muted); font-size: 0.875rem; }
+/* « Nouveau niveau »: one line per standard row, its level below beside the new value. */
+.level-group h3 { margin: 16px 0 4px; font-size: 1rem; overflow-wrap: anywhere; }
+.level-row { display: grid; grid-template-columns: 1fr 7.5rem; align-items: center; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.level-row label { margin: 0; }
+.level-row label .muted { display: block; font-weight: 400; font-size: 0.875rem; }
+.level-row input { margin: 0; }
+.level-pending { display: flex; flex-direction: column; gap: 8px; }
+.level-pending p { margin: 0; }
 .muscle-switches { margin: 0; padding: 0; list-style: none; }
 .muscle-switches li { border-bottom: 1px solid var(--line); }
 .muscle-switches li:last-child { border-bottom: 0; }

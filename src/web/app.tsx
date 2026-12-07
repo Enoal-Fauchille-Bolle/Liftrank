@@ -19,8 +19,21 @@ import {
   loadReferenceParts,
   referenceReady,
   removeReferenceFile,
+  saveHandEdit,
   saveReferenceParts,
 } from "../db/reference.ts";
+import type { ExerciseName, ReferenceParts } from "../reference/types.ts";
+import {
+  nameSetCount,
+  setSources,
+  unlinkedNames,
+} from "../db/exercise-names.ts";
+import {
+  exerciseUsers,
+  isUsed,
+  renamedUsers,
+  type ExerciseUsers,
+} from "../db/exercise-users.ts";
 import {
   importSets,
   loadWorkoutStarts,
@@ -44,10 +57,171 @@ import { parseWorkoutFile } from "../import/workouts.ts";
 import { ImportError } from "../import/types.ts";
 import type { StoredFile } from "../reference/enums.ts";
 import {
+  checkReferenceParts,
   checkReferenceUpdate,
   FILES,
   memorySource,
 } from "../reference/files.ts";
+import {
+  exerciseTyped,
+  NEW_EXERCISE,
+  readExercise,
+  withExercise,
+  type ExerciseProblem,
+  type ExerciseTyped,
+} from "./exercise-form.ts";
+import {
+  exerciseNameTyped,
+  nameLabel,
+  newExerciseName,
+  readExerciseName,
+  withExerciseName,
+  type ExerciseNameProblem,
+  type ExerciseNameTyped,
+} from "./exercise-name-form.ts";
+import {
+  ExerciseNameDeletePage,
+  ExerciseNameFormPage,
+  ExerciseNamesPage,
+} from "./pages/exercise-names-edit.tsx";
+import {
+  movedLoadRule,
+  newLoadRule,
+  readLoadRule,
+  ruleAt,
+  loadRuleTyped,
+  withLoadRule,
+  type LoadRuleProblem,
+  type LoadRuleTyped,
+} from "./load-rule-form.ts";
+import {
+  LoadRuleDeletePage,
+  LoadRuleFormPage,
+  LoadRulesPage,
+  ruleLabel,
+} from "./pages/load-rules-edit.tsx";
+import {
+  emptyWeightTyped,
+  equipmentUsers,
+  NEW_EMPTY_WEIGHT,
+  readEmptyWeight,
+  renamedEquipment,
+  withEmptyWeight,
+  type EmptyWeightProblem,
+  type EmptyWeightTyped,
+} from "./empty-weight-form.ts";
+import {
+  exercisesRenamedStandard,
+  levelCount,
+  newStandardRow,
+  numberText,
+  readStandardKey,
+  readStandardRow,
+  renamedStandard,
+  rowOf,
+  standardRowTyped,
+  standardUsers,
+  withoutStandardRow,
+  withStandard,
+  withStandardRow,
+  type StandardKeyTyped,
+  type StandardProblem,
+  type StandardRowTyped,
+} from "./standard-form.ts";
+import {
+  StandardDeletePage,
+  StandardKeyFormPage,
+  standardPath,
+  StandardPage,
+  StandardRenamePage,
+  StandardRowDeletePage,
+  StandardRowFormPage,
+  StandardsPage,
+} from "./pages/standards-edit.tsx";
+import {
+  deleteStandardDraft,
+  loadStandardDrafts,
+  saveStandardDraft,
+  type Tx,
+  writeStandardDraft,
+} from "../db/standard-drafts.ts";
+import {
+  deletePendingLevel,
+  deletePendingValues,
+  loadPendingLevel,
+  movePendingRow,
+  movePendingStandard,
+  pendingRowKey,
+  writePendingLevel,
+} from "../db/pending-level.ts";
+import {
+  levelRows,
+  needsRanks,
+  pendingComplete,
+  pendingTyped,
+  readAnchors,
+  readPendingLevel,
+  scaleNames,
+  withLevelAdded,
+  withTopLevelDeleted,
+  type LevelProblem,
+  type PendingTyped,
+} from "./level-form.ts";
+import {
+  LevelDeletePage,
+  PENDING_LEVEL_PATH,
+  PendingCancelPage,
+  PendingLevelPage,
+  PercentilesPage,
+  type PendingProgress,
+} from "./pages/levels-edit.tsx";
+import {
+  RankDeletePage,
+  RankFormPage,
+  ScalePage,
+  SCALE_START_PATH,
+  SCALE_SWITCH_PATH,
+  StartScalePage,
+  SwitchConfirmPage,
+  SwitchScalePage,
+} from "./pages/scale-edit.tsx";
+import { exampleScale } from "./example-scale.ts";
+import {
+  emptyZone,
+  listOrder,
+  movedRank,
+  newRankTyped,
+  readCeiling,
+  rankHolders,
+  readRank,
+  rankTyped,
+  splitFamily,
+  startScale,
+  startTyped,
+  switchedScale,
+  switchTyped,
+  topRank,
+  withoutRank,
+  withRank,
+  type RankProblem,
+  type RankTyped,
+  type StartTyped,
+  type SwitchTyped,
+} from "./scale-form.ts";
+import {
+  EmptyWeightDeletePage,
+  EmptyWeightFormPage,
+  EmptyWeightRenamePage,
+  EmptyWeightsPage,
+} from "./pages/empty-weights-edit.tsx";
+import {
+  ExerciseDeletePage,
+  ExerciseFormPage,
+  ExerciseRenamePage,
+  ExercisesPage,
+} from "./pages/exercises-edit.tsx";
+import { applyMergeChoices } from "../reference/merge.ts";
+import type { ReferenceNote } from "../reference/notes.ts";
 import { user } from "../db/schema.ts";
 import {
   comparableLoad,
@@ -55,6 +229,7 @@ import {
   rankHistory,
   type Exercise,
   type RankingData,
+  type StandardRow,
   type WorkoutSet,
 } from "../ranking/index.ts";
 import {
@@ -175,12 +350,27 @@ import {
 import { HomePage, type HomeRanking } from "./pages/home.tsx";
 import {
   countText,
+  editPath,
+  EXERCISE_NAMES_PATH,
+  EXERCISES_PATH,
+  LOAD_RULES_PATH,
+  EMPTY_WEIGHTS_PATH,
+  STANDARDS_PATH,
+  PERCENTILES_PATH,
+  SCALE_PATH,
   type FileOutcome,
   ImportPage,
   isRemovable,
   savedCounts,
 } from "./pages/import.tsx";
 import { LoginPage } from "./pages/login.tsx";
+import { ReferenceMergePage } from "./pages/reference-merge.tsx";
+import {
+  mergedNotes,
+  mergedTexts,
+  parseMergePicks,
+  planReferenceMerge,
+} from "./reference-merge.ts";
 import { MessagePage } from "./pages/message.tsx";
 import {
   ResetCodePage,
@@ -256,6 +446,24 @@ const userAgentOf = (c: Context) => c.req.header("user-agent") ?? "";
 const field = (body: Record<string, unknown>, name: string): string => {
   const value = body[name];
   return typeof value === "string" ? value : "";
+};
+
+/** Every text field of a form, by name; a repeated name keeps its first value. */
+function formFields(body: Record<string, unknown>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [name, value] of Object.entries(body)) {
+    const first: unknown = Array.isArray(value) ? value[0] : value;
+    if (typeof first === "string") out.set(name, first);
+  }
+  return out;
+}
+
+/** Every text value a form sent under `name`. */
+const fieldValues = (body: Record<string, unknown>, name: string): string[] => {
+  const value = body[name];
+  return (Array.isArray(value) ? value : [value]).filter(
+    (v): v is string => typeof v === "string",
+  );
 };
 
 /** The page a switch form came from, never another site ("//host" or "/\host"). */
@@ -420,6 +628,18 @@ export function createApp(deps: AppDeps): Hono {
     };
   };
 
+  /** The exercises whose standard is a draft, not a saved standard. */
+  const incompleteStandards = (data: RankingData): Set<string> => {
+    const drafts = loadStandardDrafts(db);
+    return new Set(
+      [...data.exercises.values()]
+        .filter(
+          (e) => drafts.has(e.standard) && !data.standards.has(e.standard),
+        )
+        .map((e) => e.name),
+    );
+  };
+
   const ranking = (): HomeRanking => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
@@ -430,6 +650,7 @@ export function createApp(deps: AppDeps): Hono {
       marks: views.marks,
       emblems: loadRankEmblems(db),
       ladder: rankLadder(loaded.data.scale),
+      incomplete: incompleteStandards(loaded.data),
     };
   };
 
@@ -706,6 +927,7 @@ export function createApp(deps: AppDeps): Hono {
         row?.kind === "exercise" || row?.kind === "unranked_exercise"
           ? row
           : undefined,
+      incompleteStandard: incompleteStandards(data).has(name),
       mark: exerciseMark(exercise, views),
       // The button only when a listed session has a set to switch.
       edit: [...switches.keys()].some((s) => listed.has(s.set.date))
@@ -977,7 +1199,9 @@ export function createApp(deps: AppDeps): Hono {
 
   const s = () => text().import;
 
-  app.get("/import", signedIn, (c) => page(c, <Import />));
+  app.get("/data", signedIn, (c) => page(c, <Import />));
+  // The page's old address, kept for bookmarks; temporary so it can be reused.
+  app.get("/import", (c) => c.redirect("/data"));
   app.get("/export", signedIn, (c) =>
     page(c, <ExportPage view={exportView()} />),
   );
@@ -985,7 +1209,7 @@ export function createApp(deps: AppDeps): Hono {
     page(c, <ExportDocumentPage view={exportDocument(c)} />),
   );
 
-  app.post("/import/workouts", signedIn, importLimit, async (c) => {
+  app.post("/data/workouts", signedIn, importLimit, async (c) => {
     const file = (await c.req.parseBody())["file"];
     if (!(file instanceof File) || file.size === 0) {
       return page(
@@ -1052,17 +1276,20 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // The files replace all the reference data at once, as from the command line.
-  app.post("/import/reference", signedIn, importLimit, async (c) => {
+  app.post("/data/reference", signedIn, importLimit, async (c) => {
     const body = await c.req.parseBody({ all: true });
     const value = body["files"];
     // The live script asks first with `check`, which stores nothing, then sends
     // `confirm` once the person agreed; the box of the page without it sends `confirm` too.
     const checking = body["check"] === "1";
     const confirmed = body["confirm"] === "1";
+    // « Appliquer » of the merge window: the files come back as text, with the switches.
+    const applying = body["merge"] === "1";
     const files = (Array.isArray(value) ? value : [value]).filter(
       (f): f is File => f instanceof File && f.size > 0,
     );
-    if (files.length === 0) {
+    const fields = formFields(body);
+    if (files.length === 0 && !applying) {
       return page(
         c,
         <Import
@@ -1072,15 +1299,71 @@ export function createApp(deps: AppDeps): Hono {
       );
     }
     const known = files.filter((f) => REFERENCE_NAMES.has(f.name));
-    const texts = new Map(
-      await Promise.all(
-        known.map(async (f) => [f.name, await f.text()] as const),
-      ),
-    );
-    const update = checkReferenceUpdate(
+    const texts = applying
+      ? new Map(
+          [...fields].flatMap(([name, text]) =>
+            name.startsWith("file:") && REFERENCE_NAMES.has(name.slice(5))
+              ? [[name.slice(5), text] as const]
+              : [],
+          ),
+        )
+      : new Map(
+          await Promise.all(
+            known.map(async (f) => [f.name, await f.text()] as const),
+          ),
+        );
+    const unknown = applying
+      ? fieldValues(body, "unknown")
+      : files.filter((f) => !REFERENCE_NAMES.has(f.name)).map((f) => f.name);
+    let update = checkReferenceUpdate(
       memorySource(texts),
       loadReferenceParts(db),
     );
+    // Files loaded before are merged with the saved data and its hand edits.
+    const merging = planReferenceMerge(db, update.accepted);
+    let notes: ReferenceNote[] = [];
+    // Files of a block conflict: one side was taken whole, to edit after if need be.
+    const toEdit = new Set<string>(
+      (merging?.changes ?? []).flatMap((change) =>
+        change.kind === "block" && change.outcome === "conflict"
+          ? change.files
+          : [],
+      ),
+    );
+    if (merging !== undefined && merging.changes.length > 0) {
+      const mergePage = (unresolved?: readonly string[]) => {
+        const weights = update.bodyweights ?? [];
+        const plan = planBodyweightMerge(loadBodyweights(db), weights);
+        const uncovered = uncoveredSessions(sessionDates(db), plan.merged);
+        return (
+          <ReferenceMergePage
+            merge={merging}
+            texts={texts}
+            unknown={unknown}
+            weights={{
+              added: plan.added,
+              replaced: plan.replaced,
+              ...(uncovered === undefined
+                ? {}
+                : { warning: text().bodyweight.uncovered(uncovered) }),
+            }}
+            {...(applying ? { sent: fields } : {})}
+            {...(unresolved === undefined ? {} : { unresolved })}
+          />
+        );
+      };
+      if (!applying) return await page(c, mergePage());
+      const picks = parseMergePicks(fields, merging);
+      const result = applyMergeChoices(merging, picks.choices, picks.lines);
+      if (!result.ok) {
+        return await page(c, mergePage(result.unresolved), 400);
+      }
+      update = checkReferenceUpdate(
+        memorySource(mergedTexts(texts, result.files)),
+        loadReferenceParts(db),
+      );
+      notes = mergedNotes(merging, update.accepted);
+    }
     const weights = update.bodyweights ?? [];
     const plan = planBodyweightMerge(loadBodyweights(db), weights);
     const uncovered = uncoveredSessions(sessionDates(db), plan.merged);
@@ -1110,7 +1393,9 @@ export function createApp(deps: AppDeps): Hono {
     const saving =
       Object.keys(update.accepted).length > 0 ||
       update.bodyweights !== undefined;
-    if (saving) saveReferenceParts(db, update.accepted, weights);
+    const dropped = saving
+      ? saveReferenceParts(db, update.accepted, weights, notes)
+      : undefined;
 
     // One line per file sent: in the order of the tiles, then the unknown names.
     const counts = savedCounts(update.accepted);
@@ -1121,9 +1406,11 @@ export function createApp(deps: AppDeps): Hono {
       if (problems !== undefined) {
         outcomes.set(file, { state: "refused", problems });
       } else if (count !== undefined) {
+        const edit = toEdit.has(file) ? editPath(file) : undefined;
         outcomes.set(file, {
           state: "updated",
           detail: countText(file, count),
+          ...(edit === undefined ? {} : { edit }),
         });
       } else if (file === FILES.profile && update.bodyweights !== undefined) {
         outcomes.set(file, {
@@ -1135,10 +1422,10 @@ export function createApp(deps: AppDeps): Hono {
         });
       }
     }
-    for (const f of files.filter((f) => !REFERENCE_NAMES.has(f.name))) {
-      outcomes.set(f.name, {
+    for (const name of unknown) {
+      outcomes.set(name, {
         state: "refused",
-        problems: [s().unexpected(f.name)],
+        problems: [s().unexpected(name)],
       });
     }
     const refused = [...outcomes.values()].filter(
@@ -1152,6 +1439,9 @@ export function createApp(deps: AppDeps): Hono {
           ok: refused === 0,
           message: s().reference.summary(outcomes.size - refused, refused),
           files: outcomes,
+          ...(dropped === undefined
+            ? {}
+            : { details: [s().edit.levels.dropped(dropped)] }),
           ...(merge.warning === undefined
             ? {}
             : { merge: { added: [], replaced: [], warning: merge.warning } }),
@@ -1162,7 +1452,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // Removing asks first. The thresholds and the anchors go together: both go.
-  app.post("/import/reference/remove", signedIn, async (c) => {
+  app.post("/data/reference/remove", signedIn, async (c) => {
     const body = await c.req.parseBody();
     const file = field(body, "file");
     const r = s().reference;
@@ -1179,7 +1469,7 @@ export function createApp(deps: AppDeps): Hono {
     if (field(body, "confirm") !== "1") {
       return page(c, <Import confirmRemove={file} />);
     }
-    removeReferenceFile(db, file);
+    const dropped = removeReferenceFile(db, file);
     return page(
       c,
       <Import
@@ -1187,8 +1477,1618 @@ export function createApp(deps: AppDeps): Hono {
           form: "reference",
           ok: true,
           message: pair ? r.removedPair : r.removed(file),
+          ...(dropped === undefined
+            ? {}
+            : { details: [s().edit.levels.dropped(dropped)] }),
         }}
       />,
+    );
+  });
+
+  /** The exercise form, with the muscles and standards it offers. */
+  const exerciseForm = (
+    c: Context,
+    typed: ExerciseTyped,
+    extra: {
+      users?: ExerciseUsers | undefined;
+      problem?: ExerciseProblem;
+      refused?: readonly string[];
+      inUse?: boolean;
+    } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const parts = loadReferenceParts(db);
+    const muscles = [
+      ...new Set([...(parts.exercises?.values() ?? [])].map((e) => e.muscle)),
+    ];
+    const standards = [...(parts.standards?.keys() ?? [])];
+    const drafts = [...loadStandardDrafts(db).keys()];
+    return page(
+      c,
+      <ExerciseFormPage
+        typed={typed}
+        muscles={muscles}
+        standards={standards}
+        drafts={drafts}
+        {...extra}
+      />,
+      status,
+    );
+  };
+
+  app.get(EXERCISES_PATH, signedIn, (c) => {
+    const f = s().edit.exercises;
+    const saved = c.req.query("saved");
+    const deleted = c.req.query("deleted");
+    const notice =
+      saved !== undefined
+        ? f.saved(saved)
+        : deleted !== undefined
+          ? f.deleted(deleted)
+          : undefined;
+    const exercises: ReadonlyMap<string, Exercise> =
+      loadReferenceParts(db).exercises ?? new Map();
+    return page(
+      c,
+      <ExercisesPage exercises={[...exercises.values()]} notice={notice} />,
+    );
+  });
+
+  app.get(`${EXERCISES_PATH}/new`, signedIn, (c) =>
+    exerciseForm(c, NEW_EXERCISE),
+  );
+
+  app.get(`${EXERCISES_PATH}/edit`, signedIn, (c) => {
+    const name = c.req.query("name") ?? "";
+    const parts = loadReferenceParts(db);
+    const exercise = parts.exercises?.get(name);
+    if (exercise === undefined) return c.notFound();
+    return exerciseForm(c, exerciseTyped(exercise), {
+      users: exerciseUsers(db, parts, name),
+    });
+  });
+
+  app.post(EXERCISES_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed: ExerciseTyped = {
+      original: field(body, "original"),
+      name: field(body, "name"),
+      muscle: field(body, "muscle"),
+      newMuscle: field(body, "newMuscle"),
+      standard: field(body, "standard"),
+      measure: field(body, "measure"),
+      mapping: field(body, "mapping"),
+    };
+    const f = s().edit.exercises;
+    const parts = loadReferenceParts(db);
+    const exercises: ReadonlyMap<string, Exercise> =
+      parts.exercises ?? new Map();
+    const { original } = typed;
+    const saved = exercises.get(original);
+    if (original !== "" && saved === undefined) {
+      return exerciseForm(
+        c,
+        { ...typed, original: "" },
+        { problem: { field: "name", message: f.problems.missing(original) } },
+        409,
+      );
+    }
+    const users =
+      saved === undefined ? undefined : exerciseUsers(db, parts, original);
+    // Sent by the form's script: the confirmation page if one is needed, else nothing,
+    // and nothing saved either way.
+    const check = field(body, "check") === "1";
+
+    if (field(body, "intent") === "delete") {
+      if (saved === undefined || users === undefined) {
+        return c.redirect(EXERCISES_PATH, 303);
+      }
+      if (isUsed(users)) {
+        return exerciseForm(
+          c,
+          exerciseTyped(saved),
+          { users, inUse: true },
+          409,
+        );
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(c, <ExerciseDeletePage name={original} />);
+      }
+      if (check) return c.body(null, 204);
+      const next = new Map(exercises);
+      next.delete(original);
+      saveHandEdit(db, { exercises: next });
+      return c.redirect(
+        `${EXERCISES_PATH}?deleted=${encodeURIComponent(original)}`,
+        303,
+      );
+    }
+
+    const exercise = readExercise(
+      typed,
+      parts,
+      new Set(loadStandardDrafts(db).keys()),
+    );
+    if ("field" in exercise) {
+      return exerciseForm(c, typed, { users, problem: exercise }, 400);
+    }
+    const renamed =
+      users !== undefined && exercise.name !== original ? users : undefined;
+    if (
+      renamed !== undefined &&
+      isUsed(renamed) &&
+      field(body, "confirm") !== "1"
+    ) {
+      return page(
+        c,
+        <ExerciseRenamePage typed={typed} to={exercise.name} users={renamed} />,
+      );
+    }
+    const changes = {
+      exercises: withExercise(exercises, original, exercise),
+      ...(renamed === undefined
+        ? {}
+        : renamedUsers(parts, renamed, original, exercise.name)),
+    };
+    const checked = checkReferenceParts(changes, parts);
+    if (checked.refused.size > 0) {
+      return exerciseForm(
+        c,
+        typed,
+        { users, refused: [...checked.refused.values()].flat() },
+        400,
+      );
+    }
+    if (check) return c.body(null, 204);
+    saveHandEdit(
+      db,
+      changes,
+      renamed === undefined ? undefined : { from: original, to: exercise.name },
+    );
+    return c.redirect(
+      `${EXERCISES_PATH}?saved=${encodeURIComponent(exercise.name)}`,
+      303,
+    );
+  });
+
+  /** The exercise-name form, with the sources and exercises it offers. */
+  const exerciseNameForm = (
+    c: Context,
+    typed: ExerciseNameTyped,
+    extra: {
+      problem?: ExerciseNameProblem;
+      refused?: readonly string[];
+    } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const parts = loadReferenceParts(db);
+    const sources = [
+      ...setSources(db),
+      ...(parts.exerciseNames ?? []).map((n) => n.source),
+    ];
+    return page(
+      c,
+      <ExerciseNameFormPage
+        typed={typed}
+        sources={sources}
+        exercises={[...(parts.exercises?.keys() ?? [])]}
+        {...extra}
+      />,
+      status,
+    );
+  };
+
+  app.get(EXERCISE_NAMES_PATH, signedIn, (c) => {
+    const f = s().edit.names;
+    const saved = c.req.query("saved");
+    const deleted = c.req.query("deleted");
+    const notice =
+      saved !== undefined
+        ? f.saved(saved)
+        : deleted !== undefined
+          ? f.deleted(deleted)
+          : undefined;
+    return page(
+      c,
+      <ExerciseNamesPage
+        names={loadReferenceParts(db).exerciseNames ?? []}
+        unlinked={unlinkedNames(db)}
+        notice={notice}
+      />,
+    );
+  });
+
+  app.get(`${EXERCISE_NAMES_PATH}/new`, signedIn, (c) =>
+    exerciseNameForm(
+      c,
+      newExerciseName(c.req.query("source"), c.req.query("name")),
+    ),
+  );
+
+  app.get(`${EXERCISE_NAMES_PATH}/edit`, signedIn, (c) => {
+    const source = c.req.query("source") ?? "";
+    const name = c.req.query("name") ?? "";
+    const row = loadReferenceParts(db).exerciseNames?.find(
+      (n) => n.source === source && n.name === name,
+    );
+    if (row === undefined) return c.notFound();
+    return exerciseNameForm(c, exerciseNameTyped(row));
+  });
+
+  app.post(EXERCISE_NAMES_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed: ExerciseNameTyped = {
+      originalSource: field(body, "originalSource"),
+      originalName: field(body, "originalName"),
+      source: field(body, "source"),
+      newSource: field(body, "newSource"),
+      name: field(body, "name"),
+      exercise: field(body, "exercise"),
+    };
+    const f = s().edit.names;
+    const parts = loadReferenceParts(db);
+    const names: readonly ExerciseName[] = parts.exerciseNames ?? [];
+    const original = { source: typed.originalSource, name: typed.originalName };
+    const saved = names.find(
+      (n) => n.source === original.source && n.name === original.name,
+    );
+    if (typed.originalName !== "" && saved === undefined) {
+      return exerciseNameForm(
+        c,
+        { ...typed, originalSource: "", originalName: "" },
+        {
+          problem: {
+            field: "name",
+            message: f.problems.missing(nameLabel(original)),
+          },
+        },
+        409,
+      );
+    }
+    // Sent by the form's script: the confirmation page if one is needed, else nothing,
+    // and nothing saved either way.
+    const check = field(body, "check") === "1";
+
+    if (field(body, "intent") === "delete") {
+      if (saved === undefined) return c.redirect(EXERCISE_NAMES_PATH, 303);
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <ExerciseNameDeletePage
+            row={saved}
+            sets={nameSetCount(db, saved.source, saved.name)}
+          />,
+        );
+      }
+      if (check) return c.body(null, 204);
+      saveHandEdit(db, { exerciseNames: names.filter((n) => n !== saved) });
+      return c.redirect(
+        `${EXERCISE_NAMES_PATH}?deleted=${encodeURIComponent(nameLabel(saved))}`,
+        303,
+      );
+    }
+
+    const row = readExerciseName(typed, parts);
+    if ("field" in row) {
+      return exerciseNameForm(c, typed, { problem: row }, 400);
+    }
+    const changes = { exerciseNames: withExerciseName(names, typed, row) };
+    const checked = checkReferenceParts(changes, parts);
+    if (checked.refused.size > 0) {
+      return exerciseNameForm(
+        c,
+        typed,
+        { refused: [...checked.refused.values()].flat() },
+        400,
+      );
+    }
+    if (check) return c.body(null, 204);
+    saveHandEdit(db, changes);
+    return c.redirect(
+      `${EXERCISE_NAMES_PATH}?saved=${encodeURIComponent(nameLabel(row))}`,
+      303,
+    );
+  });
+
+  /** The load-rule form, with the rules, exercises and equipment it offers. */
+  const loadRuleForm = (
+    c: Context,
+    typed: LoadRuleTyped,
+    extra: { problem?: LoadRuleProblem; refused?: readonly string[] } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const parts = loadReferenceParts(db);
+    const rules = parts.loadRules ?? [];
+    const equipment = [
+      ...(parts.emptyWeights?.keys() ?? []),
+      ...rules.flatMap((r) =>
+        r.entry.kind === "add_empty_weight" ? [r.entry.equipment] : [],
+      ),
+    ];
+    return page(
+      c,
+      <LoadRuleFormPage
+        typed={typed}
+        rules={rules}
+        exercises={[...(parts.exercises?.keys() ?? [])]}
+        equipment={equipment}
+        {...extra}
+      />,
+      status,
+    );
+  };
+
+  app.get(LOAD_RULES_PATH, signedIn, (c) => {
+    const f = s().edit.rules;
+    const saved = c.req.query("saved");
+    const deleted = c.req.query("deleted");
+    const notice =
+      saved !== undefined
+        ? f.saved(saved)
+        : deleted !== undefined
+          ? f.deleted(deleted)
+          : c.req.query("stale") !== undefined
+            ? f.stale
+            : undefined;
+    return page(
+      c,
+      <LoadRulesPage
+        rules={loadReferenceParts(db).loadRules ?? []}
+        notice={notice}
+      />,
+    );
+  });
+
+  app.get(`${LOAD_RULES_PATH}/new`, signedIn, (c) =>
+    loadRuleForm(c, newLoadRule(loadReferenceParts(db).loadRules ?? [])),
+  );
+
+  app.get(`${LOAD_RULES_PATH}/edit`, signedIn, (c) => {
+    const rules = loadReferenceParts(db).loadRules ?? [];
+    const at = Number(c.req.query("at") ?? "");
+    if (!Number.isInteger(at) || rules[at] === undefined) return c.notFound();
+    return loadRuleForm(c, loadRuleTyped(rules, at));
+  });
+
+  app.post(LOAD_RULES_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed: LoadRuleTyped = {
+      at: field(body, "at"),
+      key: field(body, "key"),
+      exercise: field(body, "exercise"),
+      from: field(body, "from"),
+      until: field(body, "until"),
+      entry: field(body, "entry"),
+      equipment: field(body, "equipment"),
+      newEquipment: field(body, "newEquipment"),
+      comment: field(body, "comment"),
+      after: field(body, "after"),
+    };
+    const f = s().edit.rules;
+    const parts = loadReferenceParts(db);
+    const rules = parts.loadRules ?? [];
+    const intent = field(body, "intent");
+    // The position must still hold the rule the page showed: another tab may have
+    // moved or changed the rules since.
+    const at = typed.at === "" ? undefined : ruleAt(rules, typed.at, typed.key);
+    const saved = at === undefined ? undefined : rules[at];
+
+    if (intent === "up" || intent === "down") {
+      if (at === undefined)
+        return c.redirect(`${LOAD_RULES_PATH}?stale=1`, 303);
+      saveHandEdit(db, { loadRules: movedLoadRule(rules, at, intent) });
+      return c.redirect(LOAD_RULES_PATH, 303);
+    }
+    if (typed.at !== "" && saved === undefined) {
+      return loadRuleForm(
+        c,
+        { ...typed, at: "", key: "", after: newLoadRule(rules).after },
+        { problem: { field: "exercise", message: f.problems.missing } },
+        409,
+      );
+    }
+    // Sent by the form's script: the confirmation page if one is needed, else nothing,
+    // and nothing saved either way.
+    const check = field(body, "check") === "1";
+
+    if (intent === "delete") {
+      if (at === undefined || saved === undefined) {
+        return c.redirect(LOAD_RULES_PATH, 303);
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <LoadRuleDeletePage rule={saved} at={at} ruleKey={typed.key} />,
+        );
+      }
+      if (check) return c.body(null, 204);
+      saveHandEdit(db, { loadRules: rules.filter((_, i) => i !== at) });
+      return c.redirect(
+        `${LOAD_RULES_PATH}?deleted=${encodeURIComponent(ruleLabel(saved))}`,
+        303,
+      );
+    }
+
+    const row = readLoadRule(typed, parts);
+    if ("field" in row) return loadRuleForm(c, typed, { problem: row }, 400);
+    const changes = { loadRules: withLoadRule(rules, typed, row) };
+    const checked = checkReferenceParts(changes, parts);
+    if (checked.refused.size > 0) {
+      return loadRuleForm(
+        c,
+        typed,
+        { refused: [...checked.refused.values()].flat() },
+        400,
+      );
+    }
+    if (check) return c.body(null, 204);
+    saveHandEdit(db, changes);
+    return c.redirect(
+      `${LOAD_RULES_PATH}?saved=${encodeURIComponent(ruleLabel(row))}`,
+      303,
+    );
+  });
+
+  /** The empty-weight form, with the load rules using the saved equipment. */
+  const emptyWeightForm = (
+    c: Context,
+    typed: EmptyWeightTyped,
+    extra: {
+      problem?: EmptyWeightProblem;
+      refused?: readonly string[];
+      inUse?: boolean;
+    } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const rules = loadReferenceParts(db).loadRules ?? [];
+    const users =
+      typed.original === "" ? [] : equipmentUsers(rules, typed.original);
+    return page(
+      c,
+      <EmptyWeightFormPage typed={typed} users={users} {...extra} />,
+      status,
+    );
+  };
+
+  app.get(EMPTY_WEIGHTS_PATH, signedIn, (c) => {
+    const f = s().edit.weights;
+    const saved = c.req.query("saved");
+    const deleted = c.req.query("deleted");
+    const notice =
+      saved !== undefined
+        ? f.saved(saved)
+        : deleted !== undefined
+          ? f.deleted(deleted)
+          : undefined;
+    const parts = loadReferenceParts(db);
+    return page(
+      c,
+      <EmptyWeightsPage
+        weights={parts.emptyWeights ?? new Map()}
+        rules={parts.loadRules ?? []}
+        notice={notice}
+      />,
+    );
+  });
+
+  app.get(`${EMPTY_WEIGHTS_PATH}/new`, signedIn, (c) =>
+    emptyWeightForm(c, NEW_EMPTY_WEIGHT),
+  );
+
+  app.get(`${EMPTY_WEIGHTS_PATH}/edit`, signedIn, (c) => {
+    const equipment = c.req.query("equipment") ?? "";
+    const kg = loadReferenceParts(db).emptyWeights?.get(equipment);
+    if (kg === undefined) return c.notFound();
+    return emptyWeightForm(c, emptyWeightTyped(equipment, kg));
+  });
+
+  app.post(EMPTY_WEIGHTS_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed: EmptyWeightTyped = {
+      original: field(body, "original"),
+      equipment: field(body, "equipment"),
+      weight: field(body, "weight"),
+    };
+    const f = s().edit.weights;
+    const parts = loadReferenceParts(db);
+    const weights: ReadonlyMap<string, number> =
+      parts.emptyWeights ?? new Map();
+    const rules = parts.loadRules ?? [];
+    const { original } = typed;
+    const saved = weights.get(original);
+    if (original !== "" && saved === undefined) {
+      return emptyWeightForm(
+        c,
+        { ...typed, original: "" },
+        {
+          problem: {
+            field: "equipment",
+            message: f.problems.missing(original),
+          },
+        },
+        409,
+      );
+    }
+    const users = original === "" ? [] : equipmentUsers(rules, original);
+    // Sent by the form's script: the confirmation page if one is needed, else nothing,
+    // and nothing saved either way.
+    const check = field(body, "check") === "1";
+
+    if (field(body, "intent") === "delete") {
+      if (saved === undefined) return c.redirect(EMPTY_WEIGHTS_PATH, 303);
+      if (users.length > 0) {
+        return emptyWeightForm(
+          c,
+          emptyWeightTyped(original, saved),
+          { inUse: true },
+          409,
+        );
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(c, <EmptyWeightDeletePage equipment={original} />);
+      }
+      if (check) return c.body(null, 204);
+      const next = new Map(weights);
+      next.delete(original);
+      saveHandEdit(db, { emptyWeights: next });
+      return c.redirect(
+        `${EMPTY_WEIGHTS_PATH}?deleted=${encodeURIComponent(original)}`,
+        303,
+      );
+    }
+
+    const row = readEmptyWeight(typed, weights);
+    if ("field" in row) {
+      return emptyWeightForm(c, typed, { problem: row }, 400);
+    }
+    const renamed = original !== "" && row.equipment !== original;
+    if (renamed && users.length > 0 && field(body, "confirm") !== "1") {
+      return page(
+        c,
+        <EmptyWeightRenamePage
+          typed={typed}
+          to={row.equipment}
+          users={users}
+        />,
+      );
+    }
+    const changes = {
+      emptyWeights: withEmptyWeight(weights, original, row),
+      ...(renamed && users.length > 0
+        ? { loadRules: renamedEquipment(rules, original, row.equipment) }
+        : {}),
+    };
+    const checked = checkReferenceParts(changes, parts);
+    if (checked.refused.size > 0) {
+      return emptyWeightForm(
+        c,
+        typed,
+        { refused: [...checked.refused.values()].flat() },
+        400,
+      );
+    }
+    if (check) return c.body(null, 204);
+    saveHandEdit(db, changes);
+    return c.redirect(
+      `${EMPTY_WEIGHTS_PATH}?saved=${encodeURIComponent(row.equipment)}`,
+      303,
+    );
+  });
+
+  /** The saved data, its standards and the drafts kept apart. */
+  const standardsState = () => {
+    const parts = loadReferenceParts(db);
+    const standards: ReadonlyMap<string, readonly StandardRow[]> =
+      parts.standards ?? new Map();
+    return { parts, standards, drafts: loadStandardDrafts(db) };
+  };
+  type StandardsState = ReturnType<typeof standardsState>;
+
+  /** The rows of a standard or a draft, undefined when it does not exist. */
+  const standardRows = (
+    state: StandardsState,
+    key: string,
+    draft: boolean,
+  ): readonly StandardRow[] | undefined =>
+    draft ? state.drafts.get(key) : state.standards.get(key);
+
+  /**
+   * The exercises using a standard or a draft. A draft sharing its name with a
+   * standard a file brought has none: the exercises point to the standard.
+   */
+  const standardUsersOf = (
+    state: StandardsState,
+    key: string,
+    draft: boolean,
+  ) =>
+    draft && state.standards.has(key)
+      ? []
+      : standardUsers(state.parts.exercises, key);
+
+  const isDraft = (value: string | undefined) => value === "1";
+
+  /** The screen of one standard or draft, or 404. */
+  const standardScreen = (
+    c: Context,
+    key: string,
+    draft: boolean,
+    extra: {
+      notice?: string;
+      problem?: StandardProblem;
+      refused?: readonly string[];
+      inUse?: boolean;
+    } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const state = standardsState();
+    const rows = standardRows(state, key, draft);
+    if (rows === undefined) return c.notFound();
+    return page(
+      c,
+      <StandardPage
+        standard={key}
+        rows={rows}
+        draft={draft}
+        users={standardUsersOf(state, key, draft)}
+        {...extra}
+      />,
+      status,
+    );
+  };
+
+  /** The screen with the refusals of the checks between files, or undefined. */
+  const refusedStandard = (
+    changes: ReferenceParts,
+    parts: ReferenceParts,
+    refusedPage: (refused: readonly string[]) => Response | Promise<Response>,
+  ) => {
+    const checked = checkReferenceParts(changes, parts, undefined, true);
+    if (checked.refused.size === 0) return undefined;
+    return refusedPage([...checked.refused.values()].flat());
+  };
+
+  app.get(STANDARDS_PATH, signedIn, (c) => {
+    const f = s().edit.standards;
+    const deleted = c.req.query("deleted");
+    const state = standardsState();
+    return page(
+      c,
+      <StandardsPage
+        standards={state.standards}
+        drafts={state.drafts}
+        users={(key) => standardUsers(state.parts.exercises, key).length}
+        pending={levelsState().progress}
+        notice={deleted === undefined ? undefined : f.deleted(deleted)}
+      />,
+    );
+  });
+
+  app.get(`${STANDARDS_PATH}/new`, signedIn, (c) =>
+    page(c, <StandardKeyFormPage typed={{ original: "", key: "" }} />),
+  );
+
+  app.get(`${STANDARDS_PATH}/standard`, signedIn, (c) => {
+    const f = s().edit.standards;
+    const key = c.req.query("key") ?? "";
+    const draft = isDraft(c.req.query("draft"));
+    const q = (name: string) => c.req.query(name);
+    const bodyweight = (name: string) => numberText(Number(q(name)));
+    const notice =
+      q("created") !== undefined
+        ? f.created(key)
+        : q("renamed") !== undefined
+          ? f.renamed(key)
+          : q("completed") !== undefined
+            ? f.completed(key)
+            : q("saved") !== undefined
+              ? f.rowSaved(bodyweight("saved"))
+              : q("deleted") !== undefined
+                ? f.rowDeleted(bodyweight("deleted"))
+                : undefined;
+    return standardScreen(
+      c,
+      key,
+      draft,
+      notice === undefined ? {} : { notice },
+    );
+  });
+
+  app.get(`${STANDARDS_PATH}/rename`, signedIn, (c) => {
+    const key = c.req.query("key") ?? "";
+    const draft = isDraft(c.req.query("draft"));
+    if (standardRows(standardsState(), key, draft) === undefined) {
+      return c.notFound();
+    }
+    return page(
+      c,
+      <StandardKeyFormPage typed={{ original: key, key }} draft={draft} />,
+    );
+  });
+
+  app.get(`${STANDARDS_PATH}/row/new`, signedIn, (c) => {
+    const key = c.req.query("key") ?? "";
+    const draft = isDraft(c.req.query("draft"));
+    const state = standardsState();
+    if (standardRows(state, key, draft) === undefined) return c.notFound();
+    return page(
+      c,
+      <StandardRowFormPage
+        typed={newStandardRow(key, levelCount(state.parts) ?? 0)}
+        draft={draft}
+      />,
+    );
+  });
+
+  app.get(`${STANDARDS_PATH}/row`, signedIn, (c) => {
+    const key = c.req.query("key") ?? "";
+    const draft = isDraft(c.req.query("draft"));
+    const rows = standardRows(standardsState(), key, draft);
+    const row = rows && rowOf(rows, c.req.query("bodyweight") ?? "");
+    if (row === undefined) return c.notFound();
+    return page(
+      c,
+      <StandardRowFormPage typed={standardRowTyped(key, row)} draft={draft} />,
+    );
+  });
+
+  // The name form (a new draft or a rename) and the delete of a whole standard.
+  app.post(STANDARDS_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const typed: StandardKeyTyped = {
+      original: field(body, "original"),
+      key: field(body, "key"),
+    };
+    const draft = isDraft(field(body, "draft"));
+    const f = s().edit.standards;
+    const state = standardsState();
+    const { parts, standards, drafts } = state;
+    const { original } = typed;
+    // Sent by the form's script: the confirmation page if one is needed, else nothing,
+    // and nothing saved either way.
+    const check = field(body, "check") === "1";
+    const rows = standardRows(state, original, draft);
+    if (original !== "" && rows === undefined) {
+      return page(
+        c,
+        <StandardKeyFormPage
+          typed={{ ...typed, original: "" }}
+          problem={{ field: "key", message: f.problems.missing(original) }}
+        />,
+        409,
+      );
+    }
+    const users =
+      original === "" ? [] : standardUsersOf(state, original, draft);
+
+    if (field(body, "intent") === "delete") {
+      if (rows === undefined) return c.redirect(STANDARDS_PATH, 303);
+      if (users.length > 0) {
+        return standardScreen(c, original, draft, { inUse: true }, 409);
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <StandardDeletePage
+            standard={original}
+            draft={draft}
+            rows={rows.length}
+          />,
+        );
+      }
+      if (!draft) {
+        const next = new Map(standards);
+        next.delete(original);
+        const refused = refusedStandard({ standards: next }, parts, (r) =>
+          standardScreen(c, original, draft, { refused: r }, 400),
+        );
+        if (refused) return refused;
+        if (check) return c.body(null, 204);
+        saveHandEdit(db, { standards: next }, undefined, (tx) => {
+          deletePendingValues(tx, original, false);
+        });
+      } else {
+        if (check) return c.body(null, 204);
+        db.transaction((tx) => {
+          deleteStandardDraft(tx, original);
+          deletePendingValues(tx, original, true);
+        });
+      }
+      return c.redirect(
+        `${STANDARDS_PATH}?deleted=${encodeURIComponent(original)}`,
+        303,
+      );
+    }
+
+    const taken = new Set([...standards.keys(), ...drafts.keys()]);
+    const key = readStandardKey(typed, taken);
+    if (typeof key !== "string") {
+      return page(
+        c,
+        <StandardKeyFormPage typed={typed} draft={draft} problem={key} />,
+        400,
+      );
+    }
+    if (rows === undefined) {
+      if (check) return c.body(null, 204);
+      saveStandardDraft(db, key, []);
+      return c.redirect(`${standardPath(key, true)}&created=1`, 303);
+    }
+    if (key === original) return c.redirect(standardPath(key, draft), 303);
+    if (users.length > 0 && field(body, "confirm") !== "1") {
+      return page(
+        c,
+        <StandardRenamePage
+          typed={typed}
+          draft={draft}
+          to={key}
+          users={users}
+        />,
+      );
+    }
+    const changes: ReferenceParts = {
+      ...(draft
+        ? {}
+        : { standards: renamedStandard(standards, original, key) }),
+      ...(users.length > 0 && parts.exercises
+        ? {
+            exercises: exercisesRenamedStandard(parts.exercises, original, key),
+          }
+        : {}),
+    };
+    const refused = refusedStandard(changes, parts, (r) =>
+      page(
+        c,
+        <StandardKeyFormPage typed={typed} draft={draft} refused={r} />,
+        400,
+      ),
+    );
+    if (refused) return refused;
+    if (check) return c.body(null, 204);
+    const moved = { standard: key, draft };
+    if (Object.keys(changes).length === 0) {
+      db.transaction((tx) => {
+        writeStandardDraft(tx, key, rows, original);
+        movePendingStandard(tx, { standard: original, draft }, moved);
+      });
+    } else {
+      saveHandEdit(db, changes, undefined, (tx) => {
+        if (draft) writeStandardDraft(tx, key, rows, original);
+        movePendingStandard(tx, { standard: original, draft }, moved);
+      });
+    }
+    return c.redirect(`${standardPath(key, draft)}&renamed=1`, 303);
+  });
+
+  // One row of a standard or a draft: save or delete.
+  app.post(`${STANDARDS_PATH}/row`, signedIn, async (c) => {
+    // `level` repeats, one value per level.
+    const body = await c.req.parseBody({ all: true });
+    const typed: StandardRowTyped = {
+      standard: field(body, "standard"),
+      original: field(body, "original"),
+      bodyweight: field(body, "bodyweight"),
+      levels: fieldValues(body, "level"),
+    };
+    const draft = isDraft(field(body, "draft"));
+    const f = s().edit.standards;
+    const state = standardsState();
+    const { parts, standards } = state;
+    const key = typed.standard;
+    const { original } = typed;
+    const check = field(body, "check") === "1";
+    const rows = standardRows(state, key, draft);
+    if (rows === undefined) return c.redirect(STANDARDS_PATH, 303);
+    const rowForm = (
+      t: StandardRowTyped,
+      extra: { problem?: StandardProblem; refused?: readonly string[] },
+      status: ContentfulStatusCode,
+    ) =>
+      page(
+        c,
+        <StandardRowFormPage typed={t} draft={draft} {...extra} />,
+        status,
+      );
+    if (original !== "" && rowOf(rows, original) === undefined) {
+      return rowForm(
+        { ...typed, original: "" },
+        {
+          problem: {
+            field: "bodyweight",
+            message: f.problems.rowMissing(numberText(Number(original))),
+          },
+        },
+        409,
+      );
+    }
+    const back = standardPath(key, draft);
+
+    if (field(body, "intent") === "delete") {
+      const saved = rowOf(rows, original);
+      if (saved === undefined) return c.redirect(back, 303);
+      if (!draft && rows.length <= 2) {
+        return rowForm(
+          standardRowTyped(key, saved),
+          { problem: { field: "bodyweight", message: f.problems.lastRows } },
+          409,
+        );
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <StandardRowDeletePage
+            standard={key}
+            draft={draft}
+            original={original}
+          />,
+        );
+      }
+      const next = withoutStandardRow(rows, original);
+      if (draft) {
+        if (check) return c.body(null, 204);
+        db.transaction((tx) => {
+          writeStandardDraft(tx, key, next);
+          deletePendingValues(tx, key, true, saved.bodyweight);
+        });
+      } else {
+        const changes = { standards: withStandard(standards, key, next) };
+        const refused = refusedStandard(changes, parts, (r) =>
+          rowForm(standardRowTyped(key, saved), { refused: r }, 400),
+        );
+        if (refused) return refused;
+        if (check) return c.body(null, 204);
+        saveHandEdit(db, changes, undefined, (tx) => {
+          deletePendingValues(tx, key, false, saved.bodyweight);
+        });
+      }
+      return c.redirect(`${back}&deleted=${encodeURIComponent(original)}`, 303);
+    }
+
+    const row = readStandardRow(typed, rows);
+    if ("field" in row) return rowForm(typed, { problem: row }, 400);
+    const next = withStandardRow(rows, original, row);
+    const saved = `saved=${encodeURIComponent(String(row.bodyweight))}`;
+    // The new level's value follows a row whose body weight changed.
+    const moveRow = (tx: Tx) => {
+      if (original !== "") {
+        movePendingRow(tx, key, draft, Number(original), row.bodyweight);
+      }
+    };
+    if (draft && next.length < 2) {
+      if (check) return c.body(null, 204);
+      db.transaction((tx) => {
+        writeStandardDraft(tx, key, next);
+        moveRow(tx);
+      });
+      return c.redirect(`${back}&${saved}`, 303);
+    }
+    // A draft reaching two rows becomes a standard, unless a file brought that name.
+    if (draft && standards.has(key)) {
+      return rowForm(
+        typed,
+        {
+          problem: { field: "bodyweight", message: f.problems.draftTaken(key) },
+        },
+        409,
+      );
+    }
+    const changes = { standards: withStandard(standards, key, next) };
+    const refused = refusedStandard(changes, parts, (r) =>
+      rowForm(typed, { refused: r }, 400),
+    );
+    if (refused) return refused;
+    if (check) return c.body(null, 204);
+    if (draft) {
+      saveHandEdit(db, changes, undefined, (tx) => {
+        deleteStandardDraft(tx, key);
+        moveRow(tx);
+        movePendingStandard(
+          tx,
+          { standard: key, draft: true },
+          { standard: key, draft: false },
+        );
+      });
+      return c.redirect(`${standardPath(key, false)}&completed=1`, 303);
+    }
+    saveHandEdit(db, changes, undefined, moveRow);
+    return c.redirect(`${back}&${saved}`, 303);
+  });
+
+  /** The state of « Percentiles des niveaux »: the saved anchors, the rows, the new level. */
+  const levelsState = () => {
+    const state = standardsState();
+    const anchors = state.parts.percentileAnchors ?? [];
+    // 0 with no anchors saved: the screen then starts from nothing.
+    const levels = Math.max(anchors.length - 1, 0);
+    const pending = loadPendingLevel(db);
+    const rows = levelRows(state.standards, state.drafts);
+    const progress: PendingProgress | undefined = pending && {
+      level: pending.levels + 1,
+      filled: rows.filter((r) => pending.values.has(pendingRowKey(r))).length,
+      total: rows.length,
+    };
+    return {
+      ...state,
+      anchors,
+      levels,
+      pending,
+      rows,
+      progress,
+      ranksNeeded: needsRanks(state.parts.scale?.scale, levels),
+    };
+  };
+  type LevelsState = ReturnType<typeof levelsState>;
+
+  /** The percentiles screen, with the values as typed or as saved. */
+  const percentilesScreen = (
+    c: Context,
+    st: LevelsState,
+    extra: {
+      typed?: readonly string[];
+      notice?: string | undefined;
+      problem?: LevelProblem;
+      refused?: readonly string[];
+    } = {},
+    status?: ContentfulStatusCode,
+  ) =>
+    page(
+      c,
+      <PercentilesPage
+        start={st.anchors.length === 0}
+        typed={
+          extra.typed ??
+          (st.anchors.length === 0 ? ["", "", ""] : st.anchors.map(numberText))
+        }
+        pending={st.progress}
+        notice={extra.notice}
+        problem={extra.problem}
+        refused={extra.refused}
+      />,
+      status,
+    );
+
+  /** Writes every draft again with `drafts`' rows, in their order. */
+  const writeDrafts = (
+    tx: Tx,
+    drafts: ReadonlyMap<string, readonly StandardRow[]>,
+  ) => {
+    for (const [key, rows] of drafts) writeStandardDraft(tx, key, rows);
+  };
+
+  app.get(PERCENTILES_PATH, signedIn, (c) => {
+    const f = s().edit.levels;
+    const q = (name: string) => c.req.query(name);
+    const n = (name: string) => Number(q(name));
+    const notice =
+      q("saved") !== undefined
+        ? f.saved
+        : q("added") !== undefined
+          ? f.added(n("added"))
+          : q("deleted") !== undefined
+            ? f.deleted(n("deleted"))
+            : q("cancelled") !== undefined
+              ? f.cancelled(n("cancelled"))
+              : undefined;
+    return percentilesScreen(c, levelsState(), { notice });
+  });
+
+  // The list of percentiles, and the delete of the top level.
+  app.post(PERCENTILES_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody({ all: true });
+    const f = s().edit.levels;
+    const st = levelsState();
+    const check = field(body, "check") === "1";
+    const typed = fieldValues(body, "anchor");
+    const intent = field(body, "intent");
+    // With no anchors saved, the form starts from « Zéro » and two levels, and may add more.
+    const start = st.anchors.length === 0;
+    const stale = () =>
+      percentilesScreen(
+        c,
+        st,
+        { problem: { field: "", message: f.problems.stale } },
+        409,
+      );
+    // The page was opened before the number of levels changed.
+    if (field(body, "levels") !== String(st.levels)) return stale();
+
+    // Without the script, « + Ajouter un niveau » sends the page back with one more field.
+    if (intent === "addLevel") {
+      return start
+        ? percentilesScreen(c, st, { typed: [...typed, ""] })
+        : stale();
+    }
+
+    if (intent === "deleteLevel") {
+      if (st.progress !== undefined) {
+        return percentilesScreen(
+          c,
+          st,
+          {
+            problem: {
+              field: "",
+              message: f.problems.pending(st.progress.level),
+            },
+          },
+          409,
+        );
+      }
+      if (st.levels <= 2) {
+        return percentilesScreen(
+          c,
+          st,
+          { problem: { field: "", message: f.lastLevels } },
+          409,
+        );
+      }
+      const next = withTopLevelDeleted(st.parts, st.drafts, st.levels);
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <LevelDeletePage
+            level={st.levels}
+            percentile={st.anchors.at(-1) ?? 0}
+            rows={st.rows.length}
+            ranks={next.ranks}
+          />,
+        );
+      }
+      const refused = refusedStandard(next.changes, st.parts, (r) =>
+        percentilesScreen(c, st, { refused: r }, 400),
+      );
+      if (refused) return refused;
+      if (check) return c.body(null, 204);
+      saveHandEdit(db, next.changes, undefined, (tx) => {
+        writeDrafts(tx, next.drafts);
+      });
+      return c.redirect(
+        `${PERCENTILES_PATH}?deleted=${String(st.levels)}`,
+        303,
+      );
+    }
+
+    if (start ? typed.length < 3 : typed.length !== st.anchors.length) {
+      return stale();
+    }
+    const anchors = readAnchors(typed);
+    if ("field" in anchors) {
+      return percentilesScreen(c, st, { typed, problem: anchors }, 400);
+    }
+    const changes = { percentileAnchors: anchors };
+    const refused = refusedStandard(changes, st.parts, (r) =>
+      percentilesScreen(c, st, { typed, refused: r }, 400),
+    );
+    if (refused) return refused;
+    if (check) return c.body(null, 204);
+    saveHandEdit(db, changes);
+    return c.redirect(`${PERCENTILES_PATH}?saved=1`, 303);
+  });
+
+  /** The new level's screen, with the values as typed or as saved. */
+  const pendingScreen = (
+    c: Context,
+    st: LevelsState,
+    extra: {
+      typed?: PendingTyped;
+      notice?: string | undefined;
+      problem?: LevelProblem;
+      refused?: readonly string[];
+    } = {},
+    status?: ContentfulStatusCode,
+  ) =>
+    page(
+      c,
+      <PendingLevelPage
+        level={st.levels + 1}
+        saved={st.pending !== undefined}
+        typed={extra.typed ?? pendingTyped(st.pending)}
+        rows={st.rows}
+        ranksNeeded={st.ranksNeeded}
+        progress={st.progress}
+        notice={extra.notice}
+        problem={extra.problem}
+        refused={extra.refused}
+      />,
+      status,
+    );
+
+  app.get(PENDING_LEVEL_PATH, signedIn, (c) => {
+    const st = levelsState();
+    if (st.anchors.length === 0) return c.redirect(PERCENTILES_PATH, 303);
+    return pendingScreen(c, st, {
+      notice:
+        c.req.query("saved") === undefined
+          ? undefined
+          : s().edit.levels.pending.saved,
+    });
+  });
+
+  // The new level: keep what is filled, switch once complete, or cancel it.
+  app.post(PENDING_LEVEL_PATH, signedIn, async (c) => {
+    // `row`, `value` and `rank` repeat.
+    const body = await c.req.parseBody({ all: true });
+    const f = s().edit.levels;
+    const st = levelsState();
+    const check = field(body, "check") === "1";
+    if (st.anchors.length === 0) return c.redirect(PERCENTILES_PATH, 303);
+    const level = st.levels + 1;
+    const keys = fieldValues(body, "row");
+    const values = fieldValues(body, "value");
+    const typed: PendingTyped = {
+      percentile: field(body, "percentile"),
+      values: new Map(keys.map((key, i) => [key, values[i] ?? ""])),
+      ranks: fieldValues(body, "rank"),
+    };
+    if (
+      field(body, "levels") !== String(st.levels) ||
+      (st.pending !== undefined && st.pending.levels !== st.levels)
+    ) {
+      return pendingScreen(
+        c,
+        st,
+        { problem: { field: "", message: f.problems.stale } },
+        409,
+      );
+    }
+    const intent = field(body, "intent");
+
+    if (intent === "cancel") {
+      if (st.progress === undefined) return c.redirect(PERCENTILES_PATH, 303);
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <PendingCancelPage level={level} filled={st.progress.filled} />,
+        );
+      }
+      if (check) return c.body(null, 204);
+      db.transaction((tx) => {
+        deletePendingLevel(tx);
+      });
+      return c.redirect(`${PERCENTILES_PATH}?cancelled=${String(level)}`, 303);
+    }
+
+    // Without the script, « + Ajouter un rang » sends the page back with one more field.
+    if (intent === "addRank") {
+      const ranks = typed.ranks.length > 0 ? typed.ranks : [""];
+      return pendingScreen(c, st, {
+        typed: { ...typed, ranks: [...ranks, ""] },
+      });
+    }
+
+    const read = readPendingLevel(
+      typed,
+      st.rows,
+      scaleNames(st.parts.scale?.scale),
+    );
+    if ("field" in read) {
+      return pendingScreen(c, st, { typed, problem: read }, 400);
+    }
+    if (!pendingComplete(read, st.rows, st.ranksNeeded)) {
+      if (check) return c.body(null, 204);
+      db.transaction((tx) => {
+        writePendingLevel(tx, { levels: st.levels, ...read });
+      });
+      return c.redirect(`${PENDING_LEVEL_PATH}?saved=1`, 303);
+    }
+    // Complete: the ranking switches to the new level everywhere at once.
+    const next = withLevelAdded(st.parts, st.drafts, read, st.ranksNeeded);
+    const refused = refusedStandard(next.changes, st.parts, (r) =>
+      pendingScreen(c, st, { typed, refused: r }, 400),
+    );
+    if (refused) return refused;
+    if (check) return c.body(null, 204);
+    saveHandEdit(db, next.changes, undefined, (tx) => {
+      writeDrafts(tx, next.drafts);
+      deletePendingLevel(tx);
+    });
+    return c.redirect(`${PERCENTILES_PATH}?added=${String(level)}`, 303);
+  });
+
+  /** « Échelle des rangs », with the level percentiles its ceiling may take. */
+  const scaleScreen = (
+    c: Context,
+    extra: {
+      notice?: string | undefined;
+      problem?: RankProblem;
+      ceiling?: { choice: string; other: string };
+    } = {},
+    status?: ContentfulStatusCode,
+  ) => {
+    const parts = loadReferenceParts(db);
+    return page(
+      c,
+      <ScalePage
+        part={parts.scale}
+        anchors={parts.percentileAnchors ?? []}
+        {...extra}
+      />,
+      status,
+    );
+  };
+
+  const rankForm = (
+    c: Context,
+    typed: RankTyped,
+    problem?: RankProblem,
+    status?: ContentfulStatusCode,
+  ) => {
+    const part = loadReferenceParts(db).scale;
+    if (part === undefined) return c.redirect(SCALE_PATH, 303);
+    return page(
+      c,
+      <RankFormPage part={part} typed={typed} problem={problem} />,
+      status,
+    );
+  };
+
+  app.get(SCALE_PATH, signedIn, (c) => {
+    const f = s().edit.scale;
+    const saved = c.req.query("saved");
+    const deleted = c.req.query("deleted");
+    const notice =
+      c.req.query("switched") !== undefined
+        ? f.switch.switched
+        : c.req.query("created") !== undefined
+          ? f.start.created
+          : c.req.query("ceiling") !== undefined
+            ? f.ceilingSaved
+            : saved !== undefined
+              ? f.saved(saved)
+              : deleted !== undefined
+                ? f.deleted(deleted)
+                : undefined;
+    return scaleScreen(c, { notice });
+  });
+
+  /** « Partir de zéro », for as many zones as the standards have levels. */
+  const startScreen = (
+    c: Context,
+    typed?: StartTyped,
+    problem?: RankProblem,
+    status?: ContentfulStatusCode,
+  ) => {
+    const levels = levelCount(loadReferenceParts(db));
+    return page(
+      c,
+      <StartScalePage
+        typed={typed ?? startTyped(levels ?? 0)}
+        levels={levels}
+        problem={problem}
+      />,
+      status,
+    );
+  };
+
+  app.get(SCALE_START_PATH, signedIn, (c) => {
+    if (loadReferenceParts(db).scale !== undefined) {
+      return c.redirect(SCALE_PATH, 303);
+    }
+    return startScreen(c);
+  });
+
+  /** « Changer de type », with the values as typed or as first offered. */
+  const switchScreen = (
+    c: Context,
+    part: NonNullable<ReferenceParts["scale"]>,
+    typed?: SwitchTyped,
+    problem?: RankProblem,
+    status?: ContentfulStatusCode,
+  ) => {
+    const levels = levelCount(loadReferenceParts(db));
+    return page(
+      c,
+      <SwitchScalePage
+        part={part}
+        typed={typed ?? switchTyped(part, levels ?? 0)}
+        levels={levels}
+        problem={problem}
+      />,
+      status,
+    );
+  };
+
+  app.get(SCALE_SWITCH_PATH, signedIn, (c) => {
+    const part = loadReferenceParts(db).scale;
+    if (part === undefined) return c.redirect(SCALE_PATH, 303);
+    return switchScreen(c, part);
+  });
+
+  app.get(`${SCALE_PATH}/new`, signedIn, (c) => {
+    const part = loadReferenceParts(db).scale;
+    if (part === undefined) return c.redirect(SCALE_PATH, 303);
+    return rankForm(c, newRankTyped(part.scale));
+  });
+
+  app.get(`${SCALE_PATH}/edit`, signedIn, (c) => {
+    const part = loadReferenceParts(db).scale;
+    const name = c.req.query("name") ?? "";
+    if (part === undefined) return c.redirect(SCALE_PATH, 303);
+    if (!listOrder(part.scale).includes(name)) return c.notFound();
+    return rankForm(c, rankTyped(part, name));
+  });
+
+  // The ceiling, the moves of « ↑ » « ↓ », and the rank form.
+  app.post(SCALE_PATH, signedIn, async (c) => {
+    const body = await c.req.parseBody({ all: true });
+    const f = s().edit.scale;
+    const part = loadReferenceParts(db).scale;
+    const intent = field(body, "intent");
+    // With no scale saved: « Partir de l'exemple » and « Partir de zéro ».
+    if (intent === "example" || intent === "start") {
+      if (part !== undefined) return c.redirect(SCALE_PATH, 303);
+      if (intent === "example") {
+        saveHandEdit(db, { scale: exampleScale() });
+        return c.redirect(`${SCALE_PATH}?created=1`, 303);
+      }
+      const levels = levelCount(loadReferenceParts(db));
+      const typed: StartTyped = {
+        basis: field(body, "basis"),
+        first: field(body, "first"),
+        top: field(body, "top"),
+        zones: Array.from({ length: levels ?? 0 }, (_, i) =>
+          field(body, `zone-${String(i)}`),
+        ),
+      };
+      const started = startScale(typed, levels);
+      if ("field" in started) return startScreen(c, typed, started, 400);
+      saveHandEdit(db, { scale: started });
+      return c.redirect(`${SCALE_PATH}?created=1`, 303);
+    }
+    if (part === undefined) return c.redirect(SCALE_PATH, 303);
+    const scale = part.scale;
+
+    if (intent === "switch") {
+      const typed: SwitchTyped = {
+        ranks: fieldValues(body, "rank"),
+        values: fieldValues(body, "value"),
+      };
+      const next = switchedScale(
+        part,
+        typed,
+        levelCount(loadReferenceParts(db)),
+      );
+      if ("field" in next) return switchScreen(c, part, typed, next, 400);
+      const split = splitFamily(next);
+      if (split !== undefined && split !== splitFamily(part)) {
+        return switchScreen(
+          c,
+          part,
+          typed,
+          { field: "zone", message: f.problems.familySplit(split) },
+          400,
+        );
+      }
+      if (field(body, "confirm") !== "1") {
+        return page(
+          c,
+          <SwitchConfirmPage before={scale} after={next.scale} typed={typed} />,
+        );
+      }
+      saveHandEdit(db, { scale: next });
+      return c.redirect(`${SCALE_PATH}?switched=1`, 303);
+    }
+    const lastInZone = (zone: number) =>
+      f.problems.lastInZone(f.zoneName(zone));
+
+    if (intent === "ceiling") {
+      if (scale.basis !== "percentile") return c.redirect(SCALE_PATH, 303);
+      const typed = {
+        choice: field(body, "ceiling"),
+        other: field(body, "otherCeiling"),
+      };
+      const ceiling = readCeiling(typed.choice, typed.other);
+      if (ceiling !== null && typeof ceiling === "object") {
+        return scaleScreen(c, { problem: ceiling, ceiling: typed }, 400);
+      }
+      saveHandEdit(db, { scale: { ...part, scale: { ...scale, ceiling } } });
+      return c.redirect(`${SCALE_PATH}?ceiling=1#ceiling`, 303);
+    }
+
+    if (intent === "up" || intent === "down") {
+      const name = field(body, "name");
+      // Another tab may have renamed or deleted the rank since.
+      if (!listOrder(scale).includes(name)) {
+        return scaleScreen(
+          c,
+          { problem: { field: "after", message: f.stale } },
+          409,
+        );
+      }
+      const next = movedRank(part, name, intent);
+      const split = splitFamily(next);
+      if (split !== undefined && split !== splitFamily(part)) {
+        return scaleScreen(
+          c,
+          {
+            problem: {
+              field: "family",
+              message: f.problems.familySplit(split),
+            },
+          },
+          409,
+        );
+      }
+      saveHandEdit(db, { scale: next });
+      return c.redirect(SCALE_PATH, 303);
+    }
+
+    const typed: RankTyped = {
+      original: field(body, "original"),
+      name: field(body, "name"),
+      share: field(body, "share"),
+      zone: field(body, "zone"),
+      color: field(body, "color"),
+      otherColor: field(body, "otherColor"),
+      dots: field(body, "dots"),
+      family: field(body, "family"),
+      newFamily: field(body, "newFamily"),
+      after: field(body, "after"),
+    };
+    if (typed.original !== "" && !listOrder(scale).includes(typed.original)) {
+      return rankForm(
+        c,
+        { ...typed, original: "" },
+        { field: "name", message: f.problems.missing },
+        409,
+      );
+    }
+    if (intent === "delete") {
+      const name = typed.original;
+      if (name === "") return c.redirect(SCALE_PATH, 303);
+      const next = withoutRank(part, name);
+      const empty = emptyZone(next.scale);
+      const kept =
+        name === topRank(scale)
+          ? f.problems.topKept
+          : scale.basis === "percentile" && scale.ranks.length <= 1
+            ? f.problems.lastRank
+            : empty !== undefined && scale.basis === "level"
+              ? lastInZone(empty)
+              : undefined;
+      if (kept !== undefined) {
+        return rankForm(c, typed, { field: "name", message: kept }, 409);
+      }
+      if (field(body, "confirm") !== "1") {
+        const ranking = rankingData();
+        const holders =
+          ranking.state === "ready"
+            ? rankHolders(ranking.data, name, next.scale)
+            : [];
+        return page(c, <RankDeletePage name={name} holders={holders} />);
+      }
+      saveHandEdit(db, { scale: next });
+      return c.redirect(
+        `${SCALE_PATH}?deleted=${encodeURIComponent(name)}`,
+        303,
+      );
+    }
+
+    const rank = readRank(typed, part);
+    if ("field" in rank) return rankForm(c, typed, rank, 400);
+    const next = withRank(part, typed, rank);
+    // Moving the last rank of a zone to another one would leave a gap without a rank.
+    const empty = emptyZone(next.scale);
+    if (empty !== undefined) {
+      return rankForm(
+        c,
+        typed,
+        { field: "zone", message: lastInZone(empty) },
+        400,
+      );
+    }
+    const split = splitFamily(next);
+    if (split !== undefined && split !== splitFamily(part)) {
+      return rankForm(
+        c,
+        typed,
+        { field: "family", message: f.problems.familySplit(split) },
+        400,
+      );
+    }
+    if (field(body, "check") === "1") return c.body(null, 204);
+    saveHandEdit(db, { scale: next });
+    return c.redirect(
+      `${SCALE_PATH}?saved=${encodeURIComponent(rank.name)}`,
+      303,
     );
   });
 

@@ -6,6 +6,8 @@
 
 const FORM = "form[data-check]";
 const DIALOG = "import-check";
+/** The merge of files loaded before, as `MERGE_ID` in `pages/reference-merge.tsx`. */
+const MERGE = "import-merge";
 
 /** Forms whose next submit goes through: checked, and confirmed when needed. */
 const cleared = new WeakSet<HTMLFormElement>();
@@ -32,10 +34,13 @@ function send(
   form.requestSubmit(button);
 }
 
-/** The check dialog of the server's answer, or undefined when nothing needs asking. */
+/**
+ * The check dialog or the merge of the server's answer, or undefined when nothing needs
+ * asking.
+ */
 async function askServer(
   form: HTMLFormElement,
-): Promise<HTMLDialogElement | undefined> {
+): Promise<HTMLElement | undefined> {
   const data = new FormData(form);
   data.set("check", "1");
   try {
@@ -48,8 +53,8 @@ async function askServer(
       await response.text(),
       "text/html",
     );
-    const dialog = doc.getElementById(DIALOG);
-    return dialog instanceof HTMLDialogElement ? dialog : undefined;
+    const found = doc.getElementById(MERGE) ?? doc.getElementById(DIALOG);
+    return found instanceof HTMLElement ? found : undefined;
   } catch (error) {
     // The import itself reports what went wrong, and refuses a replacement unconfirmed.
     console.warn("Import check failed", error);
@@ -77,6 +82,10 @@ async function check(
     return;
   }
   document.getElementById(DIALOG)?.remove();
+  if (!(fresh instanceof HTMLDialogElement)) {
+    openMerge(fresh, button);
+    return;
+  }
   const dialog = document.adoptNode(fresh);
   document.body.append(dialog);
   dialog.addEventListener("click", (event) => {
@@ -94,6 +103,72 @@ async function check(
       dialog.remove();
       if (confirmed) send(form, button, true);
       else button?.focus();
+    },
+    { once: true },
+  );
+  dialog.showModal();
+}
+
+/**
+ * « Appliquer » waits until every conflict, and every line a block picked line by line
+ * must hold, has a side. Lines count only while « Ligne par ligne » is picked.
+ */
+function checkMerge(form: HTMLFormElement) {
+  for (const block of form.querySelectorAll("[data-block]")) {
+    const lines = block.querySelector<HTMLFieldSetElement>("[data-lines]");
+    if (lines === null) continue;
+    const mode = block.querySelector<HTMLInputElement>(
+      "input[data-mode]:checked",
+    );
+    lines.disabled = mode?.value !== "lines";
+    for (const input of lines.querySelectorAll<HTMLInputElement>(
+      "input[data-required]",
+    )) {
+      input.required = true;
+    }
+  }
+  const apply = form.querySelector<HTMLButtonElement>("button[type=submit]");
+  if (apply !== null) apply.disabled = !form.checkValidity();
+}
+
+/**
+ * Shows the merge in a window. « Annuler » closes it and saves nothing; « Appliquer »
+ * sends its form, which swap.js sends in the background as any other.
+ */
+function openMerge(fresh: HTMLElement, button: HTMLButtonElement | undefined) {
+  const dialog = document.createElement("dialog");
+  dialog.id = DIALOG;
+  dialog.className = "mark-dialog merge-dialog";
+  dialog.setAttribute("aria-labelledby", `${MERGE}-title`);
+  const content = document.adoptNode(fresh);
+  content.querySelector("h1")?.setAttribute("id", `${MERGE}-title`);
+  dialog.append(content);
+  document.body.append(dialog);
+  const form = dialog.querySelector("form");
+  if (form === null) return;
+  form.dataset["swap"] = "";
+  checkMerge(form);
+  form.addEventListener("change", () => {
+    checkMerge(form);
+  });
+  let applied = false;
+  // Closed before swap.js sends it; the window stays in the page, closed, until the next one.
+  form.addEventListener("submit", () => {
+    applied = true;
+    dialog.close();
+  });
+  dialog.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("[data-action=cancel]") === null) return;
+    event.preventDefault();
+    dialog.close();
+  });
+  dialog.addEventListener(
+    "close",
+    () => {
+      if (applied) return;
+      dialog.remove();
+      button?.focus();
     },
     { once: true },
   );

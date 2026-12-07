@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { EXAMPLES_DIR as VALID_DIR } from "../test-support/paths.ts";
 import {
+  checkReferenceParts,
   checkReferenceUpdate,
   memorySource,
   readReferenceFiles,
@@ -458,20 +459,22 @@ describe("readReferenceFiles", () => {
   });
 });
 
+/** The data of every example file, as the database hands it back. */
+const partsOf = (data: ReferenceData): ReferenceParts => ({
+  exercises: data.exercises,
+  exerciseNames: data.exerciseNames,
+  loadRules: data.loadRules,
+  emptyWeights: data.emptyWeights,
+  standards: data.standards,
+  percentileAnchors: data.percentileAnchors,
+  scale: { scale: data.scale, emblems: data.emblems },
+});
+const saved = () => partsOf(readReferenceFiles(VALID_DIR));
+
 describe("checkReferenceUpdate", () => {
   const example = (file: string) => readFileSync(join(VALID_DIR, file), "utf8");
   const sent = (files: Record<string, string>) =>
     memorySource(new Map(Object.entries(files)));
-  const partsOf = (data: ReferenceData): ReferenceParts => ({
-    exercises: data.exercises,
-    exerciseNames: data.exerciseNames,
-    loadRules: data.loadRules,
-    emptyWeights: data.emptyWeights,
-    standards: data.standards,
-    percentileAnchors: data.percentileAnchors,
-    scale: { scale: data.scale, emblems: data.emblems },
-  });
-  const saved = () => partsOf(readReferenceFiles(VALID_DIR));
   const withDip = `${example("exercises.csv")}Dip,Triceps,dip,reps,exact\n`;
 
   it("accepts the files sent and leaves the others out", () => {
@@ -648,5 +651,96 @@ describe("checkReferenceUpdate", () => {
       { date: "2026-01-01", bodyweight: 80 },
       { date: "2026-02-01", bodyweight: 81 },
     ]);
+  });
+});
+
+describe("checkReferenceParts", () => {
+  it("accepts data that agrees with the saved data", () => {
+    const { exercises, loadRules } = readReferenceFiles(VALID_DIR);
+    const checked = checkReferenceParts({ exercises, loadRules }, saved());
+    expect(checked.refused).toEqual(new Map());
+    expect(checked.accepted).toEqual({ exercises, loadRules });
+  });
+
+  it("refuses names and load rules pointing to an exercise that does not exist", () => {
+    const rule = saved().loadRules?.[0];
+    const name = saved().exerciseNames?.[0];
+    if (!rule || !name)
+      throw new Error("the examples need a load rule and a name");
+    const { emptyWeights } = readReferenceFiles(VALID_DIR);
+    const checked = checkReferenceParts(
+      {
+        loadRules: [{ ...rule, exercise: "Dip" }],
+        exerciseNames: [{ ...name, exercise: "Dip" }],
+        emptyWeights,
+      },
+      saved(),
+    );
+    expect(checked.accepted).toEqual({ emptyWeights });
+    expect(checked.refused).toEqual(
+      new Map([
+        [
+          "load-rules.csv",
+          ['load-rules.csv: exercise "Dip" is not in exercises.csv'],
+        ],
+        [
+          "exercise-names.csv",
+          ['exercise-names.csv: exercise "Dip" is not in exercises.csv'],
+        ],
+      ]),
+    );
+  });
+
+  it("refuses exercises that drop one the saved data still uses", () => {
+    const exercises = new Map(saved().exercises);
+    const [used] = saved().loadRules ?? [];
+    if (!used) throw new Error("the examples need a load rule");
+    exercises.delete(used.exercise);
+    const checked = checkReferenceParts({ exercises }, saved());
+    expect(checked.accepted).toEqual({});
+    expect(checked.refused.get("exercises.csv")).toContain(
+      `exercises.csv: exercise "${used.exercise}" is missing, but the saved load-rules.csv uses it`,
+    );
+  });
+
+  it("counts the levels of sent thresholds from their rows", () => {
+    const standards = new Map([
+      [
+        "bench",
+        [
+          { bodyweight: 60, thresholds: [10, 20, 30] },
+          { bodyweight: 80, thresholds: [15, 25, 35] },
+        ],
+      ],
+    ]);
+    const checked = checkReferenceParts({ standards }, saved());
+    expect(checked.accepted).toEqual({});
+    expect(checked.refused.get("thresholds.csv")).toEqual([
+      "percentile-anchors.json: has 6 values, expected 4 (one more than the 3 levels of thresholds.csv)",
+    ]);
+    const anchors = [0, 10, 50, 90];
+    expect(
+      checkReferenceParts({ standards, percentileAnchors: anchors }, saved())
+        .refused,
+    ).toEqual(new Map());
+  });
+
+  it("takes the number of levels when the sent thresholds have no row", () => {
+    const checked = checkReferenceParts(
+      { standards: new Map(), percentileAnchors: [0, 50, 90] },
+      {},
+      3,
+    );
+    expect(checked.refused.get("percentile-anchors.json")).toEqual([
+      "percentile-anchors.json: has 3 values, expected 4 (one more than the 3 levels of thresholds.csv)",
+    ]);
+  });
+
+  it("accepts anchors without thresholds only when typed by hand", () => {
+    const anchors = { percentileAnchors: [0, 50, 90] };
+    expect(checkReferenceParts(anchors, {}).refused.size).toBe(1);
+    const byHand = checkReferenceParts(anchors, {}, undefined, true);
+    expect(byHand.refused).toEqual(new Map());
+    expect(byHand.accepted).toEqual(anchors);
   });
 });

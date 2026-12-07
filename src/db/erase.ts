@@ -28,6 +28,11 @@ export function eraseData(db: Db, choice: EraseChoice): void {
     }
     if (level >= 2) {
       // Children first, because of the foreign keys.
+      tx.delete(t.pendingLevelValues).run();
+      tx.delete(t.pendingLevelRanks).run();
+      tx.delete(t.pendingLevel).run();
+      tx.delete(t.standardDraftThresholds).run();
+      tx.delete(t.standardDrafts).run();
       tx.delete(t.standardThresholds).run();
       tx.delete(t.standards).run();
       tx.delete(t.exerciseNames).run();
@@ -40,6 +45,7 @@ export function eraseData(db: Db, choice: EraseChoice): void {
       tx.delete(t.scaleDivisions).run();
       tx.delete(t.rankScale).run();
       tx.delete(t.referenceFiles).run();
+      tx.delete(t.referenceNotes).run();
     }
     if (level >= 3) {
       tx.delete(t.session).run();

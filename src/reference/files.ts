@@ -370,14 +370,27 @@ function savedLevels(standards: ReferenceParts["standards"]) {
 
 /**
  * Reads the files a source holds, each one alone, and checks them against each other
- * and against `saved`, the data already stored. A file with a problem is refused alone
- * and the other files are checked against the saved version of it, so a file that
- * relies on a refused one can be refused in turn. Files the source lacks stay as saved.
+ * and against `saved`, the data already stored: see `checkReferenceParts`. Files the
+ * source lacks stay as saved.
  */
 export function checkReferenceUpdate(
   source: ReferenceSource,
   saved: ReferenceParts,
 ): ReferenceUpdate {
+  const read = readReferenceUpdate(source);
+  const checked = checkReferenceParts(read.accepted, saved, read.levels);
+  return {
+    accepted: checked.accepted,
+    ...(read.bodyweights === undefined
+      ? {}
+      : { bodyweights: read.bodyweights }),
+    // A file refused when read is never checked, so no file is in both.
+    refused: new Map([...read.refused, ...checked.refused]),
+  };
+}
+
+/** Reads each file of a source alone: its format, and the rules within the file. */
+function readReferenceUpdate(source: ReferenceSource) {
   const accepted: Mutable<ReferenceParts> = {};
   const refused = new Map<string, string[]>();
   let bodyweights: ReferenceUpdate["bodyweights"];
@@ -493,6 +506,28 @@ export function checkReferenceUpdate(
     }
   }
 
+  return { accepted, refused, levels: sentLevels, bodyweights };
+}
+
+/**
+ * Checks the data of some files, `sent`, against each other and against `saved`, the
+ * data already stored. A file with a problem is refused alone and the other files are
+ * checked against the saved version of it, so a file that relies on a refused one can
+ * be refused in turn. `levels` is the number of levels of the sent thresholds, needed
+ * only when they have no row; otherwise their rows tell it. `byHand` accepts anchors
+ * without thresholds, so an instance can start its percentiles from nothing; a file
+ * of anchors still needs the thresholds.
+ */
+export function checkReferenceParts(
+  sent: ReferenceParts,
+  saved: ReferenceParts,
+  levels?: number,
+  byHand = false,
+): Pick<ReferenceUpdate, "accepted" | "refused"> {
+  const accepted: Mutable<ReferenceParts> = { ...sent };
+  const refused = new Map<string, string[]>();
+  const sentLevels = levels ?? savedLevels(sent.standards);
+
   // Refusing a file changes what the others are checked against: repeat until stable.
   const refuse = (
     file: string,
@@ -556,7 +591,7 @@ export function checkReferenceUpdate(
         `${FILES.standards}: needs ${FILES.percentileAnchors}, sent with it or already loaded`,
       ]);
       changed = true;
-    } else if (accepted.percentileAnchors && !standards) {
+    } else if (accepted.percentileAnchors && !standards && !byHand) {
       refuse(FILES.percentileAnchors, "percentileAnchors", [
         `${FILES.percentileAnchors}: needs ${FILES.standards}, sent with it or already loaded`,
       ]);
@@ -576,11 +611,7 @@ export function checkReferenceUpdate(
     }
   }
 
-  return {
-    accepted,
-    ...(bodyweights === undefined ? {} : { bodyweights }),
-    refused,
-  };
+  return { accepted, refused };
 }
 
 /** Separates the scale the ranking reads from the emblem fields the site reads. */
@@ -626,20 +657,34 @@ function splitScaleFile(
   for (const [name, family] of Object.entries(file.families ?? {})) {
     set("families", name, { family });
   }
-  // A chart labels each family once, under one run of ranks.
+  for (const family of splitFamilies(ladder, emblems)) {
+    problems.push(
+      `${FILES.scale}: families: the ranks of "${family}" are not next to each other`,
+    );
+  }
+  return { scale, emblems };
+}
+
+/**
+ * The families whose ranks do not follow each other on the ladder, which runs from the
+ * lowest rank. A chart labels each family once, under one run of ranks.
+ */
+export function splitFamilies(
+  ladder: readonly string[],
+  emblems: ReadonlyMap<string, RankEmblem>,
+): string[] {
+  const split: string[] = [];
   const seen = new Set<string>();
   let previous: string | null = null;
   for (const name of ladder) {
     const family = emblems.get(name)?.family ?? null;
     if (family !== null && family !== previous && seen.has(family)) {
-      problems.push(
-        `${FILES.scale}: families: the ranks of "${family}" are not next to each other`,
-      );
+      split.push(family);
     }
     if (family !== null) seen.add(family);
     previous = family;
   }
-  return { scale, emblems };
+  return split;
 }
 
 function fileExists(source: ReferenceSource, file: string) {

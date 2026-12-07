@@ -56,3 +56,16 @@ export const STORED_FILES = [
 ] as const;
 
 export type StoredFile = (typeof STORED_FILES)[number];
+
+/** The files compared as one block in a merge, since their rows have no key. */
+export const BLOCK_FILES = [
+  FILES.loadRules,
+  FILES.percentileAnchors,
+  FILES.scale,
+] as const satisfies readonly StoredFile[];
+
+/**
+ * What a note of a hand edit records: a cell's value before its first edit, a row added,
+ * a row deleted (one note per cell), or the original content of a block file.
+ */
+export const NOTE_KINDS = ["changed", "added", "deleted", "block"] as const;

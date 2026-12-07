@@ -2,6 +2,8 @@ import type { Db } from "../db/client.ts";
 import { saveReferenceData } from "../db/reference.ts";
 import * as t from "../db/schema.ts";
 import { importSets } from "../db/sets.ts";
+import { writePendingLevel } from "../db/pending-level.ts";
+import { saveStandardDraft } from "../db/standard-drafts.ts";
 import { readHevyExportFile } from "../hevy/export.ts";
 import { readReferenceFiles } from "../reference/files.ts";
 import { createSession } from "../web/auth/sessions.ts";
@@ -19,6 +21,24 @@ export function fillEveryTable(db: Db): void {
   // The example scale is a percentile one, which has no divisions.
   db.insert(t.scaleDivisions)
     .values({ level: 1, position: 1, name: "Level 1" })
+    .run();
+  saveStandardDraft(db, "squat", [
+    { bodyweight: 80, thresholds: [60, 90, 120, 150, 180] },
+  ]);
+  writePendingLevel(db, {
+    levels: 5,
+    percentile: 99,
+    values: [{ standard: "squat", draft: true, bodyweight: 80, value: 200 }],
+    ranks: ["Elite"],
+  });
+  db.insert(t.referenceNotes)
+    .values({
+      file: "exercises.csv",
+      rowKey: "Bench Press",
+      field: "muscle",
+      kind: "changed",
+      original: "Chest",
+    })
     .run();
   db.insert(t.user)
     .values({

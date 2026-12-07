@@ -17,6 +17,7 @@ import { EXAMPLES_DIR as VALID_DIR } from "../test-support/paths.ts";
 import { readReferenceFiles } from "../reference/files.ts";
 import type { RankEmblem, ReferenceData } from "../reference/types.ts";
 import { FILES, STORED_FILES } from "../reference/enums.ts";
+import * as t from "./schema.ts";
 import {
   MIGRATIONS_FOLDER,
   openDatabase,
@@ -284,6 +285,62 @@ describe("saving some files", () => {
   );
 });
 
+describe("notes of hand edits", () => {
+  /** A database loaded from the examples, with one note for each file named. */
+  const noted = (files: readonly string[]) => {
+    const db = memoryDb();
+    saveReferenceData(db, readReferenceFiles(VALID_DIR));
+    for (const file of files) {
+      db.run(
+        sql`INSERT INTO reference_notes (file, row_key, field, kind) VALUES (${file}, '', '', ${file.endsWith(".json") || file === FILES.loadRules ? "block" : "added"})`,
+      );
+    }
+    return db;
+  };
+  const notedFiles = (db: ReturnType<typeof memoryDb>) =>
+    db
+      .select({ file: t.referenceNotes.file })
+      .from(t.referenceNotes)
+      .all()
+      .map((n) => n.file)
+      .sort();
+  const all = [...STORED_FILES].sort();
+
+  it("go for the files a load replaces, and stay for the others", () => {
+    const db = noted(all);
+    const data = readReferenceFiles(VALID_DIR);
+    saveReferenceParts(db, {
+      exerciseNames: data.exerciseNames,
+      scale: { scale: data.scale, emblems: data.emblems },
+    });
+    expect(notedFiles(db)).toEqual(
+      all.filter((f) => f !== FILES.exerciseNames && f !== FILES.scale),
+    );
+  });
+
+  it("all go when every file is loaded at once", () => {
+    const db = noted(all);
+    saveReferenceData(db, readReferenceFiles(VALID_DIR));
+    expect(notedFiles(db)).toEqual([]);
+  });
+
+  it("go with the file removed", () => {
+    const db = noted(all);
+    removeReferenceFile(db, FILES.exerciseNames);
+    expect(notedFiles(db)).toEqual(
+      all.filter((f) => f !== FILES.exerciseNames),
+    );
+  });
+
+  it("of the thresholds and the anchors go together", () => {
+    const db = noted(all);
+    removeReferenceFile(db, FILES.percentileAnchors);
+    expect(notedFiles(db)).toEqual(
+      all.filter((f) => f !== FILES.standards && f !== FILES.percentileAnchors),
+    );
+  });
+});
+
 describe("loaded files", () => {
   it("lists none and is not ready before a load", () => {
     const db = memoryDb();
@@ -317,15 +374,18 @@ describe("loaded files", () => {
   });
 
   it("are marked in a database loaded before the list existed", () => {
-    // The migrations folder of the version before: the newest migration left out.
+    // The migrations folder of the version before: the one adding the list and later
+    // ones left out.
     const folder = mkdtempSync(join(tmpdir(), "liftrank-"));
     folders.push(folder);
     cpSync(MIGRATIONS_FOLDER, folder, { recursive: true });
     const journalPath = join(folder, "meta", "_journal.json");
     const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
-      entries: unknown[];
+      entries: { tag: string }[];
     };
-    journal.entries.splice(-1);
+    journal.entries.splice(
+      journal.entries.findIndex((e) => e.tag === "0009_reference-files"),
+    );
     writeFileSync(journalPath, JSON.stringify(journal));
     const old = new BetterSqlite3(":memory:");
     let files: unknown[];
@@ -420,6 +480,71 @@ describe("database constraints", () => {
         );
       }),
     ).toMatch(/load_rules_equipment_matches_kind/);
+  });
+
+  it.each([
+    [
+      "a block note on a keyed file",
+      "'exercises.csv', 'Squat', '', 'block', NULL",
+      /reference_notes_kind_matches_file/,
+    ],
+    [
+      "a cell note on a block file",
+      "'scale.json', 'ranks', 'name', 'changed', 'Iron 1'",
+      /reference_notes_kind_matches_file/,
+    ],
+    [
+      "an added row with a field",
+      "'exercises.csv', 'Squat', 'muscle', 'added', NULL",
+      /reference_notes_added_is_row/,
+    ],
+    [
+      "an added row with an original value",
+      "'exercises.csv', 'Squat', '', 'added', 'Legs'",
+      /reference_notes_added_is_row/,
+    ],
+    [
+      "a changed cell without its column",
+      "'exercises.csv', 'Squat', '', 'changed', 'Legs'",
+      /reference_notes_cell_named/,
+    ],
+    [
+      "a deleted cell without its column",
+      "'exercises.csv', 'Squat', '', 'deleted', 'Legs'",
+      /reference_notes_cell_named/,
+    ],
+    [
+      "an unknown kind",
+      "'exercises.csv', 'Squat', 'muscle', 'moved', 'Legs'",
+      /reference_notes_kind_valid/,
+    ],
+    [
+      "an unknown file",
+      "'profile.json', 'x', 'bodyweight', 'changed', '70'",
+      /reference_notes_file_known/,
+    ],
+  ])("refuses %s", (_, values, error) => {
+    const db = memoryDb();
+    expect(
+      refusal(() => {
+        db.run(
+          sql.raw(
+            `INSERT INTO reference_notes (file, row_key, field, kind, original) VALUES (${values})`,
+          ),
+        );
+      }),
+    ).toMatch(error);
+  });
+
+  it("refuses two notes for the same cell", () => {
+    const db = memoryDb();
+    const note = sql`INSERT INTO reference_notes (file, row_key, row_key2, field, kind, original) VALUES ('thresholds.csv', 'bench', '82.5', 'level_1', 'changed', '40')`;
+    db.run(note);
+    expect(
+      refusal(() => {
+        db.run(note);
+      }),
+    ).toMatch(/UNIQUE/);
   });
 
   it("refuses a threshold for a standard that does not exist", () => {

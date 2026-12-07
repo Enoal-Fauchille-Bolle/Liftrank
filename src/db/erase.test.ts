@@ -19,12 +19,18 @@ const REFERENCE: Table[] = [
   t.emptyWeights,
   t.standards,
   t.standardThresholds,
+  t.standardDrafts,
+  t.standardDraftThresholds,
+  t.pendingLevel,
+  t.pendingLevelValues,
+  t.pendingLevelRanks,
   t.percentileAnchors,
   t.rankScale,
   t.scaleRanks,
   t.rankEmblems,
   t.scaleDivisions,
   t.referenceFiles,
+  t.referenceNotes,
 ];
 const ACCOUNT: Table[] = [t.user, t.session];
 

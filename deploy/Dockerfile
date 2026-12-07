@@ -31,6 +31,8 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY drizzle ./drizzle
 COPY assets ./assets
+# « Partir de l'exemple » on the rank scale screen copies this ladder.
+COPY examples/scale.json ./examples/scale.json
 RUN mkdir /data && chown node:node /data
 USER node
 EXPOSE 3000

@@ -57,7 +57,7 @@ const navLinks: readonly {
   },
   {
     page: "import",
-    href: "/import",
+    href: "/data",
     // An arrow going down into a tray.
     icon: "M12 3v11M8 10l4 4 4-4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
   },
@@ -390,5 +390,15 @@ export function FormCard({
     >
       <div class="form-body">{children}</div>
     </section>
+  );
+}
+
+/** The top of an edit screen: « ← Données » above the title, or « ← Exercices » on a form. */
+export function EditTop({ href, label }: { href: string; label: string }) {
+  return (
+    <div class="page-top">
+      <BackLink href={href} label={label} />
+      <p class="eyebrow">{label}</p>
+    </div>
   );
 }

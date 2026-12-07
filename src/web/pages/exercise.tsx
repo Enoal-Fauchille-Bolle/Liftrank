@@ -52,6 +52,8 @@ export type ExerciseView =
       readonly exercise: Exercise;
       /** Its row in the current ranking, absent without a set in the window. */
       readonly row: RankedExercise | UnrankedExercise | undefined;
+      /** Its standard is still a draft, with fewer than two rows. */
+      readonly incompleteStandard?: boolean;
       /** The button that takes it out of the ranking or puts it back; none when it cannot rank. */
       readonly mark?:
         | { readonly to: "out" | "back" | "follow"; readonly out: boolean }
@@ -279,8 +281,11 @@ export function SessionRankLine({
   rank,
   ladder,
   emblems,
+  incomplete = false,
 }: {
   rank: SessionRank | undefined;
+  /** The exercise's standard is a draft. */
+  incomplete?: boolean | undefined;
   ladder: readonly string[];
   emblems: ReadonlyMap<string, RankEmblem>;
 }) {
@@ -290,7 +295,7 @@ export function SessionRankLine({
     return (
       <p class="session-rank unranked">
         <LockedPlate size={22} />
-        {`${text().exercise.unranked} · ${home.reason(rank.reason)}`}
+        {`${text().exercise.unranked} · ${home.reason(rank.reason, incomplete)}`}
       </p>
     );
   }
@@ -680,11 +685,14 @@ function SessionList({
   edit,
   ladder,
   emblems,
+  incomplete,
 }: {
   sessions: readonly ExerciseSession[];
   edit: boolean;
   ladder: readonly string[];
   emblems: ReadonlyMap<string, RankEmblem>;
+  /** The exercise's standard is a draft. */
+  incomplete: boolean | undefined;
 }) {
   return (
     <ol class="sessions">
@@ -706,6 +714,7 @@ function SessionList({
                 rank={session.rank}
                 ladder={ladder}
                 emblems={emblems}
+                incomplete={incomplete}
               />
             </div>
             <ul class="set-list">
@@ -886,7 +895,9 @@ export function ExercisePage({
             </p>
           )}
         {row?.kind === "unranked_exercise" && view.retired === undefined && (
-          <p class="single">{text().home.reason(row.reason)}</p>
+          <p class="single">
+            {text().home.reason(row.reason, view.incompleteStandard)}
+          </p>
         )}
         {/* After the rank and best performance the calculator starts from, before the charts. */}
         {view.calculable && (
@@ -1016,6 +1027,7 @@ export function ExercisePage({
               edit
               ladder={ladder}
               emblems={emblems}
+              incomplete={view.incompleteStandard}
             />
             <div class="mark-actions">
               <a
@@ -1054,6 +1066,7 @@ export function ExercisePage({
               edit={false}
               ladder={ladder}
               emblems={emblems}
+              incomplete={view.incompleteStandard}
             />
           </>
         )}
