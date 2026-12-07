@@ -1294,7 +1294,8 @@ export const en: Strings = {
         levelsHint:
           "In the exercise's measure (kg, reps or seconds), from the lowest level to the highest.",
         noLevels:
-          "The number of levels is not known yet: load percentile-anchors.json from “Data” first.",
+          "The number of levels is not known yet: fill the level percentiles first, or load percentile-anchors.json from “Data”.",
+        fillPercentiles: "Fill the percentiles",
         rowTitle: (key: string, bodyweight: string) =>
           `${key}, ${bodyweight} kg`,
         newRowTitle: (key: string) => `${key}, new weight`,

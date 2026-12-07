@@ -6556,6 +6556,17 @@ describe("editing level percentiles by hand", () => {
   it("starts the percentiles from nothing, then standards can follow", async () => {
     const h = setup();
     const cookie = await loggedIn(h);
+    // Before any percentile, a standard's row form points to the percentiles screen.
+    await h.form(
+      "/data/standards",
+      { original: "", key: "squat", intent: "save" },
+      { cookie },
+    );
+    const noLevels = await (
+      await h.get("/data/standards/row/new?key=squat&draft=1", cookie)
+    ).text();
+    expect(noLevels).toContain("les percentiles des niveaux, ou chargez");
+    expect(noLevels).toContain('<a class="button" href="/data/percentiles">');
     const empty = await (await h.get("/data/percentiles", cookie)).text();
     expect(empty).toContain("Aucun percentile. Remplissez « Zéro »");
     expect(empty).toContain('id="anchor-2"');
@@ -6614,11 +6625,6 @@ describe("editing level percentiles by hand", () => {
         ["intent", "save"],
         ["draft", "1"],
       ]);
-    await h.form(
-      "/data/standards",
-      { original: "", key: "squat", intent: "save" },
-      { cookie },
-    );
     expect(
       (
         await h.form("/data/standards/row", row("60", ["40", "70", "100"]), {

@@ -1315,7 +1315,8 @@ export const fr = {
         levelsHint:
           "Dans la mesure de l'exercice (kg, répétitions ou secondes), du niveau le plus bas au plus haut.",
         noLevels:
-          "Le nombre de niveaux n'est pas encore connu : chargez d'abord percentile-anchors.json depuis « Données ».",
+          "Le nombre de niveaux n'est pas encore connu : remplissez d'abord les percentiles des niveaux, ou chargez percentile-anchors.json depuis « Données ».",
+        fillPercentiles: "Remplir les percentiles",
         rowTitle: (key: string, bodyweight: string) =>
           `${key}, ${bodyweight} kg`,
         newRowTitle: (key: string) => `${key}, nouveau poids`,

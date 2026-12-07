@@ -9,7 +9,7 @@ import {
 } from "../standard-form.ts";
 import { exerciseEditPath } from "./exercises-edit.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
-import { REFERENCE_CARD, STANDARDS_PATH } from "./import.tsx";
+import { PERCENTILES_PATH, REFERENCE_CARD, STANDARDS_PATH } from "./import.tsx";
 import { EditTop, FormCard, Layout } from "./layout.tsx";
 import { PendingNotice, type PendingProgress } from "./levels-edit.tsx";
 
@@ -438,7 +438,12 @@ export function StandardRowFormPage({
       <FormCard className="edit-card">
         <Problems problem={problem} refused={refused} />
         {typed.levels.length === 0 ? (
-          <p class="hint">{f.noLevels}</p>
+          <>
+            <p class="hint">{f.noLevels}</p>
+            <a class="button" href={PERCENTILES_PATH}>
+              {f.fillPercentiles}
+            </a>
+          </>
         ) : (
           <form
             method="post"
