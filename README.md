@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/hosting.md">Hosting</a> · <a href="docs/troubleshooting.md">Troubleshooting</a> · <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="docs/your-data.md">Your data</a> · <a href="docs/hosting.md">Hosting</a> · <a href="docs/troubleshooting.md">Troubleshooting</a> · <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
 Liftrank turns strength training into a ranked game. It reads workout files and gives each exercise, each muscle and the overall level a rank, with points inside each rank, so every session has a visible effect.
@@ -68,7 +68,7 @@ volumes:
 
 Then run `docker compose up -d`, and `docker compose logs liftrank` to read the setup code, a line such as `setup_code M5KK-5ATD-FYQ8`. Open `http://127.0.0.1:3000`, enter the code, then choose a username and a password of at least 15 characters. This creates the only account of the instance.
 
-The site then asks for the reference files and a workout export, on its Data page: see [Data formats](docs/data-formats.md). With `LIFTRANK_EXAMPLES` uncommented, invented examples are already loaded, enough to look around.
+The site then asks for the reference files and a workout export, on its Data page: see [Your data](docs/your-data.md). With `LIFTRANK_EXAMPLES` uncommented, invented examples are already loaded, enough to look around.
 
 ### Without Docker
 
@@ -99,6 +99,7 @@ pnpm rank show                                # print the current ranking
 
 ## Documentation
 
+- [Your data](docs/your-data.md): the reference files, strength standards, importing sessions, linking exercise names, editing by hand, getting files back.
 - [Hosting](docs/hosting.md): settings, Docker, from source, the first visit, password reset, logs and Fail2Ban, reverse proxy, updates, backups.
 - [Troubleshooting](docs/troubleshooting.md): what a message in the log means, and the usual fixes.
 - [Ranking method](docs/methods.md) and [Data formats](docs/data-formats.md).
