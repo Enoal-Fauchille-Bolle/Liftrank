@@ -260,6 +260,9 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .review summary { cursor: pointer; font-weight: 600; }
 .review p { margin: 8px 0; }
 .review ul { margin: 0; padding-left: 20px; }
+.review .unknown-list { padding-left: 0; list-style: none; }
+.unknown-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; overflow-wrap: anywhere; }
+.unknown-list .button { flex: none; color: var(--accent-text); }
 code { font: 0.875em ui-monospace, monospace; }
 code.command { display: inline-block; padding: 6px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; overflow-wrap: anywhere; }
 

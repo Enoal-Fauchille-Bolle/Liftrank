@@ -653,6 +653,7 @@ export function createApp(deps: AppDeps): Hono {
       emblems: loadRankEmblems(db),
       ladder: rankLadder(loaded.data.scale),
       incomplete: incompleteStandards(loaded.data),
+      unlinked: unlinkedNames(db),
     };
   };
 

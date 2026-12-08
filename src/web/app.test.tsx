@@ -1644,7 +1644,12 @@ describe("the ranking on the home page", () => {
     const page = await (await h.get("/", cookie)).text();
     expect(page).toContain("Exercices inconnus (1)");
     expect(page).toContain("Lat Pulldown (Cable)");
-    expect(page).toContain("<code>exercise-names.csv</code>");
+    expect(page).toContain(
+      '<a href="/data/exercise-names">Noms d&#39;exercices</a>',
+    );
+    expect(page).toContain(
+      'href="/data/exercise-names/new?source=hevy&amp;name=Lat%20Pulldown%20(Cable)">Associer</a>',
+    );
     expect(page).not.toContain("Non classés");
   });
 
@@ -5697,6 +5702,38 @@ describe("editing exercise names by hand", () => {
     expect(places.every((p) => p > unlinked)).toBe(true);
     expect([...places].sort((a, b) => a - b)).toEqual(places);
     expect(list).toContain("hevy → Bench press");
+  });
+
+  it("gives an unknown name of the home page one Link button per source", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    saveReferenceData(h.db, readReferenceFiles(EXAMPLES_DIR));
+    importSets(h.db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+    const home = async () => (await h.get("/", cookie)).text();
+    expect(await home()).toContain(
+      'href="/data/exercise-names/new?source=hevy&amp;name=Lat%20Pulldown%20(Cable)">Associer</a>',
+    );
+
+    // The same name written by a second source.
+    await h.upload(
+      "/data/workouts",
+      "file",
+      [
+        new File(
+          [
+            "date,exercise,set,load_kg,reps,rir,duration_s,warmup\n2026-03-05,Lat Pulldown (Cable),1,45,12,,,\n",
+          ],
+          "liftrank-workouts.csv",
+        ),
+      ],
+      { cookie },
+    );
+    const page = await home();
+    expect(page).toContain("Exercices inconnus (1)");
+    expect(page).toContain(">Associer · hevy</a>");
+    expect(page).toContain(
+      'href="/data/exercise-names/new?source=liftrank&amp;name=Lat%20Pulldown%20(Cable)">Associer · liftrank</a>',
+    );
   });
 
   it("links an unlinked name to the exercise picked by hand", async () => {

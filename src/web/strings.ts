@@ -413,12 +413,12 @@ export const fr = {
     outOfWindowReason: (days: number, date: string) =>
       `aucune série depuis ${String(days)} jours (dernière le ${date})`,
     unknown: (count: number) => `Exercices inconnus (${String(count)})`,
-    // The file name sits between the two parts, shown as code.
+    // The link to the exercise names screen sits between the two parts.
     unknownHint: {
       before:
-        "Ces exercices ne sont reliés à aucun exercice connu, donc ils ne sont pas classés. Pour les classer, ajoutez-les au fichier ",
-      file: "exercise-names.csv",
-      after: " des données de référence.",
+        "Ces exercices ne sont reliés à aucun exercice connu, donc ils ne sont pas classés. Pour les classer, associez-les dans ",
+      link: "Noms d'exercices",
+      after: ", sur la page Données.",
     },
     /** `incomplete`: the exercise's standard is a draft, with fewer than two rows. */
     reason: (reason: UnrankedReason, incomplete = false): string => {

@@ -1,4 +1,5 @@
 import type { Child } from "hono/jsx";
+import type { UnlinkedName } from "../../db/exercise-names.ts";
 import type { Marks } from "../../db/marks.ts";
 import type { RankEmblem } from "../../reference/types.ts";
 import {
@@ -19,7 +20,9 @@ import {
   rankColor,
   rankStyle,
 } from "./emblem.tsx";
+import { exerciseNameLinkPath } from "./exercise-names-edit.tsx";
 import { exercisePath } from "./exercise.tsx";
+import { EXERCISE_NAMES_PATH } from "./import.tsx";
 import { Layout } from "./layout.tsx";
 import { MissingData } from "./missing.tsx";
 import { localized, text } from "../language.ts";
@@ -39,6 +42,8 @@ export type HomeRanking =
       readonly ladder: readonly string[];
       /** Exercises whose standard is still a draft. */
       readonly incomplete?: ReadonlySet<string>;
+      /** The source of each unknown name, for its "Link" button. */
+      readonly unlinked?: readonly UnlinkedName[];
     }
   | { readonly state: "no-reference" }
   | { readonly state: "no-sets" };
@@ -589,6 +594,7 @@ function Ranking({
   emblems,
   ladder,
   incomplete = new Set(),
+  unlinked = [],
 }: {
   snapshot: RankingSnapshot;
   retired: Retired;
@@ -597,6 +603,7 @@ function Ranking({
   emblems: Emblems;
   ladder: Ladder;
   incomplete?: ReadonlySet<string> | undefined;
+  unlinked?: readonly UnlinkedName[] | undefined;
 }) {
   const s = text().home;
   const pick = <K extends RankingRow["kind"]>(kind: K) =>
@@ -731,7 +738,7 @@ function Ranking({
           </div>
         </section>
       )}
-      <Review unranked={reasons} unknown={unknown} />
+      <Review unranked={reasons} unknown={unknown} unlinked={unlinked} />
     </>
   );
 }
@@ -740,11 +747,14 @@ function Ranking({
 function Review({
   unranked,
   unknown,
+  unlinked,
 }: {
   unranked: readonly { exercise: string; muscle: string; reason: string }[];
   unknown: readonly string[];
+  unlinked: readonly UnlinkedName[];
 }) {
   const s = text().home;
+  const link = text().import.edit.names.link;
   if (unranked.length === 0 && unknown.length === 0) return null;
   return (
     <section class="review">
@@ -769,13 +779,24 @@ function Review({
           <summary>{s.unknown(unknown.length)}</summary>
           <p>
             {s.unknownHint.before}
-            <code>{s.unknownHint.file}</code>
+            <a href={EXERCISE_NAMES_PATH}>{s.unknownHint.link}</a>
             {s.unknownHint.after}
           </p>
-          <ul>
-            {unknown.map((name) => (
-              <li>{name}</li>
-            ))}
+          <ul class="unknown-list">
+            {unknown.map((name) => {
+              // A name two sources write gets one button per source.
+              const sources = unlinked.filter((u) => u.name === name);
+              return (
+                <li>
+                  <span>{name}</span>
+                  {sources.map((u) => (
+                    <a class="button small" href={exerciseNameLinkPath(u)}>
+                      {sources.length > 1 ? `${link} · ${u.source}` : link}
+                    </a>
+                  ))}
+                </li>
+              );
+            })}
           </ul>
         </details>
       )}
@@ -797,6 +818,7 @@ export function HomePage({ ranking }: { ranking: HomeRanking }) {
           emblems={ranking.emblems}
           ladder={ranking.ladder}
           incomplete={ranking.incomplete}
+          unlinked={ranking.unlinked}
         />
       )}
       {ranking.state !== "ready" && <MissingData state={ranking.state} />}

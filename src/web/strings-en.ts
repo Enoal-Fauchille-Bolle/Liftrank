@@ -412,12 +412,12 @@ export const en: Strings = {
     outOfWindowReason: (days: number, date: string) =>
       `no set for ${String(days)} days (last one on ${date})`,
     unknown: (count: number) => `Unknown exercises (${String(count)})`,
-    // The file name sits between the two parts, shown as code.
+    // The link to the exercise names screen sits between the two parts.
     unknownHint: {
       before:
-        "These exercises are linked to no known exercise, so they are not ranked. To rank them, add them to the file ",
-      file: "exercise-names.csv",
-      after: " of the reference data.",
+        "These exercises are linked to no known exercise, so they are not ranked. To rank them, link them in ",
+      link: "Exercise names",
+      after: ", on the Data page.",
     },
     reason: (reason: UnrankedReason, incomplete = false): string => {
       switch (reason.code) {
