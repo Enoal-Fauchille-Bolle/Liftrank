@@ -1,0 +1,9 @@
+"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
+"Push day","2 mars 2026, 18:00","2 mars 2026, 19:05","","Bench Press (Barbell)","","",0,"warmup",40,10,"","",""
+"Push day","2 mars 2026, 18:00","2 mars 2026, 19:05","","Bench Press (Barbell)","","",1,"normal",60,8,"","",8
+"Push day","2 mars 2026, 18:00","2 mars 2026, 19:05","","Bench Press (Barbell)","","",2,"normal",60,7,"","",9.5
+"Push day","2 mars 2026, 18:00","2 mars 2026, 19:05","","Push Up","","",0,"normal","",15,"","",7
+"Push day","2 mars 2026, 18:00","2 mars 2026, 19:05","","Lat Pulldown (Cable)","","",0,"normal",45,12,"","",""
+"Core and arms","4 mars 2026, 7:30","4 mars 2026, 8:10","","Plank","","",0,"normal","","","",75,""
+"Core and arms","4 mars 2026, 7:30","4 mars 2026, 8:10","","Plank","","",1,"normal","","","",60,""
+"Core and arms","4 mars 2026, 7:30","4 mars 2026, 8:10","","Barbell Curl","","",0,"normal",30,10,"","",6

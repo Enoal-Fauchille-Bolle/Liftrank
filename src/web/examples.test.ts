@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { openDatabase } from "../db/client.ts";
 import { loadedReferenceFiles, saveReferenceData } from "../db/reference.ts";
@@ -9,7 +10,9 @@ import { BUNDLED_EXAMPLES, loadExamples } from "./examples.ts";
 
 describe("loadExamples", () => {
   it("points at the repository's examples", () => {
-    expect(BUNDLED_EXAMPLES).toBe(EXAMPLES_DIR);
+    expect(BUNDLED_EXAMPLES).toBe(
+      fileURLToPath(new URL("../../examples", import.meta.url)),
+    );
   });
 
   it("fills an empty database with the reference files and both workout files", () => {
@@ -18,8 +21,8 @@ describe("loadExamples", () => {
     try {
       expect(loadExamples(db)).toEqual({
         loaded: true,
-        exercises: 6,
-        sets: 13,
+        exercises: 11,
+        sets: 562,
       });
       expect(loadedReferenceFiles(db).size).toBeGreaterThan(0);
     } finally {
@@ -57,9 +60,9 @@ describe("loadExamples", () => {
     const database = openDatabase(":memory:");
     const { db } = database;
     try {
-      loadExamples(db);
+      const first = loadExamples(db);
       expect(loadExamples(db)).toEqual({ loaded: false });
-      expect(loadStoredSets(db)).toHaveLength(13);
+      expect(loadStoredSets(db)).toHaveLength(first.loaded ? first.sets : -1);
     } finally {
       database.close();
     }
