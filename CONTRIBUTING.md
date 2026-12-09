@@ -18,7 +18,7 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Data
 
-No workout data, body weight, export from a training app or database goes in the repository, nor in an issue or a pull request. A test or a bug report uses the made-up files of `examples/`, or rows written for the case.
+No workout data, body weight, export from a training app or database goes in the repository, nor in an issue or a pull request. A bug report uses the made-up files of `examples/`, or rows written for the case. A test uses the made-up files of `src/test-support/examples/`, or rows written in the test.
 
 The repository ships no strength standards: the ones in use cannot be redistributed (see [ADR 3](docs/adr/0003-scale-and-standards-from-each-instance.md)), so each instance loads its own. A pull request that adds standards is not accepted. A freely reusable source of standards is welcome as an issue, with its link and its license.
 
@@ -32,6 +32,27 @@ Every text of the interface lives in `src/web/strings.ts` (French) and `src/web/
 
 - **Change a text**: edit it in both files.
 - **Add a text**: add it to `strings.ts` first. The type check in `pnpm check` then fails until `strings-en.ts` has it too.
+
+## Screenshots
+
+`examples/tools/make-screenshot.ts` takes the README pictures (`docs/images/screenshot-light.png`, `screenshot-dark.png`) and the repository's social preview on GitHub (`docs/images/social-preview.png`), from a server it starts on the files of `examples/`. Run it again after a visual change, from the repository root:
+
+```bash
+pnpm exec tsx examples/tools/make-screenshot.ts          # all three
+pnpm exec tsx examples/tools/make-screenshot.ts readme   # the README pictures only
+pnpm exec tsx examples/tools/make-screenshot.ts github   # the social preview only
+```
+
+It needs Firefox and an ffmpeg built with librsvg. The social preview is not read from the repository: after a change, upload it by hand under the repository's Settings → Social preview → Edit.
+
+## Demo
+
+`examples/tools/make-demo.ts` builds the demo: a frozen copy of the reading pages (Ranking, Progress, Sessions, Records and each exercise) on the files of `examples/`, as plain files. The workflow `.github/workflows/demo.yml` publishes it on GitHub Pages at each release tag. To look at it before a release, from the repository root:
+
+```bash
+pnpm exec tsx examples/tools/make-demo.ts --out dist/pages
+python3 -m http.server -d dist/pages 8080   # then open http://localhost:8080/demo/
+```
 
 ## Commits
 

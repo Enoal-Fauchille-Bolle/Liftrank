@@ -5,3 +5,8 @@ Push-up,Chest,push-up,reps,exact
 Plank,Abs,plank,time,exact
 Running,Cardio,,,none
 Assisted pull-up,Back,,reps,none
+Squat,Legs,squat,1rm,exact
+Deadlift,Back,deadlift,1rm,exact
+Overhead press,Shoulders,overhead-press,1rm,exact
+Barbell row,Back,barbell-row,1rm,exact
+Dips,Triceps,dips,reps,exact

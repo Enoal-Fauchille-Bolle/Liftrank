@@ -1,9 +1,437 @@
 "title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
-"Push day","2 mars 2026, 18:00","2 mars 2026, 19:05","","Bench Press (Barbell)","","",0,"warmup",40,10,"","",""
-"Push day","2 mars 2026, 18:00","2 mars 2026, 19:05","","Bench Press (Barbell)","","",1,"normal",60,8,"","",8
-"Push day","2 mars 2026, 18:00","2 mars 2026, 19:05","","Bench Press (Barbell)","","",2,"normal",60,7,"","",9.5
-"Push day","2 mars 2026, 18:00","2 mars 2026, 19:05","","Push Up","","",0,"normal","",15,"","",7
-"Push day","2 mars 2026, 18:00","2 mars 2026, 19:05","","Lat Pulldown (Cable)","","",0,"normal",45,12,"","",""
-"Core and arms","4 mars 2026, 7:30","4 mars 2026, 8:10","","Plank","","",0,"normal","","","",75,""
-"Core and arms","4 mars 2026, 7:30","4 mars 2026, 8:10","","Plank","","",1,"normal","","","",60,""
-"Core and arms","4 mars 2026, 7:30","4 mars 2026, 8:10","","Barbell Curl","","",0,"normal",30,10,"","",6
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Bench Press (Barbell)","","",0,"warmup",30,10,"","",""
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Bench Press (Barbell)","","",1,"normal",50,8,"","",8
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Bench Press (Barbell)","","",2,"normal",50,8,"","",8.5
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Bench Press (Barbell)","","",3,"normal",50,7,"","",9
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Overhead Press (Barbell)","","",0,"warmup",17.5,10,"","",""
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Overhead Press (Barbell)","","",1,"normal",30,8,"","",8
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Overhead Press (Barbell)","","",2,"normal",30,8,"","",8.5
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Overhead Press (Barbell)","","",3,"normal",30,7,"","",9
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Chest Dip","","",0,"normal","",7,"","",8
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Chest Dip","","",1,"normal","",5,"","",9
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Chest Dip","","",2,"normal","",4,"","",9
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Push Up","","",0,"normal","",15,"","",8
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Push Up","","",1,"normal","",12,"","",9
+"Push day","5 janv. 2026, 18:00","5 janv. 2026, 18:56","","Push Up","","",2,"normal","",11,"","",9
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Bent Over Row (Barbell)","","",0,"warmup",27.5,10,"","",""
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Bent Over Row (Barbell)","","",1,"normal",45,8,"","",8
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Bent Over Row (Barbell)","","",2,"normal",45,8,"","",8.5
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Bent Over Row (Barbell)","","",3,"normal",45,7,"","",9
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Deadlift (Barbell)","","",0,"warmup",42.5,10,"","",""
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Deadlift (Barbell)","","",1,"normal",70,5,"","",8
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Deadlift (Barbell)","","",2,"normal",70,5,"","",8.5
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Deadlift (Barbell)","","",3,"normal",70,4,"","",9
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Barbell Curl","","",0,"normal",17,10,"","",8
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Barbell Curl","","",1,"normal",17,10,"","",8.5
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Barbell Curl","","",2,"normal",17,9,"","",9
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Pull Up (Assisted)","","",0,"normal",30,8,"","",8
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Pull Up (Assisted)","","",1,"normal",30,8,"","",8
+"Pull day","7 janv. 2026, 18:00","7 janv. 2026, 18:58","","Pull Up (Assisted)","","",2,"normal",30,8,"","",8
+"Legs and core","9 janv. 2026, 7:30","9 janv. 2026, 8:29","","Squat (Barbell)","","",0,"warmup",35,10,"","",""
+"Legs and core","9 janv. 2026, 7:30","9 janv. 2026, 8:29","","Squat (Barbell)","","",1,"normal",60,5,"","",8
+"Legs and core","9 janv. 2026, 7:30","9 janv. 2026, 8:29","","Squat (Barbell)","","",2,"normal",60,5,"","",8.5
+"Legs and core","9 janv. 2026, 7:30","9 janv. 2026, 8:29","","Squat (Barbell)","","",3,"normal",60,5,"","",9
+"Legs and core","9 janv. 2026, 7:30","9 janv. 2026, 8:29","","Plank","","",0,"normal","","","",65,""
+"Legs and core","9 janv. 2026, 7:30","9 janv. 2026, 8:29","","Plank","","",1,"normal","","","",55,""
+"Legs and core","9 janv. 2026, 7:30","9 janv. 2026, 8:29","","Running","","",0,"normal","","",4.6,1800,""
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Bench Press (Barbell)","","",0,"warmup",32.5,10,"","",""
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Bench Press (Barbell)","","",1,"normal",52.5,8,"","",8
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Bench Press (Barbell)","","",2,"normal",52.5,8,"","",8.5
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Bench Press (Barbell)","","",3,"normal",52.5,8,"","",9
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Overhead Press (Barbell)","","",0,"warmup",18.75,10,"","",""
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Overhead Press (Barbell)","","",1,"normal",31.25,8,"","",8
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Overhead Press (Barbell)","","",2,"normal",31.25,8,"","",8.5
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Overhead Press (Barbell)","","",3,"normal",31.25,8,"","",9
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Chest Dip","","",0,"normal","",9,"","",8
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Chest Dip","","",1,"normal","",7,"","",9
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Chest Dip","","",2,"normal","",5,"","",9
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Push Up","","",0,"normal","",16,"","",8
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Push Up","","",1,"normal","",14,"","",9
+"Push day","12 janv. 2026, 18:00","12 janv. 2026, 19:06","","Push Up","","",2,"normal","",12,"","",9
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Bent Over Row (Barbell)","","",0,"warmup",27.5,10,"","",""
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Bent Over Row (Barbell)","","",1,"normal",45,8,"","",8
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Bent Over Row (Barbell)","","",2,"normal",45,8,"","",8.5
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Bent Over Row (Barbell)","","",3,"normal",45,8,"","",9
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Deadlift (Barbell)","","",0,"warmup",42.5,10,"","",""
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Deadlift (Barbell)","","",1,"normal",72.5,5,"","",8
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Deadlift (Barbell)","","",2,"normal",72.5,5,"","",8.5
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Deadlift (Barbell)","","",3,"normal",72.5,5,"","",9
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Barbell Curl","","",0,"normal",17,10,"","",8
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Barbell Curl","","",1,"normal",17,10,"","",8.5
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Barbell Curl","","",2,"normal",17,9,"","",9
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Pull Up (Assisted)","","",0,"normal",30,8,"","",8
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Pull Up (Assisted)","","",1,"normal",30,8,"","",8
+"Pull day","14 janv. 2026, 18:00","14 janv. 2026, 19:08","","Pull Up (Assisted)","","",2,"normal",30,8,"","",8
+"Legs and core","16 janv. 2026, 7:30","16 janv. 2026, 8:26","","Squat (Barbell)","","",0,"warmup",37.5,10,"","",""
+"Legs and core","16 janv. 2026, 7:30","16 janv. 2026, 8:26","","Squat (Barbell)","","",1,"normal",62.5,5,"","",8
+"Legs and core","16 janv. 2026, 7:30","16 janv. 2026, 8:26","","Squat (Barbell)","","",2,"normal",62.5,5,"","",8.5
+"Legs and core","16 janv. 2026, 7:30","16 janv. 2026, 8:26","","Squat (Barbell)","","",3,"normal",62.5,4,"","",9
+"Legs and core","16 janv. 2026, 7:30","16 janv. 2026, 8:26","","Plank","","",0,"normal","","","",65,""
+"Legs and core","16 janv. 2026, 7:30","16 janv. 2026, 8:26","","Plank","","",1,"normal","","","",50,""
+"Legs and core","16 janv. 2026, 7:30","16 janv. 2026, 8:26","","Running","","",0,"normal","","",4.7,1800,""
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Bench Press (Barbell)","","",0,"warmup",32.5,10,"","",""
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Bench Press (Barbell)","","",1,"normal",52.5,8,"","",8
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Bench Press (Barbell)","","",2,"normal",52.5,8,"","",8.5
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Bench Press (Barbell)","","",3,"normal",52.5,8,"","",9
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Overhead Press (Barbell)","","",0,"warmup",18.75,10,"","",""
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Overhead Press (Barbell)","","",1,"normal",31.25,8,"","",8
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Overhead Press (Barbell)","","",2,"normal",31.25,8,"","",8.5
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Overhead Press (Barbell)","","",3,"normal",31.25,8,"","",9
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Chest Dip","","",0,"normal","",9,"","",8
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Chest Dip","","",1,"normal","",6,"","",9
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Chest Dip","","",2,"normal","",5,"","",9
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Push Up","","",0,"normal","",17,"","",8
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Push Up","","",1,"normal","",15,"","",9
+"Push day","19 janv. 2026, 18:00","19 janv. 2026, 18:56","","Push Up","","",2,"normal","",13,"","",9
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Bent Over Row (Barbell)","","",0,"warmup",27.5,10,"","",""
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Bent Over Row (Barbell)","","",1,"normal",47.5,8,"","",8
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Bent Over Row (Barbell)","","",2,"normal",47.5,8,"","",8.5
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Bent Over Row (Barbell)","","",3,"normal",47.5,7,"","",9
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Deadlift (Barbell)","","",0,"warmup",45,10,"","",""
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Deadlift (Barbell)","","",1,"normal",75,5,"","",8
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Deadlift (Barbell)","","",2,"normal",75,5,"","",8.5
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Deadlift (Barbell)","","",3,"normal",75,4,"","",9
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Barbell Curl","","",0,"normal",18.25,10,"","",8
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Barbell Curl","","",1,"normal",18.25,10,"","",8.5
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Barbell Curl","","",2,"normal",18.25,10,"","",9
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Pull Up (Assisted)","","",0,"normal",27.5,8,"","",8
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Pull Up (Assisted)","","",1,"normal",27.5,8,"","",8
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Pull Up (Assisted)","","",2,"normal",27.5,8,"","",8
+"Pull day","21 janv. 2026, 18:00","21 janv. 2026, 18:55","","Lat Pulldown (Cable)","","",0,"normal",45,12,"","",8
+"Legs and core","23 janv. 2026, 7:30","23 janv. 2026, 8:34","","Squat (Barbell)","","",0,"warmup",40,10,"","",""
+"Legs and core","23 janv. 2026, 7:30","23 janv. 2026, 8:34","","Squat (Barbell)","","",1,"normal",65,5,"","",8
+"Legs and core","23 janv. 2026, 7:30","23 janv. 2026, 8:34","","Squat (Barbell)","","",2,"normal",65,5,"","",8.5
+"Legs and core","23 janv. 2026, 7:30","23 janv. 2026, 8:34","","Squat (Barbell)","","",3,"normal",65,5,"","",9
+"Legs and core","23 janv. 2026, 7:30","23 janv. 2026, 8:34","","Plank","","",0,"normal","","","",65,""
+"Legs and core","23 janv. 2026, 7:30","23 janv. 2026, 8:34","","Plank","","",1,"normal","","","",55,""
+"Legs and core","23 janv. 2026, 7:30","23 janv. 2026, 8:34","","Running","","",0,"normal","","",4.7,1800,""
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Bench Press (Barbell)","","",0,"warmup",32.5,10,"","",""
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Bench Press (Barbell)","","",1,"normal",55,8,"","",8
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Bench Press (Barbell)","","",2,"normal",55,8,"","",8.5
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Bench Press (Barbell)","","",3,"normal",55,8,"","",9
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Overhead Press (Barbell)","","",0,"warmup",20,10,"","",""
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Overhead Press (Barbell)","","",1,"normal",32.5,8,"","",8
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Overhead Press (Barbell)","","",2,"normal",32.5,8,"","",8.5
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Overhead Press (Barbell)","","",3,"normal",32.5,8,"","",9
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Chest Dip","","",0,"normal","",10,"","",8
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Chest Dip","","",1,"normal","",7,"","",9
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Chest Dip","","",2,"normal","",5,"","",9
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Push Up","","",0,"normal","",18,"","",8
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Push Up","","",1,"normal","",15,"","",9
+"Push day","26 janv. 2026, 18:00","26 janv. 2026, 19:03","","Push Up","","",2,"normal","",14,"","",9
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Bent Over Row (Barbell)","","",0,"warmup",27.5,10,"","",""
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Bent Over Row (Barbell)","","",1,"normal",47.5,8,"","",8
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Bent Over Row (Barbell)","","",2,"normal",47.5,8,"","",8.5
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Bent Over Row (Barbell)","","",3,"normal",47.5,7,"","",9
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Deadlift (Barbell)","","",0,"warmup",45,10,"","",""
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Deadlift (Barbell)","","",1,"normal",75,5,"","",8
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Deadlift (Barbell)","","",2,"normal",75,5,"","",8.5
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Deadlift (Barbell)","","",3,"normal",75,4,"","",9
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Barbell Curl","","",0,"normal",18.25,10,"","",8
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Barbell Curl","","",1,"normal",18.25,10,"","",8.5
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Barbell Curl","","",2,"normal",18.25,9,"","",9
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Pull Up (Assisted)","","",0,"normal",27.5,8,"","",8
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Pull Up (Assisted)","","",1,"normal",27.5,8,"","",8
+"Pull day","28 janv. 2026, 18:00","28 janv. 2026, 19:07","","Pull Up (Assisted)","","",2,"normal",27.5,8,"","",8
+"Legs and core","30 janv. 2026, 7:30","30 janv. 2026, 8:39","","Squat (Barbell)","","",0,"warmup",40,10,"","",""
+"Legs and core","30 janv. 2026, 7:30","30 janv. 2026, 8:39","","Squat (Barbell)","","",1,"normal",65,5,"","",8
+"Legs and core","30 janv. 2026, 7:30","30 janv. 2026, 8:39","","Squat (Barbell)","","",2,"normal",65,5,"","",8.5
+"Legs and core","30 janv. 2026, 7:30","30 janv. 2026, 8:39","","Squat (Barbell)","","",3,"normal",65,4,"","",9
+"Legs and core","30 janv. 2026, 7:30","30 janv. 2026, 8:39","","Plank","","",0,"normal","","","",70,""
+"Legs and core","30 janv. 2026, 7:30","30 janv. 2026, 8:39","","Plank","","",1,"normal","","","",55,""
+"Legs and core","30 janv. 2026, 7:30","30 janv. 2026, 8:39","","Running","","",0,"normal","","",4.8,1800,""
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Bench Press (Barbell)","","",0,"warmup",32.5,10,"","",""
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Bench Press (Barbell)","","",1,"normal",55,8,"","",8
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Bench Press (Barbell)","","",2,"normal",55,8,"","",8.5
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Bench Press (Barbell)","","",3,"normal",55,8,"","",9
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Overhead Press (Barbell)","","",0,"warmup",20,10,"","",""
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Overhead Press (Barbell)","","",1,"normal",32.5,8,"","",8
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Overhead Press (Barbell)","","",2,"normal",32.5,8,"","",8.5
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Overhead Press (Barbell)","","",3,"normal",32.5,7,"","",9
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Chest Dip","","",0,"normal","",11,"","",8
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Chest Dip","","",1,"normal","",8,"","",9
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Chest Dip","","",2,"normal","",7,"","",9
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Push Up","","",0,"normal","",19,"","",8
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Push Up","","",1,"normal","",16,"","",9
+"Push day","2 févr. 2026, 18:00","2 févr. 2026, 19:06","","Push Up","","",2,"normal","",15,"","",9
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Bent Over Row (Barbell)","","",0,"warmup",30,10,"","",""
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Bent Over Row (Barbell)","","",1,"normal",50,8,"","",8
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Bent Over Row (Barbell)","","",2,"normal",50,8,"","",8.5
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Bent Over Row (Barbell)","","",3,"normal",50,7,"","",9
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Deadlift (Barbell)","","",0,"warmup",47.5,10,"","",""
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Deadlift (Barbell)","","",1,"normal",77.5,5,"","",8
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Deadlift (Barbell)","","",2,"normal",77.5,5,"","",8.5
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Deadlift (Barbell)","","",3,"normal",77.5,4,"","",9
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Barbell Curl","","",0,"normal",19.5,10,"","",8
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Barbell Curl","","",1,"normal",19.5,10,"","",8.5
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Barbell Curl","","",2,"normal",19.5,9,"","",9
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Pull Up (Assisted)","","",0,"normal",25,8,"","",8
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Pull Up (Assisted)","","",1,"normal",25,8,"","",8
+"Pull day","4 févr. 2026, 18:00","4 févr. 2026, 19:08","","Pull Up (Assisted)","","",2,"normal",25,8,"","",8
+"Legs and core","6 févr. 2026, 7:30","6 févr. 2026, 8:28","","Squat (Barbell)","","",0,"warmup",40,10,"","",""
+"Legs and core","6 févr. 2026, 7:30","6 févr. 2026, 8:28","","Squat (Barbell)","","",1,"normal",67.5,5,"","",8
+"Legs and core","6 févr. 2026, 7:30","6 févr. 2026, 8:28","","Squat (Barbell)","","",2,"normal",67.5,5,"","",8.5
+"Legs and core","6 févr. 2026, 7:30","6 févr. 2026, 8:28","","Squat (Barbell)","","",3,"normal",67.5,4,"","",9
+"Legs and core","6 févr. 2026, 7:30","6 févr. 2026, 8:28","","Plank","","",0,"normal","","","",70,""
+"Legs and core","6 févr. 2026, 7:30","6 févr. 2026, 8:28","","Plank","","",1,"normal","","","",55,""
+"Legs and core","6 févr. 2026, 7:30","6 févr. 2026, 8:28","","Running","","",0,"normal","","",4.8,1800,""
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Bench Press (Barbell)","","",0,"warmup",35,10,"","",""
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Bench Press (Barbell)","","",1,"normal",57.5,8,"","",8
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Bench Press (Barbell)","","",2,"normal",57.5,8,"","",8.5
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Bench Press (Barbell)","","",3,"normal",57.5,7,"","",9
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Overhead Press (Barbell)","","",0,"warmup",20,10,"","",""
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Overhead Press (Barbell)","","",1,"normal",33.75,8,"","",8
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Overhead Press (Barbell)","","",2,"normal",33.75,8,"","",8.5
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Overhead Press (Barbell)","","",3,"normal",33.75,7,"","",9
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Chest Dip","","",0,"normal","",11,"","",8
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Chest Dip","","",1,"normal","",8,"","",9
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Chest Dip","","",2,"normal","",7,"","",9
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Push Up","","",0,"normal","",20,"","",8
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Push Up","","",1,"normal","",18,"","",9
+"Push day","9 févr. 2026, 18:00","9 févr. 2026, 19:14","","Push Up","","",2,"normal","",16,"","",9
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Bent Over Row (Barbell)","","",0,"warmup",30,10,"","",""
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Bent Over Row (Barbell)","","",1,"normal",50,8,"","",8
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Bent Over Row (Barbell)","","",2,"normal",50,8,"","",8.5
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Bent Over Row (Barbell)","","",3,"normal",50,8,"","",9
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Deadlift (Barbell)","","",0,"warmup",47.5,10,"","",""
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Deadlift (Barbell)","","",1,"normal",80,5,"","",8
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Deadlift (Barbell)","","",2,"normal",80,5,"","",8.5
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Deadlift (Barbell)","","",3,"normal",80,5,"","",9
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Barbell Curl","","",0,"normal",19.5,10,"","",8
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Barbell Curl","","",1,"normal",19.5,10,"","",8.5
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Barbell Curl","","",2,"normal",19.5,9,"","",9
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Pull Up (Assisted)","","",0,"normal",25,8,"","",8
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Pull Up (Assisted)","","",1,"normal",25,8,"","",8
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Pull Up (Assisted)","","",2,"normal",25,8,"","",8
+"Pull day","11 févr. 2026, 18:00","11 févr. 2026, 19:10","","Lat Pulldown (Cable)","","",0,"normal",45,12,"","",8
+"Legs and core","13 févr. 2026, 7:30","13 févr. 2026, 8:40","","Squat (Barbell)","","",0,"warmup",42.5,10,"","",""
+"Legs and core","13 févr. 2026, 7:30","13 févr. 2026, 8:40","","Squat (Barbell)","","",1,"normal",70,5,"","",8
+"Legs and core","13 févr. 2026, 7:30","13 févr. 2026, 8:40","","Squat (Barbell)","","",2,"normal",70,5,"","",8.5
+"Legs and core","13 févr. 2026, 7:30","13 févr. 2026, 8:40","","Squat (Barbell)","","",3,"normal",70,4,"","",9
+"Legs and core","13 févr. 2026, 7:30","13 févr. 2026, 8:40","","Plank","","",0,"normal","","","",65,""
+"Legs and core","13 févr. 2026, 7:30","13 févr. 2026, 8:40","","Plank","","",1,"normal","","","",60,""
+"Legs and core","13 févr. 2026, 7:30","13 févr. 2026, 8:40","","Running","","",0,"normal","","",4.9,1800,""
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Bench Press (Barbell)","","",0,"warmup",35,10,"","",""
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Bench Press (Barbell)","","",1,"normal",57.5,8,"","",8
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Bench Press (Barbell)","","",2,"normal",57.5,8,"","",8.5
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Bench Press (Barbell)","","",3,"normal",57.5,8,"","",9
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Overhead Press (Barbell)","","",0,"warmup",20,10,"","",""
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Overhead Press (Barbell)","","",1,"normal",33.75,8,"","",8
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Overhead Press (Barbell)","","",2,"normal",33.75,8,"","",8.5
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Overhead Press (Barbell)","","",3,"normal",33.75,8,"","",9
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Chest Dip","","",0,"normal","",12,"","",8
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Chest Dip","","",1,"normal","",10,"","",9
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Chest Dip","","",2,"normal","",8,"","",9
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Push Up","","",0,"normal","",20,"","",8
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Push Up","","",1,"normal","",19,"","",9
+"Push day","16 févr. 2026, 18:00","16 févr. 2026, 19:01","","Push Up","","",2,"normal","",17,"","",9
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Bent Over Row (Barbell)","","",0,"warmup",32.5,10,"","",""
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Bent Over Row (Barbell)","","",1,"normal",52.5,8,"","",8
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Bent Over Row (Barbell)","","",2,"normal",52.5,8,"","",8.5
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Bent Over Row (Barbell)","","",3,"normal",52.5,8,"","",9
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Deadlift (Barbell)","","",0,"warmup",50,10,"","",""
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Deadlift (Barbell)","","",1,"normal",82.5,5,"","",8
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Deadlift (Barbell)","","",2,"normal",82.5,5,"","",8.5
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Deadlift (Barbell)","","",3,"normal",82.5,4,"","",9
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Barbell Curl","","",0,"normal",19.5,10,"","",8
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Barbell Curl","","",1,"normal",19.5,10,"","",8.5
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Barbell Curl","","",2,"normal",19.5,10,"","",9
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Pull Up (Assisted)","","",0,"normal",25,8,"","",8
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Pull Up (Assisted)","","",1,"normal",25,8,"","",8
+"Pull day","18 févr. 2026, 18:00","18 févr. 2026, 19:13","","Pull Up (Assisted)","","",2,"normal",25,8,"","",8
+"Legs and core","20 févr. 2026, 7:30","20 févr. 2026, 8:37","","Squat (Barbell)","","",0,"warmup",42.5,10,"","",""
+"Legs and core","20 févr. 2026, 7:30","20 févr. 2026, 8:37","","Squat (Barbell)","","",1,"normal",72.5,5,"","",8
+"Legs and core","20 févr. 2026, 7:30","20 févr. 2026, 8:37","","Squat (Barbell)","","",2,"normal",72.5,5,"","",8.5
+"Legs and core","20 févr. 2026, 7:30","20 févr. 2026, 8:37","","Squat (Barbell)","","",3,"normal",72.5,5,"","",9
+"Legs and core","20 févr. 2026, 7:30","20 févr. 2026, 8:37","","Plank","","",0,"normal","","","",65,""
+"Legs and core","20 févr. 2026, 7:30","20 févr. 2026, 8:37","","Plank","","",1,"normal","","","",55,""
+"Legs and core","20 févr. 2026, 7:30","20 févr. 2026, 8:37","","Running","","",0,"normal","","",4.9,1800,""
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Bench Press (Barbell)","","",0,"warmup",30,10,"","",""
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Bench Press (Barbell)","","",1,"normal",50,8,"","",8
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Bench Press (Barbell)","","",2,"normal",50,8,"","",8.5
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Bench Press (Barbell)","","",3,"normal",50,7,"","",9
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Overhead Press (Barbell)","","",0,"warmup",17.5,10,"","",""
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Overhead Press (Barbell)","","",1,"normal",30,8,"","",8
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Overhead Press (Barbell)","","",2,"normal",30,8,"","",8.5
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Overhead Press (Barbell)","","",3,"normal",30,8,"","",9
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Chest Dip","","",0,"normal","",13,"","",8
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Chest Dip","","",1,"normal","",11,"","",9
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Chest Dip","","",2,"normal","",8,"","",9
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Push Up","","",0,"normal","",22,"","",8
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Push Up","","",1,"normal","",20,"","",9
+"Push day","23 févr. 2026, 18:00","23 févr. 2026, 18:57","","Push Up","","",2,"normal","",17,"","",9
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Bent Over Row (Barbell)","","",0,"warmup",27.5,10,"","",""
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Bent Over Row (Barbell)","","",1,"normal",45,8,"","",8
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Bent Over Row (Barbell)","","",2,"normal",45,8,"","",8.5
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Bent Over Row (Barbell)","","",3,"normal",45,8,"","",9
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Deadlift (Barbell)","","",0,"warmup",42.5,10,"","",""
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Deadlift (Barbell)","","",1,"normal",72.5,5,"","",8
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Deadlift (Barbell)","","",2,"normal",72.5,5,"","",8.5
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Deadlift (Barbell)","","",3,"normal",72.5,4,"","",9
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Barbell Curl","","",0,"normal",15.75,10,"","",8
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Barbell Curl","","",1,"normal",15.75,10,"","",8.5
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Barbell Curl","","",2,"normal",15.75,9,"","",9
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Pull Up (Assisted)","","",0,"normal",22.5,8,"","",8
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Pull Up (Assisted)","","",1,"normal",22.5,8,"","",8
+"Pull day","25 févr. 2026, 18:00","25 févr. 2026, 19:03","","Pull Up (Assisted)","","",2,"normal",22.5,8,"","",8
+"Legs and core","27 févr. 2026, 7:30","27 févr. 2026, 8:30","","Squat (Barbell)","","",0,"warmup",37.5,10,"","",""
+"Legs and core","27 févr. 2026, 7:30","27 févr. 2026, 8:30","","Squat (Barbell)","","",1,"normal",62.5,5,"","",8
+"Legs and core","27 févr. 2026, 7:30","27 févr. 2026, 8:30","","Squat (Barbell)","","",2,"normal",62.5,5,"","",8.5
+"Legs and core","27 févr. 2026, 7:30","27 févr. 2026, 8:30","","Squat (Barbell)","","",3,"normal",62.5,4,"","",9
+"Legs and core","27 févr. 2026, 7:30","27 févr. 2026, 8:30","","Plank","","",0,"normal","","","",65,""
+"Legs and core","27 févr. 2026, 7:30","27 févr. 2026, 8:30","","Plank","","",1,"normal","","","",55,""
+"Legs and core","27 févr. 2026, 7:30","27 févr. 2026, 8:30","","Running","","",0,"normal","","",5,1800,""
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Bench Press (Barbell)","","",0,"warmup",35,10,"","",""
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Bench Press (Barbell)","","",1,"normal",60,8,"","",8
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Bench Press (Barbell)","","",2,"normal",60,8,"","",8.5
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Bench Press (Barbell)","","",3,"normal",60,7,"","",9
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Overhead Press (Barbell)","","",0,"warmup",21.25,10,"","",""
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Overhead Press (Barbell)","","",1,"normal",35,8,"","",8
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Overhead Press (Barbell)","","",2,"normal",35,8,"","",8.5
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Overhead Press (Barbell)","","",3,"normal",35,8,"","",9
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Chest Dip","","",0,"normal","",12,"","",8
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Chest Dip","","",1,"normal","",11,"","",9
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Chest Dip","","",2,"normal","",9,"","",9
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Push Up","","",0,"normal","",23,"","",8
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Push Up","","",1,"normal","",21,"","",9
+"Push day","2 mars 2026, 18:00","2 mars 2026, 18:56","","Push Up","","",2,"normal","",19,"","",9
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Bent Over Row (Barbell)","","",0,"warmup",32.5,10,"","",""
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Bent Over Row (Barbell)","","",1,"normal",55,8,"","",8
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Bent Over Row (Barbell)","","",2,"normal",55,8,"","",8.5
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Bent Over Row (Barbell)","","",3,"normal",55,8,"","",9
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Deadlift (Barbell)","","",0,"warmup",50,10,"","",""
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Deadlift (Barbell)","","",1,"normal",85,5,"","",8
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Deadlift (Barbell)","","",2,"normal",85,5,"","",8.5
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Deadlift (Barbell)","","",3,"normal",85,4,"","",9
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Barbell Curl","","",0,"normal",20.75,10,"","",8
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Barbell Curl","","",1,"normal",20.75,10,"","",8.5
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Barbell Curl","","",2,"normal",20.75,9,"","",9
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Pull Up (Assisted)","","",0,"normal",22.5,8,"","",8
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Pull Up (Assisted)","","",1,"normal",22.5,8,"","",8
+"Pull day","4 mars 2026, 18:00","4 mars 2026, 19:03","","Pull Up (Assisted)","","",2,"normal",22.5,8,"","",8
+"Legs and core","6 mars 2026, 7:30","6 mars 2026, 8:30","","Squat (Barbell)","","",0,"warmup",45,10,"","",""
+"Legs and core","6 mars 2026, 7:30","6 mars 2026, 8:30","","Squat (Barbell)","","",1,"normal",75,5,"","",8
+"Legs and core","6 mars 2026, 7:30","6 mars 2026, 8:30","","Squat (Barbell)","","",2,"normal",75,5,"","",8.5
+"Legs and core","6 mars 2026, 7:30","6 mars 2026, 8:30","","Squat (Barbell)","","",3,"normal",75,5,"","",9
+"Legs and core","6 mars 2026, 7:30","6 mars 2026, 8:30","","Plank","","",0,"normal","","","",70,""
+"Legs and core","6 mars 2026, 7:30","6 mars 2026, 8:30","","Plank","","",1,"normal","","","",65,""
+"Legs and core","6 mars 2026, 7:30","6 mars 2026, 8:30","","Running","","",0,"normal","","",5,1800,""
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Bench Press (Barbell)","","",0,"warmup",37.5,10,"","",""
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Bench Press (Barbell)","","",1,"normal",62.5,8,"","",8
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Bench Press (Barbell)","","",2,"normal",62.5,8,"","",8.5
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Bench Press (Barbell)","","",3,"normal",62.5,8,"","",9
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Overhead Press (Barbell)","","",0,"warmup",21.25,10,"","",""
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Overhead Press (Barbell)","","",1,"normal",36.25,8,"","",8
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Overhead Press (Barbell)","","",2,"normal",36.25,8,"","",8.5
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Overhead Press (Barbell)","","",3,"normal",36.25,8,"","",9
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Chest Dip","","",0,"normal","",14,"","",8
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Chest Dip","","",1,"normal","",12,"","",9
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Chest Dip","","",2,"normal","",10,"","",9
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Push Up","","",0,"normal","",24,"","",8
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Push Up","","",1,"normal","",22,"","",9
+"Push day","9 mars 2026, 18:00","9 mars 2026, 18:57","","Push Up","","",2,"normal","",20,"","",9
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Bent Over Row (Barbell)","","",0,"warmup",32.5,10,"","",""
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Bent Over Row (Barbell)","","",1,"normal",55,8,"","",8
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Bent Over Row (Barbell)","","",2,"normal",55,8,"","",8.5
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Bent Over Row (Barbell)","","",3,"normal",55,8,"","",9
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Deadlift (Barbell)","","",0,"warmup",52.5,10,"","",""
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Deadlift (Barbell)","","",1,"normal",87.5,5,"","",8
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Deadlift (Barbell)","","",2,"normal",87.5,5,"","",8.5
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Deadlift (Barbell)","","",3,"normal",87.5,5,"","",9
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Barbell Curl","","",0,"normal",22,10,"","",8
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Barbell Curl","","",1,"normal",22,10,"","",8.5
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Barbell Curl","","",2,"normal",22,9,"","",9
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Pull Up (Assisted)","","",0,"normal",20,8,"","",8
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Pull Up (Assisted)","","",1,"normal",20,8,"","",8
+"Pull day","11 mars 2026, 18:00","11 mars 2026, 18:55","","Pull Up (Assisted)","","",2,"normal",20,8,"","",8
+"Legs and core","13 mars 2026, 7:30","13 mars 2026, 8:32","","Squat (Barbell)","","",0,"warmup",47.5,10,"","",""
+"Legs and core","13 mars 2026, 7:30","13 mars 2026, 8:32","","Squat (Barbell)","","",1,"normal",77.5,5,"","",8
+"Legs and core","13 mars 2026, 7:30","13 mars 2026, 8:32","","Squat (Barbell)","","",2,"normal",77.5,5,"","",8.5
+"Legs and core","13 mars 2026, 7:30","13 mars 2026, 8:32","","Squat (Barbell)","","",3,"normal",77.5,5,"","",9
+"Legs and core","13 mars 2026, 7:30","13 mars 2026, 8:32","","Plank","","",0,"normal","","","",75,""
+"Legs and core","13 mars 2026, 7:30","13 mars 2026, 8:32","","Plank","","",1,"normal","","","",65,""
+"Legs and core","13 mars 2026, 7:30","13 mars 2026, 8:32","","Running","","",0,"normal","","",5.1,1800,""
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Bench Press (Barbell)","","",0,"warmup",37.5,10,"","",""
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Bench Press (Barbell)","","",1,"normal",62.5,8,"","",8
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Bench Press (Barbell)","","",2,"normal",62.5,8,"","",8.5
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Bench Press (Barbell)","","",3,"normal",62.5,8,"","",9
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Overhead Press (Barbell)","","",0,"warmup",21.25,10,"","",""
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Overhead Press (Barbell)","","",1,"normal",36.25,8,"","",8
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Overhead Press (Barbell)","","",2,"normal",36.25,8,"","",8.5
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Overhead Press (Barbell)","","",3,"normal",36.25,8,"","",9
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Chest Dip","","",0,"normal","",15,"","",8
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Chest Dip","","",1,"normal","",13,"","",9
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Chest Dip","","",2,"normal","",11,"","",9
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Push Up","","",0,"normal","",24,"","",8
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Push Up","","",1,"normal","",23,"","",9
+"Push day","16 mars 2026, 18:00","16 mars 2026, 19:04","","Push Up","","",2,"normal","",20,"","",9
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Bent Over Row (Barbell)","","",0,"warmup",35,10,"","",""
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Bent Over Row (Barbell)","","",1,"normal",57.5,8,"","",8
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Bent Over Row (Barbell)","","",2,"normal",57.5,8,"","",8.5
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Bent Over Row (Barbell)","","",3,"normal",57.5,8,"","",9
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Deadlift (Barbell)","","",0,"warmup",55,10,"","",""
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Deadlift (Barbell)","","",1,"normal",90,5,"","",8
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Deadlift (Barbell)","","",2,"normal",90,5,"","",8.5
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Deadlift (Barbell)","","",3,"normal",90,4,"","",9
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Barbell Curl","","",0,"normal",22,10,"","",8
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Barbell Curl","","",1,"normal",22,10,"","",8.5
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Barbell Curl","","",2,"normal",22,9,"","",9
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Pull Up (Assisted)","","",0,"normal",20,8,"","",8
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Pull Up (Assisted)","","",1,"normal",20,8,"","",8
+"Pull day","18 mars 2026, 18:00","18 mars 2026, 18:58","","Pull Up (Assisted)","","",2,"normal",20,8,"","",8
+"Legs and core","20 mars 2026, 7:30","20 mars 2026, 8:26","","Squat (Barbell)","","",0,"warmup",47.5,10,"","",""
+"Legs and core","20 mars 2026, 7:30","20 mars 2026, 8:26","","Squat (Barbell)","","",1,"normal",80,5,"","",8
+"Legs and core","20 mars 2026, 7:30","20 mars 2026, 8:26","","Squat (Barbell)","","",2,"normal",80,5,"","",8.5
+"Legs and core","20 mars 2026, 7:30","20 mars 2026, 8:26","","Squat (Barbell)","","",3,"normal",80,4,"","",9
+"Legs and core","20 mars 2026, 7:30","20 mars 2026, 8:26","","Plank","","",0,"normal","","","",75,""
+"Legs and core","20 mars 2026, 7:30","20 mars 2026, 8:26","","Plank","","",1,"normal","","","",65,""
+"Legs and core","20 mars 2026, 7:30","20 mars 2026, 8:26","","Running","","",0,"normal","","",5.1,1800,""
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Bench Press (Barbell)","","",0,"warmup",40,10,"","",""
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Bench Press (Barbell)","","",1,"normal",65,8,"","",8
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Bench Press (Barbell)","","",2,"normal",65,8,"","",8.5
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Bench Press (Barbell)","","",3,"normal",65,7,"","",9
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Overhead Press (Barbell)","","",0,"warmup",22.5,10,"","",""
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Overhead Press (Barbell)","","",1,"normal",37.5,8,"","",8
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Overhead Press (Barbell)","","",2,"normal",37.5,8,"","",8.5
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Overhead Press (Barbell)","","",3,"normal",37.5,8,"","",9
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Chest Dip","","",0,"normal","",14,"","",8
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Chest Dip","","",1,"normal","",13,"","",9
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Chest Dip","","",2,"normal","",10,"","",9
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Push Up","","",0,"normal","",25,"","",8
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Push Up","","",1,"normal","",23,"","",9
+"Push day","23 mars 2026, 18:00","23 mars 2026, 19:14","","Push Up","","",2,"normal","",22,"","",9
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Bent Over Row (Barbell)","","",0,"warmup",35,10,"","",""
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Bent Over Row (Barbell)","","",1,"normal",57.5,8,"","",8
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Bent Over Row (Barbell)","","",2,"normal",57.5,8,"","",8.5
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Bent Over Row (Barbell)","","",3,"normal",57.5,7,"","",9
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Deadlift (Barbell)","","",0,"warmup",55,10,"","",""
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Deadlift (Barbell)","","",1,"normal",92.5,5,"","",8
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Deadlift (Barbell)","","",2,"normal",92.5,5,"","",8.5
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Deadlift (Barbell)","","",3,"normal",92.5,5,"","",9
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Barbell Curl","","",0,"normal",22,10,"","",8
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Barbell Curl","","",1,"normal",22,10,"","",8.5
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Barbell Curl","","",2,"normal",22,10,"","",9
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Pull Up (Assisted)","","",0,"normal",20,8,"","",8
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Pull Up (Assisted)","","",1,"normal",20,8,"","",8
+"Pull day","25 mars 2026, 18:00","25 mars 2026, 19:11","","Pull Up (Assisted)","","",2,"normal",20,8,"","",8
+"Legs and core","27 mars 2026, 7:30","27 mars 2026, 8:32","","Squat (Barbell)","","",0,"warmup",50,10,"","",""
+"Legs and core","27 mars 2026, 7:30","27 mars 2026, 8:32","","Squat (Barbell)","","",1,"normal",82.5,5,"","",8
+"Legs and core","27 mars 2026, 7:30","27 mars 2026, 8:32","","Squat (Barbell)","","",2,"normal",82.5,5,"","",8.5
+"Legs and core","27 mars 2026, 7:30","27 mars 2026, 8:32","","Squat (Barbell)","","",3,"normal",82.5,4,"","",9
+"Legs and core","27 mars 2026, 7:30","27 mars 2026, 8:32","","Plank","","",0,"normal","","","",75,""
+"Legs and core","27 mars 2026, 7:30","27 mars 2026, 8:32","","Plank","","",1,"normal","","","",65,""
+"Legs and core","27 mars 2026, 7:30","27 mars 2026, 8:32","","Running","","",0,"normal","","",5.2,1800,""
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Bench Press (Barbell)","","",0,"warmup",40,10,"","",""
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Bench Press (Barbell)","","",1,"normal",65,8,"","",8
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Bench Press (Barbell)","","",2,"normal",65,8,"","",8.5
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Bench Press (Barbell)","","",3,"normal",65,8,"","",9
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Overhead Press (Barbell)","","",0,"warmup",22.5,10,"","",""
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Overhead Press (Barbell)","","",1,"normal",37.5,8,"","",8
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Overhead Press (Barbell)","","",2,"normal",37.5,8,"","",8.5
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Overhead Press (Barbell)","","",3,"normal",37.5,8,"","",9
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Chest Dip","","",0,"normal","",15,"","",8
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Chest Dip","","",1,"normal","",13,"","",9
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Chest Dip","","",2,"normal","",11,"","",9
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Push Up","","",0,"normal","",27,"","",8
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Push Up","","",1,"normal","",24,"","",9
+"Push day","30 mars 2026, 18:00","30 mars 2026, 19:05","","Push Up","","",2,"normal","",23,"","",9

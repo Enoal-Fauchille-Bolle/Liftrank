@@ -59,8 +59,8 @@ The log says `examples skipped: the database already holds data`. The examples l
 
 ### "The file could not be imported. Nothing changed."
 
-The line under it names the file and the reason. `unknown format, expected a Hevy export (column exercise_title) or a Liftrank CSV (columns date, exercise)` means the first line of the file has none of those columns: the file is another export, or was saved with another separator. The formats are in [Data formats](data-formats.md#hevy-export).
+The line under it names the file and the reason. `unknown format, expected a Hevy export (column exercise_title) or a Liftrank CSV (columns date, exercise)` means the first line of the file has none of those columns: the file is another export, or was saved with another separator. The two formats are in [Your data](your-data.md#importing-sessions), their columns in [Data formats](data-formats.md#hevy-export).
 
 ### "Unknown exercises, left out of the ranking until a row of exercise-names.csv links them"
 
-The sets are imported, but the names listed match no exercise. A row of `exercise-names.csv` links each name to an exercise of `exercises.csv`: see [Data formats](data-formats.md#exercise-namescsv). The sets are ranked once the file is loaded again.
+The sets are imported, but the names listed lead to no exercise of the catalog. "Link" beside each name, on the home page or under "To link" in "Exercise names" on the Data page, links it to an exercise picked by hand: see [Linking exercise names](your-data.md#linking-exercise-names). A row of `exercise-names.csv` does the same from a file. The sets are ranked once the name is linked.
