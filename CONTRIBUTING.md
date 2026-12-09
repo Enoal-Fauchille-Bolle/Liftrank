@@ -45,6 +45,15 @@ pnpm exec tsx examples/tools/make-screenshot.ts github   # the social preview on
 
 It needs Firefox and an ffmpeg built with librsvg. The social preview is not read from the repository: after a change, upload it by hand under the repository's Settings → Social preview → Edit.
 
+## Demo
+
+`examples/tools/make-demo.ts` builds the demo: a frozen copy of the reading pages (Ranking, Progress, Sessions, Records and each exercise) on the files of `examples/`, as plain files. The workflow `.github/workflows/demo.yml` publishes it on GitHub Pages at each release tag. To look at it before a release, from the repository root:
+
+```bash
+pnpm exec tsx examples/tools/make-demo.ts --out dist/pages
+python3 -m http.server -d dist/pages 8080   # then open http://localhost:8080/demo/
+```
+
 ## Commits
 
 - [Conventional Commits](https://www.conventionalcommits.org/), checked by commitlint in the `commit-msg` hook (`commitlint.config.mjs`): one lowercase line, with no body, no footer and no `!`.

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/your-data.md">Your data</a> · <a href="docs/hosting.md">Hosting</a> · <a href="docs/troubleshooting.md">Troubleshooting</a> · <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="https://enoal-fauchille-bolle.github.io/Liftrank/demo/">Demo</a> · <a href="docs/your-data.md">Your data</a> · <a href="docs/hosting.md">Hosting</a> · <a href="docs/troubleshooting.md">Troubleshooting</a> · <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
 <picture>
