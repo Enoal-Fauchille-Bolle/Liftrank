@@ -18,7 +18,7 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Data
 
-No workout data, body weight, export from a training app or database goes in the repository, nor in an issue or a pull request. A test or a bug report uses the made-up files of `examples/`, or rows written for the case.
+No workout data, body weight, export from a training app or database goes in the repository, nor in an issue or a pull request. A bug report uses the made-up files of `examples/`, or rows written for the case. A test uses the made-up files of `src/test-support/examples/`, or rows written in the test.
 
 The repository ships no strength standards: the ones in use cannot be redistributed (see [ADR 3](docs/adr/0003-scale-and-standards-from-each-instance.md)), so each instance loads its own. A pull request that adds standards is not accepted. A freely reusable source of standards is welcome as an issue, with its link and its license.
 
