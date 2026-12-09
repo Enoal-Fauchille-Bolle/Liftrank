@@ -1,0 +1,510 @@
+// Takes the picture at the top of the README: the Ranking page on a desktop and the
+// Progress page on a phone, each in a plain device frame, in light and dark mode.
+// Writes docs/images/screenshot-light.png and screenshot-dark.png. Also takes the
+// repository's social preview on GitHub, docs/images/social-preview.png (1280x640):
+// the icon, the name and the tagline above the same desktop and phone, in light mode,
+// uploaded by hand under Settings > Social preview.
+//
+// Run from the repository root, after `pnpm install`:
+//   pnpm exec tsx examples/tools/make-screenshot.ts          # all three
+//   pnpm exec tsx examples/tools/make-screenshot.ts readme   # the README pictures only
+//   pnpm exec tsx examples/tools/make-screenshot.ts github   # the social preview only
+// The server it starts loads examples/ (LIFTRANK_EXAMPLES=1) into a throwaway
+// database on a free port. Needs Firefox, driven over WebDriver BiDi (no
+// geckodriver), and ffmpeg built with librsvg (SVG to PNG).
+
+import { spawn, execFileSync, type ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+import { FONT_FILES, loadFonts } from "../../src/web/fonts.ts";
+import { LANGUAGE_COOKIE } from "../../src/web/language.ts";
+import { THEME_COOKIE } from "../../src/web/theme.ts";
+
+const OUT = "docs/images";
+const GITHUB_OUT = "docs/images/social-preview.png";
+/** GitHub refuses a social preview of 1 MB or more. */
+const GITHUB_MAX_BYTES = 1_000_000;
+const TAGLINE =
+  "A self-hosted strength-training tracker that ranks every exercise, muscle and the overall level";
+
+const MODE = process.argv[2] ?? "all";
+if (!["all", "readme", "github"].includes(MODE)) {
+  throw new Error(`Unknown mode "${MODE}": expected readme or github`);
+}
+// Made at each run: the server only lives as long as the script.
+const PASSWORD = randomBytes(12).toString("hex");
+
+type Theme = "light" | "dark";
+type DeviceName = "desktop" | "phone";
+
+/** Viewport in CSS pixels. */
+const VIEWPORTS: Record<DeviceName, { width: number; height: number }> = {
+  desktop: { width: 1440, height: 900 },
+  phone: { width: 390, height: 844 },
+};
+
+/** The page each device shows. */
+const PAGES: Record<DeviceName, string> = {
+  desktop: "/",
+  phone: "/history",
+};
+
+const work = mkdtempSync(join(tmpdir(), "liftrank-screenshot-"));
+const children: ChildProcess[] = [];
+
+/** A free TCP port on the loopback interface. */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  server.close();
+  if (address === null || typeof address === "string") {
+    throw new Error("No port");
+  }
+  return address.port;
+}
+
+/** Starts a process in its own group, so stopping it also stops its children. */
+function start(command: string, args: string[], env: NodeJS.ProcessEnv) {
+  const child = spawn(command, args, {
+    env: { ...process.env, ...env },
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  children.push(child);
+  return child;
+}
+
+function stopAll(): void {
+  for (const child of children) {
+    if (child.pid !== undefined && child.exitCode === null) {
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch {
+        // Already gone.
+      }
+    }
+  }
+}
+
+/** Waits for a line of a process's output that matches, and returns the match. */
+async function waitFor(child: ChildProcess, pattern: RegExp) {
+  let seen = "";
+  const streams = [child.stdout, child.stderr].filter((s) => s !== null);
+  return new Promise<RegExpMatchArray>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Timed out waiting for ${String(pattern)}:\n${seen}`));
+    }, 30_000);
+    for (const stream of streams) {
+      stream.on("data", (chunk: Buffer) => {
+        seen += chunk.toString();
+        const match = pattern.exec(seen);
+        if (match !== null) {
+          clearTimeout(timer);
+          resolve(match);
+        }
+      });
+    }
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Exited with ${String(code)}:\n${seen}`));
+    });
+  });
+}
+
+/** Starts a server on the examples; returns its address and its setup code. */
+async function startServer(): Promise<{ base: string; code: string }> {
+  const port = await freePort();
+  const server = start("node_modules/.bin/tsx", ["src/web/main.ts"], {
+    LIFTRANK_DB: join(work, "liftrank.db"),
+    LIFTRANK_HOST: "127.0.0.1",
+    LIFTRANK_PORT: String(port),
+    LIFTRANK_EXAMPLES: "1",
+  });
+  const [, code] = await waitFor(server, /setup_code (\S+)/);
+  return { base: `http://127.0.0.1:${String(port)}`, code: code ?? "" };
+}
+
+type Message = {
+  id?: number;
+  type?: string;
+  result?: Record<string, unknown>;
+  error?: string;
+  message?: string;
+};
+
+/** A minimal WebDriver BiDi client: one command at a time is enough here. */
+class Browser {
+  #socket: WebSocket;
+  #next = 1;
+  #pending = new Map<
+    number,
+    {
+      resolve: (result: Record<string, unknown>) => void;
+      reject: (error: Error) => void;
+    }
+  >();
+  context = "";
+
+  private constructor(socket: WebSocket) {
+    this.#socket = socket;
+    socket.addEventListener("message", (event: MessageEvent) => {
+      const message = JSON.parse(String(event.data)) as Message;
+      if (message.id === undefined) return;
+      const pending = this.#pending.get(message.id);
+      this.#pending.delete(message.id);
+      if (message.type === "error") {
+        pending?.reject(
+          new Error(`${message.error ?? ""}: ${message.message ?? ""}`),
+        );
+      } else {
+        pending?.resolve(message.result ?? {});
+      }
+    });
+  }
+
+  static async open(): Promise<Browser> {
+    const profile = join(work, "profile");
+    mkdirSync(profile);
+    writeFileSync(
+      join(profile, "user.js"),
+      [
+        `user_pref("browser.shell.checkDefaultBrowser", false);`,
+        `user_pref("datareporting.policy.dataSubmissionEnabled", false);`,
+      ].join("\n"),
+    );
+    const port = await freePort();
+    const firefox = start(
+      "firefox",
+      [
+        "--headless",
+        "--no-remote",
+        "--profile",
+        profile,
+        `--remote-debugging-port=${String(port)}`,
+      ],
+      {},
+    );
+    const [, url] = await waitFor(
+      firefox,
+      /WebDriver BiDi listening on (ws:\/\/\S+)/,
+    );
+    const socket = new WebSocket(`${url ?? ""}/session`);
+    await once(socket, "open");
+    const browser = new Browser(socket);
+    await browser.send("session.new", { capabilities: {} });
+    const tree = await browser.send("browsingContext.getTree", {});
+    const [first] = tree.contexts as { context: string }[];
+    browser.context = first?.context ?? "";
+    return browser;
+  }
+
+  send(method: string, params: object): Promise<Record<string, unknown>> {
+    const id = this.#next++;
+    this.#socket.send(JSON.stringify({ id, method, params }));
+    return new Promise((resolve, reject) => {
+      this.#pending.set(id, { resolve, reject });
+    });
+  }
+
+  /** Runs an expression in the page and waits for it if it is a promise. */
+  async run(expression: string): Promise<void> {
+    const result = await this.send("script.evaluate", {
+      expression,
+      target: { context: this.context },
+      awaitPromise: true,
+    });
+    if (result.type === "exception") {
+      throw new Error(`In the page: ${JSON.stringify(result)}`);
+    }
+  }
+
+  async goto(url: string): Promise<void> {
+    await this.send("browsingContext.navigate", {
+      context: this.context,
+      url,
+      wait: "complete",
+    });
+  }
+
+  /** The visible part of the page at that viewport size, as a PNG data URL. */
+  async capture(
+    viewport: { width: number; height: number },
+    url: string,
+  ): Promise<string> {
+    await this.send("browsingContext.setViewport", {
+      context: this.context,
+      viewport,
+      devicePixelRatio: 1,
+    });
+    await this.goto(url);
+    await this.run(`(async () => {
+      document.documentElement.style.scrollbarWidth = "none";
+      await document.fonts.ready;
+      await Promise.all([...document.images].map((image) =>
+        image.complete ? null : new Promise((done) => { image.onload = image.onerror = done; })));
+    })()`);
+    await sleep(500);
+    const shot = await this.send("browsingContext.captureScreenshot", {
+      context: this.context,
+      origin: "viewport",
+    });
+    return `data:image/png;base64,${String(shot.data)}`;
+  }
+
+  async close(): Promise<void> {
+    await this.send("browser.close", {}).catch(() => undefined);
+  }
+}
+
+/** Creates the account in the browser, which keeps the session cookie. */
+async function signUp(browser: Browser, base: string, code: string) {
+  await browser.goto(`${base}/setup`);
+  await browser.run(`(async () => {
+    const post = (path, fields) =>
+      fetch(path, { method: "POST", body: new URLSearchParams(fields) });
+    const code = ${JSON.stringify(code)};
+    const password = ${JSON.stringify(PASSWORD)};
+    await post("/setup", { code });
+    const response = await post("/setup/account", {
+      code, username: "demo", password, confirm: password,
+    });
+    if (!response.ok || new URL(response.url).pathname !== "/") {
+      throw new Error("Account setup failed");
+    }
+  })()`);
+}
+
+/** Sets the theme and the language the way the Settings page does, with its cookies. */
+async function choose(browser: Browser, theme: Theme): Promise<void> {
+  for (const [name, value] of [
+    [THEME_COOKIE, theme],
+    [LANGUAGE_COOKIE, "en"],
+  ]) {
+    await browser.send("storage.setCookie", {
+      cookie: {
+        name,
+        value: { type: "string", value },
+        domain: "127.0.0.1",
+        path: "/",
+      },
+    });
+  }
+}
+
+/** Device colours: dark bezels on a light page, lighter ones with an edge on a dark page. */
+const FRAME: Record<
+  Theme,
+  { bezel: string; edge: string; stand: string; base: string; shadow: number }
+> = {
+  light: {
+    bezel: "#1f1f23",
+    edge: "#1f1f23",
+    stand: "#c4c4cb",
+    base: "#aeaeb6",
+    shadow: 0.25,
+  },
+  dark: {
+    bezel: "#2c2c32",
+    edge: "#4a4a52",
+    stand: "#3c3c43",
+    base: "#2c2c32",
+    shadow: 0.6,
+  },
+};
+
+type Placed = {
+  shot: string;
+  device: DeviceName;
+  x: number;
+  y: number;
+  scale: number;
+  bezel: number;
+  radius: number;
+};
+
+/** A screen in its bezel, its top-left corner at (x, y). */
+function frame(placed: Placed, theme: Theme): string {
+  const { shot, device, x, y, scale, bezel, radius } = placed;
+  const colours = FRAME[theme];
+  const width = VIEWPORTS[device].width * scale;
+  const height = VIEWPORTS[device].height * scale;
+  const inner = Math.max(radius - bezel, 4);
+  const id = `screen-${device}`;
+  return `<g filter="url(#shadow)">
+    <rect x="${String(x)}" y="${String(y)}" width="${String(width + 2 * bezel)}" height="${String(height + 2 * bezel)}"
+      rx="${String(radius)}" fill="${colours.bezel}" stroke="${colours.edge}" stroke-width="2"/>
+  </g>
+  <clipPath id="${id}">
+    <rect x="${String(x + bezel)}" y="${String(y + bezel)}" width="${String(width)}" height="${String(height)}" rx="${String(inner)}"/>
+  </clipPath>
+  <image x="${String(x + bezel)}" y="${String(y + bezel)}" width="${String(width)}" height="${String(height)}"
+    href="${shot}" clip-path="url(#${id})"/>`;
+}
+
+/** Desktop at the back on its stand, phone in front on the right. */
+function compose(shots: Record<DeviceName, string>, theme: Theme): string {
+  const colours = FRAME[theme];
+  const width = 1440;
+  const height = 900;
+  const desktop: Placed = {
+    shot: shots.desktop,
+    device: "desktop",
+    x: 40,
+    y: 24,
+    scale: 0.75,
+    bezel: 22,
+    radius: 24,
+  };
+  const screenWidth =
+    VIEWPORTS.desktop.width * desktop.scale + 2 * desktop.bezel;
+  const screenBottom =
+    desktop.y + VIEWPORTS.desktop.height * desktop.scale + 2 * desktop.bezel;
+  const centre = desktop.x + screenWidth / 2;
+  const phoneWidth = VIEWPORTS.phone.width * 0.6 + 2 * 12;
+  const phone: Placed = {
+    shot: shots.phone,
+    device: "phone",
+    x: width - 40 - phoneWidth,
+    y: height - 24 - (VIEWPORTS.phone.height * 0.6 + 2 * 12),
+    scale: 0.6,
+    bezel: 12,
+    radius: 34,
+  };
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}">
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="${String(colours.shadow)}"/>
+    </filter>
+  </defs>
+  <path d="M${String(centre - 50)} ${String(screenBottom - 2)} h100 l18 92 h-136 z" fill="${colours.stand}"/>
+  <rect x="${String(centre - 160)}" y="${String(screenBottom + 88)}" width="320" height="16" rx="8" fill="${colours.base}"/>
+  ${frame(desktop, theme)}
+  ${frame(phone, theme)}
+</svg>`;
+}
+
+/** A served font file as a data URL, so the page needs nothing outside itself. */
+function fontUrl(family: string, weight: number): string {
+  const file = FONT_FILES.find(
+    (f) => f.family === family && f.weight === weight,
+  )?.file;
+  const bytes = file === undefined ? undefined : loadFonts().get(file);
+  if (bytes === undefined)
+    throw new Error(`No font ${family} ${String(weight)}`);
+  return `data:font/woff2;base64,${bytes.toString("base64")}`;
+}
+
+/**
+ * The GitHub social preview, 1280x640: icon and name on one line, the tagline, then
+ * the desktop cut off by the bottom edge and the phone in front on the right, on the
+ * light page background. An HTML page rather than an SVG: ffmpeg's librsvg only draws
+ * system fonts, and Barlow comes from the project's dependencies.
+ */
+function composeGithub(
+  desktopShot: string,
+  phoneShot: string,
+  icon: string,
+): string {
+  const colours = FRAME.light;
+  return `<!doctype html><meta charset="utf-8"><style>
+  @font-face { font-family: Barlow; src: url("${fontUrl("Barlow", 500)}"); font-weight: 500; }
+  @font-face { font-family: "Barlow Condensed"; src: url("${fontUrl("Barlow Condensed", 800)}"); font-weight: 800; }
+  html, body { margin: 0; }
+  body { width: 1280px; height: 640px; overflow: hidden; position: relative;
+    background: #e7e5df; color: #16181b; font-family: Barlow; }
+  .title { position: absolute; top: 40px; left: 0; right: 0; text-align: center; }
+  .name { display: inline-flex; align-items: center; gap: 20px; }
+  .name img { width: 72px; height: 72px; }
+  h1 { margin: 0; font: 800 80px/1 "Barlow Condensed"; letter-spacing: 0.04em; text-transform: uppercase; }
+  p { margin: 14px 0 0; font-size: 28px; line-height: 1.3; color: #575c63; }
+  .device { position: absolute; background: ${colours.bezel};
+    box-shadow: 0 10px 26px rgba(0, 0, 0, ${String(colours.shadow)}); }
+  .device img { display: block; width: 100%; height: 100%; }
+  .desktop { left: 200px; top: 236px; width: 800px; height: 500px; padding: 16px; border-radius: 18px; }
+  .desktop img { border-radius: 4px; }
+  .phone { left: 930px; top: 270px; width: 190px; height: 411px; padding: 9px; border-radius: 28px; }
+  .phone img { border-radius: 20px; }
+</style>
+<div class="title">
+  <div class="name"><img src="${icon}" alt=""><h1>Liftrank</h1></div>
+  <p>${TAGLINE}</p>
+</div>
+<div class="device desktop"><img src="${desktopShot}" alt=""></div>
+<div class="device phone"><img src="${phoneShot}" alt=""></div>`;
+}
+
+/** Turns an SVG into a PNG with ffmpeg. */
+function svgToPng(svg: string, png: string): void {
+  execFileSync("ffmpeg", [
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-y",
+    "-i",
+    svg,
+    "-frames:v",
+    "1",
+    "-compression_level",
+    "9",
+    png,
+  ]);
+}
+
+async function main(): Promise<void> {
+  const { base, code } = await startServer();
+  const iconSvg = await (await fetch(`${base}/favicon.svg`)).text();
+  const icon = `data:image/svg+xml;base64,${Buffer.from(iconSvg).toString("base64")}`;
+  mkdirSync(OUT, { recursive: true });
+  const browser = await Browser.open();
+  await signUp(browser, base, code);
+  const themes =
+    MODE === "github" ? (["light"] as const) : (["light", "dark"] as const);
+  for (const theme of themes) {
+    await choose(browser, theme);
+    const shots = {
+      desktop: await browser.capture(
+        VIEWPORTS.desktop,
+        `${base}${PAGES.desktop}`,
+      ),
+      phone: await browser.capture(VIEWPORTS.phone, `${base}${PAGES.phone}`),
+    };
+    if (MODE !== "github") {
+      const svg = join(work, `screenshot-${theme}.svg`);
+      writeFileSync(svg, compose(shots, theme));
+      svgToPng(svg, join(OUT, `screenshot-${theme}.png`));
+      console.log(`${OUT}/screenshot-${theme}.png`);
+    }
+    if (MODE !== "readme" && theme === "light") {
+      const page = join(work, "github.html");
+      writeFileSync(page, composeGithub(shots.desktop, shots.phone, icon));
+      const shot = await browser.capture(
+        { width: 1280, height: 640 },
+        pathToFileURL(page).href,
+      );
+      const png = Buffer.from(shot.slice(shot.indexOf(",") + 1), "base64");
+      if (png.length >= GITHUB_MAX_BYTES) {
+        throw new Error(
+          `${GITHUB_OUT} would weigh ${String(png.length)} bytes: GitHub takes under 1 MB`,
+        );
+      }
+      writeFileSync(GITHUB_OUT, png);
+      console.log(GITHUB_OUT);
+    }
+  }
+  await browser.close();
+}
+
+try {
+  await main();
+} finally {
+  stopAll();
+  rmSync(work, { recursive: true, force: true });
+}
