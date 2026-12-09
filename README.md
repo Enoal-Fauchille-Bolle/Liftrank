@@ -12,6 +12,11 @@
   <a href="docs/your-data.md">Your data</a> · <a href="docs/hosting.md">Hosting</a> · <a href="docs/troubleshooting.md">Troubleshooting</a> · <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png">
+  <img alt="The Ranking page on a desktop and the Progress page on a phone" src="docs/images/screenshot-light.png">
+</picture>
+
 Liftrank turns strength training into a ranked game. It reads workout files and gives each exercise, each muscle and the overall level a rank, with points inside each rank, so every session has a visible effect.
 
 ## Features

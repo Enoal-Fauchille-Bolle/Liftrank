@@ -33,6 +33,18 @@ Every text of the interface lives in `src/web/strings.ts` (French) and `src/web/
 - **Change a text**: edit it in both files.
 - **Add a text**: add it to `strings.ts` first. The type check in `pnpm check` then fails until `strings-en.ts` has it too.
 
+## Screenshots
+
+`examples/tools/make-screenshot.ts` takes the README pictures (`docs/images/screenshot-light.png`, `screenshot-dark.png`) and the repository's social preview on GitHub (`docs/images/social-preview.png`), from a server it starts on the files of `examples/`. Run it again after a visual change, from the repository root:
+
+```bash
+pnpm exec tsx examples/tools/make-screenshot.ts          # all three
+pnpm exec tsx examples/tools/make-screenshot.ts readme   # the README pictures only
+pnpm exec tsx examples/tools/make-screenshot.ts github   # the social preview only
+```
+
+It needs Firefox and an ffmpeg built with librsvg. The social preview is not read from the repository: after a change, upload it by hand under the repository's Settings → Social preview → Edit.
+
 ## Commits
 
 - [Conventional Commits](https://www.conventionalcommits.org/), checked by commitlint in the `commit-msg` hook (`commitlint.config.mjs`): one lowercase line, with no body, no footer and no `!`.
