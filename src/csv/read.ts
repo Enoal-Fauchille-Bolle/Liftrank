@@ -23,6 +23,8 @@ export function readCsv(file: string, text: string, problems: string[]) {
         return first;
       },
       bom: true,
+      // Without this, the first line ending found applies to the whole file.
+      record_delimiter: ["\r\n", "\n"],
       trim: true,
       skip_empty_lines: true,
       info: true,
