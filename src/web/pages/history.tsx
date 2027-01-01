@@ -67,7 +67,7 @@ export const historyPane = (query: string | undefined): HistoryPane =>
   query === "future" || query === "compare" ? query : "history";
 
 /** One copy of a chart, and the class that tells which window widths show it. */
-interface Copy {
+export interface Copy {
   readonly className: string;
   readonly width: number;
   readonly height: number;
@@ -559,7 +559,7 @@ export function HistoryPage({
             <ChartScript
               id={COMPARE_DATA}
               loader={false}
-              data={compareData(view)}
+              data={compareData(history, compareGroups(view))}
             />
           )}
           {future !== undefined && (
@@ -1129,7 +1129,7 @@ export const ladderColors = (ladder: readonly string[], emblems: Emblems) =>
   ladder.map((rank) => rankColor(emblems.get(rank)));
 
 /** The curves and sessions behind the charts, for the session box drawn by the script. */
-function chartData(
+export function chartData(
   history: History,
   sessions: Sessions,
   emblems: Emblems,
@@ -1194,14 +1194,14 @@ function chartData(
 /** Lines take the colours `--series-1` to `--series-8` in order, then again dashed. */
 const SERIES = 8;
 
-const COMPARE_COPIES: readonly Copy[] = [
+export const COMPARE_COPIES: readonly Copy[] = [
   { className: "only-narrow", width: 360, height: 300 },
   { className: "only-medium", width: 540, height: 320 },
   { className: "only-large", width: 740, height: 340 },
   { className: "only-wide", width: 1000, height: 360 },
 ];
 
-type ReadyView = Extract<HistoryView, { state: "ready" }>;
+export type ReadyView = Extract<HistoryView, { state: "ready" }>;
 
 /** One line of a "Compare" chart. */
 interface CompareSeries {
@@ -1213,9 +1213,11 @@ interface CompareSeries {
   readonly href?: string;
   /** A muscle line of "Muscles": the group of that muscle. */
   readonly group?: number;
+  /** An exercise no longer in the window. */
+  readonly paused?: boolean;
 }
 
-interface CompareGroup {
+export interface CompareGroup {
   /** None for "Muscles". */
   readonly muscle?: string;
   /** The exercises of the muscle, in row order: lines 0 to n − 1 of the group. */
@@ -1228,7 +1230,7 @@ interface CompareGroup {
 }
 
 /** "Muscles" first, then one group per muscle in page order. */
-function compareGroups(view: ReadyView): CompareGroup[] {
+export function compareGroups(view: ReadyView): CompareGroup[] {
   const { history, curves, cards } = view;
   const all: CompareGroup = {
     rows: [],
@@ -1262,6 +1264,7 @@ function compareGroups(view: ReadyView): CompareGroup[] {
             curve: curves.get(r.exercise) ?? [],
             series: i,
             href: exercisePath(r.exercise),
+            paused: r.paused,
           })),
           { name: m.muscle, curve: m.curve },
         ],
@@ -1347,9 +1350,10 @@ function ComparePane({
   );
 }
 
-function CompareChart({
+export function CompareChart({
   group,
   index,
+  data,
   history,
   emblems,
   copy,
@@ -1357,6 +1361,8 @@ function CompareChart({
   group: CompareGroup;
   /** Position of the group in the data the script reads. */
   index: number;
+  /** Id of that data, when the page holds more than one. */
+  data?: string;
   history: History;
   emblems: Emblems;
   copy: Copy;
@@ -1373,6 +1379,7 @@ function CompareChart({
       class={`chart compare-chart ${copy.className}`}
       viewBox={`0 0 ${String(copy.width)} ${String(copy.height)}`}
       data-compare={index}
+      data-chart={data}
       role="img"
       aria-label={
         group.muscle === undefined ? s.chartAll : s.chartMuscle(group.muscle)
@@ -1419,7 +1426,7 @@ function CompareChart({
 }
 
 /** The key under the chart: every line, the thick one first, or the thick one alone. */
-function CompareKey({
+export function CompareKey({
   group,
   history,
   order,
@@ -1451,7 +1458,11 @@ function CompareKey({
             ></span>
             <span class="compare-name">{line.name}</span>
             {last !== undefined && (
-              <span class="compare-rank">{sideRank(history, last)}</span>
+              <span class="compare-rank">
+                {line.paused === true
+                  ? text().home.unrankedRow
+                  : sideRank(history, last)}
+              </span>
             )}
           </li>
         );
@@ -1558,10 +1569,11 @@ function CompareRows({
   );
 }
 
-/** The lines of every "Compare" group, for the box the chart script draws. */
-function compareData(view: ReadyView): CompareData {
-  const { history } = view;
-  const groups = compareGroups(view);
+/** The lines of each "Compare" group, for the box the chart script draws. */
+export function compareData(
+  history: History,
+  groups: readonly CompareGroup[],
+): CompareData {
   const dates = [
     ...new Set(
       groups.flatMap((g) => g.lines.flatMap((l) => l.curve.map((p) => p.date))),

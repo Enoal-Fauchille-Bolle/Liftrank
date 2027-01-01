@@ -15,6 +15,8 @@ export const CLIENT_SCRIPTS = [
   "devices",
   "settings",
   "edit",
+  "assistant",
+  "reveal",
 ] as const;
 export type ClientScript = (typeof CLIENT_SCRIPTS)[number];
 

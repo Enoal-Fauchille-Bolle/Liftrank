@@ -62,8 +62,22 @@ Each tile of the Data page except "Body weights" has an "Edit" button. It opens 
 
 A file sent after hand edits is merged with them. Liftrank compares three versions: the last file loaded, the saved data and the file sent. A change made on one side only is taken. A value changed on both sides is a conflict, where "File" or "Your data" is picked. Nothing is saved before "Apply", and "Cancel" leaves the data as it was. The reasons are in [ADR 15](adr/0015-hand-edits-and-merge.md).
 
+## The assistant
+
+The assistant, opened by its icon beside the settings, answers questions about the training with an AI provider picked in "Access to the AI" on the Settings page (see [Hosting](hosting.md#settings-page)).
+
+**What the provider receives**: the question, the conversation so far, and the figures the AI asks for to answer, such as ranks, sessions, records or body weights. It can read at most 12 times per question, and the line "Data read" under the answer names what was read. The username, the password, the logged-in devices, the backups and the table of strength standards are never sent. With a model at home, everything stays on the network.
+
+**What it can change**: nothing without an approval. It can propose to add a body weight, to take sets out of the ranking, or to link an unknown exercise name. Each proposal is a card that shows the change and its effect on the current ranks. "Approve" saves it, and "Refuse" leaves the data as it is.
+
+**What it costs**: the button beside the model shows how much of the conversation the AI holds, and its price. The price is the one the provider gives. Without it, the price is worked out from the rates typed on the Settings page, and shown as "about". These figures have limits:
+
+- An answer stopped before its end is not fully counted, because the provider sends its count at the end.
+- Providers charge less for text they have kept from the request before. The estimate ignores that, so it can be too high.
+- The size a model can hold shows once its provider's list of models was opened. OpenAI does not give it.
+
 ## Getting files back
 
 - **One file**: "Download" on a tile gives the file as saved, hand edits included, in the format it loads from. Sent back unchanged, it loads without a merge.
-- **Everything**: "Download a backup" on the Settings page saves all the data except the account, and "Restore a backup" brings it back. See [Backups](hosting.md#backups).
+- **Everything**: "Download a backup" on the Settings page saves all the data, conversations with the assistant included, except the account and the API key, and "Restore a backup" brings it back. See [Backups](hosting.md#backups).
 - **Body weights**: they are added, changed and deleted on the Settings page. A `profile.json` sent on the Data page adds its weights to those already kept.

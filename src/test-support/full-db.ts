@@ -1,6 +1,10 @@
+import { saveAssistantAccess } from "../db/assistant-settings.ts";
+import { addPaidRequest, saveModelRates } from "../db/assistant-usage.ts";
 import type { Db } from "../db/client.ts";
+import { proposeCard, startConversation } from "../db/conversations.ts";
 import { saveReferenceData } from "../db/reference.ts";
 import * as t from "../db/schema.ts";
+import { SecretBox } from "../db/secret-box.ts";
 import { importSets } from "../db/sets.ts";
 import { writePendingLevel } from "../db/pending-level.ts";
 import { saveStandardDraft } from "../db/standard-drafts.ts";
@@ -49,4 +53,25 @@ export function fillEveryTable(db: Db): void {
     })
     .run();
   createSession(db);
+  saveAssistantAccess(db, new SecretBox(), {
+    provider: "anthropic",
+    apiKey: "example-key",
+  });
+  const conversation = startConversation(db, {
+    role: "user",
+    parts: [{ type: "text", text: "Which rank is my squat?" }],
+  });
+  addPaidRequest(db, conversation, {
+    model: "small",
+    purpose: "answer",
+    input: 15,
+    output: 7,
+    cost: null,
+  });
+  saveModelRates(db, "small", { input: 3, output: 15 });
+  proposeCard(db, {
+    conversation,
+    kind: "bodyweight",
+    change: { date: "2025-02-01", bodyweight: 71 },
+  });
 }

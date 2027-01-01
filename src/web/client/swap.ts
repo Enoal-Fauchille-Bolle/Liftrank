@@ -69,6 +69,19 @@ function focusAnswer(sent: Sent, fresh: Element) {
   }
 }
 
+/** Says in a slow link that its page is on its way. Returns what puts the link back. */
+function wait(link: HTMLAnchorElement): () => void {
+  const said = link.dataset["wait"];
+  if (said === undefined) return () => undefined;
+  const before = link.textContent;
+  link.ariaBusy = "true";
+  link.textContent = said;
+  return () => {
+    link.ariaBusy = null;
+    link.textContent = before;
+  };
+}
+
 class PageSwap {
   private request: AbortController | undefined;
   /** A form sent the usual way after a failed background request. */
@@ -106,7 +119,9 @@ class PageSwap {
     event.preventDefault();
     // The current option: nothing to load.
     if (link.href === window.location.href) return;
-    void this.load(link.href, true, link.getAttribute("aria-label"));
+    if (link.ariaBusy === "true") return;
+    const done = wait(link);
+    void this.load(link.href, true, link.getAttribute("aria-label")).then(done);
   }
 
   private onSubmit(event: SubmitEvent) {

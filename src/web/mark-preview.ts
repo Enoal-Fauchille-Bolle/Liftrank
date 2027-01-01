@@ -8,8 +8,10 @@ import {
 } from "../db/ranking-data.ts";
 import {
   compareCodePoints,
+  ladderPoints,
   rankHistory,
   type IsoDate,
+  type RankScale,
   type RankingSnapshot,
 } from "../ranking/index.ts";
 import { compareFrench } from "./collate.ts";
@@ -24,6 +26,13 @@ export interface RankMove {
   readonly name: string;
   readonly before: string;
   readonly after: string;
+}
+
+/** A current rank that changes, and by how much. */
+export interface CurrentMove extends RankMove {
+  readonly overall: boolean;
+  /** In points over the whole scale, up or down; infinite for a rank gained or lost. */
+  readonly size: number;
 }
 
 /** Sets of one exercise that stop counting, or count again. */
@@ -51,20 +60,27 @@ export interface MarkPreview {
 }
 
 /**
- * The views the changes would give, read inside a transaction rolled back at once, so the
+ * What `work` returns once it has written, inside a transaction rolled back at once, so a
  * preview uses the same rules as the save.
  */
+export function undone<T>(db: Db, work: () => T): T {
+  db.run(sql`BEGIN`);
+  try {
+    return work();
+  } finally {
+    db.run(sql`ROLLBACK`);
+  }
+}
+
+/** The views the changes would give. */
 export function viewsWith(
   db: Db,
   changes: readonly MarkChange[],
 ): RankingViews {
-  db.run(sql`BEGIN`);
-  try {
+  return undone(db, () => {
     saveMarks(db, changes);
     return loadRankingViews(db);
-  } finally {
-    db.run(sql`ROLLBACK`);
-  }
+  });
 }
 
 const rankText = (rank: { rank: string; points: number } | undefined) =>
@@ -72,37 +88,44 @@ const rankText = (rank: { rank: string; points: number } | undefined) =>
     ? text().marks.unranked
     : text().home.sideRank(rank.rank, rank.points);
 
+interface NamedRank {
+  readonly name: string;
+  readonly rank: string;
+  /** Whole points from the bottom of the scale, as the texts show them. */
+  readonly points: number;
+}
+
 /** Overall, muscle and exercise ranks of a snapshot by a key, with their text. */
-function rankTexts(snapshot: RankingSnapshot): Map<string, RankMove> {
-  const texts = new Map<string, RankMove>();
+function namedRanks(
+  snapshot: RankingSnapshot,
+  scale: RankScale,
+): Map<string, NamedRank> {
+  const ranks = new Map<string, NamedRank>();
   for (const row of snapshot.rows) {
-    if (row.kind === "overall") {
-      texts.set("0", {
-        name: text().marks.preview.overall,
-        before: rankText(row),
-        after: "",
-      });
-    } else if (row.kind === "muscle") {
-      texts.set(`1${row.muscle}`, {
-        name: row.muscle,
-        before: rankText(row),
-        after: "",
-      });
-    } else if (row.kind === "exercise") {
-      texts.set(`2${row.exercise}`, {
-        name: row.exercise,
-        before: rankText(row),
-        after: "",
-      });
-    }
+    if (row.kind === "unranked_exercise") continue;
+    const [key, name] =
+      row.kind === "overall"
+        ? ["0", text().marks.preview.overall]
+        : row.kind === "muscle"
+          ? [`1${row.muscle}`, row.muscle]
+          : [`2${row.exercise}`, row.exercise];
+    ranks.set(key, {
+      name,
+      rank: rankText(row),
+      points: Math.trunc(ladderPoints(scale, row)),
+    });
   }
-  return texts;
+  return ranks;
 }
 
 /** The rows whose text differs between two snapshots, overall first. */
-function moves(before: RankingSnapshot, after: RankingSnapshot): RankMove[] {
-  const was = rankTexts(before);
-  const now = rankTexts(after);
+export function moves(
+  before: RankingSnapshot,
+  after: RankingSnapshot,
+  scale: RankScale,
+): CurrentMove[] {
+  const was = namedRanks(before, scale);
+  const now = namedRanks(after, scale);
   const keys = [...new Set([...was.keys(), ...now.keys()])].sort(
     (a, b) =>
       compareCodePoints(a.slice(0, 1), b.slice(0, 1)) ||
@@ -111,11 +134,19 @@ function moves(before: RankingSnapshot, after: RankingSnapshot): RankMove[] {
   return keys.flatMap((key) => {
     const b = was.get(key);
     const a = now.get(key);
-    const beforeText = b?.before ?? text().marks.unranked;
-    const afterText = a?.before ?? text().marks.unranked;
+    const beforeText = b?.rank ?? text().marks.unranked;
+    const afterText = a?.rank ?? text().marks.unranked;
     return beforeText === afterText
       ? []
-      : [{ name: (b ?? a)?.name ?? key, before: beforeText, after: afterText }];
+      : [
+          {
+            name: (b ?? a)?.name ?? key,
+            before: beforeText,
+            after: afterText,
+            overall: key === "0",
+            size: a && b ? Math.abs(a.points - b.points) : Infinity,
+          },
+        ];
   });
 }
 
@@ -156,7 +187,7 @@ const numberFormat = localized(
 );
 
 /** "60 kg × 8", "15 reps", "1 min 15 s": enough to tell the sets of a day apart. */
-function setText(set: MarkedSet["set"]): string {
+export function setText(set: MarkedSet["set"]): string {
   const parts: string[] = [];
   if (set.load !== null) parts.push(`${numberFormat().format(set.load)} kg`);
   if (set.reps !== null) {
@@ -258,7 +289,7 @@ export function previewMarks(
     out: groups(out),
     back: groups(back),
     cleared,
-    current: moves(was, is),
+    current: moves(was, is, before.counted.scale),
     onlyOld,
     history: dates.flatMap((date) => {
       const b = historyBefore.get(date) ?? text().marks.preview.noPoint;

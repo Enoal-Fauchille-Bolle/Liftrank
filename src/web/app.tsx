@@ -6,9 +6,46 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { contextStorage } from "hono/context-storage";
 import { csrf } from "hono/csrf";
+import { renderToString } from "hono/jsx/dom/server";
+import { streamSSE } from "hono/streaming";
 import { HTTPException } from "hono/http-exception";
 import { eq } from "drizzle-orm";
+import { Answers } from "../assistant/answers.ts";
+import { connect } from "../assistant/connect.ts";
+import { AssistantError } from "../assistant/errors.ts";
+import { excerpt, messageText } from "../assistant/instructions.ts";
+import { tryModel } from "../assistant/try-model.ts";
+import {
+  loadKnownModels,
+  loadPaidRequests,
+  saveModelContexts,
+  saveModelRates,
+  usedModels,
+} from "../db/assistant-usage.ts";
+import {
+  deleteAssistantAccess,
+  loadAssistantAccess,
+  saveAssistantAccess,
+  saveAssistantModel,
+  type AssistantAccess,
+} from "../db/assistant-settings.ts";
 import type { Db } from "../db/client.ts";
+import {
+  addMessage,
+  answerCard,
+  deleteConversation,
+  listConversations,
+  loadCard,
+  loadConversation,
+  loadMessages,
+  openConversation,
+  openedConversation,
+  setConversationModel,
+  startConversation,
+  undoRefusal,
+  type Conversation,
+} from "../db/conversations.ts";
+import { SecretBox } from "../db/secret-box.ts";
 import {
   loadRankingData,
   loadRankingViews,
@@ -305,6 +342,27 @@ import {
   type SettingsErrorField,
   type SettingsSaved,
 } from "./pages/settings.tsx";
+import { spendingOf } from "./assistant-cost.ts";
+import { readAccessForm } from "./assistant-form.ts";
+import { readRates } from "./assistant-rates-form.ts";
+import { approveCard, cardView, doneText } from "./assistant-changes.ts";
+import { assistantReads } from "./assistant-reads.ts";
+import { chartMissing, type ChartSources } from "./pages/assistant-chart.tsx";
+import {
+  AssistantPage,
+  LivePart,
+  livePart,
+  LiveText,
+  QUESTION_MAX,
+  type AssistantView,
+  type ListState,
+  type PartSources,
+} from "./pages/assistant.tsx";
+import type {
+  AssistantOutcome,
+  AssistantSection,
+  RatedModel,
+} from "./pages/assistant-settings.tsx";
 import type { DevicesOutcome } from "./pages/devices.tsx";
 import { CalculatorPage } from "./pages/calculator.tsx";
 import {
@@ -412,8 +470,21 @@ import {
 export const SESSION_COOKIE = "liftrank_session";
 /** The exercise the calculator last showed, for an address that names none. */
 export const CALCULATOR_EXERCISE_COOKIE = "liftrank_calc_exercise";
+/** Set while the list of conversations is hidden in this browser. */
+const CHAT_LIST_COOKIE = "liftrank_assistant_list";
 /** Largest import accepted: years of Hevy history weigh a few megabytes. */
 export const IMPORT_MAX_BYTES = 32 * 1024 * 1024;
+/** The settings page waits for the list, so a silent provider cannot hold it for long. */
+const MODEL_LIST_TIMEOUT_MS = 10_000;
+/** A model installed at home may first have to load. */
+const MODEL_TEST_TIMEOUT_MS = 60_000;
+const MODEL_NAME_MAX = 200;
+/** Between two sendings of an answer being written. */
+const LIVE_PAUSE_MS = 80;
+/** A proxy may close a connection that stays silent, as while the AI thinks. */
+const LIVE_SILENCE_MS = 15_000;
+/** Stands for the title of a conversation until the AI has written it. */
+const UNTITLED_MAX = 60;
 const REFERENCE_NAMES: ReadonlySet<string> = new Set(Object.values(FILES));
 
 export interface AppDeps {
@@ -426,6 +497,10 @@ export interface AppDeps {
   /** Receives one line per security event, for the logs and Fail2Ban. */
   readonly log?: (line: string) => void;
   readonly now?: () => Date;
+  /** Seals the API key of the assistant. By default its secret ends with the server. */
+  readonly secretBox?: SecretBox;
+  /** Given a function that stops the answers being written and saves them. */
+  readonly onClose?: (close: () => Promise<void>) => void;
   /** Tests use cheap settings; the default is the real cost. */
   readonly passwordParams?: ScryptParams;
   /** Largest import, `IMPORT_MAX_BYTES` by default. */
@@ -590,12 +665,56 @@ function usesHttps(c: Context): boolean {
 
 export function createApp(deps: AppDeps): Hono {
   const { db, setupCode, resetCode, throttle, passwordTries } = deps;
+  const secretBox = deps.secretBox ?? new SecretBox();
   const now = deps.now ?? (() => new Date());
   const write =
     deps.log ??
     ((line: string) => {
       console.log(line);
     });
+
+  // JSON-quoted like `forwarded`, so a message cannot start a fake line for Fail2Ban.
+  const logFault = (error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    write(`${now().toISOString()} server_error ${JSON.stringify(message)}`);
+  };
+
+  const answers = new Answers({
+    db,
+    connect: (conversation) => {
+      const access = loadAssistantAccess(db, secretBox);
+      if (access === undefined) throw new AssistantError("key_refused");
+      const model = loadConversation(db, conversation)?.model ?? access.model;
+      if (model === undefined) throw new AssistantError("unknown_model");
+      return { provider: connect(access), model };
+    },
+    reads: assistantReads({
+      ranking: () => ranking(),
+      exercise: (name) => exerciseView(name),
+      sessionDays: () => allSessionDays(),
+      sessionDay: (date) => sessionDayView(date),
+      records: () => records("session"),
+      sets: () => {
+        const loaded = rankingData();
+        if (loaded.state !== "ready") return loaded;
+        const { data, views } = loaded;
+        return {
+          state: "ready",
+          sets: views.sets,
+          exercises: data.exercises,
+          all: views.all,
+        };
+      },
+      bodyweights: () => loadBodyweights(db),
+      unlinked: () => unlinkedNames(db),
+      chartMissing: (ask) => chartMissing(ask, chartSources()),
+      possible: (proposal) => cardView(db, proposal) !== undefined,
+      today: () => localIsoDate(now()),
+    }),
+    today: () => localIsoDate(now()),
+    onFault: logFault,
+  });
+  deps.onClose?.(() => answers.close());
 
   const account = () => db.select().from(user).get();
 
@@ -690,7 +809,32 @@ export function createApp(deps: AppDeps): Hono {
         };
   };
 
-  const sessionsView = (asked: string | undefined): SessionsView => {
+  /** For the charts of one page, which often share their data: each is read once. */
+  const chartSources = (): ChartSources => {
+    let whole: HistoryView | undefined;
+    const exercises = new Map<string, ExerciseView | undefined>();
+    return {
+      history: () => (whole ??= history()),
+      exercise: (name) => {
+        if (!exercises.has(name)) exercises.set(name, exerciseView(name));
+        return exercises.get(name);
+      },
+    };
+  };
+
+  /** `moved`: the card just approved after its data had moved. */
+  const partSources = (moved?: number): PartSources => ({
+    charts: chartSources(),
+    cards: {
+      card: (id) => loadCard(db, id),
+      view: (proposal) => cardView(db, proposal),
+      done: doneText,
+      moved,
+    },
+  });
+
+  /** Every session day, newest first. */
+  const allSessionDays = () => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
     const { data, views } = loaded;
@@ -704,6 +848,13 @@ export function createApp(deps: AppDeps): Hono {
       findRecords(data),
       { sets: data.sets, today: localIsoDate(now()) },
     );
+    return { state: "ready" as const, days, ladder };
+  };
+
+  const sessionsView = (asked: string | undefined): SessionsView => {
+    const loaded = allSessionDays();
+    if (loaded.state !== "ready") return loaded;
+    const { days, ladder } = loaded;
     const first = monthOf(days.at(-1)?.date ?? "");
     const last = monthOf(days[0]?.date ?? "");
     const month = chooseMonth(asked, first, last);
@@ -1172,6 +1323,322 @@ export function createApp(deps: AppDeps): Hono {
             chart={chartChoice(c.req.query("chart"))}
           />,
         );
+  });
+
+  // The assistant. An answer is written without the page that asked for it, which only
+  // watches it (`Answers`); each address of a conversation shows its state now.
+  const conversationTitle = ({ id, title }: Conversation): string => {
+    if (title !== null) return title;
+    const first = loadMessages(db, id)[0];
+    return excerpt(first === undefined ? "" : messageText(first), UNTITLED_MAX);
+  };
+
+  /** A model typed or picked in a form; undefined when it has no usable name. */
+  const modelName = (...typed: string[]): string | undefined => {
+    const model = (typed.find((name) => name !== "") ?? "").trim();
+    return model === "" || model.length > MODEL_NAME_MAX ? undefined : model;
+  };
+
+  const assistantPage = async (
+    c: Context,
+    conversation: Conversation | undefined,
+    {
+      status,
+      refused,
+      movedCard,
+      chosen = modelName(c.req.query("model") ?? ""),
+      picking,
+    }: {
+      status?: ContentfulStatusCode;
+      refused?: AssistantView["refused"];
+      movedCard?: number;
+      /** The model of a conversation not started yet. */
+      chosen?: string | undefined;
+      picking?: AssistantView["picking"];
+    } = {},
+  ) => {
+    const asked = c.req.query("list");
+    let list: ListState =
+      getCookie(c, CHAT_LIST_COOKIE) === "hidden" ? "hidden" : "default";
+    if (asked === "open") {
+      list = "open";
+      deleteCookie(c, CHAT_LIST_COOKIE, { path: "/" });
+    } else if (asked === "hidden") {
+      list = "hidden";
+      setCookie(c, CHAT_LIST_COOKIE, "hidden", {
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: usesHttps(c),
+        path: "/",
+        maxAge: 365 * 24 * 60 * 60,
+      });
+    }
+    const access = loadAssistantAccess(db, secretBox);
+    const model =
+      (conversation === undefined ? chosen : conversation.model) ??
+      access?.model;
+    return page(
+      c,
+      <AssistantPage
+        view={{
+          conversations: listConversations(db).map((row) => ({
+            id: row.id,
+            title: conversationTitle(row),
+            date: localIsoDate(new Date(row.updatedAt)),
+          })),
+          current: conversation && {
+            id: conversation.id,
+            title: conversationTitle(conversation),
+            messages: loadMessages(db, conversation.id),
+            live: answers.live(conversation.id),
+            failure: answers.failure(conversation.id),
+          },
+          missing:
+            access === undefined
+              ? "access"
+              : access.keyLost
+                ? "key"
+                : model === undefined
+                  ? "model"
+                  : undefined,
+          provider: access?.provider,
+          model,
+          chosen: conversation === undefined ? chosen : undefined,
+          picking:
+            picking ??
+            (c.req.query("models") === "open" && access && !access.keyLost
+              ? { models: await modelsToPick(access) }
+              : undefined),
+          spending:
+            conversation &&
+            spendingOf(
+              loadPaidRequests(db, conversation.id),
+              loadKnownModels(db),
+              model,
+            ),
+          spendingOpen: c.req.query("usage") === "open",
+          list,
+          sources: partSources(movedCard),
+          deleting: Number(c.req.query("delete")),
+          refused,
+        }}
+      />,
+      status,
+    );
+  };
+
+  const conversationOf = (c: Context) =>
+    loadConversation(db, Number(c.req.param("id")));
+
+  /** An address with a query only draws the page again: it moves no device. */
+  const movesPlace = (c: Context) => Object.keys(c.req.query()).length === 0;
+
+  app.get("/assistant", signedIn, (c) =>
+    c.redirect(`/assistant/${String(openedConversation(db)?.id ?? "new")}`),
+  );
+
+  app.get("/assistant/new", signedIn, (c) => {
+    if (movesPlace(c)) openConversation(db);
+    return assistantPage(c, undefined);
+  });
+
+  app.get("/assistant/:id{[0-9]+}", signedIn, (c) => {
+    const conversation = conversationOf(c);
+    if (conversation === undefined) return c.redirect("/assistant/new");
+    if (movesPlace(c)) openConversation(db, conversation.id);
+    return assistantPage(c, conversation);
+  });
+
+  app.post("/assistant/ask", signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    // A form sends its line breaks as CRLF, which the limit of the field does not count.
+    const question = field(body, "question").replaceAll("\r\n", "\n").trim();
+    const chosen = modelName(field(body, "model"));
+    const settings = loadAssistantAccess(db, secretBox)?.model;
+    const id = field(body, "conversation");
+    const conversation =
+      id === "" ? undefined : loadConversation(db, Number(id));
+    const refuse = (
+      why: NonNullable<AssistantView["refused"]>["why"],
+      status: ContentfulStatusCode,
+    ) =>
+      assistantPage(c, conversation, {
+        status,
+        refused: { question, why },
+        chosen,
+      });
+    if (id !== "" && conversation === undefined) return refuse("gone", 410);
+    if (question === "") return refuse("empty", 400);
+    if (question.length > QUESTION_MAX) return refuse("long", 400);
+    if (conversation && answers.live(conversation.id)?.phase === "answer") {
+      return refuse("busy", 409);
+    }
+    const message = {
+      role: "user",
+      parts: [{ type: "text", text: question }],
+    } as const;
+    let asked = conversation?.id;
+    if (asked === undefined) {
+      asked = startConversation(db, message, now(), chosen ?? settings);
+    } else {
+      // From its first question on, a conversation keeps its model.
+      if (conversation?.model === null && settings !== undefined) {
+        setConversationModel(db, asked, settings);
+      }
+      addMessage(db, asked, message, now());
+      openConversation(db, asked);
+    }
+    answers.start(asked);
+    return c.redirect(`/assistant/${String(asked)}`, 303);
+  });
+
+  app.post("/assistant/:id{[0-9]+}/retry", signedIn, (c) => {
+    const conversation = conversationOf(c);
+    if (conversation === undefined) return c.redirect("/assistant/new", 303);
+    // Answered meanwhile, on another device for instance: the page shows it.
+    if (loadMessages(db, conversation.id).at(-1)?.role === "user") {
+      answers.start(conversation.id);
+    }
+    return c.redirect(`/assistant/${String(conversation.id)}`, 303);
+  });
+
+  const changeModel = async (
+    c: Context,
+    conversation: Conversation | undefined,
+  ) => {
+    const back = `/assistant/${String(conversation?.id ?? "new")}`;
+    const access = loadAssistantAccess(db, secretBox);
+    if (access === undefined) return c.redirect(back, 303);
+    const body = await c.req.parseBody();
+    const model = modelName(field(body, "listed"), field(body, "typed"));
+    if (model === undefined) {
+      const picking = { models: await modelsToPick(access), missing: true };
+      return assistantPage(c, conversation, { status: 400, picking });
+    }
+    if (conversation === undefined) {
+      const query = new URLSearchParams({ model });
+      return c.redirect(`${back}?${query.toString()}`, 303);
+    }
+    setConversationModel(db, conversation.id, model);
+    return c.redirect(back, 303);
+  };
+
+  app.post("/assistant/new/model", signedIn, (c) => changeModel(c, undefined));
+
+  app.post("/assistant/:id{[0-9]+}/model", signedIn, (c) => {
+    const conversation = conversationOf(c);
+    if (conversation === undefined) return c.redirect("/assistant/new", 303);
+    return changeModel(c, conversation);
+  });
+
+  app.post("/assistant/:id{[0-9]+}/stop", signedIn, async (c) => {
+    const id = Number(c.req.param("id"));
+    await answers.stop(id);
+    return c.redirect(`/assistant/${String(id)}`, 303);
+  });
+
+  app.post(
+    "/assistant/:id{[0-9]+}/cards/:card{[0-9]+}",
+    signedIn,
+    async (c) => {
+      const body = await c.req.parseBody();
+      const conversation = conversationOf(c);
+      if (conversation === undefined) return c.redirect("/assistant/new", 303);
+      const card = loadCard(db, Number(c.req.param("card")));
+      const back = `/assistant/${String(conversation.id)}`;
+      if (card?.conversation !== conversation.id) return c.redirect(back, 303);
+      const answer = field(body, "answer");
+      if (answer === "refuse") answerCard(db, card.id, "refused");
+      if (answer === "undo") undoRefusal(db, card.id);
+      if (
+        answer === "approve" &&
+        approveCard(db, card, field(body, "token")) === "moved"
+      ) {
+        return assistantPage(c, conversation, {
+          status: 409,
+          movedCard: card.id,
+        });
+      }
+      return c.redirect(`${back}#card-${String(card.id)}`, 303);
+    },
+  );
+
+  app.post("/assistant/:id{[0-9]+}/delete", signedIn, async (c) => {
+    const id = Number(c.req.param("id"));
+    const back = field(await c.req.parseBody(), "back");
+    answers.drop(id);
+    deleteConversation(db, id);
+    return c.redirect(
+      `/assistant/${/^\d+$/.test(back) ? back : "new"}?list=open`,
+      303,
+    );
+  });
+
+  // The text being written, sent whole at each change as the HTML the page would show,
+  // each chart or card once before the text that holds its place, then `change` once the
+  // page has something else to show.
+  app.get("/assistant/:id{[0-9]+}/live", signedIn, (c) => {
+    const id = Number(c.req.param("id"));
+    const phase = c.req.query("phase");
+    // nginx keeps an answer until its end otherwise.
+    c.header("X-Accel-Buffering", "no");
+    return streamSSE(c, async (stream) => {
+      let wake = () => {};
+      const stopWatching = answers.watch(id, () => {
+        wake();
+      });
+      stream.onAbort(() => {
+        wake();
+      });
+      let sent = "";
+      const drawn = new Set<string>();
+      try {
+        while (!stream.aborted) {
+          const live = answers.live(id);
+          if (live?.phase !== phase) {
+            await stream.writeSSE({ event: "change", data: "" });
+            return;
+          }
+          // While the title is written, the page already shows the saved answer.
+          const answer = live?.phase === "answer" ? live : undefined;
+          const html =
+            answer === undefined
+              ? sent
+              : renderToString(
+                  <LiveText written={answer.written} reads={answer.reads} />,
+                );
+          for (const [i, part] of (answer?.written ?? []).entries()) {
+            const name = livePart(i);
+            if (part.type === "text" || drawn.has(name)) continue;
+            drawn.add(name);
+            await stream.writeSSE({
+              event: "part",
+              data: renderToString(
+                <LivePart part={part} index={i} sources={partSources()} />,
+              ),
+            });
+          }
+          if (html !== sent) {
+            sent = html;
+            await stream.writeSSE({ event: "text", data: html });
+            await stream.sleep(LIVE_PAUSE_MS);
+            continue;
+          }
+          const woken = await new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => {
+              resolve(false);
+            }, LIVE_SILENCE_MS);
+            wake = () => {
+              clearTimeout(timer);
+              resolve(true);
+            };
+          });
+          if (!woken) await stream.write(": \n\n");
+        }
+      } finally {
+        stopWatching();
+      }
+    });
   });
 
   // Works without sets too: only the prefill needs them.
@@ -3352,6 +3819,21 @@ export function createApp(deps: AppDeps): Hono {
     return c.redirect("/", 303);
   });
 
+  /** The models the settings show rates for: those used, and that of new conversations. */
+  const ratedModels = (): RatedModel[] => {
+    const known = loadKnownModels(db);
+    const used = usedModels(db);
+    const chosen = loadAssistantAccess(db, secretBox)?.model;
+    if (chosen !== undefined && !used.has(chosen)) {
+      used.set(chosen, { priced: false });
+    }
+    return [...used].map(([model, { priced }]) => ({
+      model,
+      priced,
+      rates: known.get(model)?.rates,
+    }));
+  };
+
   // Settings page: the username and the password, each confirmed by the current password
   // (docs/hosting.md).
   const settingsPage = (
@@ -3365,10 +3847,11 @@ export function createApp(deps: AppDeps): Hono {
       weightOutcome?: BodyweightOutcome | undefined;
       fill?: string | undefined;
       devicesOutcome?: DevicesOutcome | undefined;
+      assistant?: Omit<AssistantSection, "access" | "models">;
     } = {},
     status?: ContentfulStatusCode,
   ) => {
-    const { weightOutcome, fill, devicesOutcome, ...rest } = props;
+    const { weightOutcome, fill, devicesOutcome, assistant, ...rest } = props;
     const weights = loadBodyweights(db);
     const loaded = rankingData();
     const muscles =
@@ -3398,6 +3881,11 @@ export function createApp(deps: AppDeps): Hono {
           currentId: sessionIdOf(getCookie(c, SESSION_COOKIE) ?? ""),
           now: now(),
           outcome: devicesOutcome,
+        }}
+        assistant={{
+          access: loadAssistantAccess(db, secretBox),
+          models: ratedModels(),
+          ...assistant,
         }}
         muscles={muscles}
         {...rest}
@@ -3462,9 +3950,49 @@ export function createApp(deps: AppDeps): Hono {
     "erased-data",
   ]);
 
-  app.get("/settings", signedIn, (c) => {
+  /**
+   * The list shown to pick a model, asked from the provider each time. What it says of
+   * their context is kept, so that a conversation shows it without asking again.
+   */
+  const modelsToPick = async (
+    access: AssistantAccess,
+  ): Promise<NonNullable<AssistantSection["picking"]>["models"]> => {
+    try {
+      const models = await connect(access).listModels(
+        AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS),
+      );
+      saveModelContexts(db, models);
+      return models;
+    } catch (error) {
+      if (error instanceof AssistantError) return error;
+      throw error;
+    }
+  };
+
+  app.get("/settings", signedIn, async (c) => {
     const saved = c.req.query("saved");
+    const assistant = c.req.query("assistant");
+    const access = loadAssistantAccess(db, secretBox);
+    const outcome = (["saved", "deleted", "model"] as const).find(
+      (kind) => kind === assistant,
+    );
+    const rates = c.req.query("rates") ?? c.req.query("rates-saved");
     return settingsPage(c, {
+      assistant: {
+        outcome: outcome === undefined ? undefined : { kind: outcome },
+        rates:
+          rates === undefined
+            ? undefined
+            : { model: rates, saved: c.req.query("rates") === undefined },
+        // A new access without a default model goes on with the choice of one.
+        picking:
+          access !== undefined &&
+          !access.keyLost &&
+          (assistant === "models" ||
+            (assistant === "saved" && access.model === undefined))
+            ? { models: await modelsToPick(access) }
+            : undefined,
+      },
       saved:
         saved !== undefined && SAVED.has(saved)
           ? (saved as SettingsSaved)
@@ -3674,6 +4202,81 @@ export function createApp(deps: AppDeps): Hono {
     return c.redirect("/settings?saved=username", 303);
   });
 
+  // The access to the AI asks for no password: whoever is logged in could use the
+  // assistant anyway, and the saved key is never shown nor sent to another address.
+  app.post("/settings/assistant", signedIn, async (c) => {
+    const form = readAccessForm(
+      formFields(await c.req.parseBody()),
+      loadAssistantAccess(db, secretBox),
+    );
+    if (form.status === "refused") {
+      return settingsPage(c, { assistant: { refused: form } }, 400);
+    }
+    saveAssistantAccess(db, secretBox, form.access);
+    log(c, "assistant_access_saved");
+    return c.redirect("/settings?assistant=saved", 303);
+  });
+
+  app.post("/settings/assistant/model", signedIn, async (c) => {
+    const access = loadAssistantAccess(db, secretBox);
+    if (access === undefined) return c.redirect("/settings", 303);
+    const body = await c.req.parseBody();
+    const model = modelName(field(body, "listed"), field(body, "typed"));
+    if (model === undefined) {
+      const models = await modelsToPick(access);
+      return settingsPage(
+        c,
+        { assistant: { picking: { models, missing: true } } },
+        400,
+      );
+    }
+    saveAssistantModel(db, model);
+    return c.redirect("/settings?assistant=model", 303);
+  });
+
+  app.post("/settings/assistant/rates", signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const model = modelName(field(body, "model"));
+    if (model === undefined) return c.redirect("/settings", 303);
+    const typed = {
+      model,
+      input: field(body, "input"),
+      output: field(body, "output"),
+    };
+    const read = readRates(typed);
+    if (typeof read === "string") {
+      const refused = { typed, field: read };
+      return settingsPage(c, { assistant: { rates: { model, refused } } }, 400);
+    }
+    saveModelRates(db, model, read.rates);
+    const query = new URLSearchParams({ "rates-saved": model });
+    return c.redirect(`/settings?${query.toString()}`, 303);
+  });
+
+  app.post("/settings/assistant/test", signedIn, async (c) => {
+    const access = loadAssistantAccess(db, secretBox);
+    if (access?.model === undefined) return c.redirect("/settings", 303);
+    let outcome: AssistantOutcome;
+    try {
+      const kind = await tryModel(
+        connect(access),
+        access.model,
+        AbortSignal.timeout(MODEL_TEST_TIMEOUT_MS),
+      );
+      outcome = { kind };
+    } catch (error) {
+      if (!(error instanceof AssistantError)) throw error;
+      outcome = { kind: "failed", problem: error };
+    }
+    return settingsPage(c, { assistant: { outcome } });
+  });
+
+  app.post("/settings/assistant/delete", signedIn, (c) => {
+    deleteAssistantAccess(db);
+    log(c, "assistant_access_deleted");
+    return c.redirect("/settings?assistant=deleted", 303);
+  });
+
   // Logging a device out asks for no password: the owner can always log in again.
   app.post("/settings/devices/logout", signedIn, async (c) => {
     const id = field(await c.req.parseBody(), "id");
@@ -3780,6 +4383,7 @@ export function createApp(deps: AppDeps): Hono {
     if (refused !== undefined) return refused;
     try {
       restoreBackup(db, new Uint8Array(await file.arrayBuffer()));
+      answers.dropAll();
     } catch (error) {
       if (!(error instanceof RestoreError)) throw error;
       return restoreRefused(
@@ -3816,6 +4420,7 @@ export function createApp(deps: AppDeps): Hono {
     });
     if (refused !== undefined) return refused;
     eraseData(db, choice);
+    answers.dropAll();
     if (choice !== "everything") {
       log(c, `data_erased choice=${choice}`);
       return c.redirect(`/settings?saved=erased-${choice}`, 303);
@@ -3889,10 +4494,7 @@ export function createApp(deps: AppDeps): Hono {
   app.onError((error, c) => {
     // Errors raised on purpose, such as the 403 from the cross-site check.
     if (error instanceof HTTPException) return error.getResponse();
-    // JSON-quoted like `forwarded`, so a message cannot start a fake line for Fail2Ban.
-    write(
-      `${now().toISOString()} server_error ${JSON.stringify(error.message)}`,
-    );
+    logFault(error);
     return page(
       c,
       <MessagePage

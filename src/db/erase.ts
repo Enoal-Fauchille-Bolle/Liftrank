@@ -14,14 +14,20 @@ export const isEraseChoice = (value: string): value is EraseChoice =>
   (ERASE_CHOICES as readonly string[]).includes(value);
 
 /**
- * Erases the tables of `choice`, all or nothing: the sets with their ranking marks, then
- * the body weights, then the reference data, then the account and its logins.
+ * Erases the tables of `choice`, all or nothing: the sets with their ranking marks and
+ * the assistant's conversations, which quote them, then the body weights, then the
+ * reference data, then the account, its logins and the assistant's settings.
  */
 export function eraseData(db: Db, choice: EraseChoice): void {
   const level = ERASE_CHOICES.indexOf(choice);
   db.transaction((tx) => {
     tx.delete(t.rankingMarks).run();
     tx.delete(t.sets).run();
+    tx.delete(t.assistantPlace).run();
+    tx.delete(t.assistantCards).run();
+    tx.delete(t.assistantMessages).run();
+    tx.delete(t.assistantUsage).run();
+    tx.delete(t.assistantConversations).run();
     if (level >= 1) {
       tx.delete(t.bodyweights).run();
       tx.delete(t.profile).run();
@@ -50,6 +56,8 @@ export function eraseData(db: Db, choice: EraseChoice): void {
     if (level >= 3) {
       tx.delete(t.session).run();
       tx.delete(t.user).run();
+      tx.delete(t.assistantSettings).run();
+      tx.delete(t.assistantModels).run();
     }
   });
 }

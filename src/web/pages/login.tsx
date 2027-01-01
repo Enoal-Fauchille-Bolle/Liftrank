@@ -1,6 +1,7 @@
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FormCard, Layout } from "./layout.tsx";
 import { text } from "../language.ts";
+import { SecretInput } from "./secret-input.tsx";
 
 /** `invalid` marks both fields when the username and password did not match. */
 export function LoginPage({
@@ -34,10 +35,9 @@ export function LoginPage({
             {...fieldAria(invalid)}
           />
           <label for="password">{s.password}</label>
-          <input
+          <SecretInput
             id="password"
             name="password"
-            type="password"
             autocomplete="current-password"
             required
             {...fieldAria(invalid)}
@@ -48,6 +48,7 @@ export function LoginPage({
           <a href="/reset">{s.forgot}</a>
         </p>
       </FormCard>
+      <script type="module" src="/static/reveal.js"></script>
     </Layout>
   );
 }

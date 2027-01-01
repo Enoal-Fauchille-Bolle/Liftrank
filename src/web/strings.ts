@@ -47,9 +47,12 @@ export const fr = {
     records: "Records",
     calculator: "Calculer",
     import: "Données",
+    assistant: "Assistant",
     settings: "Paramètres",
     logout: "Se déconnecter",
   },
+  /** The eye of a password or key field. */
+  showTyped: "Afficher ce qui est tapé",
   theme: {
     label: "Thème",
     system: "Appareil",
@@ -118,6 +121,205 @@ export const fr = {
     cancelled: "Trop d'essais : ce code est annulé. Demandez-en un nouveau.",
     none: "Aucun code en cours. Demandez-en un.",
   },
+  /** What the assistant says itself, in its page and in the settings. */
+  assistant: {
+    /** Why the provider did not answer. */
+    errors: {
+      key_refused:
+        "Le fournisseur refuse la clé : elle est fausse, expirée, ou n'a pas les droits nécessaires.",
+      no_credit:
+        "Il n'y a plus de crédit chez le fournisseur, ou la limite de dépense est atteinte.",
+      unknown_model:
+        "Le fournisseur ne connaît pas ce modèle, ou la clé n'y donne pas accès.",
+      too_many_requests:
+        "Trop de demandes en peu de temps. Réessayez dans une minute.",
+      unreachable:
+        "Le serveur de Liftrank n'arrive pas à joindre le fournisseur.",
+      unreadable: "La réponse du fournisseur est incomplète ou illisible.",
+      unreadableAddress:
+        "La réponse reçue n'est pas celle d'un fournisseur d'IA. Il manque peut-être /v1 à la fin de l'adresse.",
+      provider_down:
+        "Le fournisseur a un problème de son côté. Réessayez plus tard.",
+      too_slow:
+        "Pas de réponse à temps. Un modèle installé chez vous peut mettre du temps à démarrer : réessayez.",
+      stopped: "Réponse arrêtée.",
+      rejected: (detail: string) =>
+        `Le fournisseur refuse la demande : ${detail}`,
+    },
+    /** The left column. */
+    list: "Conversations",
+    show: "Afficher la liste",
+    hide: "Masquer la liste",
+    create: "Nouvelle conversation",
+    none: "Aucune conversation pour l'instant.",
+    delete: "Supprimer",
+    deleteAsk: (title: string) => `Supprimer « ${title} » ?`,
+    welcome: {
+      ask: "Posez une question sur votre entraînement.",
+      does: "L'assistant répond à vos questions sur votre entraînement : il explique vos rangs, compare vos exercices et résume vos séances. Il peut aussi proposer des corrections, qui ne sont enregistrées que si vous les approuvez.",
+      needs:
+        "Il lui faut une clé API, un code créé sur le site d'un fournisseur d'IA, qui facture chaque utilisation. Un modèle installé chez vous convient aussi.",
+      add: "Ajouter une clé API",
+    },
+    /** In place of the question field. */
+    missing: {
+      access: "Ajoutez une clé API pour poser une question.",
+      key: "La clé API enregistrée ne peut plus être lue. Retapez-la pour poser une question.",
+      model: "Choisissez un modèle pour poser une question.",
+    },
+    openSettings: "Ouvrir les paramètres",
+    /** Beside the question field. */
+    model: {
+      label: "Modèle",
+      change: (model: string) => `Modèle : ${model}. Changer de modèle`,
+      /** The list is asked from the provider, which may take a while. */
+      loading: "Chargement des modèles…",
+      scope:
+        "Pour les prochaines réponses de cette conversation. Les autres gardent leur modèle.",
+      choose: "Choisir",
+    },
+    /** What the conversation takes: a button beside the model, and what it opens. */
+    usage: {
+      context: "Contexte",
+      tokens: (tokens: string) => `${tokens} tokens`,
+      of: (tokens: string, limit: string) => `${tokens} tokens sur ${limit}`,
+      show: (summary: string) => `${summary}. Voir le détail`,
+      hide: (summary: string) => `${summary}. Masquer le détail`,
+      contextHint: "Ce que l'IA a lu et écrit pour sa dernière réponse",
+      billed: "Tokens facturés",
+      billedHint: "Depuis le début de la conversation",
+      sentReceived: (sent: string, received: string) =>
+        `${sent} envoyés, ${received} reçus`,
+      priceTitle: "Prix",
+      given: "Donné par le fournisseur",
+      estimated: "Calculé avec vos tarifs",
+      mixed: "Donné par le fournisseur, ou calculé avec vos tarifs",
+      noRates: (models: string) => `Pas de tarif pour ${models}`,
+      addRates: "Ajouter le tarif",
+      price: {
+        about: (price: string) => `environ ${price}`,
+        under: (price: string) => `moins de ${price}`,
+        over: (price: string) => `plus de ${price}`,
+      },
+    },
+    question: "Votre question",
+    placeholder: "Posez une question sur vos données",
+    send: "Envoyer",
+    stop: "Arrêter la réponse",
+    /** Questions not taken, still in their field. */
+    refused: {
+      empty: "Tapez une question.",
+      long: (max: number) =>
+        `Question trop longue : ${String(max)} caractères au plus.`,
+      busy: "Attendez la fin de la réponse en cours, ou arrêtez-la.",
+      gone: "Cette conversation a été supprimée. Envoyez la question pour en commencer une nouvelle.",
+    },
+    offline: "Le serveur de Liftrank ne répond pas. Réessayez dans un instant.",
+    answer: "Réponse de l'assistant",
+    /** Read by screen readers as the answer comes. */
+    writing: "L'assistant écrit…",
+    written: "Réponse terminée.",
+    unanswered: "La question est restée sans réponse.",
+    /** Without a script. */
+    refresh: "Afficher la suite",
+    /** Under an answer that ends early. */
+    cut: {
+      length: "Réponse coupée : elle a atteint la longueur maximale.",
+      refusal:
+        "Le fournisseur a interrompu cette réponse, selon ses propres règles.",
+    },
+    interrupted: "La réponse a été interrompue.",
+    /** Under an answer: what was sent to the provider to write it. */
+    read: {
+      label: (list: string) => `Données consultées : ${list}.`,
+      period: (from: string | undefined, to: string | undefined) =>
+        from === undefined
+          ? to === undefined
+            ? ""
+            : ` jusqu'au ${day(to)}`
+          : to === undefined
+            ? ` depuis le ${day(from)}`
+            : from === to
+              ? ` du ${day(from)}`
+              : ` du ${day(from)} au ${day(to)}`,
+      ranks: "rangs actuels",
+      exercise: (name: string) => name,
+      needs: (name: string) => `objectifs de rang de ${name}`,
+      sessions: "séances",
+      session: (date: string) => `séance du ${day(date)}`,
+      bodyweights: "poids de corps",
+      records: (name: string | undefined) =>
+        name === undefined ? "records" : `records de ${name}`,
+      counts: (name: string | undefined) =>
+        name === undefined ? "totaux" : `totaux de ${name}`,
+      catalog: "liste des exercices",
+      unknown: "noms d'exercices inconnus",
+    },
+    /** Above the charts of an answer. */
+    chart: {
+      rank: (name: string | undefined) =>
+        name === undefined ? "Rang global" : `Rang · ${name}`,
+      performance: (name: string) => `Performance · ${name}`,
+      needs: (name: string) => `Ce qu'il faut pour chaque rang · ${name}`,
+      gone: "Ce graphique ne peut plus être affiché : ses données ont changé.",
+    },
+    /** A change the assistant proposes. */
+    card: {
+      proposed: "À approuver",
+      approved: "Approuvé",
+      refused: "Refusé",
+      outdated: "Périmé",
+      approve: "Approuver",
+      refuse: "Refuser",
+      undoRefusal: "Annuler le refus",
+      title: {
+        marks: "Retirer des séries du classement",
+        bodyweight: "Ajouter un poids de corps",
+        exercise_name: "Associer un nom à un exercice",
+      },
+      facts: {
+        exercise: "Exercice",
+        session: "Séance",
+        sets: "Séries",
+        setsOf: (exercise: string, sets: readonly string[]) =>
+          `${exercise} : ${sets.join(", ")}`,
+        date: "Date",
+        weight: "Poids",
+        lastWeight: "Dernier poids enregistré",
+        weightOn: (kg: string, date: string) => `${kg} kg, le ${date}`,
+        name: "Nom dans vos séances",
+        linkTo: "Exercice proposé",
+        setCount: "Séries concernées",
+      },
+      effect: "Effet sur vos rangs actuels",
+      more: (count: number) =>
+        count === 1
+          ? "Voir 1 autre rang"
+          : `Voir ${String(count)} autres rangs`,
+      note: {
+        marks:
+          "Rien n'est supprimé : les séries restent visibles et peuvent être remises à tout moment.",
+        bodyweight: "Modifiable ensuite dans les paramètres.",
+        exercise_name:
+          "Vérifiez que c'est bien le même mouvement : toutes ces séries compteront pour cet exercice.",
+      },
+      moved:
+        "Vos données ont changé depuis l'affichage de cette carte, donc rien n'a été enregistré. Voici la carte à jour.",
+      /** One line once answered. */
+      done: {
+        marks: (count: number, exercise: string | undefined, date: string) =>
+          `${plural(count, "série", "séries")}${exercise === undefined ? "" : ` de ${exercise}`} du ${date} ${count < 2 ? "retirée" : "retirées"} du classement.`,
+        bodyweight: (date: string, kg: string) =>
+          `Poids du ${date} ajouté : ${kg} kg.`,
+        exercise_name: (name: string, exercise: string) =>
+          `${name} associé à ${exercise}.`,
+      },
+      unchanged: (title: string) => `${title} : rien n'a changé.`,
+      impossible: (title: string) =>
+        `${title} : ce changement n'est plus possible, car vos données ont changé. Rien n'a été enregistré.`,
+    },
+    retry: "Réessayer",
+  },
   settings: {
     title: "Paramètres",
     current: "Mot de passe actuel",
@@ -129,6 +331,7 @@ export const fr = {
     groups: {
       training: "Entraînement",
       display: "Affichage",
+      assistant: "Assistant",
       account: "Compte",
       data: "Sauvegarde et export",
     },
@@ -151,6 +354,90 @@ export const fr = {
       saved: "Mot de passe enregistré.",
       savedOthers:
         "Mot de passe enregistré. Les autres appareils sont déconnectés.",
+    },
+    /** The card that says how to reach the AI. */
+    assistant: {
+      title: "Accès à l'IA",
+      hint: "L'assistant répond à vos questions sur votre entraînement avec l'IA de votre choix. Il lui faut une clé API : un code créé sur le site du fournisseur, qui facture chaque utilisation.",
+      access: "Fournisseur",
+      provider: "Quel fournisseur ?",
+      providers: {
+        anthropic: { label: "Anthropic", hint: "Les modèles Claude." },
+        openai: { label: "OpenAI", hint: "Les modèles GPT." },
+        compatible: {
+          label: "Autre fournisseur",
+          hint: "Mistral, OpenRouter, un modèle chez vous avec Ollama… Il doit être compatible avec l'API d'OpenAI.",
+        },
+      },
+      address: "Adresse",
+      addressHint:
+        "Celle de l'API du fournisseur. Elle finit souvent par /v1, comme http://192.168.1.20:11434/v1.",
+      key: "Clé API",
+      keyHint: "Elle est enregistrée chiffrée et n'est plus jamais affichée.",
+      keepHint: (end: string | undefined) =>
+        `Laissez vide pour garder la clé enregistrée${end === undefined ? "" : ` (…\u2060${end})`}. Changer de fournisseur ou d'adresse demande de la retaper.`,
+      noKeyNeeded: "Ce fournisseur n'a pas besoin de clé",
+      /** What leaves the server, beside the key that lets it out. */
+      sent: "Vos questions, et les données qu'il faut pour y répondre (séances, rangs, poids de corps), sont envoyées à ce fournisseur. Jamais votre nom d'utilisateur, votre mot de passe ni vos appareils.",
+      save: "Enregistrer",
+      keySaved: (end: string | undefined) =>
+        end === undefined ? "clé enregistrée" : `clé …\u2060${end}`,
+      noKey: "sans clé",
+      keyLost: "clé à retaper",
+      keyLostWhy:
+        "La clé enregistrée ne peut plus être lue : le fichier secret du serveur a changé ou a disparu. Retapez-la.",
+      model: "Modèle",
+      models: "Modèles du fournisseur",
+      noModel: "Aucun modèle choisi",
+      otherModel: "Un autre modèle…",
+      modelName: "Nom du modèle",
+      modelNameHint: "Écrit comme chez le fournisseur.",
+      noList: "La liste des modèles n'a pas pu être lue.",
+      emptyList: "Le fournisseur ne propose aucun modèle pour l'instant.",
+      modelScope:
+        "Pour les nouvelles conversations. Celles déjà commencées gardent leur modèle, qui se change près du champ de question.",
+      saveModel: "Enregistrer",
+      /** The list of models is asked from the provider, which may take a while. */
+      loading: "Chargement…",
+      test: "Tester",
+      testing: "Test en cours…",
+      /** What a model costs, in dollars per million tokens. */
+      rates: {
+        title: "Tarifs",
+        hint: "Pour estimer le prix des conversations quand le fournisseur ne le donne pas.",
+        none: "Aucun tarif",
+        given: "Prix donné par le fournisseur",
+        value: (sent: string, received: string) =>
+          `${sent} envoyés · ${received} reçus, par million de tokens`,
+        formHint:
+          "Prix en dollars d'un million de tokens, sur la page des tarifs du fournisseur. Un token est un morceau de mot.",
+        clearHint: "Videz les deux champs pour retirer le tarif.",
+        sent: "Tokens envoyés",
+        received: "Tokens reçus",
+        save: "Enregistrer",
+        saved: "Tarif enregistré.",
+        removed: "Tarif retiré.",
+        invalid: "Tapez un nombre de 0 à 10 000 dans chaque champ.",
+      },
+      delete: "Supprimer la clé",
+      problems: {
+        provider: "Choisissez un fournisseur.",
+        address:
+          "Adresse invalide : elle commence par http:// ou https://, sans mot de passe ni « ? ».",
+        keyMissing: "Tapez la clé API.",
+        keyInvalid:
+          "Clé invalide : elle ne contient ni espace ni lettre accentuée.",
+        model: "Donnez le nom d'un modèle.",
+      },
+      outcomes: {
+        saved: "Accès enregistré.",
+        deleted: "Clé supprimée. Les conversations restent lisibles.",
+        model: (model: string) => `Modèle choisi : ${model}.`,
+        works: (model: string) =>
+          `${model} répond, et peut consulter vos données.`,
+        noTools: (model: string) =>
+          `${model} répond, mais ne sait pas consulter vos données. Choisissez un autre modèle.`,
+      },
     },
     /** The logins of the account, one line per browser. */
     devices: {
@@ -219,7 +506,7 @@ export const fr = {
     /** The card that downloads a copy of the database and puts one back. */
     backup: {
       title: "Sauvegarde",
-      hint: "Une copie de toutes vos données, sauf le compte, dans un fichier à garder en lieu sûr.",
+      hint: "Une copie de toutes vos données, sauf le compte et la clé API, dans un fichier à garder en lieu sûr.",
       download: "Télécharger une sauvegarde",
       restoreTitle: "Restaurer une sauvegarde",
       restoreWarning:
@@ -249,15 +536,15 @@ export const fr = {
       choices: {
         workouts: {
           label: "Effacer les séances",
-          hint: "Les séances importées et ce qui est retiré du classement. Le barème, les exercices et les poids de corps restent.",
+          hint: "Les séances importées, ce qui est retiré du classement et les conversations avec l'assistant. Le barème, les exercices et les poids de corps restent.",
         },
         bodyweights: {
           label: "Effacer les séances et les poids de corps",
-          hint: "Les séances, ce qui est retiré du classement et tous les poids de corps.",
+          hint: "Les séances, ce qui est retiré du classement, les conversations avec l'assistant et tous les poids de corps.",
         },
         data: {
           label: "Effacer toutes les données",
-          hint: "Tout sauf le compte : il faudra réimporter les fichiers de référence.",
+          hint: "Tout sauf le compte et la clé API : il faudra réimporter les fichiers de référence.",
         },
         everything: {
           label: "Tout effacer, compte compris",

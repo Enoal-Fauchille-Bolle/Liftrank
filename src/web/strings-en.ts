@@ -54,9 +54,11 @@ export const en: Strings = {
     records: "Records",
     calculator: "Calculate",
     import: "Data",
+    assistant: "Assistant",
     settings: "Settings",
     logout: "Log out",
   },
+  showTyped: "Show what is typed",
   theme: {
     label: "Theme",
     system: "Device",
@@ -125,6 +127,185 @@ export const en: Strings = {
     cancelled: "Too many tries: this code is cancelled. Ask for a new one.",
     none: "No code in progress. Ask for one.",
   },
+  assistant: {
+    errors: {
+      key_refused:
+        "The provider refuses the key: it is wrong, expired, or lacks the rights it needs.",
+      no_credit:
+        "There is no credit left with the provider, or the spending limit is reached.",
+      unknown_model:
+        "The provider does not know this model, or the key gives no access to it.",
+      too_many_requests:
+        "Too many requests in a short time. Try again in a minute.",
+      unreachable: "The Liftrank server cannot reach the provider.",
+      unreadable: "The provider's answer is incomplete or unreadable.",
+      unreadableAddress:
+        "The answer received is not the one of an AI provider. The address may lack /v1 at its end.",
+      provider_down: "The provider has a problem of its own. Try again later.",
+      too_slow:
+        "No answer in time. A model installed at home can take a while to start: try again.",
+      stopped: "Answer stopped.",
+      rejected: (detail: string) =>
+        `The provider refuses the request: ${detail}`,
+    },
+    list: "Conversations",
+    show: "Show the list",
+    hide: "Hide the list",
+    create: "New conversation",
+    none: "No conversation yet.",
+    delete: "Delete",
+    deleteAsk: (title: string) => `Delete “${title}”?`,
+    welcome: {
+      ask: "Ask a question about your training.",
+      does: "The assistant answers questions about your training: it explains your ranks, compares your exercises and sums up your sessions. It can also suggest corrections, which are saved only if you approve them.",
+      needs:
+        "It needs an API key, a code created on the site of an AI provider, which charges for each use. A model installed at home works too.",
+      add: "Add an API key",
+    },
+    missing: {
+      access: "Add an API key to ask a question.",
+      key: "The saved API key can no longer be read. Type it again to ask a question.",
+      model: "Choose a model to ask a question.",
+    },
+    openSettings: "Open the settings",
+    model: {
+      label: "Model",
+      change: (model: string) => `Model: ${model}. Change the model`,
+      loading: "Loading the models…",
+      scope:
+        "For the next answers of this conversation. The others keep their model.",
+      choose: "Choose",
+    },
+    usage: {
+      context: "Context",
+      tokens: (tokens: string) => `${tokens} tokens`,
+      of: (tokens: string, limit: string) => `${tokens} tokens of ${limit}`,
+      show: (summary: string) => `${summary}. Show the details`,
+      hide: (summary: string) => `${summary}. Hide the details`,
+      contextHint: "What the AI read and wrote for its last answer",
+      billed: "Billed tokens",
+      billedHint: "Since the start of the conversation",
+      sentReceived: (sent: string, received: string) =>
+        `${sent} sent, ${received} received`,
+      priceTitle: "Price",
+      given: "Given by the provider",
+      estimated: "Worked out from your rates",
+      mixed: "Given by the provider, or worked out from your rates",
+      noRates: (models: string) => `No rates for ${models}`,
+      addRates: "Add the rates",
+      price: {
+        about: (price: string) => `about ${price}`,
+        under: (price: string) => `under ${price}`,
+        over: (price: string) => `over ${price}`,
+      },
+    },
+    question: "Your question",
+    placeholder: "Ask a question about your data",
+    send: "Send",
+    stop: "Stop the answer",
+    refused: {
+      empty: "Type a question.",
+      long: (max: number) =>
+        `Question too long: ${String(max)} characters at most.`,
+      busy: "Wait for the end of the current answer, or stop it.",
+      gone: "This conversation was deleted. Send the question to start a new one.",
+    },
+    offline: "The Liftrank server does not answer. Try again in a moment.",
+    answer: "Answer from the assistant",
+    writing: "The assistant is writing…",
+    written: "Answer finished.",
+    unanswered: "The question was left without an answer.",
+    refresh: "Show the rest",
+    cut: {
+      length: "Answer cut short: it reached the maximum length.",
+      refusal: "The provider interrupted this answer, under its own rules.",
+    },
+    interrupted: "The answer was interrupted.",
+    read: {
+      label: (list: string) => `Data read: ${list}.`,
+      period: (from: string | undefined, to: string | undefined) =>
+        from === undefined
+          ? to === undefined
+            ? ""
+            : ` up to ${day(to)}`
+          : to === undefined
+            ? ` since ${day(from)}`
+            : from === to
+              ? ` of ${day(from)}`
+              : ` from ${day(from)} to ${day(to)}`,
+      ranks: "current ranks",
+      exercise: (name: string) => name,
+      needs: (name: string) => `rank goals of ${name}`,
+      sessions: "sessions",
+      session: (date: string) => `session of ${day(date)}`,
+      bodyweights: "body weights",
+      records: (name: string | undefined) =>
+        name === undefined ? "records" : `records of ${name}`,
+      counts: (name: string | undefined) =>
+        name === undefined ? "totals" : `totals of ${name}`,
+      catalog: "list of exercises",
+      unknown: "unknown exercise names",
+    },
+    chart: {
+      rank: (name: string | undefined) =>
+        name === undefined ? "Overall rank" : `Rank · ${name}`,
+      performance: (name: string) => `Performance · ${name}`,
+      needs: (name: string) => `What each rank takes · ${name}`,
+      gone: "This chart can no longer be shown: its data has changed.",
+    },
+    card: {
+      proposed: "To approve",
+      approved: "Approved",
+      refused: "Refused",
+      outdated: "Out of date",
+      approve: "Approve",
+      refuse: "Refuse",
+      undoRefusal: "Undo the refusal",
+      title: {
+        marks: "Take sets out of the ranking",
+        bodyweight: "Add a body weight",
+        exercise_name: "Link a name to an exercise",
+      },
+      facts: {
+        exercise: "Exercise",
+        session: "Session",
+        sets: "Sets",
+        setsOf: (exercise: string, sets: readonly string[]) =>
+          `${exercise}: ${sets.join(", ")}`,
+        date: "Date",
+        weight: "Weight",
+        lastWeight: "Last recorded weight",
+        weightOn: (kg: string, date: string) => `${kg} kg, on ${date}`,
+        name: "Name in your sessions",
+        linkTo: "Proposed exercise",
+        setCount: "Sets concerned",
+      },
+      effect: "Effect on your current ranks",
+      more: (count: number) =>
+        count === 1 ? "Show 1 more rank" : `Show ${String(count)} more ranks`,
+      note: {
+        marks:
+          "Nothing is deleted: the sets stay visible and can be put back at any time.",
+        bodyweight: "You can change it later in the settings.",
+        exercise_name:
+          "Check that it is the same movement: all these sets will count for this exercise.",
+      },
+      moved:
+        "Your data has changed since this card was shown, so nothing was saved. Here is the card up to date.",
+      done: {
+        marks: (count: number, exercise: string | undefined, date: string) =>
+          `${plural(count, "set", "sets")}${exercise === undefined ? "" : ` of ${exercise}`} on ${date} taken out of the ranking.`,
+        bodyweight: (date: string, kg: string) =>
+          `Weight of ${date} added: ${kg} kg.`,
+        exercise_name: (name: string, exercise: string) =>
+          `${name} linked to ${exercise}.`,
+      },
+      unchanged: (title: string) => `${title}: nothing has changed.`,
+      impossible: (title: string) =>
+        `${title}: this change is no longer possible, because your data has changed. Nothing was saved.`,
+    },
+    retry: "Try again",
+  },
   settings: {
     title: "Settings",
     current: "Current password",
@@ -135,6 +316,7 @@ export const en: Strings = {
     groups: {
       training: "Training",
       display: "Display",
+      assistant: "Assistant",
       account: "Account",
       data: "Backup and export",
     },
@@ -157,6 +339,84 @@ export const en: Strings = {
       savedOthers: "Password saved. The other devices are logged out.",
     },
     /** The logins of the account, one line per browser. */
+    assistant: {
+      title: "Access to the AI",
+      hint: "The assistant answers your questions about your training with the AI of your choice. It needs an API key: a code created on the provider's site, which bills each use.",
+      access: "Provider",
+      provider: "Which provider?",
+      providers: {
+        anthropic: { label: "Anthropic", hint: "The Claude models." },
+        openai: { label: "OpenAI", hint: "The GPT models." },
+        compatible: {
+          label: "Another provider",
+          hint: "Mistral, OpenRouter, a model at home with Ollama… It has to be compatible with OpenAI's API.",
+        },
+      },
+      address: "Address",
+      addressHint:
+        "The one of the provider's API. It often ends with /v1, such as http://192.168.1.20:11434/v1.",
+      key: "API key",
+      keyHint: "It is saved encrypted and never shown again.",
+      keepHint: (end: string | undefined) =>
+        `Leave empty to keep the saved key${end === undefined ? "" : ` (…\u2060${end})`}. Changing the provider or the address asks for it again.`,
+      noKeyNeeded: "This provider needs no key",
+      sent: "Your questions, and the data needed to answer them (sessions, ranks, body weights), are sent to this provider. Never your username, your password or your devices.",
+      save: "Save",
+      keySaved: (end: string | undefined) =>
+        end === undefined ? "key saved" : `key …\u2060${end}`,
+      noKey: "no key",
+      keyLost: "key to type again",
+      keyLostWhy:
+        "The saved key can no longer be read: the server's secret file changed or is gone. Type the key again.",
+      model: "Model",
+      models: "Models of the provider",
+      noModel: "No model chosen",
+      otherModel: "Another model…",
+      modelName: "Name of the model",
+      modelNameHint: "Written as the provider writes it.",
+      noList: "The list of models could not be read.",
+      emptyList: "The provider offers no model for now.",
+      modelScope:
+        "For new conversations. Those already started keep their model, which you can change beside the question field.",
+      saveModel: "Save",
+      loading: "Loading…",
+      test: "Test",
+      testing: "Testing…",
+      rates: {
+        title: "Rates",
+        hint: "To estimate the price of the conversations when the provider does not give it.",
+        none: "No rates",
+        given: "Price given by the provider",
+        value: (sent: string, received: string) =>
+          `${sent} sent · ${received} received, per million tokens`,
+        formHint:
+          "Price in dollars of a million tokens, on the provider's pricing page. A token is a piece of a word.",
+        clearHint: "Empty both fields to remove the rates.",
+        sent: "Tokens sent",
+        received: "Tokens received",
+        save: "Save",
+        saved: "Rates saved.",
+        removed: "Rates removed.",
+        invalid: "Type a number from 0 to 10,000 in each field.",
+      },
+      delete: "Delete the key",
+      problems: {
+        provider: "Choose a provider.",
+        address:
+          "Invalid address: it starts with http:// or https://, without a password or a “?”.",
+        keyMissing: "Type the API key.",
+        keyInvalid: "Invalid key: it holds no space and no accented letter.",
+        model: "Give the name of a model.",
+      },
+      outcomes: {
+        saved: "Access saved.",
+        deleted: "Key deleted. The conversations can still be read.",
+        model: (model: string) => `Model chosen: ${model}.`,
+        works: (model: string) => `${model} answers, and can read your data.`,
+        noTools: (model: string) =>
+          `${model} answers, but cannot read your data. Choose another model.`,
+      },
+    },
     devices: {
       title: "Logged-in devices",
       current: "This device",
@@ -223,7 +483,7 @@ export const en: Strings = {
     /** The card that erases data, each choice holding the one before it. */
     backup: {
       title: "Backup",
-      hint: "A copy of all your data, except the account, in a file to keep somewhere safe.",
+      hint: "A copy of all your data, except the account and the API key, in a file to keep somewhere safe.",
       download: "Download a backup",
       restoreTitle: "Restore a backup",
       restoreWarning:
@@ -250,15 +510,15 @@ export const en: Strings = {
       choices: {
         workouts: {
           label: "Erase the sessions",
-          hint: "The imported sessions and what is taken out of the ranking. The scale, the exercises and the body weights stay.",
+          hint: "The imported sessions, what is taken out of the ranking and the conversations with the assistant. The scale, the exercises and the body weights stay.",
         },
         bodyweights: {
           label: "Erase the sessions and the body weights",
-          hint: "The sessions, what is taken out of the ranking and every body weight.",
+          hint: "The sessions, what is taken out of the ranking, the conversations with the assistant and every body weight.",
         },
         data: {
           label: "Erase all the data",
-          hint: "Everything but the account: the reference files will need importing again.",
+          hint: "Everything but the account and the API key: the reference files will need importing again.",
         },
         everything: {
           label: "Erase everything, account included",

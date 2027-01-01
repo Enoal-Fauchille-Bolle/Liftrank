@@ -7,6 +7,10 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, describe, expect, it } from "vitest";
 import { fillEveryTable } from "../test-support/full-db.ts";
+import {
+  loadAssistantAccess,
+  saveAssistantAccess,
+} from "./assistant-settings.ts";
 import { makeBackup, RestoreError, restoreBackup } from "./backup.ts";
 import {
   LIFTRANK_APPLICATION_ID,
@@ -16,6 +20,7 @@ import {
   type OpenDatabase,
 } from "./client.ts";
 import * as t from "./schema.ts";
+import { SecretBox } from "./secret-box.ts";
 
 const open: OpenDatabase[] = [];
 const folders: string[] = [];
@@ -36,12 +41,12 @@ function fullDb(): Db {
   return db;
 }
 
-/** Every table but the account, as rows, to compare two databases. */
+/** Every table a backup holds, as rows, to compare two databases. */
 function snapshot(db: Db): Record<string, unknown[]> {
   const names = (
     db.$client
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('user', 'session', 'sqlite_sequence', '__drizzle_migrations') ORDER BY name",
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('user', 'session', 'assistant_settings', 'sqlite_sequence', '__drizzle_migrations') ORDER BY name",
       )
       .all() as { name: string }[]
   ).map((row) => row.name);
@@ -95,6 +100,27 @@ describe("makeBackup", () => {
     expect(makeBackup(db).includes("secret-hash-text")).toBe(false);
   });
 
+  it("holds neither the assistant's API key nor its settings", () => {
+    const db = emptyDb();
+    saveAssistantAccess(db, new SecretBox(), {
+      provider: "compatible",
+      address: "https://ai.example/v1",
+      apiKey: "secret-api-key",
+      model: "example-model",
+    });
+    const { apiKey } = db.select().from(t.assistantSettings).get() ?? {};
+    if (!apiKey) throw new Error("no key saved");
+    const file = makeBackup(db);
+    for (const trace of [
+      apiKey,
+      "secret-api-key",
+      "ai.example",
+      "example-model",
+    ]) {
+      expect(file.includes(trace)).toBe(false);
+    }
+  });
+
   it("reads a database kept in a WAL file", () => {
     const folder = mkdtempSync(join(tmpdir(), "liftrank-"));
     folders.push(folder);
@@ -131,6 +157,17 @@ describe("restoreBackup", () => {
     expect(target.select().from(t.session).all()).toEqual([]);
   });
 
+  it("keeps the assistant's settings of the instance", () => {
+    const box = new SecretBox();
+    const target = emptyDb();
+    saveAssistantAccess(target, box, { provider: "openai", apiKey: "mine" });
+    restoreBackup(target, makeBackup(fullDb()));
+    expect(loadAssistantAccess(target, box)).toMatchObject({
+      provider: "openai",
+      apiKey: "mine",
+    });
+  });
+
   it("replaces what was there", () => {
     const target = fullDb();
     restoreBackup(target, makeBackup(emptyDb()));
@@ -139,9 +176,18 @@ describe("restoreBackup", () => {
     expect(target.select().from(t.user).all()).toHaveLength(1);
   });
 
+  it("leaves the models of the conversations to the settings", () => {
+    const source = fullDb();
+    source.update(t.assistantConversations).set({ model: "large" }).run();
+    const target = fullDb();
+    restoreBackup(target, makeBackup(source));
+    const rows = target.select().from(t.assistantConversations).all();
+    expect(rows.map(({ model }) => model)).toEqual([null]);
+  });
+
   it("brings a copy made by an older version up to date", () => {
-    // The migrations folder of an older version: the three newest migrations left out,
-    // which add the `ranking_marks` table, change `session` and add `reference_files`.
+    // The migrations folder of an older version: the four newest migrations left out,
+    // so the copy has no draft, pending level or conversation table.
     const folder = mkdtempSync(join(tmpdir(), "liftrank-"));
     folders.push(folder);
     cpSync(MIGRATIONS_FOLDER, folder, { recursive: true });
@@ -149,7 +195,7 @@ describe("restoreBackup", () => {
     const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
       entries: unknown[];
     };
-    journal.entries.splice(-3);
+    journal.entries.splice(-4);
     writeFileSync(journalPath, JSON.stringify(journal));
     const old = new BetterSqlite3(":memory:");
     old.pragma(`application_id = ${String(LIFTRANK_APPLICATION_ID)}`);
@@ -166,6 +212,7 @@ describe("restoreBackup", () => {
       { date: "2025-03-01", bodyweight: 80 },
     ]);
     expect(target.select().from(t.sets).all()).toEqual([]);
+    expect(target.select().from(t.assistantConversations).all()).toEqual([]);
   });
 
   describe("refuses, and changes nothing,", () => {

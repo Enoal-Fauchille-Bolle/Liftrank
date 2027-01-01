@@ -70,14 +70,15 @@ A successful reset replaces the password, ends every session, clears the login t
 
 ## Settings page
 
-`/settings`, reached from the gear icon of the top bar, has eight cards, "Ranking" only once sets and reference data are imported. The cards described here:
+`/settings`, reached from the gear icon of the top bar, has ten cards, "Ranking" only once sets and reference data are imported. The cards described here:
 
 - **Username**: the new name and the current password. The other sessions stay.
 - **Password**: the current password, then the new one twice under the same rules as the first visit. The box "Log out the other devices", ticked by default, ends every session and logs the browser in again.
 - **Logged-in devices**: one line per login that has not expired, this browser first, then the others by last use. Each line names the browser and the system read from the User-Agent, the login and expiry dates and the last use. A part the rules do not recognise reads "Unknown browser" or "unknown system", and the full User-Agent opens in a box on hover, focus or tap. Each other line has a "Log out" button, and "Log out the other devices" ends every login but this one. Neither asks for the current password.
 - **Theme**: three tiles (device, light, dark), each with a small preview of the site in that theme. The device tile shows both, split along a diagonal.
 - **Body weight**: the dated weights, newest first, and a form to add one (date and kg, today by default). Each row changes its weight or deletes it; its date stays fixed, so a weight moves to another day by deleting it and adding it again. A date already holding a weight, a date after today and a weight outside 1 to 500 kg or finer than a tenth are refused. The weights need no password. An alert at the top names the sessions no weight covers, with a button "Add a weight on this date" that puts the first of them in the add form. A weight stored before weights had dates gets an alert of its own, with a date field to give it one.
-- **Danger zone**, under both columns: one choice among four, then the current password. Each choice erases what the one before it erases, and more: "Erase the sessions" erases the sets and what is taken out of the ranking; "Erase the sessions and the body weights" adds every body weight, typed or imported; "Erase all the data" adds the reference data, so nothing ranks until its files are imported again; "Erase everything, account included" adds the account and every session, prints a new setup code in the logs and opens `/setup`. No choice is ticked at first, and a refused password keeps the choice ticked. Nothing erased can be brought back.
+- **Access to the AI**: the provider of the assistant (Anthropic, OpenAI, or another one compatible with OpenAI's API, by its address) and its API key. The server itself contacts the provider, so it needs a way out to it. The key is saved encrypted, and only its last four characters are shown again. Another provider or address asks for a key again. Once the access is saved, the card also holds the model of new conversations, with a "Test" button that sends a small question without any data of the instance, the rates that estimate a price, and "Delete the key", which leaves the conversations readable. None of this asks for the current password.
+- **Danger zone**, under both columns: one choice among four, then the current password. Each choice erases what the one before it erases, and more: "Erase the sessions" erases the sets, what is taken out of the ranking and the conversations with the assistant; "Erase the sessions and the body weights" adds every body weight, typed or imported; "Erase all the data" adds the reference data, so nothing ranks until its files are imported again; "Erase everything, account included" adds the account, every session and the access to the AI, prints a new setup code in the logs and opens `/setup`. No choice is ticked at first, and a refused password keeps the choice ticked. Nothing erased can be brought back.
 
 A wrong current password shows the tries left. The 5th wrong one of a session, counted across the three forms, ends that session and shows the login page. The counts live in memory and never touch the login throttle. A new value that breaks the rules, or a danger zone form sent without a choice, is refused before the current password is checked, and costs no try.
 
@@ -95,7 +96,7 @@ Security events are one line each:
 <ISO time> <event> remote=<socket address> forwarded="<X-Forwarded-For as JSON string>"
 ```
 
-Events: `setup_code_invalid`, `setup_completed`, `login_throttled`, `login_failed`, `login_succeeded`, `reset_requested` (each press of the reset button), `reset_code_invalid` (each refused reset code), `reset_code_cancelled` (after the 5th wrong try), `reset_completed`, `account_username_changed`, `account_password_changed`, `account_password_invalid` (each wrong current password), `account_session_ended` (after the 5th), `data_erased choice=<workouts|bodyweights|data>`, `account_erased`, `account_device_logged_out`, `account_other_devices_logged_out`, `backup_downloaded`, `data_restored`. Errors print `server_error "<message as JSON string>"`.
+Events: `setup_code_invalid`, `setup_completed`, `login_throttled`, `login_failed`, `login_succeeded`, `reset_requested` (each press of the reset button), `reset_code_invalid` (each refused reset code), `reset_code_cancelled` (after the 5th wrong try), `reset_completed`, `account_username_changed`, `account_password_changed`, `account_password_invalid` (each wrong current password), `account_session_ended` (after the 5th), `data_erased choice=<workouts|bodyweights|data>`, `account_erased`, `account_device_logged_out`, `account_other_devices_logged_out`, `backup_downloaded`, `data_restored`, `assistant_access_saved`, `assistant_access_deleted`. Errors print `server_error "<message as JSON string>"`.
 
 `remote` is the address of the connection and `forwarded` is the `X-Forwarded-For` header, both logged as received. Behind a reverse proxy, `remote` is the proxy and `forwarded` can be forged by the client unless the proxy overwrites it. A Fail2Ban filter has to match the field that the proxy sets reliably. The forwarded value is JSON-quoted, so a forged header cannot add fields to the line.
 
@@ -130,9 +131,9 @@ The server brings the database up to date when it starts, so an update needs no 
 
 ## Backups
 
-Everything lives in the SQLite file: sessions, reference data, body weights, what is taken out of the ranking, the account. Two ways to copy it:
+Everything lives in the SQLite file: sessions, reference data, body weights, what is taken out of the ranking, the conversations with the assistant, the account. Only the secret that decrypts the API key of the assistant is apart, in a file with the same name followed by `.key`, such as `liftrank.db.key`. Liftrank creates it with the first saved key. Two ways to copy it:
 
-- **From the site**: "Download a backup" on the settings page gives a file with everything but the account. "Restore a backup", on the same page, replaces the current data with the file's.
+- **From the site**: "Download a backup" on the settings page gives a file with everything but the account and the API key. "Restore a backup", on the same page, replaces the current data with the file's and keeps the account and the API key of the instance.
 - **The whole file**, account included: stop the server first, so the file is complete on its own. With Docker:
 
   ```bash
@@ -141,4 +142,6 @@ Everything lives in the SQLite file: sessions, reference data, body weights, wha
   docker compose start
   ```
 
-  To restore it, stop the server, copy the file back to `/data/liftrank.db` with `docker compose cp`, then start it again.
+  To restore it, stop the server, copy the file back to `/data/liftrank.db` with `docker compose cp`, then start it again. The copied file keeps its owner, which has to be uid 1000, the user of the image.
+
+  Without `liftrank.db.key`, everything works except the assistant, which asks for its API key again. Copying that file the same way avoids it, but whoever holds both files can read the key, so they are better kept apart.

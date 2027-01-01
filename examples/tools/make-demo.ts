@@ -5,8 +5,8 @@
 // creates the account, follows every link between those pages and saves each address
 // as a file of its own. Links become relative, so the copy works in any folder.
 //
-// In the copy, Calculate, Data and Settings lead to a note that they need a running
-// server, the forms that change data are removed ("Edit the ranking", taking an
+// In the copy, Calculate, Data, Settings and Assistant lead to a note that they need a
+// running server, the forms that change data are removed ("Edit the ranking", taking an
 // exercise out, "Log out"), and a line at the top of each page says it is a demo.
 //
 // Run from the repository root, after `pnpm install` (with tsx, as the app's pages
@@ -195,7 +195,7 @@ function relink(html: string): string {
   );
 }
 
-const NOTE = `Demo: invented training data, frozen on ${SHOWN_DATE}. Calculate, Data and Settings need a running server.`;
+const NOTE = `Demo: invented training data, frozen on ${SHOWN_DATE}. Calculate, Data, Settings and Assistant need a running server.`;
 
 /** The demo line on top of the page, without the forms that change data. */
 function demoPage(html: string, what: string): string {
@@ -233,7 +233,7 @@ for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
 
 // The note the other pages lead to, in the frame of the Ranking page.
 const note = `<h1>This page needs a server</h1>
-<p>This demo is a frozen copy of the reading pages. Calculate, Data and Settings work on a running instance: <a href="${QUICK_START}">try Liftrank with Docker</a>, with the same invented data or your own.</p>`;
+<p>This demo is a frozen copy of the reading pages. Calculate, Data, Settings and Assistant work on a running instance: <a href="${QUICK_START}">try Liftrank with Docker</a>, with the same invented data or your own.</p>`;
 let serverOnly = rewrite(
   home,
   /<title>[^<]*<\/title>/,

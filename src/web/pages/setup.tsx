@@ -1,6 +1,7 @@
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FormCard, Layout } from "./layout.tsx";
 import { text } from "../language.ts";
+import { SecretInput } from "./secret-input.tsx";
 
 /** Step 1: the setup code alone. An error always concerns the code. */
 export function SetupCodePage({ error }: { error?: string }) {
@@ -87,20 +88,18 @@ export function SetupAccountPage({
           <p class="hint" id={PASSWORD_HINT_ID}>
             {s.passwordHint(minLength)}
           </p>
-          <input
+          <SecretInput
             id="password"
             name="password"
-            type="password"
             autocomplete="new-password"
             minlength={minLength}
             required
             {...fieldAria(errorField === "password", PASSWORD_HINT_ID)}
           />
           <label for="confirm">{s.confirm}</label>
-          <input
+          <SecretInput
             id="confirm"
             name="confirm"
-            type="password"
             autocomplete="new-password"
             minlength={minLength}
             required
@@ -109,6 +108,7 @@ export function SetupAccountPage({
           <button type="submit">{s.submit}</button>
         </form>
       </FormCard>
+      <script type="module" src="/static/reveal.js"></script>
     </Layout>
   );
 }

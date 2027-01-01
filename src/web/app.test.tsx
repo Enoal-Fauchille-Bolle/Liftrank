@@ -1,5 +1,23 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "hono/jsx/dom/server";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { MAX_READS } from "../assistant/answers.ts";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
+import {
+  addMessage,
+  listConversations,
+  loadCard,
+  loadMessages,
+  startConversation,
+} from "../db/conversations.ts";
+import { unlinkedNames } from "../db/exercise-names.ts";
 import { NO_MARKS, saveMarks } from "../db/marks.ts";
 import { loadRankingData, loadRankingViews } from "../db/ranking-data.ts";
 import {
@@ -17,7 +35,13 @@ import {
 import { loadPendingLevel, pendingRowKey } from "../db/pending-level.ts";
 import { partCells } from "../reference/cells.ts";
 import { diffNotes } from "../reference/notes.ts";
-import { loadBodyweights, mergeBodyweights } from "../db/bodyweights.ts";
+import {
+  addBodyweight,
+  bodyweightOn,
+  deleteBodyweight,
+  loadBodyweights,
+  mergeBodyweights,
+} from "../db/bodyweights.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
@@ -31,12 +55,17 @@ import {
   sets,
   user,
 } from "../db/schema.ts";
-import { importSets } from "../db/sets.ts";
+import { importSets, loadStoredSets } from "../db/sets.ts";
 import { parseHevyExport, readHevyExportFile } from "../hevy/export.ts";
 import { parseWorkoutFile } from "../import/workouts.ts";
 import { FILES, readReferenceFiles } from "../reference/files.ts";
 import { latestSetDate, rankAt, rankHistory } from "../ranking/index.ts";
 import type { ReferenceData } from "../reference/types.ts";
+import {
+  chatEvents,
+  startFakeProvider,
+  type FakeProvider,
+} from "../test-support/fake-provider.ts";
 import { fillEveryTable } from "../test-support/full-db.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { createApp, SESSION_COOKIE } from "./app.tsx";
@@ -44,7 +73,13 @@ import { PasswordTries } from "./auth/password-tries.ts";
 import { ResetCode } from "./auth/reset-code.ts";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
-import { buildHistory, frenchDate, rankLadder } from "./history.ts";
+import {
+  buildHistory,
+  dateOf,
+  dayOf,
+  frenchDate,
+  rankLadder,
+} from "./history.ts";
 import { kgText } from "./bodyweight-form.ts";
 import { currentRanks } from "./current-ranks.ts";
 import { ruleKeys } from "./load-rule-form.ts";
@@ -52,6 +87,8 @@ import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { pickName } from "./reference-merge.ts";
 import { MessagePage } from "./pages/message.tsx";
+import { ResetPasswordPage } from "./pages/reset.tsx";
+import { SetupAccountPage } from "./pages/setup.tsx";
 import type { ChartData, CompareData, NeededTipData } from "./chart-data.ts";
 import { en } from "./strings-en.ts";
 import { fr as strings } from "./strings.ts";
@@ -65,7 +102,10 @@ const NO_TRENDS = {
 } as const;
 
 const open: OpenDatabase[] = [];
-afterEach(() => {
+const closing: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  // An answer still being written saves itself in the database.
+  await Promise.all(closing.splice(0).map((close) => close()));
   for (const database of open.splice(0)) database.close();
 });
 
@@ -116,6 +156,7 @@ function setup(options: { readonly importMaxBytes?: number } = {}) {
     throttle: new LoginThrottle(() => time),
     passwordTries: new PasswordTries(),
     log: (line) => lines.push(line),
+    onClose: (close) => closing.push(close),
     now: () => new Date(time),
     passwordParams: { N: 2 ** 10, r: 8, p: 1 },
     importMaxBytes: options.importMaxBytes ?? 64 * 1024,
@@ -3652,7 +3693,7 @@ describe("forms sent in the background", () => {
       );
     }
     expect(settings).toContain(
-      '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/devices.js"></script><script type="module" src="/static/settings.js"></script></main>',
+      '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/devices.js"></script><script type="module" src="/static/settings.js"></script><script type="module" src="/static/reveal.js"></script></main>',
     );
     const page = await (await h.get("/data", cookie)).text();
     expect(
@@ -7260,6 +7301,1237 @@ describe("editing the rank scale by hand", () => {
       basis: "level",
       levels: [0, 1, 2, 3, 4].map((i) => ({ divisions: [`Z${String(i)}`] })),
       top: "Top",
+    });
+  });
+});
+
+describe("the access to the AI on the settings page", () => {
+  let fake: FakeProvider;
+  beforeAll(async () => {
+    fake = await startFakeProvider();
+  });
+  afterAll(() => fake.close());
+
+  const t = strings.settings.assistant;
+  const KEY = "a-key-typed-for-the-tests"; // betterleaks:allow
+  const access = () => ({
+    provider: "compatible",
+    address: fake.address,
+    key: KEY,
+  });
+  async function start() {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const send = (path: string, fields: Record<string, string> = {}) =>
+      h.form(path, fields, { cookie });
+    const settings = async (query = "") =>
+      (await h.get(`/settings${query}`, cookie)).text();
+    return { h, send, settings };
+  }
+
+  it("needs a login", async () => {
+    const { h } = await start();
+    for (const path of ["", "/model", "/test", "/delete"]) {
+      const response = await h.form(`/settings/assistant${path}`, access());
+      expect(response.headers.get("location")).toBe("/login");
+    }
+    expect(h.lines.join()).not.toContain("assistant_access");
+  });
+
+  it("saves the key without ever showing or logging it", async () => {
+    const { h, send, settings } = await start();
+    expect(await settings()).toContain(html(t.sent));
+    const response = await send("/settings/assistant", {
+      provider: "anthropic",
+      key: KEY,
+    });
+    expect(response.headers.get("location")).toBe("/settings?assistant=saved");
+    const page = await settings("?assistant=saved");
+    expect(page).toContain(html(t.outcomes.saved));
+    expect(page).toContain("Anthropic · clé …\u2060ests");
+    expect(page).toContain("claude-sonnet-5-6");
+    expect(page).not.toContain(KEY);
+    expect(h.lines.at(-1)).toContain("assistant_access_saved");
+    expect(h.lines.join()).not.toContain(KEY);
+  });
+
+  it("shows a refused form again, without the key", async () => {
+    const { send } = await start();
+    const response = await send("/settings/assistant", {
+      ...access(),
+      address: "not an address",
+    });
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain(html(t.problems.address));
+    expect(page).toContain('value="not an address"');
+    expect(page).not.toContain(KEY);
+  });
+
+  it("offers the models of a provider that has no default one", async () => {
+    const { send, settings } = await start();
+    await send("/settings/assistant", access());
+    fake.reply({ body: { data: [{ id: "small" }, { id: "large" }] } });
+    const page = await settings("?assistant=saved");
+    expect(page).toContain(t.noModel);
+    expect(page).toContain('<option value="small">small</option>');
+    expect(page).not.toContain(t.test);
+
+    await send("/settings/assistant/model", { listed: "large", typed: "x" });
+    expect(await settings("?assistant=model")).toContain(
+      html(t.outcomes.model("large")),
+    );
+    await send("/settings/assistant/model", { listed: "", typed: " other " });
+    expect(await settings()).toContain("<span>other</span>");
+  });
+
+  it("takes a typed name when the list cannot be read", async () => {
+    const { send, settings } = await start();
+    await send("/settings/assistant", access());
+    fake.reply({ status: 401, body: { error: {} } });
+    const page = await settings("?assistant=models");
+    expect(page).toContain(html(strings.assistant.errors.key_refused));
+    expect(page).toContain('name="typed"');
+    expect(page).not.toContain('<select id="assistant-listed"');
+
+    const response = await send("/settings/assistant/model", { typed: " " });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(html(t.problems.model));
+  });
+
+  it("asks the provider nothing when the page is only opened", async () => {
+    const { send, settings } = await start();
+    await send("/settings/assistant", access());
+    await send("/settings/assistant/model", { typed: "small" });
+    fake.reply({ body: { data: [] } });
+    const page = await settings();
+    expect(fake.requests).toEqual([]);
+    // Asking takes a while, which the button says.
+    expect(page).toContain(`data-wait="${t.loading}"`);
+  });
+
+  it("tests the model", async () => {
+    const { send } = await start();
+    await send("/settings/assistant", access());
+    await send("/settings/assistant/model", { typed: "small" });
+    const test = async () => (await send("/settings/assistant/test")).text();
+
+    const call = { index: 0, id: "c1", function: { name: "check" } };
+    fake.reply({ events: chatEvents([{ tool_calls: [call] }], "tool_calls") });
+    expect(await test()).toContain(html(t.outcomes.works("small")));
+    expect(fake.requests[0]?.body["model"]).toBe("small");
+
+    fake.reply({ events: chatEvents([{ content: "OK" }], "stop") });
+    expect(await test()).toContain(html(t.outcomes.noTools("small")));
+
+    fake.reply({ status: 402, body: { error: { message: "pay" } } });
+    expect(await test()).toContain(html(strings.assistant.errors.no_credit));
+
+    // The provider's own words are text, never markup.
+    fake.reply({ status: 400, body: { error: { message: "<b>no</b>" } } });
+    expect(await test()).toContain("&lt;b&gt;no&lt;/b&gt;");
+  });
+
+  it("deletes the key", async () => {
+    const { h, send, settings } = await start();
+    await send("/settings/assistant", access());
+    const response = await send("/settings/assistant/delete");
+    expect(response.headers.get("location")).toBe(
+      "/settings?assistant=deleted",
+    );
+    const page = await settings("?assistant=deleted");
+    expect(page).toContain(html(t.outcomes.deleted));
+    expect(page).not.toContain(fake.address);
+    expect(h.lines.at(-1)).toContain("assistant_access_deleted");
+  });
+});
+
+describe("the eye of the secret fields", () => {
+  const eyes = (page: string) => page.match(/class="reveal"/g)?.length ?? 0;
+  const secrets = (page: string) => page.match(/type="password"/g)?.length ?? 0;
+  const SCRIPT = '<script type="module" src="/static/reveal.js"></script>';
+
+  it("is on every password and key field, hidden until its script runs", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    for (const [path, session, fields] of [
+      ["/login", undefined, 1],
+      ["/settings", cookie, 7],
+    ] as const) {
+      const page = await (await h.get(path, session)).text();
+      expect(secrets(page)).toBe(fields);
+      expect(eyes(page)).toBe(fields);
+      expect(page).toContain(SCRIPT);
+    }
+    const style = await (await h.get("/static/style.css")).text();
+    expect(style).toContain(".reveal { display: none; }");
+  });
+
+  it("is on the fields that choose a password", () => {
+    const pages = [
+      <SetupAccountPage code="c" minLength={12} />,
+      <ResetPasswordPage code="c" username="me" minLength={12} />,
+    ].map((page) => renderToString(page));
+    for (const page of pages) {
+      expect(secrets(page)).toBe(2);
+      expect(eyes(page)).toBe(2);
+      expect(page).toContain(SCRIPT);
+    }
+  });
+});
+
+describe("the assistant", () => {
+  let fake: FakeProvider;
+  beforeAll(async () => {
+    fake = await startFakeProvider();
+  });
+  afterAll(() => fake.close());
+
+  const a = strings.assistant;
+  const says = (content: string) => ({
+    events: chatEvents([{ content }], "stop"),
+  });
+  /** An answer whose end never comes. */
+  const starts = (content: string) => ({
+    events: [{ choices: [{ index: 0, delta: { content } }] }],
+    then: "wait" as const,
+  });
+
+  async function start(options: { readonly access?: boolean } = {}) {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const send = (path: string, fields: Record<string, string> = {}) =>
+      h.form(path, fields, { cookie });
+    const get = (path: string) => h.get(path, cookie);
+    const read = async (path: string) => (await get(path)).text();
+    if (options.access !== false) {
+      await send("/settings/assistant", {
+        provider: "compatible",
+        address: fake.address,
+        "no-key": "on",
+      });
+      await send("/settings/assistant/model", { typed: "small" });
+    }
+    const ask = (question: string, conversation = "") =>
+      send("/assistant/ask", { question, conversation });
+    /** Waits until the page of a conversation holds a text. */
+    const until = (path: string, wanted: string) =>
+      vi.waitFor(async () => {
+        const page = await read(path);
+        expect(page).toContain(wanted);
+        return page;
+      });
+    return { h, cookie, send, get, read, ask, until };
+  }
+
+  it("needs a login", async () => {
+    const { h } = await start();
+    for (const path of ["", "/new", "/1", "/1/live?phase=answer"]) {
+      const response = await h.get(`/assistant${path}`);
+      expect(response.headers.get("location")).toBe("/login");
+    }
+    for (const path of [
+      "/ask",
+      "/new/model",
+      "/1/model",
+      "/1/retry",
+      "/1/stop",
+      "/1/delete",
+    ]) {
+      const response = await h.form(`/assistant${path}`, { question: "Hi" });
+      expect(response.headers.get("location")).toBe("/login");
+    }
+  });
+
+  it("explains what it needs without a key", async () => {
+    const { read, ask, h } = await start({ access: false });
+    const page = await read("/assistant/new");
+    expect(page).toContain(html(a.welcome.does));
+    expect(page).toContain('href="/settings#assistant-card"');
+    expect(page).not.toContain("<textarea");
+    // A form left open in another tab still keeps the question.
+    await ask("Hello");
+    expect(listConversations(h.db)).toHaveLength(1);
+    const kept = await read("/assistant/1");
+    expect(kept).toContain(a.missing.access);
+    expect(kept).not.toContain(html(a.errors.key_refused));
+  });
+
+  it("answers, then names the conversation", async () => {
+    const { ask, until, read } = await start();
+    fake.reply(says("**Fine**, <b>you</b>?"), says('"Small talk."'));
+    const response = await ask("How are\r\nyou?");
+    expect(response.headers.get("location")).toBe("/assistant/1");
+    const page = await until("/assistant/1", "<h1>Small talk</h1>");
+    expect(page).toContain("How are\nyou?");
+    expect(page).toContain("<strong>Fine</strong>, &lt;b&gt;you&lt;/b&gt;?");
+    expect(page).not.toContain("<live-answer");
+
+    fake.reply(says("Yes."));
+    await ask("Sure?", "1");
+    await until("/assistant/1", "<p>Yes.</p>");
+    // Its title stays, so nothing else is asked.
+    expect(fake.requests).toHaveLength(1);
+    const messages = fake.requests[0]?.body["messages"] as { role: string }[];
+    expect(messages.map((m) => m.role)).toEqual([
+      "system",
+      "user",
+      "assistant",
+      "user",
+    ]);
+    expect(await read("/assistant/new")).toContain("Small talk");
+  });
+
+  it("says what the conversation takes, and its price once it has rates", async () => {
+    const { ask, until, read, send } = await start();
+    const u = a.usage;
+    fake.reply(says("Fine."), says("Small talk"));
+    await ask("How are you?");
+    await until("/assistant/1", "<h1>Small talk</h1>");
+    // The answer and the title are both billed; only the answer fills the context.
+    const before = await read("/assistant/1?usage=open");
+    expect(before).toContain(u.tokens("22"));
+    expect(before).toContain(u.sentReceived("30", "14"));
+    expect(before).toContain(html(u.noRates("small")));
+    expect(before).toContain("/settings?rates=small#assistant-rates");
+    expect(await read("/assistant/1")).not.toContain(u.billedHint);
+
+    const rates = { model: "small", input: "1000", output: "5 000" };
+    const refused = await send("/settings/assistant/rates", rates);
+    expect(refused.status).toBe(400);
+    const again = await refused.text();
+    expect(again).toContain(strings.settings.assistant.rates.invalid);
+    expect(again).toContain('value="5 000"');
+    const saved = await send("/settings/assistant/rates", {
+      ...rates,
+      output: "5000",
+    });
+    const next = saved.headers.get("location") ?? "";
+    expect(next).toBe("/settings?rates-saved=small");
+    expect(await read(next)).toContain(strings.settings.assistant.rates.saved);
+
+    // The list tells the context, which the page then compares to.
+    fake.reply({ body: { data: [{ id: "small", context_length: 220 }] } });
+    await read("/settings?assistant=models");
+    const after = await read("/assistant/1?usage=open");
+    expect(after.replace(/\s/g, " ")).toContain("10 % · environ 0,10 $");
+    expect(after).toContain(u.of("22", "220"));
+    expect(after).toContain(u.estimated);
+  });
+
+  it("shows nothing of the price before the first answer", async () => {
+    const { ask, until, read } = await start();
+    expect(await read("/assistant/new")).not.toContain("chat-spent");
+    fake.reply({ status: 401, body: { error: {} } });
+    await ask("How are you?");
+    const page = await until("/assistant/1", a.retry);
+    expect(page).not.toContain("chat-spent");
+  });
+
+  it("keeps the start of the question when no title comes", async () => {
+    const { ask, until } = await start();
+    fake.reply(says("Fine."), { status: 401, body: { error: {} } });
+    await ask("How are you?");
+    await until("/assistant/1", "<h1>How are you?</h1>");
+    await until("/assistant/1", "<p>Fine.</p>");
+  });
+
+  it("sends the answer as it is written, then stops and keeps it", async () => {
+    const { ask, get, send, until, read } = await start();
+    fake.reply(starts("One **two"));
+    await ask("Count");
+    const page = await until("/assistant/1", "<strong>two</strong>");
+    expect(page).toContain('data-source="/assistant/1/live?phase=answer"');
+    expect(page).toContain('form="chat-stop"');
+
+    const live = await get("/assistant/1/live?phase=answer");
+    expect(live.headers.get("content-type")).toContain("text/event-stream");
+    const written = live.text();
+    await send("/assistant/1/stop");
+    const events = await written;
+    expect(events).toContain("event: text");
+    expect(events).toContain("<strong>two</strong>");
+    expect(events.trimEnd().endsWith("event: change\ndata:")).toBe(true);
+
+    const stopped = await read("/assistant/1");
+    expect(stopped).toContain("One **two");
+    expect(stopped).toContain(html(a.errors.stopped));
+    expect(stopped).not.toContain(a.retry);
+  });
+
+  it("does not send a finished answer again while its title is written", async () => {
+    const { ask, get, send, until } = await start();
+    fake.reply(says("Fine."), starts("Small"));
+    await ask("How are you?");
+    const page = await until("/assistant/1", "phase=title");
+    expect(page.match(/<p>Fine\.<\/p>/g)).toHaveLength(1);
+
+    const live = (await get("/assistant/1/live?phase=title")).text();
+    // The next question takes over from the title.
+    await ask("And now?", "1");
+    expect((await live).trim()).toBe("event: change\ndata:");
+    await send("/assistant/1/stop");
+  });
+
+  it("refuses a second question during an answer, and keeps it typed", async () => {
+    const { ask, send } = await start();
+    fake.reply(starts("One"));
+    await ask("Count");
+    const response = await ask("And <now>?", "1");
+    expect(response.status).toBe(409);
+    const page = await response.text();
+    expect(page).toContain(html(a.refused.busy));
+    expect(page).toContain("And &lt;now&gt;?</textarea>");
+    await send("/assistant/1/stop");
+  });
+
+  it("refuses an empty question, a long one and a deleted conversation", async () => {
+    const { ask, h } = await start();
+    expect((await ask("  ")).status).toBe(400);
+    expect((await ask("x".repeat(10_001))).status).toBe(400);
+    const gone = await ask("Still there?", "7");
+    expect(gone.status).toBe(410);
+    expect(await gone.text()).toContain("Still there?</textarea>");
+    expect(listConversations(h.db)).toEqual([]);
+  });
+
+  it("says why there is no answer and asks again", async () => {
+    const { ask, until, send } = await start();
+    fake.reply({ status: 402, body: { error: { message: "pay" } } });
+    await ask("How are you?");
+    const page = await until("/assistant/1", html(a.errors.no_credit));
+    expect(page).toContain('action="/assistant/1/retry"');
+
+    fake.reply(says("Fine."));
+    await send("/assistant/1/retry");
+    await until("/assistant/1", "<p>Fine.</p>");
+    await vi.waitFor(() => {
+      expect(fake.requests).toHaveLength(2);
+    });
+    // Nothing is left to answer.
+    await send("/assistant/1/retry");
+    expect(fake.requests).toHaveLength(2);
+  });
+
+  it("offers to ask again after a restart during an answer", async () => {
+    const { h, read } = await start();
+    startConversation(h.db, {
+      role: "user",
+      parts: [{ type: "text", text: "Lost?" }],
+    });
+    const page = await read("/assistant/1");
+    expect(page).toContain(html(a.interrupted));
+    expect(page).toContain(a.retry);
+  });
+
+  describe("choosing the model", () => {
+    const shown = (page: string) =>
+      /chat-model"[^>]*><span>(.*?)<\/span>/.exec(page)?.[1];
+    const models = { body: { data: [{ id: "small" }, { id: "large" }] } };
+    const asked = () => fake.requests.map(({ body }) => body["model"]);
+
+    it("holds for its conversation only", async () => {
+      const { ask, send, read, until } = await start();
+      fake.reply(says("One."), says("Title"));
+      await ask("First");
+      await until("/assistant/1", "<h1>Title</h1>");
+
+      fake.reply(models);
+      const open = await read("/assistant/1?models=open");
+      expect(open).toContain('<option value="small" selected="">');
+      expect(open).toContain('<option value="large">');
+      const response = await send("/assistant/1/model", { listed: "large" });
+      expect(response.headers.get("location")).toBe("/assistant/1");
+      expect(shown(await read("/assistant/1"))).toBe("large");
+      expect(shown(await read("/assistant/new"))).toBe("small");
+
+      fake.reply(says("Two."));
+      await ask("Second", "1");
+      await until("/assistant/1", "<p>Two.</p>");
+      expect(asked()).toEqual(["large"]);
+
+      // Another model in the settings is for the next conversations.
+      await send("/settings/assistant/model", { typed: "other" });
+      expect(shown(await read("/assistant/1"))).toBe("large");
+      expect(shown(await read("/assistant/new"))).toBe("other");
+    });
+
+    it("keeps the model of its first question when the settings change", async () => {
+      const { ask, send, read, until } = await start();
+      fake.reply(says("One."), says("Title"));
+      await ask("First");
+      await until("/assistant/1", "<h1>Title</h1>");
+      await send("/settings/assistant/model", { typed: "other" });
+      expect(shown(await read("/assistant/1"))).toBe("small");
+    });
+
+    it("is carried to a new conversation with its first question", async () => {
+      const { send, read, until } = await start();
+      const response = await send("/assistant/new/model", { typed: "a/b c" });
+      const address = response.headers.get("location") ?? "";
+      expect(address).toBe("/assistant/new?model=a%2Fb+c");
+      const page = await read(address);
+      expect(shown(page)).toBe("a/b c");
+      expect(page).toContain(
+        '<input type="hidden" name="model" value="a/b c"/>',
+      );
+      expect(page).toContain("/assistant/new?model=a%2Fb+c&amp;list=hidden");
+
+      fake.reply(says("One."), says("Title"));
+      await send("/assistant/ask", { question: "Hi", model: "a/b c" });
+      expect(shown(await until("/assistant/1", "<h1>Title</h1>"))).toBe(
+        "a/b c",
+      );
+      expect(asked()).toEqual(["a/b c", "a/b c"]);
+    });
+
+    it("asks for a name left empty, and offers to type one without a list", async () => {
+      const { send, read } = await start();
+      fake.reply(models);
+      const response = await send("/assistant/new/model", { typed: " " });
+      expect(response.status).toBe(400);
+      const page = await response.text();
+      expect(page).toContain(html(strings.settings.assistant.problems.model));
+      expect(page).toContain('<option value="" selected="">');
+
+      fake.reply({ status: 500, body: {} });
+      const typed = await read("/assistant/new?models=open");
+      expect(typed).toContain(html(strings.settings.assistant.noList));
+      expect(typed).toContain('name="typed"');
+    });
+
+    it("goes back to the settings with another provider", async () => {
+      const { h, send, read } = await start();
+      const first = {
+        role: "user",
+        parts: [{ type: "text", text: "Hi" }],
+      } as const;
+      startConversation(h.db, first, new Date(), "large");
+      expect(shown(await read("/assistant/1"))).toBe("large");
+      await send("/settings/assistant", { provider: "openai", key: "sk-x" });
+      expect(shown(await read("/assistant/1"))).toBe("gpt-6.2-sol");
+    });
+  });
+
+  it("opens where it was left, and not where a page is only drawn again", async () => {
+    const { h, get } = await start();
+    const first = {
+      role: "user",
+      parts: [{ type: "text", text: "Hi" }],
+    } as const;
+    startConversation(h.db, first);
+    startConversation(h.db, first);
+    const place = async () => (await get("/assistant")).headers.get("location");
+    expect(await place()).toBe("/assistant/2");
+    await get("/assistant/1");
+    expect(await place()).toBe("/assistant/1");
+    await get("/assistant/2?refresh=1");
+    expect(await place()).toBe("/assistant/1");
+    await get("/assistant/new");
+    expect(await place()).toBe("/assistant/new");
+    expect((await get("/assistant/9")).headers.get("location")).toBe(
+      "/assistant/new",
+    );
+  });
+
+  it("asks before deleting a conversation, and stops its answer", async () => {
+    const { h, ask, read, send } = await start();
+    fake.reply(starts("One"));
+    await ask("Count");
+    const page = await read("/assistant/new?list=open&delete=1");
+    expect(page).toContain('action="/assistant/1/delete"');
+    expect(listConversations(h.db)).toHaveLength(1);
+    const response = await send("/assistant/1/delete", { back: "" });
+    expect(response.headers.get("location")).toBe("/assistant/new?list=open");
+    expect(listConversations(h.db)).toEqual([]);
+  });
+
+  it("remembers a hidden list in this browser", async () => {
+    const { h, cookie, get, read } = await start();
+    const hidden = await get("/assistant/new?list=hidden");
+    const kept = cookieOf(hidden);
+    expect(kept).toBe("liftrank_assistant_list=hidden");
+    expect(await read("/assistant/new")).toContain("list-default");
+    const again = await h.get("/assistant/new", `${cookie}; ${kept}`);
+    expect(await again.text()).toContain("list-hidden");
+  });
+
+  describe("reading the data", () => {
+    const r = a.read;
+    /** A step that calls tools, after a few words when there are some. */
+    const calls = (
+      wanted: readonly (readonly [name: string, input: object | string])[],
+      content = "",
+    ) => ({
+      events: chatEvents(
+        [
+          ...(content === "" ? [] : [{ content }]),
+          {
+            tool_calls: wanted.map(([name, input], index) => ({
+              index,
+              id: `c${String(index)}`,
+              type: "function",
+              function: {
+                name,
+                arguments:
+                  typeof input === "string" ? input : JSON.stringify(input),
+              },
+            })),
+          },
+        ],
+        "tool_calls",
+      ),
+    });
+    /** What the provider received last: the results of the calls before. */
+    const results = (request = 1) =>
+      (
+        fake.requests[request]?.body["messages"] as {
+          role: string;
+          content: string;
+        }[]
+      )
+        .filter(({ role }) => role === "tool")
+        .map(({ content }) => content);
+
+    async function withData() {
+      const started = await start();
+      const { db } = started.h;
+      saveReferenceData(db, readReferenceFiles(EXAMPLES_DIR));
+      importSets(db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+      return started;
+    }
+
+    /** The results of one step of calls, in a conversation of its own. */
+    async function reads(
+      { ask, until }: Awaited<ReturnType<typeof start>>,
+      ...wanted: (readonly [name: string, input: object | string])[]
+    ) {
+      fake.reply(calls(wanted), says("Done."));
+      const response = await ask("Read");
+      await until(response.headers.get("location") ?? "", "<p>Done.</p>");
+      return results();
+    }
+
+    it("answers from what it read, and says what that was", async () => {
+      const { ask, until, read, h } = await withData();
+      fake.reply(
+        calls([["current_ranks", {}]], "Let me look."),
+        calls([
+          ["read_exercise", { exercise: "bench PRESS", from: null }],
+          ["current_ranks", {}],
+        ]),
+        says("**Iron**."),
+        says("Title"),
+      );
+      await ask("My rank?");
+      const page = await until("/assistant/1", "<h1>Title</h1>");
+      expect(page).toContain(
+        "<p>Let me look.</p><p><strong>Iron</strong>.</p>",
+      );
+      // Each thing once, by its name in the catalog.
+      expect(page).toContain(html(r.label(`${r.ranks}, Bench press`)));
+
+      const [ranks] = results(1);
+      expect(ranks).toContain("Body weight used: 70 kg");
+      const rank = /- Bench press \(Chest\): (.+?) \d+ points?,/.exec(
+        ranks ?? "",
+      )?.[1];
+      expect(rank).toBeDefined();
+      expect(await read("/")).toContain(html(rank ?? ""));
+      expect(results(2)[1]).toContain("60 kg x 8 RIR 2; 60 kg x 7 RIR 0.5");
+
+      // What was read stays out of the next question, and its content out of the database.
+      expect(JSON.stringify(loadMessages(h.db, 1))).not.toContain("70 kg");
+      fake.reply(says("Again."));
+      await ask("And now?", "1");
+      await until("/assistant/1", "<p>Again.</p>");
+      expect(JSON.stringify(fake.requests[0]?.body["messages"])).not.toContain(
+        "Body weight used",
+      );
+    });
+
+    it("counts sets itself, warm-ups left out", async () => {
+      const started = await withData();
+      const period = { from: "2026-01-01", to: "2026-03-31" };
+      const [weeks, chest, catalog, unknown] = await reads(
+        started,
+        ["count_training", { ...period, by: "week" }],
+        ["count_training", { ...period, by: "exercise", muscle: "chest" }],
+        ["find_exercises", { search: "PRESS" }],
+        ["unknown_names", {}],
+      );
+      const logged = loadStoredSets(started.h.db).filter((s) => !s.set.warmup);
+      expect(weeks).toContain(`${String(logged.length)} sets`);
+      // The Monday of both sessions, 2 and 4 March.
+      expect(weeks).toContain(
+        `- 2026-03-02: 2 session days, ${String(logged.length)} sets`,
+      );
+      expect(chest).toContain("only Chest");
+      expect(chest).toContain("- Bench press: ");
+      expect(chest).not.toContain("- Plank: ");
+      expect(catalog).toContain("- Bench press | Chest |");
+      expect(catalog).not.toContain("- Plank |");
+      expect(unknown).toContain(
+        `${String(unlinkedNames(started.h.db).length)} unknown name`,
+      );
+    });
+
+    it("reads a day, a period, the records and what a rank takes", async () => {
+      const started = await withData();
+      const [day, days, records, needs, weights] = await reads(
+        started,
+        ["read_session", { date: "2026-03-02" }],
+        ["list_sessions", { from: "2026-03-03", to: "2026-12-31" }],
+        ["read_records", {}],
+        ["rank_needs", { exercise: "Bench press" }],
+        ["read_body_weights", { to: "2026-02-01" }],
+      );
+      expect(day).toContain("- Bench press: 60 kg x 8 RIR 2");
+      expect(days).toMatch(/^1 session day .*\n- 2026-03-04/);
+      expect(records).toMatch(/^\d+ records? in all/);
+      expect(needs).toContain("at 70 kg of body weight");
+      expect(needs).toContain("to go");
+      expect(weights).toContain("- 2026-01-01: 70 kg");
+      expect(await started.read("/assistant/1")).toContain(
+        html(
+          r.label(
+            [
+              r.session("2026-03-02"),
+              r.sessions + r.period("2026-03-03", "2026-12-31"),
+              r.records(undefined),
+              r.needs("Bench press"),
+              r.bodyweights + r.period(undefined, "2026-02-01"),
+            ].join(", "),
+          ),
+        ),
+      );
+    });
+
+    it("tells the AI what is wrong with a call, without guessing", async () => {
+      const started = await withData();
+      const told = await reads(
+        started,
+        ["read_exercise", { exercise: "Bench" }],
+        ["read_session", { date: "2026-02-30" }],
+        ["read_session", { date: "2026-03-03" }],
+        ["list_sessions", { from: "2026-03-02", to: "2026-03-01" }],
+        ["count_training", { from: "2026-03-01", to: "2026-03-31" }],
+        ["erase_everything", {}],
+        ["read_exercise", '{"exercise"'],
+      );
+      expect(told[0]).toContain('No exercise of the catalog is named "Bench"');
+      expect(told[1]).toContain("date: must be a real date");
+      expect(told[2]).toContain("No session on 2026-03-03");
+      expect(told[3]).toContain("from: must not be after to");
+      expect(told[4]).toContain("by: ");
+      expect(told[5]).toBe("No tool is named erase_everything.");
+      expect(told[6]).toContain("Wrong input");
+      // Nothing was read, so nothing is said.
+      expect(await started.read("/assistant/1")).not.toContain("chat-read");
+    });
+
+    it("says that nothing is imported yet", async () => {
+      const [ranks, weights] = await reads(
+        await start(),
+        ["current_ranks", {}],
+        ["read_body_weights", {}],
+      );
+      expect(ranks).toContain("the reference files of the ranking");
+      expect(weights).toBe("0 body weights recorded in all.");
+    });
+
+    it("says what is taken out of the ranking", async () => {
+      const started = await withData();
+      saveMarks(started.h.db, [
+        { kind: "muscle", name: "Chest", counted: false },
+      ]);
+      const [ranks, exercise, day] = await reads(
+        started,
+        ["current_ranks", {}],
+        ["read_exercise", { exercise: "Bench press" }],
+        ["read_session", { date: "2026-03-02" }],
+      );
+      expect(ranks).toMatch(/Taken out[^]*- Chest, a muscle: would be /);
+      expect(exercise).toContain("Out of the ranking (");
+      expect(exercise).toContain("[out of the ranking]");
+      expect(day).toContain("- Chest: out of the ranking, would be ");
+    });
+
+    it("never gives the account, whatever is read", async () => {
+      const started = await withData();
+      const period = { from: "2026-01-01", to: "2026-12-31" };
+      await reads(
+        started,
+        ["current_ranks", {}],
+        ["read_exercise", { exercise: "Bench press" }],
+        ["list_sessions", period],
+        ["read_session", { date: "2026-03-02" }],
+        ["read_records", {}],
+        ["count_training", { ...period, by: "month" }],
+        ["find_exercises", {}],
+        ["unknown_names", {}],
+      );
+      const sent = JSON.stringify(fake.requests.map(({ body }) => body));
+      expect(sent).not.toContain("Enoal");
+      expect(sent).not.toContain("scrypt");
+    });
+
+    it("stops reading at the limit, then asks for the answer", async () => {
+      const { h, ask, until } = await withData();
+      const many = Array.from(
+        { length: MAX_READS + 1 },
+        () => ["unknown_names", {}] as const,
+      );
+      // The last step calls again, as a model that ignores the request would.
+      fake.reply(calls(many), calls([["current_ranks", {}]], "Enough."));
+      await ask("Everything?");
+      await until("/assistant/1", "<p>Enough.</p>");
+      expect(results().at(-2)).toContain("unknown name");
+      expect(results().at(-1)).toContain("used all its reads");
+      expect(fake.requests[1]?.body["tool_choice"]).toBe("none");
+      const last = loadMessages(h.db, 1).at(-1);
+      expect(last?.parts.at(-1)).toEqual({
+        type: "read",
+        items: [{ what: "unknown" }],
+      });
+    });
+
+    /** The same sessions again one and two weeks later, a little heavier each time. */
+    async function withWeeks() {
+      const started = await withData();
+      const sets = readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`);
+      for (const weeks of [1, 2]) {
+        importSets(
+          started.h.db,
+          sets.map((s) => ({
+            ...s,
+            startedAt: s.startedAt.replace(/^\d{4}-\d{2}-\d{2}/, (date) =>
+              dateOf(dayOf(date) + 7 * weeks),
+            ),
+            load: s.load === null ? null : s.load + 2.5 * weeks,
+          })),
+        );
+      }
+      return started;
+    }
+
+    it("shows the app's charts where the AI asks for them", async () => {
+      const { ask, until, read } = await withWeeks();
+      const c = a.chart;
+      fake.reply(
+        calls(
+          [
+            ["show_chart", { kind: "rank", exercise: "bench press" }],
+            ["show_chart", { kind: "needs", exercise: "Bench press" }],
+          ],
+          "Look.",
+        ),
+        calls([
+          ["show_chart", { kind: "compare", to: "2026-03-12" }],
+          ["show_chart", { kind: "performance", exercise: "Bench press" }],
+        ]),
+        says("Going up."),
+        says("Title"),
+      );
+      await ask("My bench?");
+      const page = await until("/assistant/1", "<h1>Title</h1>");
+      const order = [
+        "<p>Look.</p>",
+        html(c.rank("Bench press")),
+        html(c.needs("Bench press")),
+        html(strings.history.compare.chartAll),
+        html(c.performance("Bench press")),
+        "<p>Going up.</p>",
+      ].map((wanted) => page.indexOf(wanted));
+      expect(order.every((at) => at > 0)).toBe(true);
+      expect(order).toEqual([...order].sort((x, y) => x - y));
+      // Nothing was read, so nothing is said to be sent.
+      expect(page).not.toContain("chat-read");
+      // The script finds the data of each chart by an id of its own.
+      const wanted = [...page.matchAll(/data-(?:chart|needed)="([^"]+)"/g)].map(
+        ([, id]) => id,
+      );
+      expect(new Set(wanted).size).toBe(4);
+      for (const id of wanted) {
+        expect(page.split(`id="${id ?? ""}"`)).toHaveLength(2);
+      }
+      // The same curve as on the page of the exercise.
+      const line = /class="line" d="([^"]+)"/.exec(
+        await read("/exercise/Bench%20press"),
+      )?.[1];
+      expect(line).toBeDefined();
+      expect(page).toContain(`d="${line ?? ""}"`);
+
+      // The next question says what was shown, apart from what the AI wrote.
+      fake.reply(says("Yes."));
+      await ask("Sure?", "1");
+      await until("/assistant/1", "<p>Yes.</p>");
+      const sent = fake.requests[0]?.body["messages"] as {
+        role: string;
+        content: string;
+      }[];
+      const said = (role: string) =>
+        sent.filter((m) => m.role === role).map((m) => m.content);
+      expect(said("assistant")).toEqual(["Look.\n\nGoing up."]);
+      expect(said("user")[1]).toContain('"kind":"rank"');
+      expect(said("user")[1]).toMatch(/\n\nSure\?$/);
+    });
+
+    it("sends each chart once while the answer is written", async () => {
+      const { ask, get } = await withData();
+      fake.reply(
+        calls([["show_chart", { kind: "rank" }]]),
+        starts("It goes up"),
+      );
+      await ask("My rank?");
+      const response = await get("/assistant/1/live?phase=answer");
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let seen = "";
+      while (!seen.includes("It goes up")) {
+        const chunk = await reader?.read();
+        if (chunk?.done !== false) break;
+        seen += decoder.decode(chunk.value as Uint8Array);
+      }
+      await reader?.cancel();
+      expect(seen.match(/event: part/g)).toHaveLength(1);
+      expect(seen).toContain('<div data-slot="part-live-0">');
+      expect(seen.indexOf("event: part")).toBeLessThan(
+        seen.indexOf("data-slot"),
+      );
+    });
+
+    it("cuts a chart to its period, without calling its start the first session", async () => {
+      const started = await withWeeks();
+      await reads(started, [
+        "show_chart",
+        { kind: "rank", exercise: "Bench press", from: "2026-03-09" },
+      ]);
+      const page = await started.read("/assistant/1");
+      const data = JSON.parse(
+        /id="chart-\d+-0-data">(.+?)<\/script>/.exec(page)?.[1] ?? "",
+      ) as { dates: string[]; changes: { text: string; trend: string }[] };
+      expect(data.dates).toEqual(["09/03/2026", "16/03/2026"]);
+      expect(data.changes).toHaveLength(1);
+      expect(data.changes[0]?.trend).toBe("up");
+      expect(data.changes[0]?.text).not.toBe(strings.history.tip.first);
+
+      // An exercise taken out of the catalog since: a line instead of the chart.
+      const ask = { kind: "performance", exercise: "Gone" } as const;
+      addMessage(started.h.db, 1, {
+        role: "assistant",
+        parts: [{ type: "chart", ask }],
+      });
+      expect(await started.read("/assistant/1")).toContain(html(a.chart.gone));
+    });
+
+    it("tells the AI why a chart is not shown", async () => {
+      const started = await withData();
+      const answers = await reads(
+        started,
+        ["show_chart", { kind: "performance" }],
+        ["show_chart", { kind: "compare", exercise: "Bench press" }],
+        ["show_chart", { kind: "rank", muscle: "Chest", from: "2026-03-04" }],
+        ["show_chart", { kind: "rank", exercise: "Bench" }],
+        ["show_chart", { kind: "pie" }],
+      );
+      expect(answers[0]).toContain("exercise: needed");
+      expect(answers[1]).toContain("compare takes a muscle");
+      expect(answers[2]).toContain("at least two sessions");
+      expect(answers[3]).toContain("find_exercises");
+      expect(answers[4]).toContain("Wrong input. kind");
+      expect(await started.read("/assistant/1")).not.toContain("chat-chart");
+    });
+
+    describe("proposing a change", () => {
+      const k = a.card;
+      const WEIGHT = { date: "2026-03-05", kg: 71.5 };
+      const EFFECT = new RegExp(`${html(k.effect)}.*?</ul>`, "s");
+
+      /** A conversation whose answer holds one card, and the buttons of a card. */
+      async function proposes(name: string, input: object) {
+        const started = await withData();
+        fake.reply(calls([[name, input]], "Here."), says("Check it."));
+        await started.ask("Do it");
+        const path = "/assistant/1";
+        const page = await started.until(path, "<p>Check it.</p>");
+        /** With the token of the card as the page shows it. */
+        const answer = async (button: string, token?: string) => {
+          const shown = await started.read(path);
+          const own = /name="token" value="([^"]+)"/.exec(shown)?.[1] ?? "";
+          return started.send(`${path}/cards/1`, {
+            token: token ?? own,
+            answer: button,
+          });
+        };
+        return { ...started, db: started.h.db, page, answer };
+      }
+
+      it("adds a body weight once approved, and not before", async () => {
+        const { db, page, answer, read, ask, until } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        expect(page.indexOf("<p>Here.</p>")).toBeLessThan(
+          page.indexOf('class="approval"'),
+        );
+        expect(page.indexOf("<p>Check it.</p>")).toBeGreaterThan(
+          page.indexOf('class="approval"'),
+        );
+        expect(page).toContain(html(k.title.bodyweight));
+        expect(page).toContain("<dd>05/03/2026</dd>");
+        expect(page).toContain("<dd>71,5 kg</dd>");
+        expect(page).toContain(html(k.facts.weightOn("70", "01/01/2026")));
+        const effect = EFFECT.exec(page)?.[0] ?? "";
+        expect(effect).toContain(html(strings.marks.preview.overall));
+        expect(effect.match(/<li>/g)).toHaveLength(3);
+        expect(loadBodyweights(db)).toHaveLength(1);
+        expect(loadCard(db, 1)?.state).toBe("proposed");
+
+        const response = await answer("approve");
+        expect(response.headers.get("location")).toBe("/assistant/1#card-1");
+        const added = { date: "2026-03-05", bodyweight: 71.5 };
+        expect(loadBodyweights(db)).toContainEqual(added);
+        const after = await read("/assistant/1");
+        expect(after).toContain(html(k.done.bodyweight("05/03/2026", "71,5")));
+        expect(after).not.toContain('class="approval"');
+        // The rank announced is the one the home page now shows.
+        const overall = /<strong>(.+?)<\/strong>/.exec(effect)?.[1] ?? "";
+        expect(overall).not.toBe("");
+        const [rank = ""] = overall.split(" · ");
+        expect(await read("/")).toContain(rank);
+
+        // One card, one use.
+        deleteBodyweight(db, "2026-03-05");
+        await answer("approve");
+        expect(loadBodyweights(db)).toHaveLength(1);
+
+        fake.reply(says("Noted."));
+        await ask("Thanks", "1");
+        await until("/assistant/1", "<p>Noted.</p>");
+        const sent = JSON.stringify(fake.requests[0]?.body["messages"]);
+        expect(sent).toContain("The user approved it, so it is saved.");
+      });
+
+      it("saves nothing when refused", async () => {
+        const { db, answer, read, ask, until } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        await answer("refuse");
+        await answer("approve");
+        expect(loadBodyweights(db)).toHaveLength(1);
+        expect(await read("/assistant/1")).toContain(
+          html(k.unchanged(k.title.bodyweight)),
+        );
+        fake.reply(says("Fine."));
+        await ask("No", "1");
+        await until("/assistant/1", "<p>Fine.</p>");
+        const sent = JSON.stringify(fake.requests[0]?.body["messages"]);
+        expect(sent).toContain("The user refused it, so nothing is saved.");
+      });
+
+      it("can be approved after its refusal is undone, never after an approval", async () => {
+        const { db, page, answer, read } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        expect(page).not.toContain(html(k.undoRefusal));
+        await answer("refuse");
+        expect(await read("/assistant/1")).toContain(html(k.undoRefusal));
+
+        // Its effect is that of the data of the moment.
+        addBodyweight(db, { date: "2026-03-01", bodyweight: 69 });
+        const response = await answer("undo");
+        expect(response.headers.get("location")).toBe("/assistant/1#card-1");
+        expect(loadBodyweights(db)).toHaveLength(2);
+        const again = await read("/assistant/1");
+        expect(again).toContain('class="approval"');
+        expect(again).toContain(html(k.facts.weightOn("69", "01/03/2026")));
+
+        await answer("approve");
+        expect(loadBodyweights(db)).toHaveLength(3);
+        expect(await read("/assistant/1")).not.toContain(html(k.undoRefusal));
+        await answer("undo");
+        expect(loadCard(db, 1)?.state).toBe("approved");
+      });
+
+      it("shows the card again when the data moved since", async () => {
+        const { db, page, answer } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        const shown = /name="token" value="([^"]+)"/.exec(page)?.[1];
+        addBodyweight(db, { date: "2026-03-01", bodyweight: 69 });
+        const moved = await answer("approve", shown);
+        expect(moved.status).toBe(409);
+        const again = await moved.text();
+        expect(again).toContain(html(k.moved));
+        expect(again).toContain(html(k.facts.weightOn("69", "01/03/2026")));
+        expect(loadBodyweights(db)).toHaveLength(2);
+        await answer("approve");
+        expect(loadBodyweights(db)).toHaveLength(3);
+      });
+
+      it("says when the change is no longer possible", async () => {
+        const { db, answer, read } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        addBodyweight(db, { date: "2026-03-05", bodyweight: 80 });
+        const line = html(k.impossible(k.title.bodyweight));
+        expect(await read("/assistant/1")).toContain(line);
+        await answer("approve");
+        expect(loadCard(db, 1)?.state).toBe("outdated");
+        expect(bodyweightOn(db, "2026-03-05")).toBe(80);
+        expect(await read("/assistant/1")).toContain(line);
+      });
+
+      it("takes out the sets it names, and only them", async () => {
+        const input = { date: "2026-03-02", exercise: "bench press" };
+        const { db, page, answer, read } = await proposes("propose_sets_out", {
+          ...input,
+          sets: [2],
+        });
+        const bench = loadStoredSets(db).filter(
+          ({ set }) => set.exercise === "Bench press" && !set.warmup,
+        );
+        expect(page).toContain("<dd><span>60 kg × 7</span></dd>");
+        expect(bench.every(({ own }) => own === null)).toBe(true);
+        await answer("approve");
+        const out = loadStoredSets(db).filter(({ own }) => own === false);
+        expect(out.map(({ id }) => id)).toEqual([bench[1]?.id]);
+        expect(await read("/assistant/1")).toContain(
+          html(k.done.marks(1, "Bench press", "02/03/2026")),
+        );
+      });
+
+      it("takes out a whole day", async () => {
+        const { db, page, answer } = await proposes("propose_sets_out", {
+          date: "2026-03-02",
+        });
+        expect(page).toContain("Bench press : 60 kg × 8, 60 kg × 7");
+        await answer("approve");
+        const left = loadRankingViews(db).counted.sets.filter(
+          (s) => s.date === "2026-03-02" && !s.warmup,
+        );
+        expect(left.map((s) => s.exercise)).not.toContain("Bench press");
+      });
+
+      it("links an unknown name once approved", async () => {
+        const started = await withData();
+        const { db } = started.h;
+        importSets(
+          db,
+          readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`)
+            .filter((set) => !set.warmup && set.load !== null)
+            .slice(0, 1)
+            .map((set) => ({ ...set, exercise: "My press", setNumber: 90 })),
+        );
+        const [unknown] = unlinkedNames(db).filter(
+          (n) => n.name === "My press",
+        );
+        expect(unknown?.sets).toBe(1);
+        fake.reply(
+          calls([
+            [
+              "propose_exercise_link",
+              { name: "My press", exercise: "bench press" },
+            ],
+          ]),
+          says("Same one?"),
+        );
+        await started.ask("Link it");
+        const page = await started.until("/assistant/1", "<p>Same one?</p>");
+        expect(page).toContain("<dd>Bench press (Chest)</dd>");
+        expect(unlinkedNames(db)).toContainEqual(unknown);
+        await started.send("/assistant/1/cards/1", {
+          token: /name="token" value="([^"]+)"/.exec(page)?.[1] ?? "",
+          answer: "approve",
+        });
+        expect(unlinkedNames(db)).not.toContainEqual(unknown);
+        expect(await started.read("/assistant/1")).toContain(
+          html(k.done.exercise_name("My press", "Bench press")),
+        );
+      });
+
+      it("tells the AI why a change is not proposed", async () => {
+        const started = await withData();
+        const day = "2026-03-02";
+        const exercise = "Bench press";
+        const answers = await reads(
+          started,
+          ["propose_body_weight", { date: "2999-01-01", kg: 70 }],
+          ["propose_body_weight", { date: day, kg: 70.55 }],
+          ["propose_body_weight", { date: "2026-01-01", kg: 71 }],
+          ["propose_sets_out", { date: day, exercise, sets: [9] }],
+          ["propose_sets_out", { date: day, sets: [1] }],
+          ["propose_sets_out", { date: "2026-03-03" }],
+          ["propose_exercise_link", { name: "Nope", exercise }],
+        );
+        expect(answers[0]).toContain("must not be after today");
+        expect(answers[1]).toContain("at most one decimal");
+        expect(answers[2]).toContain("70 kg is already recorded");
+        expect(answers[3]).toContain("working sets of Bench press");
+        expect(answers[4]).toContain("needs an exercise");
+        expect(answers[5]).toContain("No working set");
+        expect(answers[6]).toContain("is not an unknown name");
+        expect(loadCard(started.h.db, 1)).toBeUndefined();
+      });
+
+      it("answers a card only from its own conversation", async () => {
+        const { db, page, ask, until, send } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        fake.reply(says("Other."));
+        await ask("Else");
+        await until("/assistant/2", "<p>Other.</p>");
+        const token = /name="token" value="([^"]+)"/.exec(page)?.[1] ?? "";
+        const card = { token, answer: "approve" };
+        await send("/assistant/2/cards/1", card);
+        await send("/assistant/1/cards/7", card);
+        expect(loadBodyweights(db)).toHaveLength(1);
+      });
+
+      it("waits for the end of the answer, and keeps no card of a failed one", async () => {
+        const { h, ask, until, send } = await withData();
+        const propose = calls([["propose_body_weight", WEIGHT]], "Here.");
+        fake.reply(propose, starts("And"));
+        await ask("Add it");
+        const live = await until("/assistant/1", "<p>And");
+        expect(
+          live.match(/<button[^>]+name="answer"[^>]+disabled/g),
+        ).toHaveLength(2);
+        expect(loadCard(h.db, 1)).toBeUndefined();
+        await send("/assistant/1/stop");
+        expect(loadCard(h.db, 1)?.state).toBe("proposed");
+
+        fake.reply(propose, { status: 401, body: { error: {} } });
+        await ask("Again", "1");
+        const failed = await until("/assistant/1", html(a.retry));
+        expect(failed.match(/class="approval"/g)).toHaveLength(1);
+        expect(loadCard(h.db, 2)).toBeUndefined();
+      });
+    });
+
+    it("says what was read when the answer stops or fails", async () => {
+      const { ask, until, get, send } = await withData();
+      fake.reply(calls([["current_ranks", {}]]), starts("You are"));
+      await ask("My rank?");
+      await until("/assistant/1", "<p>You are</p>");
+      const live = (await get("/assistant/1/live?phase=answer")).text();
+      await send("/assistant/1/stop");
+      const line = html(r.label(r.ranks));
+      expect(await live).toContain(line);
+      expect(await until("/assistant/1", html(a.errors.stopped))).toContain(
+        line,
+      );
+
+      fake.reply(calls([["current_ranks", {}]]), { status: 402, body: {} });
+      await ask("And now?", "1");
+      const failed = await until("/assistant/1", html(a.errors.no_credit));
+      expect(failed.split(line)).toHaveLength(3);
     });
   });
 });

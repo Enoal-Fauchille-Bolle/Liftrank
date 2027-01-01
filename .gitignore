@@ -8,6 +8,7 @@ lefthook-local.yml
 *.db
 *.db-shm
 *.db-wal
+*.db.key
 *.sqlite
 *.sqlite3
 
