@@ -15,6 +15,7 @@ const WORKOUTS: Table[] = [
   t.rankingMarks,
   t.assistantConversations,
   t.assistantMessages,
+  t.assistantUsage,
   t.assistantCards,
   t.assistantPlace,
 ];
@@ -39,7 +40,12 @@ const REFERENCE: Table[] = [
   t.referenceFiles,
   t.referenceNotes,
 ];
-const ACCOUNT: Table[] = [t.user, t.session, t.assistantSettings];
+const ACCOUNT: Table[] = [
+  t.user,
+  t.session,
+  t.assistantSettings,
+  t.assistantModels,
+];
 
 /** Every table holds at least one row. */
 function fullDb() {

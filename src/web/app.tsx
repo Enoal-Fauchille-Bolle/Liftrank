@@ -16,6 +16,13 @@ import { AssistantError } from "../assistant/errors.ts";
 import { excerpt, messageText } from "../assistant/instructions.ts";
 import { tryModel } from "../assistant/try-model.ts";
 import {
+  loadKnownModels,
+  loadPaidRequests,
+  saveModelContexts,
+  saveModelRates,
+  usedModels,
+} from "../db/assistant-usage.ts";
+import {
   deleteAssistantAccess,
   loadAssistantAccess,
   saveAssistantAccess,
@@ -335,7 +342,9 @@ import {
   type SettingsErrorField,
   type SettingsSaved,
 } from "./pages/settings.tsx";
+import { spendingOf } from "./assistant-cost.ts";
 import { readAccessForm } from "./assistant-form.ts";
+import { readRates } from "./assistant-rates-form.ts";
 import { approveCard, cardView, doneText } from "./assistant-changes.ts";
 import { assistantReads } from "./assistant-reads.ts";
 import { chartMissing, type ChartSources } from "./pages/assistant-chart.tsx";
@@ -352,6 +361,7 @@ import {
 import type {
   AssistantOutcome,
   AssistantSection,
+  RatedModel,
 } from "./pages/assistant-settings.tsx";
 import type { DevicesOutcome } from "./pages/devices.tsx";
 import { CalculatorPage } from "./pages/calculator.tsx";
@@ -1399,6 +1409,14 @@ export function createApp(deps: AppDeps): Hono {
             (c.req.query("models") === "open" && access && !access.keyLost
               ? { models: await modelsToPick(access) }
               : undefined),
+          spending:
+            conversation &&
+            spendingOf(
+              loadPaidRequests(db, conversation.id),
+              loadKnownModels(db),
+              model,
+            ),
+          spendingOpen: c.req.query("usage") === "open",
           list,
           sources: partSources(movedCard),
           deleting: Number(c.req.query("delete")),
@@ -3801,6 +3819,21 @@ export function createApp(deps: AppDeps): Hono {
     return c.redirect("/", 303);
   });
 
+  /** The models the settings show rates for: those used, and that of new conversations. */
+  const ratedModels = (): RatedModel[] => {
+    const known = loadKnownModels(db);
+    const used = usedModels(db);
+    const chosen = loadAssistantAccess(db, secretBox)?.model;
+    if (chosen !== undefined && !used.has(chosen)) {
+      used.set(chosen, { priced: false });
+    }
+    return [...used].map(([model, { priced }]) => ({
+      model,
+      priced,
+      rates: known.get(model)?.rates,
+    }));
+  };
+
   // Settings page: the username and the password, each confirmed by the current password
   // (docs/hosting.md).
   const settingsPage = (
@@ -3814,7 +3847,7 @@ export function createApp(deps: AppDeps): Hono {
       weightOutcome?: BodyweightOutcome | undefined;
       fill?: string | undefined;
       devicesOutcome?: DevicesOutcome | undefined;
-      assistant?: Omit<AssistantSection, "access">;
+      assistant?: Omit<AssistantSection, "access" | "models">;
     } = {},
     status?: ContentfulStatusCode,
   ) => {
@@ -3849,7 +3882,11 @@ export function createApp(deps: AppDeps): Hono {
           now: now(),
           outcome: devicesOutcome,
         }}
-        assistant={{ access: loadAssistantAccess(db, secretBox), ...assistant }}
+        assistant={{
+          access: loadAssistantAccess(db, secretBox),
+          models: ratedModels(),
+          ...assistant,
+        }}
         muscles={muscles}
         {...rest}
       />,
@@ -3913,14 +3950,19 @@ export function createApp(deps: AppDeps): Hono {
     "erased-data",
   ]);
 
-  /** The list shown to pick a model, asked from the provider each time. */
+  /**
+   * The list shown to pick a model, asked from the provider each time. What it says of
+   * their context is kept, so that a conversation shows it without asking again.
+   */
   const modelsToPick = async (
     access: AssistantAccess,
   ): Promise<NonNullable<AssistantSection["picking"]>["models"]> => {
     try {
-      return await connect(access).listModels(
+      const models = await connect(access).listModels(
         AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS),
       );
+      saveModelContexts(db, models);
+      return models;
     } catch (error) {
       if (error instanceof AssistantError) return error;
       throw error;
@@ -3934,9 +3976,14 @@ export function createApp(deps: AppDeps): Hono {
     const outcome = (["saved", "deleted", "model"] as const).find(
       (kind) => kind === assistant,
     );
+    const rates = c.req.query("rates") ?? c.req.query("rates-saved");
     return settingsPage(c, {
       assistant: {
         outcome: outcome === undefined ? undefined : { kind: outcome },
+        rates:
+          rates === undefined
+            ? undefined
+            : { model: rates, saved: c.req.query("rates") === undefined },
         // A new access without a default model goes on with the choice of one.
         picking:
           access !== undefined &&
@@ -4185,6 +4232,25 @@ export function createApp(deps: AppDeps): Hono {
     }
     saveAssistantModel(db, model);
     return c.redirect("/settings?assistant=model", 303);
+  });
+
+  app.post("/settings/assistant/rates", signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    const model = modelName(field(body, "model"));
+    if (model === undefined) return c.redirect("/settings", 303);
+    const typed = {
+      model,
+      input: field(body, "input"),
+      output: field(body, "output"),
+    };
+    const read = readRates(typed);
+    if (typeof read === "string") {
+      const refused = { typed, field: read };
+      return settingsPage(c, { assistant: { rates: { model, refused } } }, 400);
+    }
+    saveModelRates(db, model, read.rates);
+    const query = new URLSearchParams({ "rates-saved": model });
+    return c.redirect(`/settings?${query.toString()}`, 303);
   });
 
   app.post("/settings/assistant/test", signedIn, async (c) => {

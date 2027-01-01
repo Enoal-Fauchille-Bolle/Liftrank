@@ -5,6 +5,8 @@ export interface Model {
   readonly id: string;
   /** Written for people, when the provider gives one. */
   readonly name?: string;
+  /** The most tokens it takes, when the provider says it. */
+  readonly context?: number;
 }
 
 /** A past message of the conversation. Its text is never empty. */
@@ -47,6 +49,8 @@ export interface Question {
 export interface Usage {
   readonly input: number;
   readonly output: number;
+  /** In dollars, from the few providers that give it. */
+  readonly cost?: number;
 }
 
 export interface Step {

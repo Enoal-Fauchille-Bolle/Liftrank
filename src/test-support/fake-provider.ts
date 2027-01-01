@@ -193,13 +193,18 @@ export function responsesEvents(
 export function chatEvents(
   deltas: readonly object[],
   finishReason: string,
+  /** What a provider writes beside the tokens, such as the price. */
+  more: object = {},
 ): object[] {
   return [
     ...deltas.map((delta) => ({
       choices: [{ index: 0, delta, finish_reason: null }],
     })),
     { choices: [{ index: 0, delta: {}, finish_reason: finishReason }] },
-    { choices: [], usage: { prompt_tokens: 15, completion_tokens: 7 } },
+    {
+      choices: [],
+      usage: { prompt_tokens: 15, completion_tokens: 7, ...more },
+    },
   ];
 }
 

@@ -178,6 +178,30 @@ export const fr = {
         "Pour les prochaines réponses de cette conversation. Les autres gardent leur modèle.",
       choose: "Choisir",
     },
+    /** What the conversation takes: a button beside the model, and what it opens. */
+    usage: {
+      context: "Contexte",
+      tokens: (tokens: string) => `${tokens} tokens`,
+      of: (tokens: string, limit: string) => `${tokens} tokens sur ${limit}`,
+      show: (summary: string) => `${summary}. Voir le détail`,
+      hide: (summary: string) => `${summary}. Masquer le détail`,
+      contextHint: "Ce que l'IA a lu et écrit pour sa dernière réponse",
+      billed: "Tokens facturés",
+      billedHint: "Depuis le début de la conversation",
+      sentReceived: (sent: string, received: string) =>
+        `${sent} envoyés, ${received} reçus`,
+      priceTitle: "Prix",
+      given: "Donné par le fournisseur",
+      estimated: "Calculé avec vos tarifs",
+      mixed: "Donné par le fournisseur, ou calculé avec vos tarifs",
+      noRates: (models: string) => `Pas de tarif pour ${models}`,
+      addRates: "Ajouter le tarif",
+      price: {
+        about: (price: string) => `environ ${price}`,
+        under: (price: string) => `moins de ${price}`,
+        over: (price: string) => `plus de ${price}`,
+      },
+    },
     question: "Votre question",
     placeholder: "Posez une question sur vos données",
     send: "Envoyer",
@@ -377,6 +401,24 @@ export const fr = {
       loading: "Chargement…",
       test: "Tester",
       testing: "Test en cours…",
+      /** What a model costs, in dollars per million tokens. */
+      rates: {
+        title: "Tarifs",
+        hint: "Pour estimer le prix des conversations quand le fournisseur ne le donne pas.",
+        none: "Aucun tarif",
+        given: "Prix donné par le fournisseur",
+        value: (sent: string, received: string) =>
+          `${sent} envoyés · ${received} reçus, par million de tokens`,
+        formHint:
+          "Prix en dollars d'un million de tokens, sur la page des tarifs du fournisseur. Un token est un morceau de mot.",
+        clearHint: "Videz les deux champs pour retirer le tarif.",
+        sent: "Tokens envoyés",
+        received: "Tokens reçus",
+        save: "Enregistrer",
+        saved: "Tarif enregistré.",
+        removed: "Tarif retiré.",
+        invalid: "Tapez un nombre de 0 à 10 000 dans chaque champ.",
+      },
       delete: "Supprimer la clé",
       problems: {
         provider: "Choisissez un fournisseur.",

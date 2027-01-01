@@ -503,3 +503,70 @@ describe("connect", () => {
     expect(() => connect({ provider: "openai" })).toThrow("key_refused");
   });
 });
+
+describe("the tokens of a compatible provider", () => {
+  const ask = () =>
+    new CompatibleProvider(fake.address, "the-key")
+      .startAnswer(question)
+      .step([], () => undefined, signal());
+  const says = (more: object = {}) => ({
+    events: chatEvents([{ content: "Gold 2." }], "stop", more),
+  });
+  const usage = { input: 15, output: 7 };
+
+  it.each([
+    "",
+    { detail: [{ loc: ["body", "stream_options"], msg: "Extra inputs" }] },
+    { error: { message: "Unknown field: stream_options" } },
+  ])("are asked for, and not again once refused: %j", async (body) => {
+    fake.reply({ status: 422, body }, says());
+    const answer = new CompatibleProvider(fake.address).startAnswer(question);
+    await answer.step([], () => undefined, signal());
+    await answer.step([], () => undefined, signal());
+    expect(fake.requests.map(({ body }) => body["stream_options"])).toEqual([
+      { include_usage: true },
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("are not the reason of another refusal", async () => {
+    fake.reply({ status: 400, body: { error: { message: "Too long" } } });
+    await expect(ask()).rejects.toMatchObject({ detail: "Too long" });
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("come with the price when the provider gives it", async () => {
+    fake.reply(says({ cost: 0.0012, is_byok: false }));
+    expect((await ask()).usage).toEqual({ ...usage, cost: 0.0012 });
+  });
+
+  it("add what the user's own provider takes to the fee", async () => {
+    const details = { upstream_inference_cost: 0.5 };
+    fake.reply(says({ cost: 0.25, is_byok: true, cost_details: details }));
+    expect((await ask()).usage).toEqual({ ...usage, cost: 0.75 });
+    fake.reply(says({ cost: 0.25, is_byok: true }));
+    expect((await ask()).usage).toEqual(usage);
+  });
+
+  it("have no price when it is not a number", async () => {
+    fake.reply(says({ cost: { total: 1 } }));
+    expect((await ask()).usage).toEqual(usage);
+  });
+});
+
+describe("the context of a model", () => {
+  it("is read where the provider gives it", async () => {
+    const model = { id: "new", display_name: "New", lifecycle: "active" };
+    fake.reply({ body: { data: [{ ...model, max_input_tokens: 200_000 }] } });
+    expect(
+      await new AnthropicProvider("k", fake.address).listModels(signal()),
+    ).toEqual([{ id: "new", name: "New", context: 200_000 }]);
+
+    const data = [{ id: "a", context_length: 8192 }, { id: "b" }];
+    fake.reply({ body: { data } });
+    expect(
+      await new CompatibleProvider(fake.address).listModels(signal()),
+    ).toEqual([{ id: "a", context: 8192 }, { id: "b" }]);
+  });
+});

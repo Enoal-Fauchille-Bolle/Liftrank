@@ -527,6 +527,8 @@ export const ASSISTANT_CARD_KINDS = [
   "bodyweight",
   "exercise_name",
 ] as const;
+/** What a request to the AI was for: a step of an answer, or the title. */
+export const ASSISTANT_PURPOSES = ["answer", "title"] as const;
 export const ASSISTANT_CARD_STATES = [
   "proposed",
   "approved",
@@ -606,6 +608,56 @@ export const assistantMessages = sqliteTable(
       sql`${t.role} IN (${quoted(ASSISTANT_ROLES)})`,
     ),
     check("assistant_messages_parts_json", sql`json_valid(${t.parts})`),
+  ],
+);
+
+// One row per request the provider bills: each step of an answer, kept or not, and the
+// title. The model is written here, as a conversation may change it.
+export const assistantUsage = sqliteTable(
+  "assistant_usage",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    conversation: integer("conversation")
+      .notNull()
+      .references(() => assistantConversations.id, { onDelete: "cascade" }),
+    model: text("model").notNull(),
+    purpose: text("purpose", { enum: ASSISTANT_PURPOSES }).notNull(),
+    // In tokens.
+    input: integer("input").notNull(),
+    output: integer("output").notNull(),
+    // In dollars; null when the provider does not say.
+    cost: real("cost"),
+  },
+  (t) => [
+    index("assistant_usage_conversation").on(t.conversation),
+    check(
+      "assistant_usage_purpose_valid",
+      sql`${t.purpose} IN (${quoted(ASSISTANT_PURPOSES)})`,
+    ),
+    check(
+      "assistant_usage_tokens_valid",
+      sql`${t.input} >= 0 AND ${t.output} >= 0`,
+    ),
+    check("assistant_usage_cost_valid", sql`${t.cost} >= 0`),
+  ],
+);
+
+// What is known of a model: the most tokens it takes, as its provider says, and its
+// rates, typed by the user in dollars per million tokens.
+export const assistantModels = sqliteTable(
+  "assistant_models",
+  {
+    model: text("model").primaryKey(),
+    context: integer("context"),
+    inputRate: real("input_rate"),
+    outputRate: real("output_rate"),
+  },
+  (t) => [
+    check("assistant_models_context_valid", sql`${t.context} > 0`),
+    check(
+      "assistant_models_rates_valid",
+      sql`(${t.inputRate} IS NULL) = (${t.outputRate} IS NULL) AND (${t.inputRate} IS NULL OR (${t.inputRate} >= 0 AND ${t.outputRate} >= 0))`,
+    ),
   ],
 );
 

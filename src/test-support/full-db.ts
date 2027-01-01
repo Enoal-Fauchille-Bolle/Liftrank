@@ -1,4 +1,5 @@
 import { saveAssistantAccess } from "../db/assistant-settings.ts";
+import { addPaidRequest, saveModelRates } from "../db/assistant-usage.ts";
 import type { Db } from "../db/client.ts";
 import { proposeCard, startConversation } from "../db/conversations.ts";
 import { saveReferenceData } from "../db/reference.ts";
@@ -60,6 +61,14 @@ export function fillEveryTable(db: Db): void {
     role: "user",
     parts: [{ type: "text", text: "Which rank is my squat?" }],
   });
+  addPaidRequest(db, conversation, {
+    model: "small",
+    purpose: "answer",
+    input: 15,
+    output: 7,
+    cost: null,
+  });
+  saveModelRates(db, "small", { input: 3, output: 15 });
   proposeCard(db, {
     conversation,
     kind: "bodyweight",

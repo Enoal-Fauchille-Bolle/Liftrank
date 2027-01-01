@@ -5,7 +5,15 @@
 
 /** The parts redrawn, by id. The question field is not one of them. */
 const MODEL = "chat-model";
-const PARTS = ["chat-list", "chat", "chat-action", "chat-refused", MODEL];
+const USAGE = "chat-usage";
+const PARTS = [
+  "chat-list",
+  "chat",
+  "chat-action",
+  "chat-refused",
+  MODEL,
+  USAGE,
+];
 const CHAT = "data-chat";
 /** Tells the chart script new charts may be in, as `CHARTS_SWAPPED` in `chart.ts`. */
 const CHARTS_SWAPPED = "charts-swapped";
@@ -143,6 +151,9 @@ class Chat {
     if (document.querySelector(".list-open") !== null) {
       url.search = "?list=open";
     }
+    if (document.querySelector(`#${USAGE} dl`) !== null) {
+      url.searchParams.set("usage", "open");
+    }
     const drawn = await this.load(url.href, {}, true);
     if (drawn !== undefined && follow) toEnd();
   }
@@ -263,9 +274,11 @@ function focusAfter(asked: URLSearchParams) {
     ? ".chat-delete .button"
     : asked.has("models")
       ? `#${MODEL} :is(a, select, input)`
-      : asked.get("list") === "open"
-        ? ".chat-list-top .chat-icon"
-        : ".chat-head .chat-show";
+      : asked.has("usage")
+        ? `#${USAGE} a`
+        : asked.get("list") === "open"
+          ? ".chat-list-top .chat-icon"
+          : ".chat-head .chat-show";
   document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
 }
 

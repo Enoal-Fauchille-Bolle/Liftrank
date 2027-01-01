@@ -13,6 +13,7 @@ import {
   type ProposalPart,
   type ReadItem,
 } from "../db/conversations.ts";
+import { addPaidRequest, type PaidRequest } from "../db/assistant-usage.ts";
 import type { Db } from "../db/client.ts";
 import { AssistantError } from "./errors.ts";
 import {
@@ -28,6 +29,7 @@ import type {
   Tool,
   ToolCall,
   ToolResult,
+  Usage,
 } from "./provider.ts";
 
 /** A model installed at home may be slow, but an answer does not last forever. */
@@ -204,7 +206,8 @@ export class Answers {
       addMessage(db, conversation, { role: "assistant", parts, stopped });
     try {
       const { provider, model } = connect(conversation);
-      const cut = await this.#write(live, provider, {
+      const spent = this.#spending(conversation, live, model, "answer");
+      const cut = await this.#write(live, provider, spent, {
         model,
         instructions: answerInstructions(today()),
         turns: toTurns(loadMessages(db, conversation), (id) =>
@@ -232,6 +235,7 @@ export class Answers {
   async #write(
     live: Live,
     provider: Provider,
+    spent: (usage: Usage | undefined) => void,
     question: Question,
   ): Promise<Step["cut"]> {
     const answer = provider.startAnswer(question);
@@ -245,7 +249,7 @@ export class Answers {
       const before = live.written;
       let added = "";
       const last = left <= 0;
-      const { calls, cut } = await answer.step(
+      const { calls, cut, usage } = await answer.step(
         results,
         (text) => {
           added += text;
@@ -255,6 +259,7 @@ export class Answers {
         signal,
         last,
       );
+      spent(usage);
       if (calls.length === 0 || last) return cut;
       results = calls.map((call) => {
         if (left <= 0) {
@@ -282,12 +287,32 @@ export class Answers {
     }
   }
 
+  /** Keeps what each request took, billed even when its answer is not kept. */
+  #spending(
+    conversation: number,
+    live: Live,
+    model: string,
+    purpose: PaidRequest["purpose"],
+  ) {
+    return (usage: Usage | undefined) => {
+      if (usage === undefined || live.dropped) return;
+      const { input, output, cost = null } = usage;
+      addPaidRequest(this.#deps.db, conversation, {
+        model,
+        purpose,
+        input,
+        output,
+        cost,
+      });
+    };
+  }
+
   /** Undefined when it fails: the start of the question stands in for it. */
   async #title(conversation: number, live: Live): Promise<string | undefined> {
     try {
       const { provider, model } = this.#deps.connect(conversation);
       const messages = loadMessages(this.#deps.db, conversation);
-      const { text } = await provider
+      const { text, usage } = await provider
         .startAnswer(titleQuestion(model, messages))
         .step(
           [],
@@ -297,6 +322,7 @@ export class Answers {
             AbortSignal.timeout(TITLE_TIMEOUT_MS),
           ]),
         );
+      this.#spending(conversation, live, model, "title")(usage);
       return cleanTitle(text);
     } catch (error) {
       if (!(error instanceof AssistantError)) this.#deps.onFault(error);

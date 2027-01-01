@@ -7582,6 +7582,52 @@ describe("the assistant", () => {
     expect(await read("/assistant/new")).toContain("Small talk");
   });
 
+  it("says what the conversation takes, and its price once it has rates", async () => {
+    const { ask, until, read, send } = await start();
+    const u = a.usage;
+    fake.reply(says("Fine."), says("Small talk"));
+    await ask("How are you?");
+    await until("/assistant/1", "<h1>Small talk</h1>");
+    // The answer and the title are both billed; only the answer fills the context.
+    const before = await read("/assistant/1?usage=open");
+    expect(before).toContain(u.tokens("22"));
+    expect(before).toContain(u.sentReceived("30", "14"));
+    expect(before).toContain(html(u.noRates("small")));
+    expect(before).toContain("/settings?rates=small#assistant-rates");
+    expect(await read("/assistant/1")).not.toContain(u.billedHint);
+
+    const rates = { model: "small", input: "1000", output: "5 000" };
+    const refused = await send("/settings/assistant/rates", rates);
+    expect(refused.status).toBe(400);
+    const again = await refused.text();
+    expect(again).toContain(strings.settings.assistant.rates.invalid);
+    expect(again).toContain('value="5 000"');
+    const saved = await send("/settings/assistant/rates", {
+      ...rates,
+      output: "5000",
+    });
+    const next = saved.headers.get("location") ?? "";
+    expect(next).toBe("/settings?rates-saved=small");
+    expect(await read(next)).toContain(strings.settings.assistant.rates.saved);
+
+    // The list tells the context, which the page then compares to.
+    fake.reply({ body: { data: [{ id: "small", context_length: 220 }] } });
+    await read("/settings?assistant=models");
+    const after = await read("/assistant/1?usage=open");
+    expect(after.replace(/\s/g, " ")).toContain("10 % · environ 0,10 $");
+    expect(after).toContain(u.of("22", "220"));
+    expect(after).toContain(u.estimated);
+  });
+
+  it("shows nothing of the price before the first answer", async () => {
+    const { ask, until, read } = await start();
+    expect(await read("/assistant/new")).not.toContain("chat-spent");
+    fake.reply({ status: 401, body: { error: {} } });
+    await ask("How are you?");
+    const page = await until("/assistant/1", a.retry);
+    expect(page).not.toContain("chat-spent");
+  });
+
   it("keeps the start of the question when no title comes", async () => {
     const { ask, until } = await start();
     fake.reply(says("Fine."), { status: 401, body: { error: {} } });

@@ -19,6 +19,7 @@ import type {
 } from "./provider.ts";
 
 type MessageParam = OpenAI.Chat.Completions.ChatCompletionMessageParam;
+type ChatBody = OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming;
 
 export class CompatibleProvider implements Provider {
   readonly #client: OpenAI;
@@ -44,7 +45,9 @@ export class CompatibleProvider implements Provider {
         .list({ signal })
         .withResponse();
       checkJson(response);
-      return page.data.filter(takesTools).map(({ id }) => ({ id }));
+      return page.data
+        .filter(takesTools)
+        .map((model) => ({ id: model.id, ...contextOf(model) }));
     } catch (error) {
       const failure = toAssistantError(error, signal);
       // No model was asked for: it is the list itself that is not there.
@@ -57,6 +60,44 @@ export class CompatibleProvider implements Provider {
   startAnswer(question: Question): Answer {
     return new CompatibleAnswer(this.#client, question);
   }
+}
+
+/** True when being asked for the tokens may be why the provider refused. */
+function refusesCounts(error: unknown): boolean {
+  if (!(error instanceof OpenAI.APIError)) return false;
+  if (error.status !== 400 && error.status !== 422) return false;
+  // Or it gives no reason that can be read.
+  return (
+    error.error === undefined ||
+    /stream_options|include_usage/.test(
+      `${error.message} ${String(error.param)}`,
+    )
+  );
+}
+
+/** OpenRouter says it. Most providers do not. */
+function contextOf(model: OpenAI.Model): { context?: number } {
+  const { context_length: context } = model as { context_length?: unknown };
+  return Number.isInteger(context) && Number(context) > 0
+    ? { context: Number(context) }
+    : {};
+}
+
+/**
+ * The price OpenRouter writes with the tokens, in dollars. With the user's own key at
+ * another provider, it is only OpenRouter's fee: what that provider takes comes apart.
+ */
+function costOf(usage: OpenAI.CompletionUsage): { cost?: number } {
+  const given = usage as {
+    cost?: unknown;
+    is_byok?: unknown;
+    cost_details?: { upstream_inference_cost?: unknown } | null;
+  };
+  const upstream =
+    given.is_byok === true ? given.cost_details?.upstream_inference_cost : 0;
+  if (typeof given.cost !== "number" || typeof upstream !== "number") return {};
+  const cost = given.cost + upstream;
+  return Number.isFinite(cost) && cost >= 0 ? { cost } : {};
 }
 
 /** OpenRouter says what each model takes. Most providers do not: those are kept. */
@@ -82,6 +123,8 @@ class CompatibleAnswer implements Answer {
   readonly #client: OpenAI;
   readonly #question: Question;
   #messages: MessageParam[];
+  /** Whether the provider accepts to be asked for the tokens, once known. */
+  #counts: boolean | undefined;
 
   constructor(client: OpenAI, question: Question) {
     this.#client = client;
@@ -93,6 +136,26 @@ class CompatibleAnswer implements Answer {
         content: turn.text,
       })),
     ];
+  }
+
+  /**
+   * Most providers count the tokens only when asked to. One that refuses to be asked is
+   * asked the question alone.
+   */
+  async #open(body: ChatBody, signal: AbortSignal) {
+    const create = (options: Partial<ChatBody>) =>
+      this.#client.chat.completions.create({ ...body, ...options }, { signal });
+    if (this.#counts === false) return create({});
+    try {
+      const stream = await create({ stream_options: { include_usage: true } });
+      this.#counts = true;
+      return stream;
+    } catch (error) {
+      if (this.#counts === true || !refusesCounts(error)) throw error;
+      const stream = await create({});
+      this.#counts = false;
+      return stream;
+    }
   }
 
   async step(
@@ -117,7 +180,7 @@ class CompatibleAnswer implements Answer {
     const drafts = new Map<number, CallDraft>();
     const extras: Record<string, unknown> = {};
     try {
-      const stream = await this.#client.chat.completions.create(
+      const stream = await this.#open(
         {
           model,
           messages,
@@ -137,13 +200,14 @@ class CompatibleAnswer implements Answer {
                 ...(last ? { tool_choice: "none" } : {}),
               }),
         },
-        { signal },
+        signal,
       );
       for await (const chunk of stream) {
         if (chunk.usage) {
           usage = {
             input: chunk.usage.prompt_tokens,
             output: chunk.usage.completion_tokens,
+            ...costOf(chunk.usage),
           };
         }
         const choice = chunk.choices[0];

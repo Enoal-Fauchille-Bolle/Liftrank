@@ -5,19 +5,24 @@ import {
   type AssistantProvider,
   type SavedAccess,
 } from "../../db/assistant-settings.ts";
+import type { Rates } from "../../db/assistant-usage.ts";
 import { ASSISTANT_PROVIDERS } from "../../db/schema.ts";
 import {
   keyEnd,
   type AccessProblem,
   type TypedAccess,
 } from "../assistant-form.ts";
+import { rateText } from "../assistant-cost.ts";
+import type { RatesField, TypedRates } from "../assistant-rates-form.ts";
 import { text } from "../language.ts";
+import { numberText } from "../standard-form.ts";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FoldRow, RowActions } from "./fold-row.tsx";
 import { FormCard } from "./layout.tsx";
 import { SecretInput } from "./secret-input.tsx";
 
 export const ASSISTANT_CARD = "assistant-card";
+export const ASSISTANT_RATES = "assistant-rates";
 const ACCESS_ROW = "assistant-access";
 const MODEL_ROW = "assistant-model";
 const KEY_HINT_ID = "assistant-key-hint";
@@ -41,6 +46,25 @@ export interface AssistantSection {
     | undefined;
   /** Set while a model is being picked: the provider's list, or why there is none. */
   readonly picking?: ModelPicking | undefined;
+  /** The models used so far or with rates, by name. */
+  readonly models: readonly RatedModel[];
+  readonly rates?: RatesState | undefined;
+}
+
+export interface RatedModel {
+  readonly model: string;
+  readonly rates?: Rates | undefined;
+  /** The provider gives the price itself. */
+  readonly priced: boolean;
+}
+
+/** Where the rates of one model stand: their form open, refused or just saved. */
+export interface RatesState {
+  readonly model: string;
+  readonly saved?: boolean;
+  /** A refused form. */
+  readonly refused?:
+    { readonly typed: TypedRates; readonly field: RatesField } | undefined;
 }
 
 export interface ModelPicking {
@@ -284,6 +308,97 @@ function Outcome({ access, outcome }: AssistantSection) {
   }
 }
 
+/** What each model costs, for the providers that do not give the price themselves. */
+function RatesRows({
+  models,
+  state,
+}: {
+  models: readonly RatedModel[];
+  state: RatesState | undefined;
+}) {
+  if (models.length === 0) return null;
+  const r = text().settings.assistant.rates;
+  return (
+    <div class="account-row assistant-rates" id={ASSISTANT_RATES}>
+      <div class="fold-line">
+        <span class="account-what">
+          <b>{r.title}</b>
+          <span>{r.hint}</span>
+        </span>
+      </div>
+      {models.map(({ model, rates, priced }, i) => {
+        const mine = state?.model === model ? state : undefined;
+        const refused = mine?.refused;
+        const id = `assistant-rate-${String(i)}`;
+        const field = (name: RatesField, label: string) => (
+          <div>
+            <label for={`${id}-${name}`}>{label}</label>
+            <input
+              id={`${id}-${name}`}
+              name={name}
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              value={
+                refused === undefined
+                  ? rates === undefined
+                    ? ""
+                    : numberText(rates[name])
+                  : refused.typed[name]
+              }
+              {...fieldAria(refused?.field === name, `${id}-hint`)}
+            />
+          </div>
+        );
+        return (
+          <FoldRow
+            id={id}
+            title={model}
+            value={
+              rates !== undefined
+                ? r.value(rateText(rates.input), rateText(rates.output))
+                : priced
+                  ? r.given
+                  : r.none
+            }
+            open={mine !== undefined && mine.saved !== true}
+            saved={
+              mine?.saved === true && (
+                <p class="notice" role="status">
+                  {rates === undefined ? r.removed : r.saved}
+                </p>
+              )
+            }
+          >
+            {refused !== undefined && (
+              <p class="error" role="alert" id={ERROR_ID}>
+                {r.invalid}
+              </p>
+            )}
+            <form
+              method="post"
+              action={`/settings/assistant/rates#${ASSISTANT_RATES}`}
+              class="assistant-form one-column"
+              data-swap=""
+            >
+              <input type="hidden" name="model" value={model} />
+              <p class="hint" id={`${id}-hint`}>
+                {r.formHint}
+                {rates !== undefined && ` ${r.clearHint}`}
+              </p>
+              <div class="rate-fields">
+                {field("input", r.sent)}
+                {field("output", r.received)}
+              </div>
+              <RowActions submit={r.save} />
+            </form>
+          </FoldRow>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * How to reach the AI. Without an access, the form alone; then one line for the access,
  * one for the model with its "Test" button, and the button that deletes the key.
@@ -293,7 +408,7 @@ export function AssistantSettingsCard({
 }: {
   section: AssistantSection;
 }) {
-  const { access, outcome, refused, picking } = section;
+  const { access, outcome, refused, picking, models, rates } = section;
   const a = text().settings.assistant;
   return (
     <FormCard id={ASSISTANT_CARD} className="group-wide">
@@ -377,6 +492,7 @@ export function AssistantSettingsCard({
               </ModelForm>
             )}
           </div>
+          <RatesRows models={models} state={rates} />
           <div class="account-row">
             <form
               method="post"

@@ -2,6 +2,12 @@ import type { PropsWithChildren } from "hono/jsx";
 import type { Failure, Phase, Written } from "../../assistant/answers.ts";
 import type { AssistantProvider } from "../../db/assistant-settings.ts";
 import type { Message, ReadItem } from "../../db/conversations.ts";
+import {
+  contextShare,
+  priceText,
+  tokensText,
+  type Spending,
+} from "../assistant-cost.ts";
 import { frenchDate } from "../history.ts";
 import { text } from "../language.ts";
 import {
@@ -12,6 +18,7 @@ import {
 import { AnswerChart, type ChartSources } from "./assistant-chart.tsx";
 import {
   ASSISTANT_CARD,
+  ASSISTANT_RATES,
   ModelForm,
   problemText,
   type ModelPicking,
@@ -67,6 +74,10 @@ export interface AssistantView {
   readonly chosen: string | undefined;
   /** Set while the model is being changed. */
   readonly picking: ModelPicking | undefined;
+  /** What the conversation took so far, once something is known of it. */
+  readonly spending: Spending | undefined;
+  /** True while its details are shown. */
+  readonly spendingOpen: boolean;
   readonly list: ListState;
   readonly sources: PartSources;
   /** The conversation whose deletion waits for a yes. */
@@ -114,6 +125,7 @@ function ChatLink({
   title?: string;
   "aria-label"?: string;
   "aria-current"?: "page" | undefined;
+  "aria-expanded"?: "true" | "false";
 }>) {
   return (
     <a href={href} data-chat={stay ? "stay" : ""} {...rest}>
@@ -537,6 +549,103 @@ function ModelChoice({ view }: { view: AssistantView }) {
   );
 }
 
+/** What the conversation takes: a button that says it in short, and the details it opens. */
+function Usage({ view }: { view: AssistantView }) {
+  const { spending, spendingOpen: open } = view;
+  if (spending === undefined) return null;
+  const u = text().assistant.usage;
+  const { context, limit, given, estimated, unpriced } = spending;
+  const share = contextShare(spending);
+  const price = priceText(spending);
+  const size =
+    context === undefined
+      ? undefined
+      : limit === undefined
+        ? u.tokens(tokensText(context))
+        : u.of(tokensText(context), tokensText(limit));
+  const short = [
+    share?.text ?? u.tokens(tokensText(context ?? spending.input)),
+    ...(price === undefined ? [] : [price]),
+  ].join(" · ");
+  const summary = share === undefined ? short : `${u.context} ${short}`;
+  const said = open ? u.hide(summary) : u.show(summary);
+  return (
+    <>
+      <ChatLink
+        class="button quiet chat-model chat-spent"
+        href={hereWith(view, { usage: open ? "closed" : "open" })}
+        stay
+        title={said}
+        aria-label={said}
+        aria-expanded={open ? "true" : "false"}
+      >
+        <span>
+          {share !== undefined && <span class="only-wide">{u.context} </span>}
+          {short}
+        </span>
+        <Icon name="down" />
+      </ChatLink>
+      {open && (
+        <dl class="chat-spending">
+          {size !== undefined && (
+            <div>
+              <dt>
+                {u.context}
+                <small>{u.contextHint}</small>
+              </dt>
+              <dd>
+                {size}
+                {share !== undefined && (
+                  <span class="chat-share" aria-hidden="true">
+                    <span style={`width: ${(share.share * 100).toFixed(1)}%`} />
+                  </span>
+                )}
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>
+              {u.billed}
+              <small>{u.billedHint}</small>
+            </dt>
+            <dd>
+              {u.sentReceived(
+                tokensText(spending.input),
+                tokensText(spending.output),
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              {u.priceTitle}
+              <small>
+                {unpriced.length > 0
+                  ? u.noRates(unpriced.join(", "))
+                  : given && estimated
+                    ? u.mixed
+                    : given
+                      ? u.given
+                      : u.estimated}
+              </small>
+            </dt>
+            <dd>
+              {price}
+              {unpriced[0] !== undefined && (
+                <a
+                  class="button quiet"
+                  href={`/settings?${new URLSearchParams({ rates: unpriced[0] }).toString()}#${ASSISTANT_RATES}`}
+                >
+                  {u.addRates}
+                </a>
+              )}
+            </dd>
+          </div>
+        </dl>
+      )}
+    </>
+  );
+}
+
 function Composer({ view }: { view: AssistantView }) {
   const a = text().assistant;
   const { current, refused } = view;
@@ -596,7 +705,12 @@ function Composer({ view }: { view: AssistantView }) {
           </span>
         </div>
       </form>
-      <ModelChoice view={view} />
+      <div class="under-ask">
+        <ModelChoice view={view} />
+        <div id="chat-usage">
+          <Usage view={view} />
+        </div>
+      </div>
     </div>
   );
 }

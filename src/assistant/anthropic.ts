@@ -33,7 +33,11 @@ export class AnthropicProvider implements Provider {
       checkJson(response);
       return page.data
         .filter((model) => model.lifecycle !== "retired")
-        .map((model) => ({ id: model.id, name: model.display_name }));
+        .map(({ id, display_name: name, max_input_tokens: context }) => ({
+          id,
+          name,
+          ...(typeof context === "number" && context > 0 ? { context } : {}),
+        }));
     } catch (error) {
       throw toAssistantError(error, signal);
     }
