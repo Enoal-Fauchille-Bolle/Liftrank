@@ -46,8 +46,12 @@ if (config.examples) {
 }
 const setupCode = new SetupCode();
 
+let stopAnswers = () => Promise.resolve();
 const app = createApp({
   db,
+  onClose: (close) => {
+    stopAnswers = close;
+  },
   secretBox: new SecretBox(secretPathOf(config.dbPath)),
   setupCode,
   resetCode: new ResetCode(),
@@ -77,12 +81,16 @@ server.on("error", (error: Error) => {
   );
 });
 
-// Stop accepting connections, let running requests finish, then close the database.
+// Stop accepting connections, save the answers being written, let running requests finish,
+// then close the database.
 function shutdown(signal: string): void {
   console.log(`${new Date().toISOString()} stopping on ${signal}`);
+  const answersSaved = stopAnswers();
   server.close(() => {
-    database.close();
-    process.exit(0);
+    void answersSaved.finally(() => {
+      database.close();
+      process.exit(0);
+    });
   });
 }
 

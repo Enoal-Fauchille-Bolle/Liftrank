@@ -9,7 +9,7 @@ import {
   type LanguageChoice,
 } from "../language.ts";
 
-/** The signed-in pages reachable from the top bar: its links, and the settings icon. */
+/** The signed-in pages reachable from the top bar: its links, and the two icons. */
 export type NavPage =
   | "ranking"
   | "history"
@@ -17,6 +17,7 @@ export type NavPage =
   | "records"
   | "calculator"
   | "import"
+  | "assistant"
   | "settings";
 
 /** Each link carries a line icon, shown above its label in the phone tab bar. */
@@ -102,6 +103,18 @@ function TopBar({ current }: { current: NavPage }) {
           ))}
         </nav>
         <div class="bar-tools">
+          <a
+            class="settings-link assistant-link"
+            href="/assistant"
+            title={text().nav.assistant}
+            aria-current={current === "assistant" ? "page" : undefined}
+          >
+            {/* A speech bubble holding a four-pointed star. */}
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M4 4h16v13h-9l-4 4v-4H4zM12 7c.4 2.2 1.3 3.1 3.5 3.5-2.2.4-3.1 1.3-3.5 3.5-.4-2.2-1.3-3.1-3.5-3.5 2.2-.4 3.1-1.3 3.5-3.5z" />
+            </svg>
+            <span class="visually-hidden">{text().nav.assistant}</span>
+          </a>
           <a
             class="settings-link"
             href="/settings"

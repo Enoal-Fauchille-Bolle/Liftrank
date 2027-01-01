@@ -54,6 +54,7 @@ export const en: Strings = {
     records: "Records",
     calculator: "Calculate",
     import: "Data",
+    assistant: "Assistant",
     settings: "Settings",
     logout: "Log out",
   },
@@ -146,6 +147,49 @@ export const en: Strings = {
       rejected: (detail: string) =>
         `The provider refuses the request: ${detail}`,
     },
+    list: "Conversations",
+    show: "Show the list",
+    hide: "Hide the list",
+    create: "New conversation",
+    none: "No conversation yet.",
+    delete: "Delete",
+    deleteAsk: (title: string) => `Delete “${title}”?`,
+    welcome: {
+      ask: "Ask a question about your training.",
+      does: "The assistant answers questions about your training: it explains your ranks, compares your exercises and sums up your sessions. It can also suggest corrections, which are saved only if you approve them.",
+      needs:
+        "It needs an API key, a code created on the site of an AI provider, which charges for each use. A model installed at home works too.",
+      add: "Add an API key",
+    },
+    missing: {
+      access: "Add an API key to ask a question.",
+      key: "The saved API key can no longer be read. Type it again to ask a question.",
+      model: "Choose a model to ask a question.",
+    },
+    openSettings: "Open the settings",
+    question: "Your question",
+    placeholder: "Ask a question about your data",
+    send: "Send",
+    stop: "Stop the answer",
+    refused: {
+      empty: "Type a question.",
+      long: (max: number) =>
+        `Question too long: ${String(max)} characters at most.`,
+      busy: "Wait for the end of the current answer, or stop it.",
+      gone: "This conversation was deleted. Send the question to start a new one.",
+    },
+    offline: "The Liftrank server does not answer. Try again in a moment.",
+    answer: "Answer from the assistant",
+    writing: "The assistant is writing…",
+    written: "Answer finished.",
+    unanswered: "The question was left without an answer.",
+    refresh: "Show the rest",
+    cut: {
+      length: "Answer cut short: it reached the maximum length.",
+      refusal: "The provider interrupted this answer, under its own rules.",
+    },
+    interrupted: "The answer was interrupted.",
+    retry: "Try again",
   },
   settings: {
     title: "Settings",
@@ -331,11 +375,11 @@ export const en: Strings = {
       choices: {
         workouts: {
           label: "Erase the sessions",
-          hint: "The imported sessions and what is taken out of the ranking. The scale, the exercises and the body weights stay.",
+          hint: "The imported sessions, what is taken out of the ranking and the conversations with the assistant. The scale, the exercises and the body weights stay.",
         },
         bodyweights: {
           label: "Erase the sessions and the body weights",
-          hint: "The sessions, what is taken out of the ranking and every body weight.",
+          hint: "The sessions, what is taken out of the ranking, the conversations with the assistant and every body weight.",
         },
         data: {
           label: "Erase all the data",

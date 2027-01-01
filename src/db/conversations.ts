@@ -9,7 +9,14 @@ import type { Tx } from "./standard-drafts.ts";
 const utc = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 const messageParts = z.array(
-  z.strictObject({ type: z.literal("text"), text: z.string() }),
+  z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("text"), text: z.string() }),
+    /** Why the provider ended the answer early. */
+    z.strictObject({
+      type: z.literal("cut"),
+      why: z.enum(["length", "refusal"]),
+    }),
+  ]),
 );
 
 /** What a message is made of, in the order it is shown. */
@@ -56,6 +63,14 @@ export function listConversations(db: Db): Conversation[] {
       desc(t.assistantConversations.id),
     )
     .all();
+}
+
+export function loadConversation(db: Db, id: number): Conversation | undefined {
+  return db
+    .select()
+    .from(t.assistantConversations)
+    .where(eq(t.assistantConversations.id, id))
+    .get();
 }
 
 /** Starts a conversation with its first message and leaves it open. */

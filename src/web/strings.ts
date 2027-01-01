@@ -47,6 +47,7 @@ export const fr = {
     records: "Records",
     calculator: "Calculer",
     import: "Données",
+    assistant: "Assistant",
     settings: "Paramètres",
     logout: "Se déconnecter",
   },
@@ -143,6 +144,56 @@ export const fr = {
       rejected: (detail: string) =>
         `Le fournisseur refuse la demande : ${detail}`,
     },
+    /** The left column. */
+    list: "Conversations",
+    show: "Afficher la liste",
+    hide: "Masquer la liste",
+    create: "Nouvelle conversation",
+    none: "Aucune conversation pour l'instant.",
+    delete: "Supprimer",
+    deleteAsk: (title: string) => `Supprimer « ${title} » ?`,
+    welcome: {
+      ask: "Posez une question sur votre entraînement.",
+      does: "L'assistant répond à vos questions sur votre entraînement : il explique vos rangs, compare vos exercices et résume vos séances. Il peut aussi proposer des corrections, qui ne sont enregistrées que si vous les approuvez.",
+      needs:
+        "Il lui faut une clé API, un code créé sur le site d'un fournisseur d'IA, qui facture chaque utilisation. Un modèle installé chez vous convient aussi.",
+      add: "Ajouter une clé API",
+    },
+    /** In place of the question field. */
+    missing: {
+      access: "Ajoutez une clé API pour poser une question.",
+      key: "La clé API enregistrée ne peut plus être lue. Retapez-la pour poser une question.",
+      model: "Choisissez un modèle pour poser une question.",
+    },
+    openSettings: "Ouvrir les paramètres",
+    question: "Votre question",
+    placeholder: "Posez une question sur vos données",
+    send: "Envoyer",
+    stop: "Arrêter la réponse",
+    /** Questions not taken, still in their field. */
+    refused: {
+      empty: "Tapez une question.",
+      long: (max: number) =>
+        `Question trop longue : ${String(max)} caractères au plus.`,
+      busy: "Attendez la fin de la réponse en cours, ou arrêtez-la.",
+      gone: "Cette conversation a été supprimée. Envoyez la question pour en commencer une nouvelle.",
+    },
+    offline: "Le serveur de Liftrank ne répond pas. Réessayez dans un instant.",
+    answer: "Réponse de l'assistant",
+    /** Read by screen readers as the answer comes. */
+    writing: "L'assistant écrit…",
+    written: "Réponse terminée.",
+    unanswered: "La question est restée sans réponse.",
+    /** Without a script. */
+    refresh: "Afficher la suite",
+    /** Under an answer that ends early. */
+    cut: {
+      length: "Réponse coupée : elle a atteint la longueur maximale.",
+      refusal:
+        "Le fournisseur a interrompu cette réponse, selon ses propres règles.",
+    },
+    interrupted: "La réponse a été interrompue.",
+    retry: "Réessayer",
   },
   settings: {
     title: "Paramètres",
@@ -338,11 +389,11 @@ export const fr = {
       choices: {
         workouts: {
           label: "Effacer les séances",
-          hint: "Les séances importées et ce qui est retiré du classement. Le barème, les exercices et les poids de corps restent.",
+          hint: "Les séances importées, ce qui est retiré du classement et les conversations avec l'assistant. Le barème, les exercices et les poids de corps restent.",
         },
         bodyweights: {
           label: "Effacer les séances et les poids de corps",
-          hint: "Les séances, ce qui est retiré du classement et tous les poids de corps.",
+          hint: "Les séances, ce qui est retiré du classement, les conversations avec l'assistant et tous les poids de corps.",
         },
         data: {
           label: "Effacer toutes les données",

@@ -20,7 +20,8 @@
     "export.ts",
     "devices.ts",
     "settings.ts",
-    "edit.ts"
+    "edit.ts",
+    "assistant.ts"
   ],
   "exclude": []
 }

@@ -8,6 +8,7 @@ import {
   vi,
 } from "vitest";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
+import { listConversations, startConversation } from "../db/conversations.ts";
 import { NO_MARKS, saveMarks } from "../db/marks.ts";
 import { loadRankingData, loadRankingViews } from "../db/ranking-data.ts";
 import {
@@ -78,7 +79,10 @@ const NO_TRENDS = {
 } as const;
 
 const open: OpenDatabase[] = [];
-afterEach(() => {
+const closing: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  // An answer still being written saves itself in the database.
+  await Promise.all(closing.splice(0).map((close) => close()));
   for (const database of open.splice(0)) database.close();
 });
 
@@ -129,6 +133,7 @@ function setup(options: { readonly importMaxBytes?: number } = {}) {
     throttle: new LoginThrottle(() => time),
     passwordTries: new PasswordTries(),
     log: (line) => lines.push(line),
+    onClose: (close) => closing.push(close),
     now: () => new Date(time),
     passwordParams: { N: 2 ** 10, r: 8, p: 1 },
     importMaxBytes: options.importMaxBytes ?? 64 * 1024,
@@ -7413,5 +7418,226 @@ describe("the access to the AI on the settings page", () => {
     expect(page).toContain(html(t.outcomes.deleted));
     expect(page).not.toContain(fake.address);
     expect(h.lines.at(-1)).toContain("assistant_access_deleted");
+  });
+});
+
+describe("the assistant", () => {
+  let fake: FakeProvider;
+  beforeAll(async () => {
+    fake = await startFakeProvider();
+  });
+  afterAll(() => fake.close());
+
+  const a = strings.assistant;
+  const says = (content: string) => ({
+    events: chatEvents([{ content }], "stop"),
+  });
+  /** An answer whose end never comes. */
+  const starts = (content: string) => ({
+    events: [{ choices: [{ index: 0, delta: { content } }] }],
+    then: "wait" as const,
+  });
+
+  async function start(options: { readonly access?: boolean } = {}) {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const send = (path: string, fields: Record<string, string> = {}) =>
+      h.form(path, fields, { cookie });
+    const get = (path: string) => h.get(path, cookie);
+    const read = async (path: string) => (await get(path)).text();
+    if (options.access !== false) {
+      await send("/settings/assistant", {
+        provider: "compatible",
+        address: fake.address,
+        "no-key": "on",
+      });
+      await send("/settings/assistant/model", { typed: "small" });
+    }
+    const ask = (question: string, conversation = "") =>
+      send("/assistant/ask", { question, conversation });
+    /** Waits until the page of a conversation holds a text. */
+    const until = (path: string, wanted: string) =>
+      vi.waitFor(async () => {
+        const page = await read(path);
+        expect(page).toContain(wanted);
+        return page;
+      });
+    return { h, cookie, send, get, read, ask, until };
+  }
+
+  it("needs a login", async () => {
+    const { h } = await start();
+    for (const path of ["", "/new", "/1", "/1/live?phase=answer"]) {
+      const response = await h.get(`/assistant${path}`);
+      expect(response.headers.get("location")).toBe("/login");
+    }
+    for (const path of ["/ask", "/1/retry", "/1/stop", "/1/delete"]) {
+      const response = await h.form(`/assistant${path}`, { question: "Hi" });
+      expect(response.headers.get("location")).toBe("/login");
+    }
+  });
+
+  it("explains what it needs without a key", async () => {
+    const { read, ask, h } = await start({ access: false });
+    const page = await read("/assistant/new");
+    expect(page).toContain(html(a.welcome.does));
+    expect(page).toContain('href="/settings#assistant-card"');
+    expect(page).not.toContain("<textarea");
+    // A form left open in another tab still keeps the question.
+    await ask("Hello");
+    expect(listConversations(h.db)).toHaveLength(1);
+    const kept = await read("/assistant/1");
+    expect(kept).toContain(a.missing.access);
+    expect(kept).not.toContain(html(a.errors.key_refused));
+  });
+
+  it("answers, then names the conversation", async () => {
+    const { ask, until, read } = await start();
+    fake.reply(says("**Fine**, <b>you</b>?"), says('"Small talk."'));
+    const response = await ask("How are\r\nyou?");
+    expect(response.headers.get("location")).toBe("/assistant/1");
+    const page = await until("/assistant/1", "<h1>Small talk</h1>");
+    expect(page).toContain("How are\nyou?");
+    expect(page).toContain("<strong>Fine</strong>, &lt;b&gt;you&lt;/b&gt;?");
+    expect(page).not.toContain("<live-answer");
+
+    fake.reply(says("Yes."));
+    await ask("Sure?", "1");
+    await until("/assistant/1", "<p>Yes.</p>");
+    // Its title stays, so nothing else is asked.
+    expect(fake.requests).toHaveLength(1);
+    const messages = fake.requests[0]?.body["messages"] as { role: string }[];
+    expect(messages.map((m) => m.role)).toEqual([
+      "system",
+      "user",
+      "assistant",
+      "user",
+    ]);
+    expect(await read("/assistant/new")).toContain("Small talk");
+  });
+
+  it("keeps the start of the question when no title comes", async () => {
+    const { ask, until } = await start();
+    fake.reply(says("Fine."), { status: 401, body: { error: {} } });
+    await ask("How are you?");
+    await until("/assistant/1", "<h1>How are you?</h1>");
+    await until("/assistant/1", "<p>Fine.</p>");
+  });
+
+  it("sends the answer as it is written, then stops and keeps it", async () => {
+    const { ask, get, send, until, read } = await start();
+    fake.reply(starts("One **two"));
+    await ask("Count");
+    const page = await until("/assistant/1", "<strong>two</strong>");
+    expect(page).toContain('data-source="/assistant/1/live?phase=answer"');
+    expect(page).toContain('form="chat-stop"');
+
+    const live = await get("/assistant/1/live?phase=answer");
+    expect(live.headers.get("content-type")).toContain("text/event-stream");
+    const written = live.text();
+    await send("/assistant/1/stop");
+    const events = await written;
+    expect(events).toContain("event: text");
+    expect(events).toContain("<strong>two</strong>");
+    expect(events.trimEnd().endsWith("event: change\ndata:")).toBe(true);
+
+    const stopped = await read("/assistant/1");
+    expect(stopped).toContain("One **two");
+    expect(stopped).toContain(html(a.errors.stopped));
+    expect(stopped).not.toContain(a.retry);
+  });
+
+  it("refuses a second question during an answer, and keeps it typed", async () => {
+    const { ask, send } = await start();
+    fake.reply(starts("One"));
+    await ask("Count");
+    const response = await ask("And <now>?", "1");
+    expect(response.status).toBe(409);
+    const page = await response.text();
+    expect(page).toContain(html(a.refused.busy));
+    expect(page).toContain("And &lt;now&gt;?</textarea>");
+    await send("/assistant/1/stop");
+  });
+
+  it("refuses an empty question, a long one and a deleted conversation", async () => {
+    const { ask, h } = await start();
+    expect((await ask("  ")).status).toBe(400);
+    expect((await ask("x".repeat(10_001))).status).toBe(400);
+    const gone = await ask("Still there?", "7");
+    expect(gone.status).toBe(410);
+    expect(await gone.text()).toContain("Still there?</textarea>");
+    expect(listConversations(h.db)).toEqual([]);
+  });
+
+  it("says why there is no answer and asks again", async () => {
+    const { ask, until, send } = await start();
+    fake.reply({ status: 402, body: { error: { message: "pay" } } });
+    await ask("How are you?");
+    const page = await until("/assistant/1", html(a.errors.no_credit));
+    expect(page).toContain('action="/assistant/1/retry"');
+
+    fake.reply(says("Fine."));
+    await send("/assistant/1/retry");
+    await until("/assistant/1", "<p>Fine.</p>");
+    await vi.waitFor(() => {
+      expect(fake.requests).toHaveLength(2);
+    });
+    // Nothing is left to answer.
+    await send("/assistant/1/retry");
+    expect(fake.requests).toHaveLength(2);
+  });
+
+  it("offers to ask again after a restart during an answer", async () => {
+    const { h, read } = await start();
+    startConversation(h.db, {
+      role: "user",
+      parts: [{ type: "text", text: "Lost?" }],
+    });
+    const page = await read("/assistant/1");
+    expect(page).toContain(html(a.interrupted));
+    expect(page).toContain(a.retry);
+  });
+
+  it("opens where it was left, and not where a page is only drawn again", async () => {
+    const { h, get } = await start();
+    const first = {
+      role: "user",
+      parts: [{ type: "text", text: "Hi" }],
+    } as const;
+    startConversation(h.db, first);
+    startConversation(h.db, first);
+    const place = async () => (await get("/assistant")).headers.get("location");
+    expect(await place()).toBe("/assistant/2");
+    await get("/assistant/1");
+    expect(await place()).toBe("/assistant/1");
+    await get("/assistant/2?refresh=1");
+    expect(await place()).toBe("/assistant/1");
+    await get("/assistant/new");
+    expect(await place()).toBe("/assistant/new");
+    expect((await get("/assistant/9")).headers.get("location")).toBe(
+      "/assistant/new",
+    );
+  });
+
+  it("asks before deleting a conversation, and stops its answer", async () => {
+    const { h, ask, read, send } = await start();
+    fake.reply(starts("One"));
+    await ask("Count");
+    const page = await read("/assistant/new?list=open&delete=1");
+    expect(page).toContain('action="/assistant/1/delete"');
+    expect(listConversations(h.db)).toHaveLength(1);
+    const response = await send("/assistant/1/delete", { back: "" });
+    expect(response.headers.get("location")).toBe("/assistant/new?list=open");
+    expect(listConversations(h.db)).toEqual([]);
+  });
+
+  it("remembers a hidden list in this browser", async () => {
+    const { h, cookie, get, read } = await start();
+    const hidden = await get("/assistant/new?list=hidden");
+    const kept = cookieOf(hidden);
+    expect(kept).toBe("liftrank_assistant_list=hidden");
+    expect(await read("/assistant/new")).toContain("list-default");
+    const again = await h.get("/assistant/new", `${cookie}; ${kept}`);
+    expect(await again.text()).toContain("list-hidden");
   });
 });

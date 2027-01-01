@@ -1,0 +1,485 @@
+import type { PropsWithChildren } from "hono/jsx";
+import type { Failure, Phase } from "../../assistant/answers.ts";
+import type { AssistantProvider } from "../../db/assistant-settings.ts";
+import type { Message } from "../../db/conversations.ts";
+import { frenchDate } from "../history.ts";
+import { text } from "../language.ts";
+import { ASSISTANT_CARD, problemText } from "./assistant-settings.tsx";
+import { BRAND_PLATE, Emblem } from "./emblem.tsx";
+import { Layout } from "./layout.tsx";
+import { Markdown } from "./markdown.tsx";
+
+/** Longest question accepted, in characters. */
+export const QUESTION_MAX = 10_000;
+
+/** The list on a wide screen is shown unless hidden; on a narrow one it must be opened. */
+export type ListState = "default" | "open" | "hidden";
+
+export interface ListedConversation {
+  readonly id: number;
+  readonly title: string;
+  /** Of its last message, `YYYY-MM-DD`. */
+  readonly date: string;
+}
+
+export interface OpenedConversation {
+  readonly id: number;
+  readonly title: string;
+  readonly messages: readonly Message[];
+  /** What is being written, if anything. */
+  readonly live: { readonly phase: Phase; readonly text: string } | undefined;
+  readonly failure: Failure | undefined;
+}
+
+export interface AssistantView {
+  readonly conversations: readonly ListedConversation[];
+  /** Undefined for a new conversation. */
+  readonly current: OpenedConversation | undefined;
+  /** What is missing before a question can be asked, if anything. */
+  readonly missing: "access" | "key" | "model" | undefined;
+  readonly provider: AssistantProvider | undefined;
+  readonly list: ListState;
+  /** The conversation whose deletion waits for a yes. */
+  readonly deleting: number | undefined;
+  /** A question that was not taken, and why. */
+  readonly refused?:
+    | {
+        readonly question: string;
+        readonly why: "empty" | "long" | "busy" | "gone";
+      }
+    | undefined;
+}
+
+const ICONS = {
+  plus: "M12 5v14M5 12h14",
+  /** A page with its left column marked. */
+  column: "M4 5h16v14H4zM9.5 5v14",
+  bin: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5",
+  send: "M12 19V5M6 11l6-6 6 6",
+  stop: "M7 7h10v10H7z",
+};
+
+function Icon({ name }: { name: keyof typeof ICONS }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+/** A link of this page: the script loads it in the background. */
+function ChatLink({
+  href,
+  stay = false,
+  children,
+  ...rest
+}: PropsWithChildren<{
+  href: string;
+  /** Redraws the page without changing its address. */
+  stay?: boolean;
+  class?: string;
+  title?: string;
+  "aria-label"?: string;
+  "aria-current"?: "page" | undefined;
+}>) {
+  return (
+    <a href={href} data-chat={stay ? "stay" : ""} {...rest}>
+      {children}
+    </a>
+  );
+}
+
+const NEW = "/assistant/new";
+const addressOf = (conversation: { id: number } | undefined) =>
+  conversation === undefined ? NEW : `/assistant/${String(conversation.id)}`;
+
+function ConversationList({ view }: { view: AssistantView }) {
+  const a = text().assistant;
+  const here = addressOf(view.current);
+  return (
+    <aside class="chat-list" aria-label={a.list}>
+      <div id="chat-list">
+        <div class="chat-list-top">
+          <h2>{a.list}</h2>
+          <ChatLink
+            class="chat-icon"
+            href={`${here}?list=hidden`}
+            stay
+            title={a.hide}
+            aria-label={a.hide}
+          >
+            <Icon name="column" />
+          </ChatLink>
+        </div>
+        <ChatLink class="button quiet chat-new" href={NEW}>
+          <Icon name="plus" />
+          {a.create}
+        </ChatLink>
+        {view.conversations.length === 0 ? (
+          <p class="hint chat-none">{a.none}</p>
+        ) : (
+          <ul>
+            {view.conversations.map((conversation) => {
+              const { id, title, date } = conversation;
+              const isCurrent = id === view.current?.id;
+              return (
+                <li class={isCurrent ? "is-current" : undefined}>
+                  {id === view.deleting ? (
+                    <form
+                      method="post"
+                      action={`/assistant/${String(id)}/delete`}
+                      class="chat-delete"
+                      data-chat=""
+                    >
+                      <input
+                        type="hidden"
+                        name="back"
+                        value={isCurrent ? "" : String(view.current?.id ?? "")}
+                      />
+                      <p>{a.deleteAsk(title)}</p>
+                      <div>
+                        <button type="submit">{a.delete}</button>
+                        <ChatLink
+                          class="button quiet"
+                          href={`${here}?list=open`}
+                          stay
+                        >
+                          {text().settings.cancel}
+                        </ChatLink>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <ChatLink
+                        class="chat-open"
+                        href={addressOf(conversation)}
+                        aria-current={isCurrent ? "page" : undefined}
+                      >
+                        <span class="chat-title">{title}</span>
+                        <span class="chat-date">{frenchDate(date)}</span>
+                      </ChatLink>
+                      <ChatLink
+                        class="chat-icon"
+                        href={`${here}?list=open&delete=${String(id)}`}
+                        stay
+                        title={a.delete}
+                        aria-label={a.deleteAsk(title)}
+                      >
+                        <Icon name="bin" />
+                      </ChatLink>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+function Answer({ children }: PropsWithChildren) {
+  return (
+    <section class="chat-answer" aria-label={text().assistant.answer}>
+      <span class="chat-avatar" aria-hidden="true">
+        <Emblem rank="" emblem={BRAND_PLATE} size={32} />
+      </span>
+      <div class="chat-content">{children}</div>
+    </section>
+  );
+}
+
+/** What is written so far, sent again at each change while the answer comes. */
+export function LiveText({ written }: { written: string }) {
+  return (
+    <>
+      <Markdown text={written} writing />
+      <p class="chat-writing" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </p>
+    </>
+  );
+}
+
+function MessageView({ message }: { message: Message }) {
+  const a = text().assistant;
+  if (message.role === "user") {
+    return (
+      <p class="chat-question">
+        {message.parts.map((part) => (part.type === "text" ? part.text : ""))}
+      </p>
+    );
+  }
+  return (
+    <Answer>
+      {message.parts.map((part) =>
+        part.type === "text" ? (
+          <Markdown text={part.text} />
+        ) : (
+          <p class="chat-note">{a.cut[part.why]}</p>
+        ),
+      )}
+      {message.stopped && <p class="chat-note">{a.errors.stopped}</p>}
+    </Answer>
+  );
+}
+
+/** The last question has no answer: why, and the button that asks it again. */
+function Unanswered({
+  conversation,
+  view,
+}: {
+  conversation: OpenedConversation;
+  view: AssistantView;
+}) {
+  const a = text().assistant;
+  const problem = conversation.failure?.problem;
+  const written = conversation.failure?.text ?? "";
+  return (
+    <Answer>
+      {written.trim() !== "" && <Markdown text={written} />}
+      {view.missing !== undefined ? (
+        <p class="chat-note">{a.unanswered}</p>
+      ) : problem?.kind === "stopped" ? (
+        <p class="chat-note">{a.errors.stopped}</p>
+      ) : (
+        <p class="error">
+          {problem === undefined
+            ? a.interrupted
+            : problemText(problem, view.provider ?? "compatible")}
+        </p>
+      )}
+      {view.missing === undefined && (
+        <form
+          method="post"
+          action={`${addressOf(conversation)}/retry`}
+          class="chat-retry"
+          data-chat=""
+        >
+          <button type="submit" class="quiet">
+            {a.retry}
+          </button>
+        </form>
+      )}
+    </Answer>
+  );
+}
+
+function Messages({
+  conversation,
+  view,
+}: {
+  conversation: OpenedConversation;
+  view: AssistantView;
+}) {
+  const { messages, live } = conversation;
+  const source = (phase: Phase) =>
+    `${addressOf(conversation)}/live?phase=${phase}`;
+  return (
+    <>
+      {messages.map((message) => (
+        <MessageView message={message} />
+      ))}
+      {live?.phase === "answer" ? (
+        <Answer>
+          <live-answer data-source={source("answer")}>
+            <LiveText written={live.text} />
+          </live-answer>
+          <noscript>
+            <p>
+              <a href={addressOf(conversation)}>{text().assistant.refresh}</a>
+            </p>
+          </noscript>
+        </Answer>
+      ) : (
+        messages.at(-1)?.role === "user" && (
+          <Unanswered conversation={conversation} view={view} />
+        )
+      )}
+      {live?.phase === "title" && <live-answer data-source={source("title")} />}
+    </>
+  );
+}
+
+/** What the assistant does and what it needs, until there is a way to reach the AI. */
+function Welcome({ view }: { view: AssistantView }) {
+  const w = text().assistant.welcome;
+  if (view.missing !== "access") return <p class="muted">{w.ask}</p>;
+  return (
+    <div class="form-card">
+      <div class="form-body chat-welcome">
+        <p>{w.does}</p>
+        <p>{w.needs}</p>
+        <p class="hint">{text().settings.assistant.sent}</p>
+        <a class="button" href={`/settings#${ASSISTANT_CARD}`}>
+          {w.add}
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** In place of the question field: what is missing, and where to add it. */
+function MissingAccess({ view }: { view: AssistantView }) {
+  const a = text().assistant;
+  if (view.missing === undefined) return null;
+  // A new conversation already says it in full.
+  if (view.missing === "access" && view.current === undefined) return null;
+  const query = view.missing === "model" ? "?assistant=models" : "";
+  return (
+    <div class="composer">
+      <div class="composer-inner composer-missing">
+        <p>{a.missing[view.missing]}</p>
+        <a class="button" href={`/settings${query}#${ASSISTANT_CARD}`}>
+          {view.missing === "access" ? a.welcome.add : a.openSettings}
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function Composer({ view }: { view: AssistantView }) {
+  const a = text().assistant;
+  const { current, refused } = view;
+  const writing = current?.live?.phase === "answer";
+  return (
+    <form
+      class="composer"
+      method="post"
+      action="/assistant/ask"
+      data-chat="ask"
+    >
+      <p class="error" id="chat-refused" role="alert">
+        {refused === undefined
+          ? ""
+          : refused.why === "long"
+            ? a.refused.long(QUESTION_MAX)
+            : a.refused[refused.why]}
+      </p>
+      <p class="error" id="chat-offline" role="alert" hidden>
+        {a.offline}
+      </p>
+      <div class="composer-inner">
+        <label class="visually-hidden" for="ask">
+          {a.question}
+        </label>
+        <textarea
+          id="ask"
+          name="question"
+          rows={1}
+          maxlength={QUESTION_MAX}
+          autocomplete="off"
+          required
+          placeholder={a.placeholder}
+        >
+          {refused?.question ?? ""}
+        </textarea>
+        <span id="chat-action">
+          <input
+            type="hidden"
+            name="conversation"
+            value={current === undefined ? "" : String(current.id)}
+          />
+          {writing ? (
+            <button
+              type="submit"
+              form="chat-stop"
+              class="quiet"
+              title={a.stop}
+              aria-label={a.stop}
+            >
+              <Icon name="stop" />
+            </button>
+          ) : (
+            <button type="submit" title={a.send} aria-label={a.send}>
+              <Icon name="send" />
+            </button>
+          )}
+        </span>
+      </div>
+    </form>
+  );
+}
+
+/** How the last answer ended, for screen readers. */
+function endText(last: Message | undefined): string {
+  const a = text().assistant;
+  if (last?.role !== "assistant") return a.unanswered;
+  return last.stopped ? a.errors.stopped : a.written;
+}
+
+export function AssistantPage({ view }: { view: AssistantView }) {
+  const a = text().assistant;
+  const { current } = view;
+  const title = current?.title ?? a.create;
+  const here = addressOf(current);
+  const writing = current?.live?.phase === "answer";
+  return (
+    <Layout title={title} nav="assistant">
+      <div class={`chat-page list-${view.list}`} id="chat-page">
+        <ChatLink
+          class="chat-veil"
+          href={`${here}?list=default`}
+          stay
+          aria-label={a.hide}
+        />
+        <ConversationList view={view} />
+        <div class="chat-main">
+          <div class="chat" id="chat">
+            <div class="chat-head">
+              <ChatLink
+                class="chat-icon chat-show"
+                href={`${here}?list=open`}
+                stay
+                title={a.show}
+                aria-label={a.show}
+              >
+                <Icon name="column" />
+              </ChatLink>
+              <h1>{title}</h1>
+              <ChatLink
+                class="chat-icon chat-show"
+                href={NEW}
+                title={a.create}
+                aria-label={a.create}
+              >
+                <Icon name="plus" />
+              </ChatLink>
+            </div>
+            {current === undefined ? (
+              <Welcome view={view} />
+            ) : (
+              <Messages conversation={current} view={view} />
+            )}
+            {writing && (
+              <form
+                id="chat-stop"
+                method="post"
+                action={`${here}/stop`}
+                data-chat=""
+              />
+            )}
+          </div>
+          {/* Read by screen readers when the script changes it. */}
+          <p class="visually-hidden" id="chat-status" role="status">
+            {current === undefined
+              ? ""
+              : writing
+                ? a.writing
+                : endText(current.messages.at(-1))}
+          </p>
+          {view.missing === undefined ? (
+            <Composer view={view} />
+          ) : (
+            <MissingAccess view={view} />
+          )}
+        </div>
+      </div>
+      <script type="module" src="/static/swap.js"></script>
+      <script type="module" src="/static/assistant.js"></script>
+    </Layout>
+  );
+}

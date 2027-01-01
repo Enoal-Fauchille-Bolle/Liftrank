@@ -6,10 +6,14 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { contextStorage } from "hono/context-storage";
 import { csrf } from "hono/csrf";
+import { renderToString } from "hono/jsx/dom/server";
+import { streamSSE } from "hono/streaming";
 import { HTTPException } from "hono/http-exception";
 import { eq } from "drizzle-orm";
+import { Answers } from "../assistant/answers.ts";
 import { connect } from "../assistant/connect.ts";
 import { AssistantError } from "../assistant/errors.ts";
+import { excerpt, messageText } from "../assistant/instructions.ts";
 import { tryModel } from "../assistant/try-model.ts";
 import {
   deleteAssistantAccess,
@@ -19,6 +23,17 @@ import {
   type AssistantAccess,
 } from "../db/assistant-settings.ts";
 import type { Db } from "../db/client.ts";
+import {
+  addMessage,
+  deleteConversation,
+  listConversations,
+  loadConversation,
+  loadMessages,
+  openConversation,
+  openedConversation,
+  startConversation,
+  type Conversation,
+} from "../db/conversations.ts";
 import { SecretBox } from "../db/secret-box.ts";
 import {
   loadRankingData,
@@ -317,6 +332,13 @@ import {
   type SettingsSaved,
 } from "./pages/settings.tsx";
 import { readAccessForm } from "./assistant-form.ts";
+import {
+  AssistantPage,
+  LiveText,
+  QUESTION_MAX,
+  type AssistantView,
+  type ListState,
+} from "./pages/assistant.tsx";
 import type {
   AssistantOutcome,
   AssistantSection,
@@ -428,6 +450,8 @@ import {
 export const SESSION_COOKIE = "liftrank_session";
 /** The exercise the calculator last showed, for an address that names none. */
 export const CALCULATOR_EXERCISE_COOKIE = "liftrank_calc_exercise";
+/** Set while the list of conversations is hidden in this browser. */
+const CHAT_LIST_COOKIE = "liftrank_assistant_list";
 /** Largest import accepted: years of Hevy history weigh a few megabytes. */
 export const IMPORT_MAX_BYTES = 32 * 1024 * 1024;
 /** The settings page waits for the list, so a silent provider cannot hold it for long. */
@@ -435,6 +459,12 @@ const MODEL_LIST_TIMEOUT_MS = 10_000;
 /** A model installed at home may first have to load. */
 const MODEL_TEST_TIMEOUT_MS = 60_000;
 const MODEL_NAME_MAX = 200;
+/** Between two sendings of an answer being written. */
+const LIVE_PAUSE_MS = 80;
+/** A proxy may close a connection that stays silent, as while the AI thinks. */
+const LIVE_SILENCE_MS = 15_000;
+/** Stands for the title of a conversation until the AI has written it. */
+const UNTITLED_MAX = 60;
 const REFERENCE_NAMES: ReadonlySet<string> = new Set(Object.values(FILES));
 
 export interface AppDeps {
@@ -449,6 +479,8 @@ export interface AppDeps {
   readonly now?: () => Date;
   /** Seals the API key of the assistant. By default its secret ends with the server. */
   readonly secretBox?: SecretBox;
+  /** Given a function that stops the answers being written and saves them. */
+  readonly onClose?: (close: () => Promise<void>) => void;
   /** Tests use cheap settings; the default is the real cost. */
   readonly passwordParams?: ScryptParams;
   /** Largest import, `IMPORT_MAX_BYTES` by default. */
@@ -620,6 +652,25 @@ export function createApp(deps: AppDeps): Hono {
     ((line: string) => {
       console.log(line);
     });
+
+  // JSON-quoted like `forwarded`, so a message cannot start a fake line for Fail2Ban.
+  const logFault = (error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    write(`${now().toISOString()} server_error ${JSON.stringify(message)}`);
+  };
+
+  const answers = new Answers({
+    db,
+    connect: () => {
+      const access = loadAssistantAccess(db, secretBox);
+      if (access === undefined) throw new AssistantError("key_refused");
+      if (access.model === undefined) throw new AssistantError("unknown_model");
+      return { provider: connect(access), model: access.model };
+    },
+    today: () => localIsoDate(now()),
+    onFault: logFault,
+  });
+  deps.onClose?.(() => answers.close());
 
   const account = () => db.select().from(user).get();
 
@@ -1196,6 +1247,199 @@ export function createApp(deps: AppDeps): Hono {
             chart={chartChoice(c.req.query("chart"))}
           />,
         );
+  });
+
+  // The assistant. An answer is written without the page that asked for it, which only
+  // watches it (`Answers`); each address of a conversation shows its state now.
+  const conversationTitle = ({ id, title }: Conversation): string => {
+    if (title !== null) return title;
+    const first = loadMessages(db, id)[0];
+    return excerpt(first === undefined ? "" : messageText(first), UNTITLED_MAX);
+  };
+
+  const assistantPage = (
+    c: Context,
+    conversation: Conversation | undefined,
+    refused?: AssistantView["refused"],
+    status?: ContentfulStatusCode,
+  ) => {
+    const asked = c.req.query("list");
+    let list: ListState =
+      getCookie(c, CHAT_LIST_COOKIE) === "hidden" ? "hidden" : "default";
+    if (asked === "open") {
+      list = "open";
+      deleteCookie(c, CHAT_LIST_COOKIE, { path: "/" });
+    } else if (asked === "hidden") {
+      list = "hidden";
+      setCookie(c, CHAT_LIST_COOKIE, "hidden", {
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: usesHttps(c),
+        path: "/",
+        maxAge: 365 * 24 * 60 * 60,
+      });
+    }
+    const access = loadAssistantAccess(db, secretBox);
+    return page(
+      c,
+      <AssistantPage
+        view={{
+          conversations: listConversations(db).map((row) => ({
+            id: row.id,
+            title: conversationTitle(row),
+            date: localIsoDate(new Date(row.updatedAt)),
+          })),
+          current: conversation && {
+            id: conversation.id,
+            title: conversationTitle(conversation),
+            messages: loadMessages(db, conversation.id),
+            live: answers.live(conversation.id),
+            failure: answers.failure(conversation.id),
+          },
+          missing:
+            access === undefined
+              ? "access"
+              : access.keyLost
+                ? "key"
+                : access.model === undefined
+                  ? "model"
+                  : undefined,
+          provider: access?.provider,
+          list,
+          deleting: Number(c.req.query("delete")),
+          refused,
+        }}
+      />,
+      status,
+    );
+  };
+
+  const conversationOf = (c: Context) =>
+    loadConversation(db, Number(c.req.param("id")));
+
+  /** An address with a query only draws the page again: it moves no device. */
+  const movesPlace = (c: Context) => Object.keys(c.req.query()).length === 0;
+
+  app.get("/assistant", signedIn, (c) =>
+    c.redirect(`/assistant/${String(openedConversation(db)?.id ?? "new")}`),
+  );
+
+  app.get("/assistant/new", signedIn, (c) => {
+    if (movesPlace(c)) openConversation(db);
+    return assistantPage(c, undefined);
+  });
+
+  app.get("/assistant/:id{[0-9]+}", signedIn, (c) => {
+    const conversation = conversationOf(c);
+    if (conversation === undefined) return c.redirect("/assistant/new");
+    if (movesPlace(c)) openConversation(db, conversation.id);
+    return assistantPage(c, conversation);
+  });
+
+  app.post("/assistant/ask", signedIn, async (c) => {
+    const body = await c.req.parseBody();
+    // A form sends its line breaks as CRLF, which the limit of the field does not count.
+    const question = field(body, "question").replaceAll("\r\n", "\n").trim();
+    const id = field(body, "conversation");
+    const conversation =
+      id === "" ? undefined : loadConversation(db, Number(id));
+    const refuse = (
+      why: NonNullable<AssistantView["refused"]>["why"],
+      status: ContentfulStatusCode,
+    ) => assistantPage(c, conversation, { question, why }, status);
+    if (id !== "" && conversation === undefined) return refuse("gone", 410);
+    if (question === "") return refuse("empty", 400);
+    if (question.length > QUESTION_MAX) return refuse("long", 400);
+    if (conversation && answers.live(conversation.id)?.phase === "answer") {
+      return refuse("busy", 409);
+    }
+    const message = {
+      role: "user",
+      parts: [{ type: "text", text: question }],
+    } as const;
+    let asked = conversation?.id;
+    if (asked === undefined) {
+      asked = startConversation(db, message, now());
+    } else {
+      addMessage(db, asked, message, now());
+      openConversation(db, asked);
+    }
+    answers.start(asked);
+    return c.redirect(`/assistant/${String(asked)}`, 303);
+  });
+
+  app.post("/assistant/:id{[0-9]+}/retry", signedIn, (c) => {
+    const conversation = conversationOf(c);
+    if (conversation === undefined) return c.redirect("/assistant/new", 303);
+    // Answered meanwhile, on another device for instance: the page shows it.
+    if (loadMessages(db, conversation.id).at(-1)?.role === "user") {
+      answers.start(conversation.id);
+    }
+    return c.redirect(`/assistant/${String(conversation.id)}`, 303);
+  });
+
+  app.post("/assistant/:id{[0-9]+}/stop", signedIn, async (c) => {
+    const id = Number(c.req.param("id"));
+    await answers.stop(id);
+    return c.redirect(`/assistant/${String(id)}`, 303);
+  });
+
+  app.post("/assistant/:id{[0-9]+}/delete", signedIn, async (c) => {
+    const id = Number(c.req.param("id"));
+    const back = field(await c.req.parseBody(), "back");
+    answers.drop(id);
+    deleteConversation(db, id);
+    return c.redirect(
+      `/assistant/${/^\d+$/.test(back) ? back : "new"}?list=open`,
+      303,
+    );
+  });
+
+  // The text being written, sent whole at each change as the HTML the page would show,
+  // then `change` once the page has something else to show.
+  app.get("/assistant/:id{[0-9]+}/live", signedIn, (c) => {
+    const id = Number(c.req.param("id"));
+    const phase = c.req.query("phase");
+    // nginx keeps an answer until its end otherwise.
+    c.header("X-Accel-Buffering", "no");
+    return streamSSE(c, async (stream) => {
+      let wake = () => {};
+      const stopWatching = answers.watch(id, () => {
+        wake();
+      });
+      stream.onAbort(() => {
+        wake();
+      });
+      let sent = "";
+      try {
+        while (!stream.aborted) {
+          const live = answers.live(id);
+          if (live?.phase !== phase) {
+            await stream.writeSSE({ event: "change", data: "" });
+            return;
+          }
+          if (live !== undefined && live.text !== sent) {
+            sent = live.text;
+            const html = renderToString(<LiveText written={sent} />);
+            await stream.writeSSE({ event: "text", data: html });
+            await stream.sleep(LIVE_PAUSE_MS);
+            continue;
+          }
+          const woken = await new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => {
+              resolve(false);
+            }, LIVE_SILENCE_MS);
+            wake = () => {
+              clearTimeout(timer);
+              resolve(true);
+            };
+          });
+          if (!woken) await stream.write(": \n\n");
+        }
+      } finally {
+        stopWatching();
+      }
+    });
   });
 
   // Works without sets too: only the prefill needs them.
@@ -3892,6 +4136,7 @@ export function createApp(deps: AppDeps): Hono {
     if (refused !== undefined) return refused;
     try {
       restoreBackup(db, new Uint8Array(await file.arrayBuffer()));
+      answers.dropAll();
     } catch (error) {
       if (!(error instanceof RestoreError)) throw error;
       return restoreRefused(
@@ -3928,6 +4173,7 @@ export function createApp(deps: AppDeps): Hono {
     });
     if (refused !== undefined) return refused;
     eraseData(db, choice);
+    answers.dropAll();
     if (choice !== "everything") {
       log(c, `data_erased choice=${choice}`);
       return c.redirect(`/settings?saved=erased-${choice}`, 303);
@@ -4001,10 +4247,7 @@ export function createApp(deps: AppDeps): Hono {
   app.onError((error, c) => {
     // Errors raised on purpose, such as the 403 from the cross-site check.
     if (error instanceof HTTPException) return error.getResponse();
-    // JSON-quoted like `forwarded`, so a message cannot start a fake line for Fail2Ban.
-    write(
-      `${now().toISOString()} server_error ${JSON.stringify(error.message)}`,
-    );
+    logFault(error);
     return page(
       c,
       <MessagePage
