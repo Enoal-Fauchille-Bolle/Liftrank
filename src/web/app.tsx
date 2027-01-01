@@ -33,6 +33,7 @@ import {
   loadMessages,
   openConversation,
   openedConversation,
+  setConversationModel,
   startConversation,
   undoRefusal,
   type Conversation,
@@ -670,11 +671,12 @@ export function createApp(deps: AppDeps): Hono {
 
   const answers = new Answers({
     db,
-    connect: () => {
+    connect: (conversation) => {
       const access = loadAssistantAccess(db, secretBox);
       if (access === undefined) throw new AssistantError("key_refused");
-      if (access.model === undefined) throw new AssistantError("unknown_model");
-      return { provider: connect(access), model: access.model };
+      const model = loadConversation(db, conversation)?.model ?? access.model;
+      if (model === undefined) throw new AssistantError("unknown_model");
+      return { provider: connect(access), model };
     },
     reads: assistantReads({
       ranking: () => ranking(),
@@ -1321,12 +1323,29 @@ export function createApp(deps: AppDeps): Hono {
     return excerpt(first === undefined ? "" : messageText(first), UNTITLED_MAX);
   };
 
-  const assistantPage = (
+  /** A model typed or picked in a form; undefined when it has no usable name. */
+  const modelName = (...typed: string[]): string | undefined => {
+    const model = (typed.find((name) => name !== "") ?? "").trim();
+    return model === "" || model.length > MODEL_NAME_MAX ? undefined : model;
+  };
+
+  const assistantPage = async (
     c: Context,
     conversation: Conversation | undefined,
-    refused?: AssistantView["refused"],
-    status?: ContentfulStatusCode,
-    movedCard?: number,
+    {
+      status,
+      refused,
+      movedCard,
+      chosen = modelName(c.req.query("model") ?? ""),
+      picking,
+    }: {
+      status?: ContentfulStatusCode;
+      refused?: AssistantView["refused"];
+      movedCard?: number;
+      /** The model of a conversation not started yet. */
+      chosen?: string | undefined;
+      picking?: AssistantView["picking"];
+    } = {},
   ) => {
     const asked = c.req.query("list");
     let list: ListState =
@@ -1345,6 +1364,9 @@ export function createApp(deps: AppDeps): Hono {
       });
     }
     const access = loadAssistantAccess(db, secretBox);
+    const model =
+      (conversation === undefined ? chosen : conversation.model) ??
+      access?.model;
     return page(
       c,
       <AssistantPage
@@ -1366,10 +1388,17 @@ export function createApp(deps: AppDeps): Hono {
               ? "access"
               : access.keyLost
                 ? "key"
-                : access.model === undefined
+                : model === undefined
                   ? "model"
                   : undefined,
           provider: access?.provider,
+          model,
+          chosen: conversation === undefined ? chosen : undefined,
+          picking:
+            picking ??
+            (c.req.query("models") === "open" && access && !access.keyLost
+              ? { models: await modelsToPick(access) }
+              : undefined),
           list,
           sources: partSources(movedCard),
           deleting: Number(c.req.query("delete")),
@@ -1406,13 +1435,20 @@ export function createApp(deps: AppDeps): Hono {
     const body = await c.req.parseBody();
     // A form sends its line breaks as CRLF, which the limit of the field does not count.
     const question = field(body, "question").replaceAll("\r\n", "\n").trim();
+    const chosen = modelName(field(body, "model"));
+    const settings = loadAssistantAccess(db, secretBox)?.model;
     const id = field(body, "conversation");
     const conversation =
       id === "" ? undefined : loadConversation(db, Number(id));
     const refuse = (
       why: NonNullable<AssistantView["refused"]>["why"],
       status: ContentfulStatusCode,
-    ) => assistantPage(c, conversation, { question, why }, status);
+    ) =>
+      assistantPage(c, conversation, {
+        status,
+        refused: { question, why },
+        chosen,
+      });
     if (id !== "" && conversation === undefined) return refuse("gone", 410);
     if (question === "") return refuse("empty", 400);
     if (question.length > QUESTION_MAX) return refuse("long", 400);
@@ -1425,8 +1461,12 @@ export function createApp(deps: AppDeps): Hono {
     } as const;
     let asked = conversation?.id;
     if (asked === undefined) {
-      asked = startConversation(db, message, now());
+      asked = startConversation(db, message, now(), chosen ?? settings);
     } else {
+      // From its first question on, a conversation keeps its model.
+      if (conversation?.model === null && settings !== undefined) {
+        setConversationModel(db, asked, settings);
+      }
       addMessage(db, asked, message, now());
       openConversation(db, asked);
     }
@@ -1442,6 +1482,35 @@ export function createApp(deps: AppDeps): Hono {
       answers.start(conversation.id);
     }
     return c.redirect(`/assistant/${String(conversation.id)}`, 303);
+  });
+
+  const changeModel = async (
+    c: Context,
+    conversation: Conversation | undefined,
+  ) => {
+    const back = `/assistant/${String(conversation?.id ?? "new")}`;
+    const access = loadAssistantAccess(db, secretBox);
+    if (access === undefined) return c.redirect(back, 303);
+    const body = await c.req.parseBody();
+    const model = modelName(field(body, "listed"), field(body, "typed"));
+    if (model === undefined) {
+      const picking = { models: await modelsToPick(access), missing: true };
+      return assistantPage(c, conversation, { status: 400, picking });
+    }
+    if (conversation === undefined) {
+      const query = new URLSearchParams({ model });
+      return c.redirect(`${back}?${query.toString()}`, 303);
+    }
+    setConversationModel(db, conversation.id, model);
+    return c.redirect(back, 303);
+  };
+
+  app.post("/assistant/new/model", signedIn, (c) => changeModel(c, undefined));
+
+  app.post("/assistant/:id{[0-9]+}/model", signedIn, (c) => {
+    const conversation = conversationOf(c);
+    if (conversation === undefined) return c.redirect("/assistant/new", 303);
+    return changeModel(c, conversation);
   });
 
   app.post("/assistant/:id{[0-9]+}/stop", signedIn, async (c) => {
@@ -1467,7 +1536,10 @@ export function createApp(deps: AppDeps): Hono {
         answer === "approve" &&
         approveCard(db, card, field(body, "token")) === "moved"
       ) {
-        return assistantPage(c, conversation, undefined, 409, card.id);
+        return assistantPage(c, conversation, {
+          status: 409,
+          movedCard: card.id,
+        });
       }
       return c.redirect(`${back}#card-${String(card.id)}`, 303);
     },
@@ -4102,8 +4174,8 @@ export function createApp(deps: AppDeps): Hono {
     const access = loadAssistantAccess(db, secretBox);
     if (access === undefined) return c.redirect("/settings", 303);
     const body = await c.req.parseBody();
-    const model = (field(body, "listed") || field(body, "typed")).trim();
-    if (model === "" || model.length > MODEL_NAME_MAX) {
+    const model = modelName(field(body, "listed"), field(body, "typed"));
+    if (model === undefined) {
       const models = await modelsToPick(access);
       return settingsPage(
         c,

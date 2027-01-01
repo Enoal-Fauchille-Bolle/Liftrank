@@ -570,6 +570,8 @@ export const assistantConversations = sqliteTable(
     // UTC, `YYYY-MM-DDTHH:MM:SSZ`.
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
+    // Null follows the model of the settings until the next question.
+    model: text("model"),
   },
   (t) => [
     check("assistant_conversations_title_named", sql`${t.title} IS NOT ''`),

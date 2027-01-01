@@ -10,7 +10,12 @@ import {
   type CardSources,
 } from "./assistant-card.tsx";
 import { AnswerChart, type ChartSources } from "./assistant-chart.tsx";
-import { ASSISTANT_CARD, problemText } from "./assistant-settings.tsx";
+import {
+  ASSISTANT_CARD,
+  ModelForm,
+  problemText,
+  type ModelPicking,
+} from "./assistant-settings.tsx";
 import { BRAND_PLATE, Emblem } from "./emblem.tsx";
 import { Layout } from "./layout.tsx";
 import { Markdown } from "./markdown.tsx";
@@ -56,6 +61,12 @@ export interface AssistantView {
   /** What is missing before a question can be asked, if anything. */
   readonly missing: "access" | "key" | "model" | undefined;
   readonly provider: AssistantProvider | undefined;
+  /** The one that answers in this conversation. */
+  readonly model: string | undefined;
+  /** Chosen for a new conversation, which has no row yet to keep it. */
+  readonly chosen: string | undefined;
+  /** Set while the model is being changed. */
+  readonly picking: ModelPicking | undefined;
   readonly list: ListState;
   readonly sources: PartSources;
   /** The conversation whose deletion waits for a yes. */
@@ -76,6 +87,7 @@ const ICONS = {
   bin: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5",
   send: "M12 19V5M6 11l6-6 6 6",
   stop: "M7 7h10v10H7z",
+  down: "M7 10l5 5 5-5",
 };
 
 function Icon({ name }: { name: keyof typeof ICONS }) {
@@ -97,6 +109,8 @@ function ChatLink({
   /** Redraws the page without changing its address. */
   stay?: boolean;
   class?: string;
+  /** Said in the link until its page comes. */
+  "data-wait"?: string;
   title?: string;
   "aria-label"?: string;
   "aria-current"?: "page" | undefined;
@@ -112,9 +126,18 @@ const NEW = "/assistant/new";
 const addressOf = (conversation: { id: number } | undefined) =>
   conversation === undefined ? NEW : `/assistant/${String(conversation.id)}`;
 
+/** This page drawn another way. */
+function hereWith(
+  { current, chosen }: AssistantView,
+  query: Record<string, string>,
+): string {
+  const model = chosen === undefined ? {} : { model: chosen };
+  const params = new URLSearchParams({ ...model, ...query });
+  return `${addressOf(current)}?${params.toString()}`;
+}
+
 function ConversationList({ view }: { view: AssistantView }) {
   const a = text().assistant;
-  const here = addressOf(view.current);
   return (
     <aside class="chat-list" aria-label={a.list}>
       <div id="chat-list">
@@ -122,7 +145,7 @@ function ConversationList({ view }: { view: AssistantView }) {
           <h2>{a.list}</h2>
           <ChatLink
             class="chat-icon"
-            href={`${here}?list=hidden`}
+            href={hereWith(view, { list: "hidden" })}
             stay
             title={a.hide}
             aria-label={a.hide}
@@ -160,7 +183,7 @@ function ConversationList({ view }: { view: AssistantView }) {
                         <button type="submit">{a.delete}</button>
                         <ChatLink
                           class="button quiet"
-                          href={`${here}?list=open`}
+                          href={hereWith(view, { list: "open" })}
                           stay
                         >
                           {text().settings.cancel}
@@ -179,7 +202,10 @@ function ConversationList({ view }: { view: AssistantView }) {
                       </ChatLink>
                       <ChatLink
                         class="chat-icon"
-                        href={`${here}?list=open&delete=${String(id)}`}
+                        href={hereWith(view, {
+                          list: "open",
+                          delete: String(id),
+                        })}
                         stay
                         title={a.delete}
                         aria-label={a.deleteAsk(title)}
@@ -470,66 +496,108 @@ function MissingAccess({ view }: { view: AssistantView }) {
   );
 }
 
+/** The model of the conversation, and the form that changes it in its place. */
+function ModelChoice({ view }: { view: AssistantView }) {
+  const a = text().assistant;
+  const { model, picking } = view;
+  return (
+    <div id="chat-model">
+      {picking === undefined ? (
+        <ChatLink
+          class="button quiet chat-model"
+          data-wait={a.model.loading}
+          href={hereWith(view, { models: "open" })}
+          stay
+          title={a.model.change(model ?? "")}
+          aria-label={a.model.change(model ?? "")}
+        >
+          <span>{model}</span>
+          <Icon name="down" />
+        </ChatLink>
+      ) : (
+        <ModelForm
+          current={model}
+          provider={view.provider ?? "compatible"}
+          picking={picking}
+          hint={a.model.scope}
+          action={`${addressOf(view.current)}/model`}
+          data-chat="model"
+        >
+          <ChatLink
+            class="button quiet"
+            href={hereWith(view, { models: "closed" })}
+            stay
+          >
+            {text().settings.cancel}
+          </ChatLink>
+          <button type="submit">{a.model.choose}</button>
+        </ModelForm>
+      )}
+    </div>
+  );
+}
+
 function Composer({ view }: { view: AssistantView }) {
   const a = text().assistant;
   const { current, refused } = view;
   const writing = current?.live?.phase === "answer";
   return (
-    <form
-      class="composer"
-      method="post"
-      action="/assistant/ask"
-      data-chat="ask"
-    >
-      <p class="error" id="chat-refused" role="alert">
-        {refused === undefined
-          ? ""
-          : refused.why === "long"
-            ? a.refused.long(QUESTION_MAX)
-            : a.refused[refused.why]}
-      </p>
-      <p class="error" id="chat-offline" role="alert" hidden>
-        {a.offline}
-      </p>
-      <div class="composer-inner">
-        <label class="visually-hidden" for="ask">
-          {a.question}
-        </label>
-        <textarea
-          id="ask"
-          name="question"
-          rows={1}
-          maxlength={QUESTION_MAX}
-          autocomplete="off"
-          required
-          placeholder={a.placeholder}
-        >
-          {refused?.question ?? ""}
-        </textarea>
-        <span id="chat-action">
-          <input
-            type="hidden"
-            name="conversation"
-            value={current === undefined ? "" : String(current.id)}
-          />
-          {writing ? (
-            <button
-              type="submit"
-              form="chat-stop"
-              class="quiet"
-              title={a.stop}
-              aria-label={a.stop}
-            >
-              <Icon name="stop" />
-            </button>
-          ) : (
-            <button type="submit" title={a.send} aria-label={a.send}>
-              <Icon name="send" />
-            </button>
-          )}
-        </span>
-      </div>
-    </form>
+    <div class="composer">
+      <form method="post" action="/assistant/ask" data-chat="ask">
+        <p class="error" id="chat-refused" role="alert">
+          {refused === undefined
+            ? ""
+            : refused.why === "long"
+              ? a.refused.long(QUESTION_MAX)
+              : a.refused[refused.why]}
+        </p>
+        <p class="error" id="chat-offline" role="alert" hidden>
+          {a.offline}
+        </p>
+        <div class="composer-inner">
+          <label class="visually-hidden" for="ask">
+            {a.question}
+          </label>
+          <textarea
+            id="ask"
+            name="question"
+            rows={1}
+            maxlength={QUESTION_MAX}
+            autocomplete="off"
+            required
+            placeholder={a.placeholder}
+          >
+            {refused?.question ?? ""}
+          </textarea>
+          <span id="chat-action">
+            <input
+              type="hidden"
+              name="conversation"
+              value={current === undefined ? "" : String(current.id)}
+            />
+            {view.chosen !== undefined && (
+              <input type="hidden" name="model" value={view.chosen} />
+            )}
+            {writing ? (
+              <button
+                type="submit"
+                form="chat-stop"
+                class="quiet"
+                title={a.stop}
+                aria-label={a.stop}
+              >
+                <Icon name="stop" />
+              </button>
+            ) : (
+              <button type="submit" title={a.send} aria-label={a.send}>
+                <Icon name="send" />
+              </button>
+            )}
+          </span>
+        </div>
+      </form>
+      <ModelChoice view={view} />
+    </div>
   );
 }
 
@@ -544,14 +612,13 @@ export function AssistantPage({ view }: { view: AssistantView }) {
   const a = text().assistant;
   const { current } = view;
   const title = current?.title ?? a.create;
-  const here = addressOf(current);
   const writing = current?.live?.phase === "answer";
   return (
     <Layout title={title} nav="assistant">
       <div class={`chat-page list-${view.list}`} id="chat-page">
         <ChatLink
           class="chat-veil"
-          href={`${here}?list=default`}
+          href={hereWith(view, { list: "default" })}
           stay
           aria-label={a.hide}
         />
@@ -561,7 +628,7 @@ export function AssistantPage({ view }: { view: AssistantView }) {
             <div class="chat-head">
               <ChatLink
                 class="chat-icon chat-show"
-                href={`${here}?list=open`}
+                href={hereWith(view, { list: "open" })}
                 stay
                 title={a.show}
                 aria-label={a.show}
@@ -587,7 +654,7 @@ export function AssistantPage({ view }: { view: AssistantView }) {
               <form
                 id="chat-stop"
                 method="post"
-                action={`${here}/stop`}
+                action={`${addressOf(current)}/stop`}
                 data-chat=""
               />
             )}

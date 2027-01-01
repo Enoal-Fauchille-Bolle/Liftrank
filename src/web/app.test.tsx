@@ -7528,7 +7528,14 @@ describe("the assistant", () => {
       const response = await h.get(`/assistant${path}`);
       expect(response.headers.get("location")).toBe("/login");
     }
-    for (const path of ["/ask", "/1/retry", "/1/stop", "/1/delete"]) {
+    for (const path of [
+      "/ask",
+      "/new/model",
+      "/1/model",
+      "/1/retry",
+      "/1/stop",
+      "/1/delete",
+    ]) {
       const response = await h.form(`/assistant${path}`, { question: "Hi" });
       expect(response.headers.get("location")).toBe("/login");
     }
@@ -7667,6 +7674,95 @@ describe("the assistant", () => {
     const page = await read("/assistant/1");
     expect(page).toContain(html(a.interrupted));
     expect(page).toContain(a.retry);
+  });
+
+  describe("choosing the model", () => {
+    const shown = (page: string) =>
+      /chat-model"[^>]*><span>(.*?)<\/span>/.exec(page)?.[1];
+    const models = { body: { data: [{ id: "small" }, { id: "large" }] } };
+    const asked = () => fake.requests.map(({ body }) => body["model"]);
+
+    it("holds for its conversation only", async () => {
+      const { ask, send, read, until } = await start();
+      fake.reply(says("One."), says("Title"));
+      await ask("First");
+      await until("/assistant/1", "<h1>Title</h1>");
+
+      fake.reply(models);
+      const open = await read("/assistant/1?models=open");
+      expect(open).toContain('<option value="small" selected="">');
+      expect(open).toContain('<option value="large">');
+      const response = await send("/assistant/1/model", { listed: "large" });
+      expect(response.headers.get("location")).toBe("/assistant/1");
+      expect(shown(await read("/assistant/1"))).toBe("large");
+      expect(shown(await read("/assistant/new"))).toBe("small");
+
+      fake.reply(says("Two."));
+      await ask("Second", "1");
+      await until("/assistant/1", "<p>Two.</p>");
+      expect(asked()).toEqual(["large"]);
+
+      // Another model in the settings is for the next conversations.
+      await send("/settings/assistant/model", { typed: "other" });
+      expect(shown(await read("/assistant/1"))).toBe("large");
+      expect(shown(await read("/assistant/new"))).toBe("other");
+    });
+
+    it("keeps the model of its first question when the settings change", async () => {
+      const { ask, send, read, until } = await start();
+      fake.reply(says("One."), says("Title"));
+      await ask("First");
+      await until("/assistant/1", "<h1>Title</h1>");
+      await send("/settings/assistant/model", { typed: "other" });
+      expect(shown(await read("/assistant/1"))).toBe("small");
+    });
+
+    it("is carried to a new conversation with its first question", async () => {
+      const { send, read, until } = await start();
+      const response = await send("/assistant/new/model", { typed: "a/b c" });
+      const address = response.headers.get("location") ?? "";
+      expect(address).toBe("/assistant/new?model=a%2Fb+c");
+      const page = await read(address);
+      expect(shown(page)).toBe("a/b c");
+      expect(page).toContain(
+        '<input type="hidden" name="model" value="a/b c"/>',
+      );
+      expect(page).toContain("/assistant/new?model=a%2Fb+c&amp;list=hidden");
+
+      fake.reply(says("One."), says("Title"));
+      await send("/assistant/ask", { question: "Hi", model: "a/b c" });
+      expect(shown(await until("/assistant/1", "<h1>Title</h1>"))).toBe(
+        "a/b c",
+      );
+      expect(asked()).toEqual(["a/b c", "a/b c"]);
+    });
+
+    it("asks for a name left empty, and offers to type one without a list", async () => {
+      const { send, read } = await start();
+      fake.reply(models);
+      const response = await send("/assistant/new/model", { typed: " " });
+      expect(response.status).toBe(400);
+      const page = await response.text();
+      expect(page).toContain(html(strings.settings.assistant.problems.model));
+      expect(page).toContain('<option value="" selected="">');
+
+      fake.reply({ status: 500, body: {} });
+      const typed = await read("/assistant/new?models=open");
+      expect(typed).toContain(html(strings.settings.assistant.noList));
+      expect(typed).toContain('name="typed"');
+    });
+
+    it("goes back to the settings with another provider", async () => {
+      const { h, send, read } = await start();
+      const first = {
+        role: "user",
+        parts: [{ type: "text", text: "Hi" }],
+      } as const;
+      startConversation(h.db, first, new Date(), "large");
+      expect(shown(await read("/assistant/1"))).toBe("large");
+      await send("/settings/assistant", { provider: "openai", key: "sk-x" });
+      expect(shown(await read("/assistant/1"))).toBe("gpt-6.2-sol");
+    });
   });
 
   it("opens where it was left, and not where a page is only drawn again", async () => {

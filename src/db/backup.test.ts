@@ -176,8 +176,17 @@ describe("restoreBackup", () => {
     expect(target.select().from(t.user).all()).toHaveLength(1);
   });
 
+  it("leaves the models of the conversations to the settings", () => {
+    const source = fullDb();
+    source.update(t.assistantConversations).set({ model: "large" }).run();
+    const target = fullDb();
+    restoreBackup(target, makeBackup(source));
+    const rows = target.select().from(t.assistantConversations).all();
+    expect(rows.map(({ model }) => model)).toEqual([null]);
+  });
+
   it("brings a copy made by an older version up to date", () => {
-    // The migrations folder of an older version: the three newest migrations left out,
+    // The migrations folder of an older version: the four newest migrations left out,
     // so the copy has no draft, pending level or conversation table.
     const folder = mkdtempSync(join(tmpdir(), "liftrank-"));
     folders.push(folder);
@@ -186,7 +195,7 @@ describe("restoreBackup", () => {
     const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
       entries: unknown[];
     };
-    journal.entries.splice(-3);
+    journal.entries.splice(-4);
     writeFileSync(journalPath, JSON.stringify(journal));
     const old = new BetterSqlite3(":memory:");
     old.pragma(`application_id = ${String(LIFTRANK_APPLICATION_ID)}`);

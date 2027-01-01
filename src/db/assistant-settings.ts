@@ -1,3 +1,4 @@
+import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "./client.ts";
 import * as t from "./schema.ts";
 import type { SecretBox } from "./secret-box.ts";
@@ -35,7 +36,10 @@ export function loadAssistantAccess(
   };
 }
 
-/** Replaces the saved access. */
+/**
+ * Replaces the saved access. Another provider does not know the models the conversations
+ * had chosen: they go on with that of the settings.
+ */
 export function saveAssistantAccess(
   db: Db,
   box: SecretBox,
@@ -47,13 +51,29 @@ export function saveAssistantAccess(
     apiKey: access.apiKey === undefined ? null : box.seal(access.apiKey),
     model: access.model ?? null,
   };
-  db.insert(t.assistantSettings)
-    .values({ id: 1, ...row })
-    .onConflictDoUpdate({ target: t.assistantSettings.id, set: row })
-    .run();
+  db.transaction((tx) => {
+    const { provider, address } = t.assistantSettings;
+    const same = tx
+      .select({ provider })
+      .from(t.assistantSettings)
+      .where(
+        and(
+          eq(provider, row.provider),
+          row.address === null ? isNull(address) : eq(address, row.address),
+        ),
+      )
+      .get();
+    if (same === undefined) {
+      tx.update(t.assistantConversations).set({ model: null }).run();
+    }
+    tx.insert(t.assistantSettings)
+      .values({ id: 1, ...row })
+      .onConflictDoUpdate({ target: t.assistantSettings.id, set: row })
+      .run();
+  });
 }
 
-/** Leaves the key as it is, even when it cannot be opened. */
+/** The model of new conversations. Leaves the key as it is, even when it cannot be opened. */
 export function saveAssistantModel(db: Db, model: string): void {
   db.update(t.assistantSettings).set({ model }).run();
 }

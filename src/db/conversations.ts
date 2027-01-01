@@ -68,6 +68,8 @@ export interface Conversation {
   readonly title: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** Null for that of the settings. */
+  readonly model: string | null;
 }
 
 /** A change to approve, kept as a card once its message is saved. */
@@ -125,11 +127,12 @@ export function startConversation(
   db: Db,
   first: NewMessage,
   now: Date = new Date(),
+  model?: string,
 ): number {
   return db.transaction((tx) => {
     const { id } = tx
       .insert(t.assistantConversations)
-      .values({ createdAt: utc(now), updatedAt: utc(now) })
+      .values({ createdAt: utc(now), updatedAt: utc(now), model })
       .returning({ id: t.assistantConversations.id })
       .get();
     writeMessage(tx, id, first);
@@ -183,6 +186,17 @@ export function setConversationTitle(
     .run();
 }
 
+export function setConversationModel(
+  db: Db,
+  conversation: number,
+  model: string,
+): void {
+  db.update(t.assistantConversations)
+    .set({ model })
+    .where(eq(t.assistantConversations.id, conversation))
+    .run();
+}
+
 /** Deletes its messages and cards too; a new conversation opens next if it was open. */
 export function deleteConversation(db: Db, conversation: number): void {
   db.delete(t.assistantConversations)
@@ -198,6 +212,7 @@ export function openedConversation(db: Db): Conversation | undefined {
       title: t.assistantConversations.title,
       createdAt: t.assistantConversations.createdAt,
       updatedAt: t.assistantConversations.updatedAt,
+      model: t.assistantConversations.model,
     })
     .from(t.assistantPlace)
     .innerJoin(

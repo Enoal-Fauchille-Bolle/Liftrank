@@ -40,13 +40,13 @@ export interface AssistantSection {
     | { readonly problem: AccessProblem; readonly typed: TypedAccess }
     | undefined;
   /** Set while a model is being picked: the provider's list, or why there is none. */
-  readonly picking?:
-    | {
-        readonly models: readonly Model[] | ProviderProblem;
-        /** The form was sent without a name. */
-        readonly missing?: boolean;
-      }
-    | undefined;
+  readonly picking?: ModelPicking | undefined;
+}
+
+export interface ModelPicking {
+  readonly models: readonly Model[] | ProviderProblem;
+  /** The form was sent without a name. */
+  readonly missing?: boolean;
 }
 
 /** What a provider's problem means for the user. */
@@ -178,26 +178,34 @@ function AccessError({ refused }: Pick<AssistantSection, "refused">) {
   );
 }
 
-function ModelForm({
-  access,
+/** Picks a model in the provider's list, or by its name. `children`: the buttons. */
+export function ModelForm({
+  current,
+  provider,
   picking,
-}: {
-  access: SavedAccess;
-  picking: NonNullable<AssistantSection["picking"]>;
-}) {
+  hint,
+  children,
+  ...form
+}: PropsWithChildren<{
+  current: string | undefined;
+  provider: AssistantProvider;
+  picking: ModelPicking;
+  /** What the choice holds for. */
+  hint: string;
+  action: string;
+  "data-swap"?: "";
+  "data-chat"?: "model";
+}>) {
   const a = text().settings.assistant;
   const models = "kind" in picking.models ? [] : picking.models;
-  const listed = models.some((model) => model.id === access.model);
+  // A name left empty is asked again, in its field.
+  const other =
+    picking.missing === true || !models.some((model) => model.id === current);
   return (
-    <form
-      method="post"
-      action={`/settings/assistant/model#${ASSISTANT_CARD}`}
-      class="assistant-form one-column"
-      data-swap=""
-    >
+    <form method="post" class="assistant-form one-column" {...form}>
       {"kind" in picking.models ? (
         <p class="alert">
-          {a.noList} {problemText(picking.models, access.provider)}
+          {a.noList} {problemText(picking.models, provider)}
         </p>
       ) : (
         models.length === 0 && <p class="alert">{a.emptyList}</p>
@@ -212,11 +220,11 @@ function ModelForm({
           <label for="assistant-listed">{a.models}</label>
           <select id="assistant-listed" name="listed">
             {models.map(({ id, name }) => (
-              <option value={id} selected={id === access.model}>
+              <option value={id} selected={!other && id === current}>
                 {name ?? id}
               </option>
             ))}
-            <option value="" selected={!listed && access.model !== undefined}>
+            <option value="" selected={other && current !== undefined}>
               {a.otherModel}
             </option>
           </select>
@@ -235,20 +243,12 @@ function ModelForm({
           autocapitalize="none"
           spellcheck={false}
           maxlength={200}
-          value={listed ? "" : (access.model ?? "")}
+          value={other && picking.missing !== true ? (current ?? "") : ""}
           {...fieldAria(picking.missing === true, "assistant-typed-hint")}
         />
       </div>
-      <div class="row-actions">
-        <a
-          class="button quiet"
-          href={`/settings#${ASSISTANT_CARD}`}
-          data-swap=""
-        >
-          {text().settings.cancel}
-        </a>
-        <button type="submit">{a.saveModel}</button>
-      </div>
+      <p class="hint">{hint}</p>
+      <div class="row-actions">{children}</div>
     </form>
   );
 }
@@ -357,7 +357,23 @@ export function AssistantSettingsCard({
             </div>
             {outcome?.kind !== "saved" && <Outcome {...section} />}
             {picking !== undefined && (
-              <ModelForm access={access} picking={picking} />
+              <ModelForm
+                current={access.model}
+                provider={access.provider}
+                picking={picking}
+                hint={a.modelScope}
+                action={`/settings/assistant/model#${ASSISTANT_CARD}`}
+                data-swap=""
+              >
+                <a
+                  class="button quiet"
+                  href={`/settings#${ASSISTANT_CARD}`}
+                  data-swap=""
+                >
+                  {text().settings.cancel}
+                </a>
+                <button type="submit">{a.saveModel}</button>
+              </ModelForm>
             )}
           </div>
           <div class="account-row">

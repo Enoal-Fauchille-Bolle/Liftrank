@@ -1193,8 +1193,21 @@ live-answer { display: block; }
 .composer .error:empty { display: none; }
 .composer-inner { display: flex; align-items: flex-end; gap: 8px; max-width: 48rem; margin: 0 auto; }
 .composer textarea { display: block; flex: 1; min-width: 0; max-height: 12rem; padding: 11px 12px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--input-border); border-radius: 8px; resize: none; field-sizing: content; }
-.composer button { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; }
-.composer button.quiet svg path { fill: currentColor; }
+.composer-inner button { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; }
+.composer-inner button.quiet svg path { fill: currentColor; }
+/* The model that answers, under the question field; its form opens in its place. */
+#chat-model { max-width: 48rem; margin: 8px auto 0; }
+.chat-model { display: flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; min-height: 36px; padding: 4px 8px 4px 12px; font: 600 0.9375rem Barlow, system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.chat-model span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-model svg { flex: none; }
+/* A turning ring in place of the arrow, until the list of models comes. */
+.chat-model[aria-busy="true"] { cursor: progress; }
+.chat-model[aria-busy="true"] svg { display: none; }
+.chat-model[aria-busy="true"]::after { content: ""; flex: none; width: 16px; height: 16px; margin: 0 2px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turning 0.8s linear infinite; }
+@keyframes turning { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .chat-model[aria-busy="true"]::after { animation: none; } }
+#chat-model .row-actions { margin-top: 12px; }
+#chat-model :is(button, .row-actions .button) { padding: 8px 14px; font-size: 1.0625rem; }
 .composer-missing { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 .composer-missing p { flex: 1 1 16rem; margin: 0; }
 .composer-missing .button { width: auto; padding: 8px 14px; font-size: 1rem; }

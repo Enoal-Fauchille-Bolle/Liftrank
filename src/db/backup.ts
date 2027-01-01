@@ -150,6 +150,8 @@ export function restoreBackup(db: Db, file: Uint8Array): void {
           );
           for (const row of rows) insert.run(row);
         }
+        // Chosen at the provider of the copy, which may not be the one of this instance.
+        live.exec("UPDATE assistant_conversations SET model = NULL");
         // Checked here, inside the transaction: a COMMIT refused by a deferred key would
         // leave it open instead of rolling it back.
         if ((live.pragma("foreign_key_check") as unknown[]).length > 0) {

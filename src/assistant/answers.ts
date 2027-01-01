@@ -83,7 +83,7 @@ interface Live {
 export interface AnswersDeps {
   readonly db: Db;
   /** Throws an `AssistantError` when the access to the AI is not complete. */
-  readonly connect: () => {
+  readonly connect: (conversation: number) => {
     readonly provider: Provider;
     readonly model: string;
   };
@@ -203,7 +203,7 @@ export class Answers {
       !live.dropped &&
       addMessage(db, conversation, { role: "assistant", parts, stopped });
     try {
-      const { provider, model } = connect();
+      const { provider, model } = connect(conversation);
       const cut = await this.#write(live, provider, {
         model,
         instructions: answerInstructions(today()),
@@ -285,7 +285,7 @@ export class Answers {
   /** Undefined when it fails: the start of the question stands in for it. */
   async #title(conversation: number, live: Live): Promise<string | undefined> {
     try {
-      const { provider, model } = this.#deps.connect();
+      const { provider, model } = this.#deps.connect(conversation);
       const messages = loadMessages(this.#deps.db, conversation);
       const { text } = await provider
         .startAnswer(titleQuestion(model, messages))

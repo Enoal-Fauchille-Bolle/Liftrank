@@ -15,6 +15,7 @@ import {
   saveAssistantAccess,
 } from "./assistant-settings.ts";
 import { openDatabase, type OpenDatabase } from "./client.ts";
+import { loadConversation, startConversation } from "./conversations.ts";
 import * as t from "./schema.ts";
 import { SecretBox, secretPathOf } from "./secret-box.ts";
 
@@ -146,5 +147,35 @@ describe("assistant access", () => {
         db.insert(t.assistantSettings).values({ provider, address }).run();
     expect(insert("openai", "https://elsewhere.example")).toThrow();
     expect(insert("compatible")).toThrow();
+  });
+});
+
+describe("the models of the conversations", () => {
+  const question = {
+    role: "user",
+    parts: [{ type: "text", text: "a" }],
+  } as const;
+
+  it("are kept with the same provider, and left to the settings with another", () => {
+    const db = emptyDb();
+    const box = new SecretBox();
+    const home = { provider: "compatible", address: "http://a/v1" } as const;
+    saveAssistantAccess(db, box, home);
+    const id = startConversation(db, question, new Date(), "large");
+    const model = () => loadConversation(db, id)?.model;
+    saveAssistantAccess(db, box, { ...home, apiKey: "new", model: "small" });
+    expect(model()).toBe("large");
+    saveAssistantAccess(db, box, { ...home, address: "http://b/v1" });
+    expect(model()).toBeNull();
+  });
+
+  it("are left to the settings once the access was deleted", () => {
+    const db = emptyDb();
+    const box = new SecretBox();
+    saveAssistantAccess(db, box, { provider: "anthropic", apiKey: "a" });
+    const id = startConversation(db, question, new Date(), "large");
+    deleteAssistantAccess(db);
+    saveAssistantAccess(db, box, { provider: "openai", apiKey: "b" });
+    expect(loadConversation(db, id)?.model).toBeNull();
   });
 });

@@ -4,7 +4,8 @@
 // server. Without this script the same links and forms load the page.
 
 /** The parts redrawn, by id. The question field is not one of them. */
-const PARTS = ["chat-list", "chat", "chat-action", "chat-refused"];
+const MODEL = "chat-model";
+const PARTS = ["chat-list", "chat", "chat-action", "chat-refused", MODEL];
 const CHAT = "data-chat";
 /** Tells the chart script new charts may be in, as `CHARTS_SWAPPED` in `chart.ts`. */
 const CHARTS_SWAPPED = "charts-swapped";
@@ -32,8 +33,11 @@ function fit() {
   ask.style.height = `${String(ask.scrollHeight + 2)}px`;
 }
 
-/** Draws a page the server sent. False when it is another page, such as the login. */
-function draw(html: string): boolean {
+/**
+ * Draws a page the server sent. False when it is another page, such as the login.
+ * `picking`: a model being chosen stays so.
+ */
+function draw(html: string, picking = false): boolean {
   const fresh = new DOMParser().parseFromString(html, "text/html");
   const page = document.querySelector("#chat-page");
   const freshPage = fresh.querySelector("#chat-page");
@@ -50,6 +54,7 @@ function draw(html: string): boolean {
     const part = document.getElementById(id);
     const next = fresh.getElementById(id);
     if (part === null || next === null) continue;
+    if (id === MODEL && picking && part.querySelector("form")) continue;
     part.replaceChildren(...document.adoptNode(next).childNodes);
   }
   const veil = page.querySelector(".chat-veil");
@@ -64,8 +69,29 @@ function draw(html: string): boolean {
   return true;
 }
 
+/** Says in a link that its page is on its way. Returns what puts the link back. */
+function wait(link: HTMLAnchorElement): () => void {
+  const said = link.dataset["wait"];
+  const label = link.querySelector("span");
+  if (said === undefined || label === null) return () => undefined;
+  const before = label.textContent;
+  const { ariaLabel } = link;
+  link.ariaBusy = "true";
+  link.ariaLabel = said;
+  label.textContent = said;
+  const status = document.getElementById("chat-status");
+  if (status !== null) status.textContent = said;
+  return () => {
+    link.ariaBusy = null;
+    link.ariaLabel = ariaLabel;
+    label.textContent = before;
+  };
+}
+
 class Chat {
   #request: AbortController | undefined;
+  /** A slow link being followed, which an answer that ends must not cut short. */
+  #waiting: Promise<unknown> | undefined;
 
   constructor() {
     document.addEventListener("click", (event) => {
@@ -83,7 +109,7 @@ class Chat {
   }
 
   /** Loads a page and draws it. Undefined when it failed or another request took over. */
-  async load(url: string, init: RequestInit = {}) {
+  async load(url: string, init: RequestInit = {}, picking = false) {
     this.#request?.abort();
     const request = new AbortController();
     this.#request = request;
@@ -93,7 +119,7 @@ class Chat {
       const html = await response.text();
       if (this.#request !== request) return;
       if (offline !== null) offline.hidden = true;
-      if (!draw(html)) {
+      if (!draw(html, picking)) {
         window.location.assign(response.redirected ? response.url : url);
         return;
       }
@@ -110,13 +136,14 @@ class Chat {
 
   /** Draws the page again after a change on the server, without moving its address. */
   async refresh() {
+    await this.#waiting;
     const follow = atEnd();
     const url = new URL(window.location.href);
     url.search = "?refresh=1";
     if (document.querySelector(".list-open") !== null) {
       url.search = "?list=open";
     }
-    const drawn = await this.load(url.href);
+    const drawn = await this.load(url.href, {}, true);
     if (drawn !== undefined && follow) toEnd();
   }
 
@@ -142,7 +169,13 @@ class Chat {
   async #follow(link: HTMLAnchorElement) {
     const { href } = link;
     const stays = link.getAttribute(CHAT) === "stay";
-    if ((await this.load(href)) === undefined) return;
+    if (link.ariaBusy === "true") return;
+    const done = wait(link);
+    const loading = this.load(href);
+    if (link.ariaBusy === "true") this.#waiting = loading;
+    const loaded = await loading;
+    done();
+    if (loaded === undefined) return;
     if (stays) {
       focusAfter(new URL(href).searchParams);
       return;
@@ -173,6 +206,17 @@ class Chat {
     }
     const response = await this.load(form.action, { method: "POST", body });
     if (response === undefined) return;
+    if (form.getAttribute(CHAT) === "model") {
+      // A new conversation keeps the model chosen in its address.
+      if (response.redirected) {
+        window.history.replaceState({ swap: true }, "", response.url);
+      }
+      const wrong = document.querySelector<HTMLElement>(
+        `#${MODEL} [aria-invalid]`,
+      );
+      (wrong ?? field())?.focus({ preventScroll: true });
+      return;
+    }
     if (response.redirected) {
       const { pathname } = new URL(response.url);
       window.history.replaceState({ swap: true }, "", pathname);
@@ -217,9 +261,11 @@ class Chat {
 function focusAfter(asked: URLSearchParams) {
   const target = asked.has("delete")
     ? ".chat-delete .button"
-    : asked.get("list") === "open"
-      ? ".chat-list-top .chat-icon"
-      : ".chat-head .chat-show";
+    : asked.has("models")
+      ? `#${MODEL} :is(a, select, input)`
+      : asked.get("list") === "open"
+        ? ".chat-list-top .chat-icon"
+        : ".chat-head .chat-show";
   document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
 }
 

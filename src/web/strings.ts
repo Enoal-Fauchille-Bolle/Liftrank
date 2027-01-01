@@ -168,6 +168,16 @@ export const fr = {
       model: "Choisissez un modèle pour poser une question.",
     },
     openSettings: "Ouvrir les paramètres",
+    /** Beside the question field. */
+    model: {
+      label: "Modèle",
+      change: (model: string) => `Modèle : ${model}. Changer de modèle`,
+      /** The list is asked from the provider, which may take a while. */
+      loading: "Chargement des modèles…",
+      scope:
+        "Pour les prochaines réponses de cette conversation. Les autres gardent leur modèle.",
+      choose: "Choisir",
+    },
     question: "Votre question",
     placeholder: "Posez une question sur vos données",
     send: "Envoyer",
@@ -360,6 +370,8 @@ export const fr = {
       modelNameHint: "Écrit comme chez le fournisseur.",
       noList: "La liste des modèles n'a pas pu être lue.",
       emptyList: "Le fournisseur ne propose aucun modèle pour l'instant.",
+      modelScope:
+        "Pour les nouvelles conversations. Celles déjà commencées gardent leur modèle, qui se change près du champ de question.",
       saveModel: "Enregistrer",
       test: "Tester",
       testing: "Test en cours…",

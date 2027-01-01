@@ -168,6 +168,14 @@ export const en: Strings = {
       model: "Choose a model to ask a question.",
     },
     openSettings: "Open the settings",
+    model: {
+      label: "Model",
+      change: (model: string) => `Model: ${model}. Change the model`,
+      loading: "Loading the models…",
+      scope:
+        "For the next answers of this conversation. The others keep their model.",
+      choose: "Choose",
+    },
     question: "Your question",
     placeholder: "Ask a question about your data",
     send: "Send",
@@ -345,6 +353,8 @@ export const en: Strings = {
       modelNameHint: "Written as the provider writes it.",
       noList: "The list of models could not be read.",
       emptyList: "The provider offers no model for now.",
+      modelScope:
+        "For new conversations. Those already started keep their model, which you can change beside the question field.",
       saveModel: "Save",
       test: "Test",
       testing: "Testing…",
