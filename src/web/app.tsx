@@ -25,8 +25,10 @@ import {
 import type { Db } from "../db/client.ts";
 import {
   addMessage,
+  answerCard,
   deleteConversation,
   listConversations,
+  loadCard,
   loadConversation,
   loadMessages,
   openConversation,
@@ -332,19 +334,18 @@ import {
   type SettingsSaved,
 } from "./pages/settings.tsx";
 import { readAccessForm } from "./assistant-form.ts";
+import { approveCard, cardView, doneText } from "./assistant-changes.ts";
 import { assistantReads } from "./assistant-reads.ts";
-import {
-  AnswerChart,
-  chartMissing,
-  type ChartSources,
-} from "./pages/assistant-chart.tsx";
+import { chartMissing, type ChartSources } from "./pages/assistant-chart.tsx";
 import {
   AssistantPage,
-  liveChart,
+  LivePart,
+  livePart,
   LiveText,
   QUESTION_MAX,
   type AssistantView,
   type ListState,
+  type PartSources,
 } from "./pages/assistant.tsx";
 import type {
   AssistantOutcome,
@@ -684,11 +685,17 @@ export function createApp(deps: AppDeps): Hono {
         const loaded = rankingData();
         if (loaded.state !== "ready") return loaded;
         const { data, views } = loaded;
-        return { state: "ready", sets: views.sets, exercises: data.exercises };
+        return {
+          state: "ready",
+          sets: views.sets,
+          exercises: data.exercises,
+          all: views.all,
+        };
       },
       bodyweights: () => loadBodyweights(db),
       unlinked: () => unlinkedNames(db),
       chartMissing: (ask) => chartMissing(ask, chartSources()),
+      possible: (proposal) => cardView(db, proposal) !== undefined,
       today: () => localIsoDate(now()),
     }),
     today: () => localIsoDate(now()),
@@ -801,6 +808,17 @@ export function createApp(deps: AppDeps): Hono {
       },
     };
   };
+
+  /** `moved`: the card just approved after its data had moved. */
+  const partSources = (moved?: number): PartSources => ({
+    charts: chartSources(),
+    cards: {
+      card: (id) => loadCard(db, id),
+      view: (proposal) => cardView(db, proposal),
+      done: doneText,
+      moved,
+    },
+  });
 
   /** Every session day, newest first. */
   const allSessionDays = () => {
@@ -1307,6 +1325,7 @@ export function createApp(deps: AppDeps): Hono {
     conversation: Conversation | undefined,
     refused?: AssistantView["refused"],
     status?: ContentfulStatusCode,
+    movedCard?: number,
   ) => {
     const asked = c.req.query("list");
     let list: ListState =
@@ -1351,7 +1370,7 @@ export function createApp(deps: AppDeps): Hono {
                   : undefined,
           provider: access?.provider,
           list,
-          charts: chartSources(),
+          sources: partSources(movedCard),
           deleting: Number(c.req.query("delete")),
           refused,
         }}
@@ -1430,6 +1449,28 @@ export function createApp(deps: AppDeps): Hono {
     return c.redirect(`/assistant/${String(id)}`, 303);
   });
 
+  app.post(
+    "/assistant/:id{[0-9]+}/cards/:card{[0-9]+}",
+    signedIn,
+    async (c) => {
+      const body = await c.req.parseBody();
+      const conversation = conversationOf(c);
+      if (conversation === undefined) return c.redirect("/assistant/new", 303);
+      const card = loadCard(db, Number(c.req.param("card")));
+      const back = `/assistant/${String(conversation.id)}`;
+      if (card?.conversation !== conversation.id) return c.redirect(back, 303);
+      const answer = field(body, "answer");
+      if (answer === "refuse") answerCard(db, card.id, "refused");
+      if (
+        answer === "approve" &&
+        approveCard(db, card, field(body, "token")) === "moved"
+      ) {
+        return assistantPage(c, conversation, undefined, 409, card.id);
+      }
+      return c.redirect(`${back}#card-${String(card.id)}`, 303);
+    },
+  );
+
   app.post("/assistant/:id{[0-9]+}/delete", signedIn, async (c) => {
     const id = Number(c.req.param("id"));
     const back = field(await c.req.parseBody(), "back");
@@ -1442,8 +1483,8 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // The text being written, sent whole at each change as the HTML the page would show,
-  // each chart once before the text that holds its place, then `change` once the page
-  // has something else to show.
+  // each chart or card once before the text that holds its place, then `change` once the
+  // page has something else to show.
   app.get("/assistant/:id{[0-9]+}/live", signedIn, (c) => {
     const id = Number(c.req.param("id"));
     const phase = c.req.query("phase");
@@ -1473,17 +1514,13 @@ export function createApp(deps: AppDeps): Hono {
                   <LiveText written={live.written} reads={live.reads} />,
                 );
           for (const [i, part] of (live?.written ?? []).entries()) {
-            const chart = liveChart(i);
-            if (part.type !== "chart" || drawn.has(chart)) continue;
-            drawn.add(chart);
+            const name = livePart(i);
+            if (part.type === "text" || drawn.has(name)) continue;
+            drawn.add(name);
             await stream.writeSSE({
-              event: "chart",
+              event: "part",
               data: renderToString(
-                <AnswerChart
-                  ask={part.ask}
-                  id={chart}
-                  sources={chartSources()}
-                />,
+                <LivePart part={part} index={i} sources={partSources()} />,
               ),
             });
           }

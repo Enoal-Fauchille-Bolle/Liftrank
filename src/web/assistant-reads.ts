@@ -1,11 +1,12 @@
 // What the assistant may read: the figures of the pages, written as short English text
-// for the AI, and the charts it may show. Nothing here changes anything, and nothing
-// gives the raw standards.
+// for the AI, the charts it may show and the changes it may propose. Nothing here changes
+// anything, and nothing gives the raw standards.
 import { z } from "zod";
 import type { Reads } from "../assistant/answers.ts";
 import type { Tool, ToolCall } from "../assistant/provider.ts";
-import type { ChartAsk, ReadItem } from "../db/conversations.ts";
+import type { ChartAsk, Proposal, ReadItem } from "../db/conversations.ts";
 import type { UnlinkedName } from "../db/exercise-names.ts";
+import { counts } from "../db/marks.ts";
 import type { MarkedSet } from "../db/ranking-data.ts";
 import {
   WINDOW_DAYS,
@@ -13,10 +14,17 @@ import {
   type Exercise,
   type IsoDate,
   type Measure,
+  type RankingData,
   type RankLabel,
   type UnrankedReason,
 } from "../ranking/index.ts";
-import { isIsoDate } from "./bodyweight-form.ts";
+import type { Change } from "./assistant-changes.ts";
+import {
+  BODYWEIGHT_MAX,
+  BODYWEIGHT_MIN,
+  isIsoDate,
+  parseBodyweight,
+} from "./bodyweight-form.ts";
 import type { ShareCause } from "./chart-data.ts";
 import { compareFrench } from "./collate.ts";
 import {
@@ -27,6 +35,7 @@ import {
   type Share,
 } from "./history.ts";
 import { text } from "./language.ts";
+import { canSwitch } from "./mark-form.ts";
 import type { ChartMissing } from "./pages/assistant-chart.tsx";
 import type { ExerciseView } from "./pages/exercise.tsx";
 import type { HomeRanking } from "./pages/home.tsx";
@@ -58,6 +67,8 @@ export interface ReadSources {
         readonly state: "ready";
         readonly sets: readonly MarkedSet[];
         readonly exercises: ReadonlyMap<string, Exercise>;
+        /** The ranking with every set, whatever the marks. */
+        readonly all: RankingData;
       }
     | Missing;
   /** Oldest first. */
@@ -65,6 +76,8 @@ export interface ReadSources {
   readonly unlinked: () => readonly UnlinkedName[];
   /** What keeps a chart from being drawn, if anything. */
   readonly chartMissing: (ask: ChartAsk) => ChartMissing | undefined;
+  /** Whether the app can make a change now. */
+  readonly possible: (proposal: Proposal) => boolean;
   readonly today: () => IsoDate;
 }
 
@@ -72,6 +85,7 @@ interface Outcome {
   readonly text: string;
   readonly item?: ReadItem;
   readonly chart?: ChartAsk;
+  readonly proposal?: Proposal;
 }
 
 interface Read {
@@ -396,7 +410,150 @@ const READS: readonly Read[] = [
       };
     },
   }),
+  read({
+    name: "propose_body_weight",
+    description:
+      "Proposes to add one body weight on a day without one. The user approves or refuses it.",
+    input: z.object({
+      date: day("The day it was measured, not after today"),
+      kg: z.number().min(BODYWEIGHT_MIN).max(BODYWEIGHT_MAX).meta({
+        description: "To a tenth of a kilogram.",
+      }),
+    }),
+    run: ({ date, kg }, sources) => {
+      const bodyweight = parseBodyweight(String(kg));
+      if (bodyweight === "weight_invalid") {
+        throw new Unreadable("Wrong input. kg: at most one decimal.");
+      }
+      if (date > sources.today()) {
+        throw new Unreadable("Wrong input. date: must not be after today.");
+      }
+      const taken = sources.bodyweights().find((w) => w.date === date);
+      if (taken !== undefined) {
+        throw new Unreadable(
+          `Not proposed: ${round(taken.bodyweight)} kg is already recorded on ${date}. Only the user can change it, on the Settings page.`,
+        );
+      }
+      return proposed(
+        { kind: "bodyweight", change: { date, bodyweight } },
+        sources,
+      );
+    },
+  }),
+  read({
+    name: "propose_sets_out",
+    description:
+      "Proposes to take sets of one day out of the ranking, for a wrong load or a set that should not count. They stay logged. The user approves or refuses it.",
+    input: z.object({
+      date: day("The session day"),
+      exercise: EXERCISE.optional().meta({
+        description: "Left out, every set of the day is taken out.",
+      }),
+      sets: z.array(z.int().min(1)).min(1).optional().meta({
+        description:
+          "With an exercise, the numbers of its sets that day, 1 for the first one that read_exercise lists. Left out, all of them.",
+      }),
+    }),
+    run: ({ date, exercise, sets: numbers }, sources) => {
+      const { sets, all } = ready(sources.sets());
+      const name =
+        exercise === undefined ? undefined : catalogName(exercise, sources);
+      if (numbers !== undefined && name === undefined) {
+        throw new Unreadable("Wrong input. sets: needs an exercise.");
+      }
+      const listed = sets.filter(
+        ({ set }) =>
+          set.date === date &&
+          !set.warmup &&
+          (name === undefined || set.exercise === name),
+      );
+      const of = name === undefined ? "" : ` of ${name}`;
+      if (listed.length === 0) {
+        throw new Unreadable(`No working set${of} on ${date}.`);
+      }
+      const picked =
+        numbers === undefined
+          ? listed
+          : listed.filter((_, i) => numbers.includes(i + 1));
+      if (numbers?.some((n) => n > listed.length) === true) {
+        throw new Unreadable(
+          `Wrong input. sets: there are ${count(listed.length, "working set")}${of} on ${date}.`,
+        );
+      }
+      const counted = picked.filter(
+        (s) => counts(s.mark) && canSwitch(s.set, all),
+      );
+      if (counted.length === 0) {
+        throw new Unreadable(
+          "Not proposed: these sets already count for nothing in the ranking.",
+        );
+      }
+      return proposed(
+        {
+          kind: "marks",
+          change: {
+            date,
+            ...(name === undefined ? {} : { exercise: name }),
+            sets: counted.map(({ id }) => id),
+          },
+        },
+        sources,
+      );
+    },
+  }),
+  read({
+    name: "propose_exercise_link",
+    description:
+      "Proposes to link one of the unknown_names to an exercise of the catalog, so that its sets count. Only for the same movement with the same equipment: when unsure, ask the user. They approve or refuse it.",
+    input: z.object({
+      name: z.string().meta({ description: "As unknown_names writes it." }),
+      source: z.string().optional().meta({
+        description: "Needed only when two sources write this name.",
+      }),
+      exercise: EXERCISE,
+    }),
+    run: ({ name, source, exercise }, sources) => {
+      const found = sources
+        .unlinked()
+        .filter(
+          (n) =>
+            n.name === name && (source === undefined || n.source === source),
+        );
+      const [unlinked] = found;
+      if (unlinked === undefined) {
+        throw new Unreadable(
+          `"${name}" is not an unknown name. Look for it with unknown_names.`,
+        );
+      }
+      if (found.length > 1) {
+        throw new Unreadable(
+          `Wrong input. source: one of ${found.map((n) => n.source).join(", ")}.`,
+        );
+      }
+      return proposed(
+        {
+          kind: "exercise_name",
+          change: {
+            source: unlinked.source,
+            name,
+            exercise: catalogName(exercise, sources),
+          },
+        },
+        sources,
+      );
+    },
+  }),
 ];
+
+function proposed(change: Change, sources: ReadSources): Outcome {
+  if (!sources.possible(change)) {
+    throw new Unreadable("Not proposed: the app cannot make this change.");
+  }
+  return {
+    text: "Shown in your answer as a card to approve, with its effect on the ranks. Nothing is saved yet. Say in a few words what you propose, without repeating the card.",
+    proposal: change,
+  };
+}
 
 const CHART_MISSING: Record<ChartMissing, string> = {
   data: "no session is imported yet, or the reference files of the ranking are not loaded.",

@@ -227,6 +227,60 @@ export const fr = {
       needs: (name: string) => `Ce qu'il faut pour chaque rang · ${name}`,
       gone: "Ce graphique ne peut plus être affiché : ses données ont changé.",
     },
+    /** A change the assistant proposes. */
+    card: {
+      proposed: "À approuver",
+      approved: "Approuvé",
+      refused: "Refusé",
+      outdated: "Périmé",
+      approve: "Approuver",
+      refuse: "Refuser",
+      title: {
+        marks: "Retirer des séries du classement",
+        bodyweight: "Ajouter un poids de corps",
+        exercise_name: "Associer un nom à un exercice",
+      },
+      facts: {
+        exercise: "Exercice",
+        session: "Séance",
+        sets: "Séries",
+        setsOf: (exercise: string, sets: readonly string[]) =>
+          `${exercise} : ${sets.join(", ")}`,
+        date: "Date",
+        weight: "Poids",
+        lastWeight: "Dernier poids enregistré",
+        weightOn: (kg: string, date: string) => `${kg} kg, le ${date}`,
+        name: "Nom dans vos séances",
+        linkTo: "Exercice proposé",
+        setCount: "Séries concernées",
+      },
+      effect: "Effet sur vos rangs actuels",
+      more: (count: number) =>
+        count === 1
+          ? "Voir 1 autre rang"
+          : `Voir ${String(count)} autres rangs`,
+      note: {
+        marks:
+          "Rien n'est supprimé : les séries restent visibles et peuvent être remises à tout moment.",
+        bodyweight: "Modifiable ensuite dans les paramètres.",
+        exercise_name:
+          "Vérifiez que c'est bien le même mouvement : toutes ces séries compteront pour cet exercice.",
+      },
+      moved:
+        "Vos données ont changé depuis l'affichage de cette carte, donc rien n'a été enregistré. Voici la carte à jour.",
+      /** One line once answered. */
+      done: {
+        marks: (count: number, exercise: string | undefined, date: string) =>
+          `${plural(count, "série", "séries")}${exercise === undefined ? "" : ` de ${exercise}`} du ${date} ${count < 2 ? "retirée" : "retirées"} du classement.`,
+        bodyweight: (date: string, kg: string) =>
+          `Poids du ${date} ajouté : ${kg} kg.`,
+        exercise_name: (name: string, exercise: string) =>
+          `${name} associé à ${exercise}.`,
+      },
+      unchanged: (title: string) => `${title} : rien n'a changé.`,
+      impossible: (title: string) =>
+        `${title} : ce changement n'est plus possible, car vos données ont changé. Rien n'a été enregistré.`,
+    },
     retry: "Réessayer",
   },
   settings: {

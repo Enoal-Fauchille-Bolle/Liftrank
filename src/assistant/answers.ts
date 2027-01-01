@@ -2,11 +2,15 @@
 // left, reopened or read on another device meanwhile.
 import {
   addMessage,
+  loadCard,
   loadConversation,
   loadMessages,
   setConversationTitle,
   type ChartAsk,
   type MessagePart,
+  type NewMessage,
+  type Proposal,
+  type ProposalPart,
   type ReadItem,
 } from "../db/conversations.ts";
 import type { Db } from "../db/client.ts";
@@ -36,18 +40,19 @@ export const MAX_READS = 12;
 export type Phase = "answer" | "title";
 
 /** What the answer is made of while it is written, in the order it is shown. */
-export type Written = Extract<MessagePart, { type: "text" | "chart" }>;
+export type Written =
+  Extract<MessagePart, { type: "text" | "chart" }> | ProposalPart;
 
 /** Why the last question has no answer, kept until it is asked again. */
 export interface Failure {
   /** Undefined for a fault of the app itself. */
   readonly problem: AssistantError | undefined;
-  /** What was written before. */
+  /** What was written before, without its proposals, which were never saved. */
   readonly written: readonly Written[];
   readonly reads: readonly ReadItem[];
 }
 
-/** What the AI may read of the user's data, and show of it. It changes nothing. */
+/** What the AI may read of the user's data, show of it or propose. It changes nothing. */
 export interface Reads {
   readonly tools: readonly Tool[];
   /** Never throws for what the AI wrote: `failed` tells it what to correct. */
@@ -58,6 +63,8 @@ export interface Reads {
     readonly item?: ReadItem;
     /** Shown in the answer, after what is written so far. */
     readonly chart?: ChartAsk;
+    /** A change for the user to approve, shown at the same place. */
+    readonly proposal?: Proposal;
   };
 }
 
@@ -192,7 +199,7 @@ export class Answers {
   /** True once the answer is in the conversation. */
   async #answer(conversation: number, live: Live): Promise<boolean> {
     const { db, connect, reads, today, onFault } = this.#deps;
-    const save = (parts: readonly MessagePart[], stopped: boolean) =>
+    const save = (parts: NewMessage["parts"], stopped: boolean) =>
       !live.dropped &&
       addMessage(db, conversation, { role: "assistant", parts, stopped });
     try {
@@ -200,7 +207,9 @@ export class Answers {
       const cut = await this.#write(live, provider, {
         model,
         instructions: answerInstructions(today()),
-        turns: toTurns(loadMessages(db, conversation)),
+        turns: toTurns(loadMessages(db, conversation), (id) =>
+          loadCard(db, id),
+        ),
         tools: reads.tools,
       });
       return save(partsOf(live, cut), false);
@@ -211,7 +220,8 @@ export class Answers {
         return save(partsOf(live), true);
       }
       if (!live.dropped) {
-        const { written, reads } = live;
+        const { reads } = live;
+        const written = live.written.filter(({ type }) => type !== "proposal");
         this.#failures.set(conversation, { problem, written, reads });
       }
       return false;
@@ -256,10 +266,13 @@ export class Answers {
         }
         left -= 1;
         const done = this.#deps.reads.run(call);
-        const { text, failed = false, item, chart } = done;
+        const { text, failed = false, item, chart, proposal } = done;
         if (item !== undefined) live.reads = withItem(live.reads, item);
         if (chart !== undefined) {
           live.written = [...live.written, { type: "chart", ask: chart }];
+        }
+        if (proposal !== undefined) {
+          live.written = [...live.written, { type: "proposal", ...proposal }];
         }
         return { id: call.id, text, failed };
       });
@@ -307,8 +320,11 @@ function withText(before: readonly Written[], added: string) {
   return [...before.slice(0, -1), { type: "text", text } as const];
 }
 
-function partsOf({ written, reads }: Live, cut?: Step["cut"]): MessagePart[] {
-  const parts: MessagePart[] = [...written];
+function partsOf(
+  { written, reads }: Live,
+  cut?: Step["cut"],
+): NewMessage["parts"] {
+  const parts: (MessagePart | ProposalPart)[] = [...written];
   if (cut !== undefined) parts.push({ type: "cut", why: cut });
   if (parts.length === 0) throw new AssistantError("unreadable");
   if (reads.length > 0) parts.push({ type: "read", items: [...reads] });

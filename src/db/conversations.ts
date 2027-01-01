@@ -47,6 +47,8 @@ const messageParts = z.array(
   z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("text"), text: z.string() }),
     z.strictObject({ type: z.literal("chart"), ask: chartAsk }),
+    /** A change the AI proposed: `loadCard` gives it and its answer. */
+    z.strictObject({ type: z.literal("card"), id: z.int() }),
     /** Why the provider ended the answer early. */
     z.strictObject({
       type: z.literal("cut"),
@@ -68,26 +70,33 @@ export interface Conversation {
   readonly updatedAt: string;
 }
 
+/** A change to approve, kept as a card once its message is saved. */
+export interface Proposal {
+  readonly kind: CardKind;
+  /** Its shape is set by the kind, and checked by whoever applies it. */
+  readonly change: unknown;
+}
+
+export type ProposalPart = { readonly type: "proposal" } & Proposal;
+
 export interface NewMessage {
   readonly role: (typeof t.ASSISTANT_ROLES)[number];
-  readonly parts: readonly MessagePart[];
+  readonly parts: readonly (MessagePart | ProposalPart)[];
   /** True for an answer the user cut short. */
   readonly stopped?: boolean;
 }
 
-export interface Message extends Required<NewMessage> {
+export interface Message extends Omit<Required<NewMessage>, "parts"> {
   readonly id: number;
+  readonly parts: readonly MessagePart[];
 }
 
 export type CardKind = (typeof t.ASSISTANT_CARD_KINDS)[number];
 export type CardState = (typeof t.ASSISTANT_CARD_STATES)[number];
 
-export interface Card {
+export interface Card extends Proposal {
   readonly id: number;
   readonly conversation: number;
-  readonly kind: CardKind;
-  /** Its shape is set by the kind, and checked by whoever applies it. */
-  readonly change: unknown;
   readonly state: CardState;
 }
 
@@ -215,12 +224,8 @@ export function openConversation(db: Db, conversation?: number): boolean {
 }
 
 export function proposeCard(
-  db: Db,
-  card: {
-    readonly conversation: number;
-    readonly kind: CardKind;
-    readonly change: unknown;
-  },
+  db: Db | Tx,
+  card: Proposal & { readonly conversation: number },
 ): number {
   return db
     .insert(t.assistantCards)
@@ -259,11 +264,19 @@ export function answerCard(
 }
 
 function writeMessage(tx: Tx, conversation: number, message: NewMessage): void {
+  const parts = message.parts.map((part): MessagePart => {
+    if (part.type !== "proposal") return part;
+    const { kind, change } = part;
+    return {
+      type: "card",
+      id: proposeCard(tx, { conversation, kind, change }),
+    };
+  });
   tx.insert(t.assistantMessages)
     .values({
       conversation,
       role: message.role,
-      parts: JSON.stringify(message.parts),
+      parts: JSON.stringify(parts),
       stopped: message.stopped ?? false,
     })
     .run();

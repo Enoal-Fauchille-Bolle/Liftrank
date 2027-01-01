@@ -160,15 +160,15 @@ class Chat {
     if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
     if (!form.hasAttribute(CHAT)) return;
     event.preventDefault();
-    void this.#send(form);
+    void this.#send(form, event.submitter);
   }
 
-  async #send(form: HTMLFormElement) {
+  async #send(form: HTMLFormElement, submitter: HTMLElement | null) {
     const asks = form.getAttribute(CHAT) === "ask";
     // An answer is being written: its button stops it, and the field waits.
     if (asks && form.querySelector("[form=chat-stop]") !== null) return;
     const body = new URLSearchParams();
-    for (const [name, value] of new FormData(form)) {
+    for (const [name, value] of new FormData(form, submitter)) {
       if (typeof value === "string") body.append(name, value);
     }
     const response = await this.load(form.action, { method: "POST", body });
@@ -176,6 +176,12 @@ class Chat {
     if (response.redirected) {
       const { pathname } = new URL(response.url);
       window.history.replaceState({ swap: true }, "", pathname);
+    }
+    if (form.getAttribute(CHAT) === "card") {
+      // What was answered stays in sight, and is read.
+      const card = form.closest(".approval")?.id ?? "";
+      document.getElementById(card)?.focus({ preventScroll: true });
+      return;
     }
     const ask = field();
     if (asks && response.ok && ask !== null) {
@@ -225,8 +231,8 @@ const chat = new Chat();
  */
 class LiveAnswer extends HTMLElement {
   #events: EventSource | undefined;
-  /** By id. The text only holds their places, so a chart is neither sent nor drawn again. */
-  readonly #charts = new Map<string, Element>();
+  /** Charts and cards by id. The text only holds their places, so each comes once. */
+  readonly #parts = new Map<string, Element>();
 
   connectedCallback() {
     const source = this.dataset["source"];
@@ -234,20 +240,20 @@ class LiveAnswer extends HTMLElement {
     const events = new EventSource(source);
     this.#events = events;
     let fresh = false;
-    events.addEventListener("chart", (event: MessageEvent<string>) => {
+    events.addEventListener("part", (event: MessageEvent<string>) => {
       const sent = document.createElement("template");
       sent.innerHTML = event.data;
-      const chart = sent.content.firstElementChild;
-      if (chart === null) return;
-      this.#charts.set(chart.id, chart);
+      const part = sent.content.firstElementChild;
+      if (part === null) return;
+      this.#parts.set(part.id, part);
       fresh = true;
     });
     events.addEventListener("text", (event: MessageEvent<string>) => {
       const follow = atEnd();
       this.innerHTML = event.data;
       for (const slot of this.querySelectorAll<HTMLElement>("[data-slot]")) {
-        const chart = this.#charts.get(slot.dataset["slot"] ?? "");
-        if (chart !== undefined) slot.replaceWith(chart);
+        const part = this.#parts.get(slot.dataset["slot"] ?? "");
+        if (part !== undefined) slot.replaceWith(part);
       }
       if (fresh) document.dispatchEvent(new Event(CHARTS_SWAPPED));
       fresh = false;

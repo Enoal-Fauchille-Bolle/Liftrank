@@ -51,20 +51,27 @@ export interface MarkPreview {
 }
 
 /**
- * The views the changes would give, read inside a transaction rolled back at once, so the
+ * What `work` returns once it has written, inside a transaction rolled back at once, so a
  * preview uses the same rules as the save.
  */
+export function undone<T>(db: Db, work: () => T): T {
+  db.run(sql`BEGIN`);
+  try {
+    return work();
+  } finally {
+    db.run(sql`ROLLBACK`);
+  }
+}
+
+/** The views the changes would give. */
 export function viewsWith(
   db: Db,
   changes: readonly MarkChange[],
 ): RankingViews {
-  db.run(sql`BEGIN`);
-  try {
+  return undone(db, () => {
     saveMarks(db, changes);
     return loadRankingViews(db);
-  } finally {
-    db.run(sql`ROLLBACK`);
-  }
+  });
 }
 
 const rankText = (rank: { rank: string; points: number } | undefined) =>
@@ -100,7 +107,10 @@ function rankTexts(snapshot: RankingSnapshot): Map<string, RankMove> {
 }
 
 /** The rows whose text differs between two snapshots, overall first. */
-function moves(before: RankingSnapshot, after: RankingSnapshot): RankMove[] {
+export function moves(
+  before: RankingSnapshot,
+  after: RankingSnapshot,
+): RankMove[] {
   const was = rankTexts(before);
   const now = rankTexts(after);
   const keys = [...new Set([...was.keys(), ...now.keys()])].sort(
@@ -156,7 +166,7 @@ const numberFormat = localized(
 );
 
 /** "60 kg × 8", "15 reps", "1 min 15 s": enough to tell the sets of a day apart. */
-function setText(set: MarkedSet["set"]): string {
+export function setText(set: MarkedSet["set"]): string {
   const parts: string[] = [];
   if (set.load !== null) parts.push(`${numberFormat().format(set.load)} kg`);
   if (set.reps !== null) {

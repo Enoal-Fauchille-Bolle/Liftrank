@@ -1134,6 +1134,26 @@ main:has(> .chat-page) { display: grid; flex: 1; grid-template-columns: minmax(0
 .chat-content .chat-read { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
 .chat-content .chat-read:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .chat-content .error { margin: 0 0 12px; }
+/* A change to approve, then the line left once answered. */
+.approval { margin: 0 0 16px; padding: 18px 20px 20px; background: var(--surface); border: 2px solid var(--accent); border-radius: 16px; }
+.approval:focus, .answered:focus { outline: none; }
+.chat-content :is(.approval, .answered) .eyebrow { margin: 0; }
+.approval .eyebrow, .answered:not(.muted) .eyebrow { color: var(--accent); }
+.chat-content .approval h2 { margin: 0 0 12px; font-size: 1.75rem; line-height: 1.15; }
+.approval dl { margin: 0; border-top: 1px solid var(--line); }
+.approval dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.approval dt { color: var(--muted); }
+.approval dd { margin: 0 0 0 auto; font-weight: 600; text-align: right; }
+.approval dd span { display: block; }
+.approval h3 { margin: 16px 0 2px; font-size: 1.125rem; }
+.chat-content .approval .mark-moves, .chat-content .approval .mark-moves li { margin: 0; }
+.approval details { margin: 10px 0 0; }
+.approval summary { width: fit-content; cursor: pointer; font-weight: 600; }
+.chat-content .approval .hint { margin: 14px 0 16px; }
+/* Until the answer is finished. */
+.approval button:disabled { opacity: 0.5; cursor: default; }
+.answered { margin: 0 0 16px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.chat-content .answered p { margin: 0; }
 /* The copy of the chart that fits the answer, which the list narrows, not the window. */
 .chat-chart { container-type: inline-size; margin: 0 0 16px; }
 .chat-chart figcaption { padding: 14px 24px 8px; }

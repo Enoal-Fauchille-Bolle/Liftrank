@@ -221,6 +221,56 @@ export const en: Strings = {
       needs: (name: string) => `What each rank takes · ${name}`,
       gone: "This chart can no longer be shown: its data has changed.",
     },
+    card: {
+      proposed: "To approve",
+      approved: "Approved",
+      refused: "Refused",
+      outdated: "Out of date",
+      approve: "Approve",
+      refuse: "Refuse",
+      title: {
+        marks: "Take sets out of the ranking",
+        bodyweight: "Add a body weight",
+        exercise_name: "Link a name to an exercise",
+      },
+      facts: {
+        exercise: "Exercise",
+        session: "Session",
+        sets: "Sets",
+        setsOf: (exercise: string, sets: readonly string[]) =>
+          `${exercise}: ${sets.join(", ")}`,
+        date: "Date",
+        weight: "Weight",
+        lastWeight: "Last recorded weight",
+        weightOn: (kg: string, date: string) => `${kg} kg, on ${date}`,
+        name: "Name in your sessions",
+        linkTo: "Proposed exercise",
+        setCount: "Sets concerned",
+      },
+      effect: "Effect on your current ranks",
+      more: (count: number) =>
+        count === 1 ? "Show 1 more rank" : `Show ${String(count)} more ranks`,
+      note: {
+        marks:
+          "Nothing is deleted: the sets stay visible and can be put back at any time.",
+        bodyweight: "You can change it later in the settings.",
+        exercise_name:
+          "Check that it is the same movement: all these sets will count for this exercise.",
+      },
+      moved:
+        "Your data has changed since this card was shown, so nothing was saved. Here is the card up to date.",
+      done: {
+        marks: (count: number, exercise: string | undefined, date: string) =>
+          `${plural(count, "set", "sets")}${exercise === undefined ? "" : ` of ${exercise}`} on ${date} taken out of the ranking.`,
+        bodyweight: (date: string, kg: string) =>
+          `Weight of ${date} added: ${kg} kg.`,
+        exercise_name: (name: string, exercise: string) =>
+          `${name} linked to ${exercise}.`,
+      },
+      unchanged: (title: string) => `${title}: nothing has changed.`,
+      impossible: (title: string) =>
+        `${title}: this change is no longer possible, because your data has changed. Nothing was saved.`,
+    },
     retry: "Try again",
   },
   settings: {

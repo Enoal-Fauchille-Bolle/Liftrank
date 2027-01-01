@@ -12,6 +12,7 @@ import { openDatabase, type OpenDatabase } from "../db/client.ts";
 import {
   addMessage,
   listConversations,
+  loadCard,
   loadMessages,
   startConversation,
 } from "../db/conversations.ts";
@@ -33,7 +34,13 @@ import {
 import { loadPendingLevel, pendingRowKey } from "../db/pending-level.ts";
 import { partCells } from "../reference/cells.ts";
 import { diffNotes } from "../reference/notes.ts";
-import { loadBodyweights, mergeBodyweights } from "../db/bodyweights.ts";
+import {
+  addBodyweight,
+  bodyweightOn,
+  deleteBodyweight,
+  loadBodyweights,
+  mergeBodyweights,
+} from "../db/bodyweights.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
@@ -7992,9 +7999,9 @@ describe("the assistant", () => {
         seen += decoder.decode(chunk.value as Uint8Array);
       }
       await reader?.cancel();
-      expect(seen.match(/event: chart/g)).toHaveLength(1);
-      expect(seen).toContain('<div data-slot="chart-live-0">');
-      expect(seen.indexOf("event: chart")).toBeLessThan(
+      expect(seen.match(/event: part/g)).toHaveLength(1);
+      expect(seen).toContain('<div data-slot="part-live-0">');
+      expect(seen.indexOf("event: part")).toBeLessThan(
         seen.indexOf("data-slot"),
       );
     });
@@ -8039,6 +8046,253 @@ describe("the assistant", () => {
       expect(answers[3]).toContain("find_exercises");
       expect(answers[4]).toContain("Wrong input. kind");
       expect(await started.read("/assistant/1")).not.toContain("chat-chart");
+    });
+
+    describe("proposing a change", () => {
+      const k = a.card;
+      const WEIGHT = { date: "2026-03-05", kg: 71.5 };
+      const EFFECT = new RegExp(`${html(k.effect)}.*?</ul>`, "s");
+
+      /** A conversation whose answer holds one card, and the buttons of a card. */
+      async function proposes(name: string, input: object) {
+        const started = await withData();
+        fake.reply(calls([[name, input]], "Here."), says("Check it."));
+        await started.ask("Do it");
+        const path = "/assistant/1";
+        const page = await started.until(path, "<p>Check it.</p>");
+        /** With the token of the card as the page shows it. */
+        const answer = async (button: string, token?: string) => {
+          const shown = await started.read(path);
+          const own = /name="token" value="([^"]+)"/.exec(shown)?.[1] ?? "";
+          return started.send(`${path}/cards/1`, {
+            token: token ?? own,
+            answer: button,
+          });
+        };
+        return { ...started, db: started.h.db, page, answer };
+      }
+
+      it("adds a body weight once approved, and not before", async () => {
+        const { db, page, answer, read, ask, until } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        expect(page.indexOf("<p>Here.</p>")).toBeLessThan(
+          page.indexOf('class="approval"'),
+        );
+        expect(page.indexOf("<p>Check it.</p>")).toBeGreaterThan(
+          page.indexOf('class="approval"'),
+        );
+        expect(page).toContain(html(k.title.bodyweight));
+        expect(page).toContain("<dd>05/03/2026</dd>");
+        expect(page).toContain("<dd>71,5 kg</dd>");
+        expect(page).toContain(html(k.facts.weightOn("70", "01/01/2026")));
+        const effect = EFFECT.exec(page)?.[0] ?? "";
+        expect(effect).toContain(html(strings.marks.preview.overall));
+        expect(effect.match(/<li>/g)).toHaveLength(3);
+        expect(loadBodyweights(db)).toHaveLength(1);
+        expect(loadCard(db, 1)?.state).toBe("proposed");
+
+        const response = await answer("approve");
+        expect(response.headers.get("location")).toBe("/assistant/1#card-1");
+        const added = { date: "2026-03-05", bodyweight: 71.5 };
+        expect(loadBodyweights(db)).toContainEqual(added);
+        const after = await read("/assistant/1");
+        expect(after).toContain(html(k.done.bodyweight("05/03/2026", "71,5")));
+        expect(after).not.toContain('class="approval"');
+        // The rank announced is the one the home page now shows.
+        const overall = /<strong>(.+?)<\/strong>/.exec(effect)?.[1] ?? "";
+        expect(overall).not.toBe("");
+        const [rank = ""] = overall.split(" · ");
+        expect(await read("/")).toContain(rank);
+
+        // One card, one use.
+        deleteBodyweight(db, "2026-03-05");
+        await answer("approve");
+        expect(loadBodyweights(db)).toHaveLength(1);
+
+        fake.reply(says("Noted."));
+        await ask("Thanks", "1");
+        await until("/assistant/1", "<p>Noted.</p>");
+        const sent = JSON.stringify(fake.requests[0]?.body["messages"]);
+        expect(sent).toContain("The user approved it, so it is saved.");
+      });
+
+      it("saves nothing when refused", async () => {
+        const { db, answer, read, ask, until } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        await answer("refuse");
+        await answer("approve");
+        expect(loadBodyweights(db)).toHaveLength(1);
+        expect(await read("/assistant/1")).toContain(
+          html(k.unchanged(k.title.bodyweight)),
+        );
+        fake.reply(says("Fine."));
+        await ask("No", "1");
+        await until("/assistant/1", "<p>Fine.</p>");
+        const sent = JSON.stringify(fake.requests[0]?.body["messages"]);
+        expect(sent).toContain("The user refused it, so nothing is saved.");
+      });
+
+      it("shows the card again when the data moved since", async () => {
+        const { db, page, answer } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        const shown = /name="token" value="([^"]+)"/.exec(page)?.[1];
+        addBodyweight(db, { date: "2026-03-01", bodyweight: 69 });
+        const moved = await answer("approve", shown);
+        expect(moved.status).toBe(409);
+        const again = await moved.text();
+        expect(again).toContain(html(k.moved));
+        expect(again).toContain(html(k.facts.weightOn("69", "01/03/2026")));
+        expect(loadBodyweights(db)).toHaveLength(2);
+        await answer("approve");
+        expect(loadBodyweights(db)).toHaveLength(3);
+      });
+
+      it("says when the change is no longer possible", async () => {
+        const { db, answer, read } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        addBodyweight(db, { date: "2026-03-05", bodyweight: 80 });
+        const line = html(k.impossible(k.title.bodyweight));
+        expect(await read("/assistant/1")).toContain(line);
+        await answer("approve");
+        expect(loadCard(db, 1)?.state).toBe("outdated");
+        expect(bodyweightOn(db, "2026-03-05")).toBe(80);
+        expect(await read("/assistant/1")).toContain(line);
+      });
+
+      it("takes out the sets it names, and only them", async () => {
+        const input = { date: "2026-03-02", exercise: "bench press" };
+        const { db, page, answer, read } = await proposes("propose_sets_out", {
+          ...input,
+          sets: [2],
+        });
+        const bench = loadStoredSets(db).filter(
+          ({ set }) => set.exercise === "Bench press" && !set.warmup,
+        );
+        expect(page).toContain("<dd><span>60 kg × 7</span></dd>");
+        expect(bench.every(({ own }) => own === null)).toBe(true);
+        await answer("approve");
+        const out = loadStoredSets(db).filter(({ own }) => own === false);
+        expect(out.map(({ id }) => id)).toEqual([bench[1]?.id]);
+        expect(await read("/assistant/1")).toContain(
+          html(k.done.marks(1, "Bench press", "02/03/2026")),
+        );
+      });
+
+      it("takes out a whole day", async () => {
+        const { db, page, answer } = await proposes("propose_sets_out", {
+          date: "2026-03-02",
+        });
+        expect(page).toContain("Bench press : 60 kg × 8, 60 kg × 7");
+        await answer("approve");
+        const left = loadRankingViews(db).counted.sets.filter(
+          (s) => s.date === "2026-03-02" && !s.warmup,
+        );
+        expect(left.map((s) => s.exercise)).not.toContain("Bench press");
+      });
+
+      it("links an unknown name once approved", async () => {
+        const started = await withData();
+        const { db } = started.h;
+        importSets(
+          db,
+          readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`)
+            .filter((set) => !set.warmup && set.load !== null)
+            .slice(0, 1)
+            .map((set) => ({ ...set, exercise: "My press", setNumber: 90 })),
+        );
+        const [unknown] = unlinkedNames(db).filter(
+          (n) => n.name === "My press",
+        );
+        expect(unknown?.sets).toBe(1);
+        fake.reply(
+          calls([
+            [
+              "propose_exercise_link",
+              { name: "My press", exercise: "bench press" },
+            ],
+          ]),
+          says("Same one?"),
+        );
+        await started.ask("Link it");
+        const page = await started.until("/assistant/1", "<p>Same one?</p>");
+        expect(page).toContain("<dd>Bench press (Chest)</dd>");
+        expect(unlinkedNames(db)).toContainEqual(unknown);
+        await started.send("/assistant/1/cards/1", {
+          token: /name="token" value="([^"]+)"/.exec(page)?.[1] ?? "",
+          answer: "approve",
+        });
+        expect(unlinkedNames(db)).not.toContainEqual(unknown);
+        expect(await started.read("/assistant/1")).toContain(
+          html(k.done.exercise_name("My press", "Bench press")),
+        );
+      });
+
+      it("tells the AI why a change is not proposed", async () => {
+        const started = await withData();
+        const day = "2026-03-02";
+        const exercise = "Bench press";
+        const answers = await reads(
+          started,
+          ["propose_body_weight", { date: "2999-01-01", kg: 70 }],
+          ["propose_body_weight", { date: day, kg: 70.55 }],
+          ["propose_body_weight", { date: "2026-01-01", kg: 71 }],
+          ["propose_sets_out", { date: day, exercise, sets: [9] }],
+          ["propose_sets_out", { date: day, sets: [1] }],
+          ["propose_sets_out", { date: "2026-03-03" }],
+          ["propose_exercise_link", { name: "Nope", exercise }],
+        );
+        expect(answers[0]).toContain("must not be after today");
+        expect(answers[1]).toContain("at most one decimal");
+        expect(answers[2]).toContain("70 kg is already recorded");
+        expect(answers[3]).toContain("working sets of Bench press");
+        expect(answers[4]).toContain("needs an exercise");
+        expect(answers[5]).toContain("No working set");
+        expect(answers[6]).toContain("is not an unknown name");
+        expect(loadCard(started.h.db, 1)).toBeUndefined();
+      });
+
+      it("answers a card only from its own conversation", async () => {
+        const { db, page, ask, until, send } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        fake.reply(says("Other."));
+        await ask("Else");
+        await until("/assistant/2", "<p>Other.</p>");
+        const token = /name="token" value="([^"]+)"/.exec(page)?.[1] ?? "";
+        const card = { token, answer: "approve" };
+        await send("/assistant/2/cards/1", card);
+        await send("/assistant/1/cards/7", card);
+        expect(loadBodyweights(db)).toHaveLength(1);
+      });
+
+      it("waits for the end of the answer, and keeps no card of a failed one", async () => {
+        const { h, ask, until, send } = await withData();
+        const propose = calls([["propose_body_weight", WEIGHT]], "Here.");
+        fake.reply(propose, starts("And"));
+        await ask("Add it");
+        const live = await until("/assistant/1", "<p>And");
+        expect(
+          live.match(/<button[^>]+name="answer"[^>]+disabled/g),
+        ).toHaveLength(2);
+        expect(loadCard(h.db, 1)).toBeUndefined();
+        await send("/assistant/1/stop");
+        expect(loadCard(h.db, 1)?.state).toBe("proposed");
+
+        fake.reply(propose, { status: 401, body: { error: {} } });
+        await ask("Again", "1");
+        const failed = await until("/assistant/1", html(a.retry));
+        expect(failed.match(/class="approval"/g)).toHaveLength(1);
+        expect(loadCard(h.db, 2)).toBeUndefined();
+      });
     });
 
     it("says what was read when the answer stops or fails", async () => {

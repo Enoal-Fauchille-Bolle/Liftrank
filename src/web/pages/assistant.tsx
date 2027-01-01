@@ -4,6 +4,11 @@ import type { AssistantProvider } from "../../db/assistant-settings.ts";
 import type { Message, ReadItem } from "../../db/conversations.ts";
 import { frenchDate } from "../history.ts";
 import { text } from "../language.ts";
+import {
+  AnswerCard,
+  ProposedCard,
+  type CardSources,
+} from "./assistant-card.tsx";
 import { AnswerChart, type ChartSources } from "./assistant-chart.tsx";
 import { ASSISTANT_CARD, problemText } from "./assistant-settings.tsx";
 import { BRAND_PLATE, Emblem } from "./emblem.tsx";
@@ -38,6 +43,12 @@ export interface OpenedConversation {
   readonly failure: Failure | undefined;
 }
 
+/** What the charts and the cards of the answers are drawn from. */
+export interface PartSources {
+  readonly charts: ChartSources;
+  readonly cards: CardSources;
+}
+
 export interface AssistantView {
   readonly conversations: readonly ListedConversation[];
   /** Undefined for a new conversation. */
@@ -46,8 +57,7 @@ export interface AssistantView {
   readonly missing: "access" | "key" | "model" | undefined;
   readonly provider: AssistantProvider | undefined;
   readonly list: ListState;
-  /** What the charts of the answers are drawn from. */
-  readonly charts: ChartSources;
+  readonly sources: PartSources;
   /** The conversation whose deletion waits for a yes. */
   readonly deleting: number | undefined;
   /** A question that was not taken, and why. */
@@ -224,29 +234,51 @@ function ReadLine({ items }: { items: readonly ReadItem[] }) {
   return <p class="chat-note chat-read">{text().assistant.read.label(list)}</p>;
 }
 
-/** The id of a chart of the answer being written, or that failed: one at a time. */
-export const liveChart = (index: number) => `chart-live-${String(index)}`;
+/** The id of a chart or card of the answer being written, or that failed: one at a time. */
+export const livePart = (index: number) => `part-live-${String(index)}`;
+
+/** A part that is not text. A card waits for the end of the answer to be approved. */
+export function LivePart({
+  part,
+  index,
+  sources,
+}: {
+  part: Exclude<Written, { type: "text" }>;
+  index: number;
+  sources: PartSources;
+}) {
+  const id = livePart(index);
+  if (part.type === "chart") {
+    return <AnswerChart ask={part.ask} id={id} sources={sources.charts} />;
+  }
+  const view = sources.cards.view(part);
+  return view === undefined ? (
+    <div id={id} />
+  ) : (
+    <ProposedCard id={id} view={view} />
+  );
+}
 
 /** What is written and read so far, sent again at each change as the answer comes. */
 export function LiveText({
   written,
   reads,
-  charts,
+  sources,
 }: {
   written: readonly Written[];
   reads: readonly ReadItem[];
-  /** Without it, a place the script fills with the chart sent once beside the text. */
-  charts?: ChartSources;
+  /** Without them, a place the script fills with the part sent once beside the text. */
+  sources?: PartSources;
 }) {
   return (
     <>
       {written.map((part, i) =>
         part.type === "text" ? (
           <Markdown text={part.text} writing={i === written.length - 1} />
-        ) : charts === undefined ? (
-          <div data-slot={liveChart(i)} />
+        ) : sources === undefined ? (
+          <div data-slot={livePart(i)} />
         ) : (
-          <AnswerChart ask={part.ask} id={liveChart(i)} sources={charts} />
+          <LivePart part={part} index={i} sources={sources} />
         ),
       )}
       <ReadLine items={reads} />
@@ -261,10 +293,12 @@ export function LiveText({
 
 function MessageView({
   message,
-  charts,
+  conversation,
+  sources,
 }: {
   message: Message;
-  charts: ChartSources;
+  conversation: number;
+  sources: PartSources;
 }) {
   const a = text().assistant;
   if (message.role === "user") {
@@ -285,7 +319,15 @@ function MessageView({
               <AnswerChart
                 ask={part.ask}
                 id={`chart-${String(message.id)}-${String(i)}`}
-                sources={charts}
+                sources={sources.charts}
+              />
+            );
+          case "card":
+            return (
+              <AnswerCard
+                id={part.id}
+                conversation={conversation}
+                sources={sources.cards}
               />
             );
           case "cut":
@@ -316,7 +358,7 @@ function Unanswered({
         part.type === "text" ? (
           <Markdown text={part.text} />
         ) : (
-          <AnswerChart ask={part.ask} id={liveChart(i)} sources={view.charts} />
+          <LivePart part={part} index={i} sources={view.sources} />
         ),
       )}
       {view.missing !== undefined ? (
@@ -360,7 +402,11 @@ function Messages({
   return (
     <>
       {messages.map((message) => (
-        <MessageView message={message} charts={view.charts} />
+        <MessageView
+          message={message}
+          conversation={conversation.id}
+          sources={view.sources}
+        />
       ))}
       {live?.phase === "answer" ? (
         <Answer>
@@ -368,7 +414,7 @@ function Messages({
             <LiveText
               written={live.written}
               reads={live.reads}
-              charts={view.charts}
+              sources={view.sources}
             />
           </live-answer>
           <noscript>
