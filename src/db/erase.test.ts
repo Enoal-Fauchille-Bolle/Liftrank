@@ -10,7 +10,14 @@ afterEach(() => {
   for (const database of open.splice(0)) database.close();
 });
 
-const WORKOUTS: Table[] = [t.sets, t.rankingMarks];
+const WORKOUTS: Table[] = [
+  t.sets,
+  t.rankingMarks,
+  t.assistantConversations,
+  t.assistantMessages,
+  t.assistantCards,
+  t.assistantPlace,
+];
 const BODYWEIGHTS: Table[] = [t.bodyweights, t.profile];
 const REFERENCE: Table[] = [
   t.exercises,
@@ -32,7 +39,7 @@ const REFERENCE: Table[] = [
   t.referenceFiles,
   t.referenceNotes,
 ];
-const ACCOUNT: Table[] = [t.user, t.session];
+const ACCOUNT: Table[] = [t.user, t.session, t.assistantSettings];
 
 /** Every table holds at least one row. */
 function fullDb() {

@@ -8,8 +8,11 @@ import {
   type Db,
 } from "./client.ts";
 
-/** The account and its logins: left out of a copy, and kept as they are by a restore. */
-const ACCOUNT_TABLES = ["user", "session"];
+/**
+ * The account, its logins and the assistant's API key: left out of a copy, and kept as
+ * they are by a restore.
+ */
+const PRIVATE_TABLES = ["user", "session", "assistant_settings"];
 const MIGRATIONS_TABLE = "__drizzle_migrations";
 const SQLITE_HEADER = "SQLite format 3\0";
 
@@ -41,13 +44,14 @@ function openImage(image: Uint8Array): BetterSqlite3.Database {
 }
 
 /**
- * A copy of the whole database as a SQLite file, without the account and its logins.
- * The copy is compacted, so their erased rows leave no trace in its free pages.
+ * A copy of the whole database as a SQLite file, without the account, its logins and the
+ * assistant's settings. The copy is compacted, so their erased rows leave no trace in its
+ * free pages.
  */
 export function makeBackup(db: Db): Buffer {
   const copy = openImage(db.$client.serialize());
   try {
-    for (const table of ACCOUNT_TABLES)
+    for (const table of PRIVATE_TABLES)
       copy.exec(`DELETE FROM ${quote(table)}`);
     copy.exec("VACUUM");
     return copy.serialize();
@@ -56,7 +60,7 @@ export function makeBackup(db: Db): Buffer {
   }
 }
 
-/** The tables a restore replaces: every table of the app but the account. */
+/** The tables a restore replaces: every table of the app but the private ones. */
 function restoredTables(db: BetterSqlite3.Database): string[] {
   const rows = db
     .prepare(
@@ -66,7 +70,7 @@ function restoredTables(db: BetterSqlite3.Database): string[] {
   return rows
     .map((row) => row.name)
     .filter(
-      (name) => name !== MIGRATIONS_TABLE && !ACCOUNT_TABLES.includes(name),
+      (name) => name !== MIGRATIONS_TABLE && !PRIVATE_TABLES.includes(name),
     );
 }
 
@@ -93,7 +97,7 @@ function checkCopy(copy: BetterSqlite3.Database): void {
 }
 
 /**
- * Replaces every table but the account with the rows of `file`, a copy made by
+ * Replaces every table but the private ones with the rows of `file`, a copy made by
  * `makeBackup`, all or nothing. Only rows are copied, so the live tables' own rules check
  * each of them and nothing else from the file (triggers, views) is kept.
  */

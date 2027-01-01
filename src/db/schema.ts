@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
+  blob,
   check,
+  index,
   integer,
   primaryKey,
   real,
@@ -512,4 +514,137 @@ export const session = sqliteTable(
       sql`${t.expiresAt} GLOB ${sql.raw(ISO_DATE_TIME_UTC)}`,
     ),
   ],
+);
+
+export const ASSISTANT_PROVIDERS = [
+  "anthropic",
+  "openai",
+  "compatible",
+] as const;
+export const ASSISTANT_ROLES = ["user", "assistant"] as const;
+export const ASSISTANT_CARD_KINDS = [
+  "marks",
+  "bodyweight",
+  "exercise_name",
+] as const;
+export const ASSISTANT_CARD_STATES = [
+  "proposed",
+  "approved",
+  "refused",
+  "outdated",
+] as const;
+
+// Single row: how to reach the AI. Left out of backups, like the account.
+export const assistantSettings = sqliteTable(
+  "assistant_settings",
+  {
+    id: integer("id").primaryKey(),
+    provider: text("provider", { enum: ASSISTANT_PROVIDERS }).notNull(),
+    // Only a compatible provider has an address of its own.
+    address: text("address"),
+    // Encrypted with the secret kept beside the database; null when none is needed.
+    apiKey: blob("api_key", { mode: "buffer" }),
+    model: text("model"),
+  },
+  (t) => [
+    check("assistant_settings_single_row", sql`${t.id} = 1`),
+    check(
+      "assistant_settings_provider_valid",
+      sql`${t.provider} IN (${quoted(ASSISTANT_PROVIDERS)})`,
+    ),
+    check(
+      "assistant_settings_address_valid",
+      sql`(${t.provider} = 'compatible') = (${t.address} IS NOT NULL) AND ${t.address} IS NOT ''`,
+    ),
+    check("assistant_settings_model_named", sql`${t.model} IS NOT ''`),
+  ],
+);
+
+export const assistantConversations = sqliteTable(
+  "assistant_conversations",
+  {
+    // Never reused, so a page left open cannot write to another conversation.
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    // Written by the AI; null until then.
+    title: text("title"),
+    // UTC, `YYYY-MM-DDTHH:MM:SSZ`.
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    check("assistant_conversations_title_named", sql`${t.title} IS NOT ''`),
+    check(
+      "assistant_conversations_created_at_valid",
+      sql`${t.createdAt} GLOB ${sql.raw(ISO_DATE_TIME_UTC)}`,
+    ),
+    check(
+      "assistant_conversations_updated_at_valid",
+      sql`${t.updatedAt} GLOB ${sql.raw(ISO_DATE_TIME_UTC)}`,
+    ),
+  ],
+);
+
+export const assistantMessages = sqliteTable(
+  "assistant_messages",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    conversation: integer("conversation")
+      .notNull()
+      .references(() => assistantConversations.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ASSISTANT_ROLES }).notNull(),
+    // JSON list of parts, in no provider's format, so changing provider keeps them.
+    parts: text("parts").notNull(),
+    // True for an answer cut short by the user: what was written is kept.
+    stopped: integer("stopped", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [
+    index("assistant_messages_conversation").on(t.conversation),
+    check(
+      "assistant_messages_role_valid",
+      sql`${t.role} IN (${quoted(ASSISTANT_ROLES)})`,
+    ),
+    check("assistant_messages_parts_json", sql`json_valid(${t.parts})`),
+  ],
+);
+
+// A change the assistant proposes, written only once the user approves it.
+export const assistantCards = sqliteTable(
+  "assistant_cards",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    conversation: integer("conversation")
+      .notNull()
+      .references(() => assistantConversations.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ASSISTANT_CARD_KINDS }).notNull(),
+    // JSON, its shape set by the kind.
+    change: text("change").notNull(),
+    state: text("state", { enum: ASSISTANT_CARD_STATES })
+      .notNull()
+      .default("proposed"),
+  },
+  (t) => [
+    index("assistant_cards_conversation").on(t.conversation),
+    check(
+      "assistant_cards_kind_valid",
+      sql`${t.kind} IN (${quoted(ASSISTANT_CARD_KINDS)})`,
+    ),
+    check(
+      "assistant_cards_state_valid",
+      sql`${t.state} IN (${quoted(ASSISTANT_CARD_STATES)})`,
+    ),
+    check("assistant_cards_change_json", sql`json_valid(${t.change})`),
+  ],
+);
+
+// Single row: the conversation left open, the same on every device; null for a new one.
+export const assistantPlace = sqliteTable(
+  "assistant_place",
+  {
+    id: integer("id").primaryKey(),
+    conversation: integer("conversation").references(
+      () => assistantConversations.id,
+      { onDelete: "set null" },
+    ),
+  },
+  (t) => [check("assistant_place_single_row", sql`${t.id} = 1`)],
 );

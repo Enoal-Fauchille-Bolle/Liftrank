@@ -1,0 +1,227 @@
+// The assistant's conversations, their messages and the changes it proposes in them.
+import { and, desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import type { Db } from "./client.ts";
+import * as t from "./schema.ts";
+import type { Tx } from "./standard-drafts.ts";
+
+/** UTC `YYYY-MM-DDTHH:MM:SSZ`, which sorts like the time it stands for. */
+const utc = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
+
+const messageParts = z.array(
+  z.strictObject({ type: z.literal("text"), text: z.string() }),
+);
+
+/** What a message is made of, in the order it is shown. */
+export type MessagePart = z.infer<typeof messageParts>[number];
+
+export interface Conversation {
+  readonly id: number;
+  /** Null until the AI has written it. */
+  readonly title: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface NewMessage {
+  readonly role: (typeof t.ASSISTANT_ROLES)[number];
+  readonly parts: readonly MessagePart[];
+  /** True for an answer the user cut short. */
+  readonly stopped?: boolean;
+}
+
+export interface Message extends Required<NewMessage> {
+  readonly id: number;
+}
+
+export type CardKind = (typeof t.ASSISTANT_CARD_KINDS)[number];
+export type CardState = (typeof t.ASSISTANT_CARD_STATES)[number];
+
+export interface Card {
+  readonly id: number;
+  readonly conversation: number;
+  readonly kind: CardKind;
+  /** Its shape is set by the kind, and checked by whoever applies it. */
+  readonly change: unknown;
+  readonly state: CardState;
+}
+
+/** The latest used first. */
+export function listConversations(db: Db): Conversation[] {
+  return db
+    .select()
+    .from(t.assistantConversations)
+    .orderBy(
+      desc(t.assistantConversations.updatedAt),
+      desc(t.assistantConversations.id),
+    )
+    .all();
+}
+
+/** Starts a conversation with its first message and leaves it open. */
+export function startConversation(
+  db: Db,
+  first: NewMessage,
+  now: Date = new Date(),
+): number {
+  return db.transaction((tx) => {
+    const { id } = tx
+      .insert(t.assistantConversations)
+      .values({ createdAt: utc(now), updatedAt: utc(now) })
+      .returning({ id: t.assistantConversations.id })
+      .get();
+    writeMessage(tx, id, first);
+    writePlace(tx, id);
+    return id;
+  });
+}
+
+/** False when the conversation is gone, deleted on another device for instance. */
+export function addMessage(
+  db: Db,
+  conversation: number,
+  message: NewMessage,
+  now: Date = new Date(),
+): boolean {
+  return db.transaction((tx) => {
+    const { changes } = tx
+      .update(t.assistantConversations)
+      .set({ updatedAt: utc(now) })
+      .where(eq(t.assistantConversations.id, conversation))
+      .run();
+    if (changes === 0) return false;
+    writeMessage(tx, conversation, message);
+    return true;
+  });
+}
+
+export function loadMessages(db: Db, conversation: number): Message[] {
+  return db
+    .select()
+    .from(t.assistantMessages)
+    .where(eq(t.assistantMessages.conversation, conversation))
+    .orderBy(t.assistantMessages.id)
+    .all()
+    .map((row) => ({
+      id: row.id,
+      role: row.role,
+      parts: messageParts.parse(JSON.parse(row.parts)),
+      stopped: row.stopped,
+    }));
+}
+
+export function setConversationTitle(
+  db: Db,
+  conversation: number,
+  title: string,
+): void {
+  db.update(t.assistantConversations)
+    .set({ title })
+    .where(eq(t.assistantConversations.id, conversation))
+    .run();
+}
+
+/** Deletes its messages and cards too; a new conversation opens next if it was open. */
+export function deleteConversation(db: Db, conversation: number): void {
+  db.delete(t.assistantConversations)
+    .where(eq(t.assistantConversations.id, conversation))
+    .run();
+}
+
+/** The conversation left open, on any device, or undefined for a new one. */
+export function openedConversation(db: Db): Conversation | undefined {
+  return db
+    .select({
+      id: t.assistantConversations.id,
+      title: t.assistantConversations.title,
+      createdAt: t.assistantConversations.createdAt,
+      updatedAt: t.assistantConversations.updatedAt,
+    })
+    .from(t.assistantPlace)
+    .innerJoin(
+      t.assistantConversations,
+      eq(t.assistantPlace.conversation, t.assistantConversations.id),
+    )
+    .get();
+}
+
+/** Opens a conversation, or a new one without `conversation`. False when it is gone. */
+export function openConversation(db: Db, conversation?: number): boolean {
+  return db.transaction((tx) => {
+    if (conversation !== undefined) {
+      const found = tx
+        .select({ id: t.assistantConversations.id })
+        .from(t.assistantConversations)
+        .where(eq(t.assistantConversations.id, conversation))
+        .get();
+      if (found === undefined) return false;
+    }
+    writePlace(tx, conversation ?? null);
+    return true;
+  });
+}
+
+export function proposeCard(
+  db: Db,
+  card: {
+    readonly conversation: number;
+    readonly kind: CardKind;
+    readonly change: unknown;
+  },
+): number {
+  return db
+    .insert(t.assistantCards)
+    .values({ ...card, change: JSON.stringify(card.change) })
+    .returning({ id: t.assistantCards.id })
+    .get().id;
+}
+
+export function loadCard(db: Db, id: number): Card | undefined {
+  const row = db
+    .select()
+    .from(t.assistantCards)
+    .where(eq(t.assistantCards.id, id))
+    .get();
+  return row && { ...row, change: JSON.parse(row.change) as unknown };
+}
+
+/** Answers a card once: false when it is gone or was answered before. */
+export function answerCard(
+  db: Db | Tx,
+  id: number,
+  state: Exclude<CardState, "proposed">,
+): boolean {
+  return (
+    db
+      .update(t.assistantCards)
+      .set({ state })
+      .where(
+        and(
+          eq(t.assistantCards.id, id),
+          eq(t.assistantCards.state, "proposed"),
+        ),
+      )
+      .run().changes === 1
+  );
+}
+
+function writeMessage(tx: Tx, conversation: number, message: NewMessage): void {
+  tx.insert(t.assistantMessages)
+    .values({
+      conversation,
+      role: message.role,
+      parts: JSON.stringify(message.parts),
+      stopped: message.stopped ?? false,
+    })
+    .run();
+}
+
+function writePlace(tx: Tx, conversation: number | null): void {
+  tx.insert(t.assistantPlace)
+    .values({ id: 1, conversation })
+    .onConflictDoUpdate({
+      target: t.assistantPlace.id,
+      set: { conversation },
+    })
+    .run();
+}
