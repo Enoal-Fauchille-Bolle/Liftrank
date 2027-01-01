@@ -8,7 +8,13 @@ const show = (text: string, writing = false) =>
 describe("blocks", () => {
   it("writes paragraphs, their line breaks and headings", () => {
     expect(show("## Title ##\nOne\ntwo\n\nThree")).toBe(
-      "<h2>Title</h2><p>One<br/>two</p><p>Three</p>",
+      "<h3>Title</h3><p>One<br/>two</p><p>Three</p>",
+    );
+  });
+
+  it("keeps the levels of headings below the title of the page", () => {
+    expect(show("# A\n## B\n### C\n###### D")).toBe(
+      "<h2>A</h2><h3>B</h3><h4>C</h4><h4>D</h4>",
     );
   });
 

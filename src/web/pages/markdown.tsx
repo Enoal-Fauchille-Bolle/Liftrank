@@ -6,7 +6,12 @@ import type { Child } from "hono/jsx";
 type Align = "left" | "center" | "right";
 
 type Block =
-  | { readonly type: "paragraph" | "heading"; readonly text: string }
+  | { readonly type: "paragraph"; readonly text: string }
+  | {
+      readonly type: "heading";
+      readonly level: number;
+      readonly text: string;
+    }
   | { readonly type: "code"; readonly text: string }
   | { readonly type: "quote"; readonly blocks: readonly Block[] }
   | { readonly type: "rule" }
@@ -27,7 +32,7 @@ type Block =
 const MAX_DEPTH = 6;
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const HEADING = /^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
+const HEADING = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const RULE = /^ {0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/;
 const QUOTE = /^ {0,3}>\s?/;
 const ITEM = /^(\s*)([-*+•]|(\d{1,9})[.)])\s+(?=\S)/;
@@ -104,14 +109,15 @@ function parseBlocks(source: readonly string[], depth = 0): Block[] {
   const blocks: Block[] = [];
   for (let line = lines.peek(); line !== undefined; line = lines.peek()) {
     const fence = FENCE.exec(line)?.[1];
-    const heading = HEADING.exec(line)?.[1];
+    const heading = HEADING.exec(line);
     if (line.trim() === "") {
       lines.next();
     } else if (fence !== undefined) {
       blocks.push(readCode(lines, fence));
-    } else if (heading !== undefined) {
+    } else if (heading !== null) {
       lines.next();
-      blocks.push({ type: "heading", text: heading });
+      const [, marks = "", text = ""] = heading;
+      blocks.push({ type: "heading", level: marks.length, text });
     } else if (RULE.test(line)) {
       lines.next();
       blocks.push({ type: "rule" });
@@ -376,8 +382,11 @@ function BlockView({ block }: { block: Block }) {
   switch (block.type) {
     case "paragraph":
       return <p>{inline(block.text)}</p>;
-    case "heading":
-      return <h2>{inline(block.text)}</h2>;
+    case "heading": {
+      // The page's own title is its only `h1`.
+      const Title = block.level === 1 ? "h2" : block.level === 2 ? "h3" : "h4";
+      return <Title>{inline(block.text)}</Title>;
+    }
     case "code":
       return (
         <pre tabindex={0}>

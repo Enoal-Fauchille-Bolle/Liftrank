@@ -1117,7 +1117,10 @@ main:has(> .chat-page) { display: grid; flex: 1; grid-template-columns: minmax(0
 .chat-content :is(ul, ol) { padding-left: 22px; }
 .chat-content li { margin-bottom: 4px; }
 .chat-content li > :is(ul, ol, p, pre) { margin: 4px 0; }
-.chat-content h2 { margin: 20px 0 8px; font-size: 1.25rem; }
+.chat-content :is(h2, h3, h4) { margin: 20px 0 8px; line-height: 1.2; }
+.chat-content h2 { font-size: 1.4375rem; }
+.chat-content h3 { font-size: 1.25rem; }
+.chat-content h4 { font-size: 1.0625rem; }
 .chat-content hr { margin: 16px 0; border: 0; border-top: 1px solid var(--line); }
 .chat-content blockquote { padding-left: 14px; color: var(--muted); border-left: 3px solid var(--line); }
 .chat-content code { padding: 1px 5px; background: var(--surface-2); border-radius: 4px; }
@@ -1145,7 +1148,7 @@ main:has(> .chat-page) { display: grid; flex: 1; grid-template-columns: minmax(0
 .approval dt { color: var(--muted); }
 .approval dd { margin: 0 0 0 auto; font-weight: 600; text-align: right; }
 .approval dd span { display: block; }
-.approval h3 { margin: 16px 0 2px; font-size: 1.125rem; }
+.approval h3 { margin: 16px 0 2px; font-size: 1.125rem; line-height: 1; }
 .chat-content .approval .mark-moves, .chat-content .approval .mark-moves li { margin: 0; }
 .approval details { margin: 10px 0 0; }
 .approval summary { width: fit-content; cursor: pointer; font-weight: 600; }
