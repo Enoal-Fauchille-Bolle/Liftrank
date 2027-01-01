@@ -43,7 +43,7 @@ In an empty folder, save this as `docker-compose.yml`:
 # First setup code: docker compose logs liftrank
 services:
   liftrank:
-    image: ghcr.io/enoal-fauchille-bolle/liftrank:0.5.0
+    image: ghcr.io/enoal-fauchille-bolle/liftrank:0.5.2
     restart: unless-stopped
     # To try Liftrank on the invented examples, in an empty database, uncomment:
     # environment:
