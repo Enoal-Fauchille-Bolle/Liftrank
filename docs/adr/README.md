@@ -27,3 +27,4 @@ A new record takes the next number and has a date, a status and the sections Con
 | 19  | [Protection against password guessing](0019-protection-against-guessing.md)                        | accepted |
 | 20  | [The server is set by environment variables](0020-server-settings.md)                              | accepted |
 | 21  | [Docker image, releases and health check](0021-docker-image-and-releases.md)                       | accepted |
+| 22  | [An AI assistant reads the data and proposes changes](0022-ai-assistant.md)                        | accepted |
