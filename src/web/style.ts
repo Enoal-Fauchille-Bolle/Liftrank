@@ -171,8 +171,9 @@ h3 { margin: 0; font-weight: 800; font-size: 1.625rem; line-height: 1; letter-sp
 .gauge .arc { fill: none; stroke-width: 5; stroke-linecap: round; }
 /* Strip in the colour of the rank shown. Form cards have none; an orange one was
    considered, and adding .form-card::before { content: ""; display: block; height: 6px;
-   background: var(--accent); } would bring it back. */
-.band { height: 6px; background: var(--rank); }
+   background: var(--accent); } would bring it back. Only a div: the charts use the same
+   class on SVG bands, whose height must stay their own. */
+div.band { height: 6px; background: var(--rank); }
 
 /* Overall rank */
 .hero { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
