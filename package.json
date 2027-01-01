@@ -37,6 +37,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "@hono/node-server": "^2.2.0",
@@ -44,6 +45,7 @@
     "csv-parse": "^7.0.3",
     "drizzle-orm": "0.45.4",
     "hono": "^4.13.26",
+    "openai": "7.83.0",
     "zod": "^4.6.7"
   }
 }
