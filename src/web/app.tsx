@@ -1507,13 +1507,15 @@ export function createApp(deps: AppDeps): Hono {
             await stream.writeSSE({ event: "change", data: "" });
             return;
           }
+          // While the title is written, the page already shows the saved answer.
+          const answer = live?.phase === "answer" ? live : undefined;
           const html =
-            live === undefined
+            answer === undefined
               ? sent
               : renderToString(
-                  <LiveText written={live.written} reads={live.reads} />,
+                  <LiveText written={answer.written} reads={answer.reads} />,
                 );
-          for (const [i, part] of (live?.written ?? []).entries()) {
+          for (const [i, part] of (answer?.written ?? []).entries()) {
             const name = livePart(i);
             if (part.type === "text" || drawn.has(name)) continue;
             drawn.add(name);

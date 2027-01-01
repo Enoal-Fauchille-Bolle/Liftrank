@@ -7567,6 +7567,20 @@ describe("the assistant", () => {
     expect(stopped).not.toContain(a.retry);
   });
 
+  it("does not send a finished answer again while its title is written", async () => {
+    const { ask, get, send, until } = await start();
+    fake.reply(says("Fine."), starts("Small"));
+    await ask("How are you?");
+    const page = await until("/assistant/1", "phase=title");
+    expect(page.match(/<p>Fine\.<\/p>/g)).toHaveLength(1);
+
+    const live = (await get("/assistant/1/live?phase=title")).text();
+    // The next question takes over from the title.
+    await ask("And now?", "1");
+    expect((await live).trim()).toBe("event: change\ndata:");
+    await send("/assistant/1/stop");
+  });
+
   it("refuses a second question during an answer, and keeps it typed", async () => {
     const { ask, send } = await start();
     fake.reply(starts("One"));
