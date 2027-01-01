@@ -30,7 +30,13 @@ import {
 import { frenchDate } from "./history.ts";
 import { text } from "./language.ts";
 import { markChanges } from "./mark-form.ts";
-import { moves, setText, undone, type RankMove } from "./mark-preview.ts";
+import {
+  moves,
+  setText,
+  undone,
+  type CurrentMove,
+  type RankMove,
+} from "./mark-preview.ts";
 
 const CHANGE = z.discriminatedUnion("kind", [
   z.object({
@@ -70,8 +76,10 @@ export type Fact = readonly [label: string, value: string | readonly string[]];
 export interface CardView {
   readonly title: string;
   readonly facts: readonly Fact[];
-  /** Current ranks that change: overall first, then muscles, then exercises. */
+  /** Current ranks that change: the overall rank, then the most affected. */
   readonly moves: readonly RankMove[];
+  /** The others, muscles first, to unfold. */
+  readonly more: readonly RankMove[];
   /** Said when no current rank changes. */
   readonly same: string;
   /** How to undo it, or what to check. */
@@ -195,12 +203,32 @@ function namePlan(
   };
 }
 
+/** Ranks a card shows before the others are unfolded. */
+const SHOWN = 3;
+
+/** The overall rank and the largest moves, apart from the others, which keep their order. */
+function mostAffected(
+  all: readonly CurrentMove[],
+): Pick<CardView, "moves" | "more"> {
+  const overall = all.filter((m) => m.overall);
+  const largest = all
+    .filter((m) => !m.overall)
+    // Two ranks gained or lost are both infinite, which cannot be subtracted.
+    .sort((a, b) => (a.size === b.size ? 0 : b.size - a.size))
+    .slice(0, SHOWN - overall.length);
+  const shown = [...overall, ...largest];
+  return { moves: shown, more: all.filter((m) => !shown.includes(m)) };
+}
+
 /** Undefined once the change is no longer possible. */
 export function cardView(db: Db, proposal: Proposal): CardView | undefined {
   const asked = CHANGE.parse(proposal);
   const plan = planOf(db, asked);
   if (plan === undefined) return undefined;
-  const ranks = () => currentRanks(loadRankingViews(db).counted);
+  const ranks = () => {
+    const { counted } = loadRankingViews(db);
+    return { ...currentRanks(counted), scale: counted.scale };
+  };
   const ranked = referenceReady(db) ? ranks() : undefined;
   const after =
     ranked &&
@@ -212,7 +240,7 @@ export function cardView(db: Db, proposal: Proposal): CardView | undefined {
   const view = {
     title: c.title[asked.kind],
     facts: plan.facts,
-    moves: ranked && after ? moves(ranked, after) : [],
+    ...mostAffected(ranked && after ? moves(ranked, after, ranked.scale) : []),
     same:
       ranked && plan.day !== undefined && plan.day < ranked.windowStart
         ? text().marks.preview.onlyOld(WINDOW_DAYS)

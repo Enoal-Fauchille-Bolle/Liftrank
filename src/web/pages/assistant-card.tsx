@@ -15,9 +15,6 @@ export interface CardSources {
   readonly moved?: number | undefined;
 }
 
-/** Ranks shown before the others are unfolded. */
-const SHOWN = 3;
-
 function Moves({ moves }: { moves: readonly RankMove[] }) {
   return (
     <ul class="mark-moves">
@@ -46,8 +43,7 @@ export function ProposedCard({
   moved?: boolean;
 }) {
   const c = text().assistant.card;
-  const { moves } = view;
-  const more = moves.slice(SHOWN);
+  const { moves, more } = view;
   const waits = action === undefined;
   return (
     <section
@@ -72,11 +68,7 @@ export function ProposedCard({
         ))}
       </dl>
       <h3>{c.effect}</h3>
-      {moves.length === 0 ? (
-        <p>{view.same}</p>
-      ) : (
-        <Moves moves={moves.slice(0, SHOWN)} />
-      )}
+      {moves.length === 0 ? <p>{view.same}</p> : <Moves moves={moves} />}
       {more.length > 0 && (
         <details>
           <summary>{c.more(more.length)}</summary>
