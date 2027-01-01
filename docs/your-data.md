@@ -39,7 +39,7 @@ An exercise uses a standard through the "Standard" field of its form in "Exercis
 
 "Sessions", at the top of the Data page, takes one CSV file in either format:
 
-- **Hevy export**: the CSV export of workouts. The importer reads the French export, where dates look like `1 nov. 2026, 11:26`.
+- **Hevy export**: the CSV export of workouts. The importer reads the export in French, where dates look like `1 nov. 2026, 11:26`, and in English, where they look like `1 Nov 2026, 11:26`. Exercise names follow that language too, and a set exported under another name is stored as a new set, so keep Hevy in the same language from one export to the next.
 - **Liftrank CSV**: one row per set, for training noted by hand or converted from another application. [examples/liftrank-workouts.csv](../examples/liftrank-workouts.csv) shows the format.
 
 A set is identified by its session start, exercise and set number, so a file can overlap the previous one: only new or changed sets change, and the same file imported twice changes nothing. A file with a problem changes nothing, and the message names its line.

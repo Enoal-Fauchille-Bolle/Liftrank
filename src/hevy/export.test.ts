@@ -138,7 +138,7 @@ describe("parseHevyExport", () => {
       ),
     );
     expect(problems).toEqual([
-      'export.csv line 2: start_time: unrecognized date and time "2026-03-02", expected like "1 nov. 2026, 11:26"',
+      'export.csv line 2: start_time: unrecognized date and time "2026-03-02", expected like "1 nov. 2026, 11:26" or "1 Nov 2026, 11:26"',
       "export.csv line 3: set_type: unknown set type",
       "export.csv line 4: reps: expected a whole number",
       "export.csv line 5: rpe: must be from 0 to 10",

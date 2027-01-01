@@ -41,7 +41,7 @@ const startTime = nonEmpty.transform((text, ctx) => {
   } catch {
     ctx.addIssue({
       code: "custom",
-      message: `unrecognized date and time "${text}", expected like "1 nov. 2026, 11:26"`,
+      message: `unrecognized date and time "${text}", expected like "1 nov. 2026, 11:26" or "1 Nov 2026, 11:26"`,
     });
     return z.NEVER;
   }
@@ -65,8 +65,8 @@ const row = z.object({
 });
 
 /**
- * Reads the text of a Hevy CSV export (the French one, with dates such as
- * `1 nov. 2026, 11:26`). `file` only labels the problems.
+ * Reads the text of a Hevy CSV export, in French (dates such as `1 nov. 2026, 11:26`)
+ * or in English (`1 Nov 2026, 11:26`). `file` only labels the problems.
  */
 export function parseHevyExport(file: string, text: string): ImportedSet[] {
   const problems: string[] = [];

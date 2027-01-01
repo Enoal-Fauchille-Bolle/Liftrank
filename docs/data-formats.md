@@ -147,11 +147,11 @@ Every importer hands over sets in one shape, whatever the source application, an
 
 ## Hevy export
 
-The importer reads the French CSV export, where dates look like `1 nov. 2026, 11:26`. It requires the columns below and ignores the others, such as the title, the notes, the distance and the superset.
+The importer reads the CSV export in French, where dates look like `1 nov. 2026, 11:26`, and in English, where they look like `1 Nov 2026, 11:26`. It requires the columns below and ignores the others, such as the title, the notes, the distance and the superset.
 
 | Column             | Stored as                                                                                                              |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `start_time`       | Session start, such as `1 nov. 2026, 11:26`.                                                                           |
+| `start_time`       | Session start, such as `1 nov. 2026, 11:26` or `1 Nov 2026, 11:26`.                                                    |
 | `exercise_title`   | Exercise name.                                                                                                         |
 | `set_index`        | Set number, a whole number counted from 0.                                                                             |
 | `set_type`         | `warmup` marks a warm-up. `normal`, `failure` and `dropset` are working sets.                                          |
