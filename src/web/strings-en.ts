@@ -228,6 +228,7 @@ export const en: Strings = {
       outdated: "Out of date",
       approve: "Approve",
       refuse: "Refuse",
+      undoRefusal: "Undo the refusal",
       title: {
         marks: "Take sets out of the ranking",
         bodyweight: "Add a body weight",

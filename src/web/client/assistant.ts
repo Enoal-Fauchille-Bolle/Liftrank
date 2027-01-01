@@ -179,7 +179,7 @@ class Chat {
     }
     if (form.getAttribute(CHAT) === "card") {
       // What was answered stays in sight, and is read.
-      const card = form.closest(".approval")?.id ?? "";
+      const card = form.closest(".approval, .answered")?.id ?? "";
       document.getElementById(card)?.focus({ preventScroll: true });
       return;
     }

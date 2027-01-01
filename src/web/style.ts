@@ -1157,6 +1157,7 @@ main:has(> .chat-page) { display: grid; flex: 1; grid-template-columns: minmax(0
 .approval button:disabled { opacity: 0.5; cursor: default; }
 .answered { margin: 0 0 16px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .chat-content .answered p { margin: 0; }
+.answered button { width: auto; margin-top: 10px; padding: 8px 12px; font-size: 1rem; }
 /* The copy of the chart that fits the answer, which the list narrows, not the window. */
 .chat-chart { container-type: inline-size; margin: 0 0 16px; }
 .chat-chart figcaption { padding: 14px 24px 8px; }

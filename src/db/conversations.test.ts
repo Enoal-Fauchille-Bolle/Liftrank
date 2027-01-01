@@ -12,6 +12,7 @@ import {
   proposeCard,
   setConversationTitle,
   startConversation,
+  undoRefusal,
   type NewMessage,
 } from "./conversations.ts";
 import * as t from "./schema.ts";
@@ -117,5 +118,19 @@ describe("cards", () => {
     expect(answerCard(db, id, "refused")).toBe(false);
     expect(loadCard(db, id)?.state).toBe("approved");
     expect(answerCard(db, 999, "approved")).toBe(false);
+  });
+
+  it("can be answered again once their refusal is undone", () => {
+    const db = emptyDb();
+    const conversation = startConversation(db, says("user", "a"));
+    const change = { date: "2026-01-01", bodyweight: 70 };
+    const id = proposeCard(db, { conversation, kind: "bodyweight", change });
+    expect(undoRefusal(db, id)).toBe(false);
+    answerCard(db, id, "refused");
+    expect(undoRefusal(db, id)).toBe(true);
+    expect(loadCard(db, id)?.state).toBe("proposed");
+    answerCard(db, id, "approved");
+    expect(undoRefusal(db, id)).toBe(false);
+    expect(loadCard(db, id)?.state).toBe("approved");
   });
 });

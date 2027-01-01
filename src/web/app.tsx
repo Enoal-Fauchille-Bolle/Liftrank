@@ -34,6 +34,7 @@ import {
   openConversation,
   openedConversation,
   startConversation,
+  undoRefusal,
   type Conversation,
 } from "../db/conversations.ts";
 import { SecretBox } from "../db/secret-box.ts";
@@ -1461,6 +1462,7 @@ export function createApp(deps: AppDeps): Hono {
       if (card?.conversation !== conversation.id) return c.redirect(back, 303);
       const answer = field(body, "answer");
       if (answer === "refuse") answerCard(db, card.id, "refused");
+      if (answer === "undo") undoRefusal(db, card.id);
       if (
         answer === "approve" &&
         approveCard(db, card, field(body, "token")) === "moved"

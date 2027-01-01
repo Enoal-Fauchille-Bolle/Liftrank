@@ -243,7 +243,7 @@ export function loadCard(db: Db, id: number): Card | undefined {
   return row && { ...row, change: JSON.parse(row.change) as unknown };
 }
 
-/** Answers a card once: false when it is gone or was answered before. */
+/** Answers a card: false when it is gone or has an answer. */
 export function answerCard(
   db: Db | Tx,
   id: number,
@@ -258,6 +258,19 @@ export function answerCard(
           eq(t.assistantCards.id, id),
           eq(t.assistantCards.state, "proposed"),
         ),
+      )
+      .run().changes === 1
+  );
+}
+
+/** Puts a refused card back to be answered: false when it was not refused. */
+export function undoRefusal(db: Db, id: number): boolean {
+  return (
+    db
+      .update(t.assistantCards)
+      .set({ state: "proposed" })
+      .where(
+        and(eq(t.assistantCards.id, id), eq(t.assistantCards.state, "refused")),
       )
       .run().changes === 1
   );

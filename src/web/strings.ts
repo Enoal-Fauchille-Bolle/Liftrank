@@ -235,6 +235,7 @@ export const fr = {
       outdated: "Périmé",
       approve: "Approuver",
       refuse: "Refuser",
+      undoRefusal: "Annuler le refus",
       title: {
         marks: "Retirer des séries du classement",
         bodyweight: "Ajouter un poids de corps",

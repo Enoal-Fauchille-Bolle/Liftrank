@@ -8150,6 +8150,31 @@ describe("the assistant", () => {
         expect(sent).toContain("The user refused it, so nothing is saved.");
       });
 
+      it("can be approved after its refusal is undone, never after an approval", async () => {
+        const { db, page, answer, read } = await proposes(
+          "propose_body_weight",
+          WEIGHT,
+        );
+        expect(page).not.toContain(html(k.undoRefusal));
+        await answer("refuse");
+        expect(await read("/assistant/1")).toContain(html(k.undoRefusal));
+
+        // Its effect is that of the data of the moment.
+        addBodyweight(db, { date: "2026-03-01", bodyweight: 69 });
+        const response = await answer("undo");
+        expect(response.headers.get("location")).toBe("/assistant/1#card-1");
+        expect(loadBodyweights(db)).toHaveLength(2);
+        const again = await read("/assistant/1");
+        expect(again).toContain('class="approval"');
+        expect(again).toContain(html(k.facts.weightOn("69", "01/03/2026")));
+
+        await answer("approve");
+        expect(loadBodyweights(db)).toHaveLength(3);
+        expect(await read("/assistant/1")).not.toContain(html(k.undoRefusal));
+        await answer("undo");
+        expect(loadCard(db, 1)?.state).toBe("approved");
+      });
+
       it("shows the card again when the data moved since", async () => {
         const { db, page, answer } = await proposes(
           "propose_body_weight",

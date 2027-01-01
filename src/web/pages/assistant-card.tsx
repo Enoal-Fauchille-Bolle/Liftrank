@@ -117,13 +117,14 @@ export function AnswerCard({
   if (card === undefined) return null;
   const c = text().assistant.card;
   const name = `card-${String(id)}`;
+  const action = `/assistant/${String(conversation)}/cards/${String(id)}`;
   const view = card.state === "proposed" ? sources.view(card) : undefined;
   if (view !== undefined) {
     return (
       <ProposedCard
         id={name}
         view={view}
-        action={`/assistant/${String(conversation)}/cards/${String(id)}`}
+        action={action}
         moved={sources.moved === id}
       />
     );
@@ -143,6 +144,13 @@ export function AnswerCard({
             ? c.unchanged(c.title[card.kind])
             : c.impossible(c.title[card.kind])}
       </p>
+      {state === "refused" && (
+        <form method="post" action={action} data-chat="card">
+          <button type="submit" class="quiet" name="answer" value="undo">
+            {c.undoRefusal}
+          </button>
+        </form>
+      )}
     </section>
   );
 }
