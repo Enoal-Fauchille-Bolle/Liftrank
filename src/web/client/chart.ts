@@ -432,14 +432,18 @@ class SessionTip {
   }
 }
 
-// Each chart reads the data block its `data-chart` names, the page's only block otherwise.
-const blocks = new Map<string, ChartData | null>();
-function dataOf(id: string): ChartData | null {
-  let data = blocks.get(id);
+/**
+ * The data block with this id, parsed once. Kept by element: a page drawn in place
+ * brings new data under the same id.
+ */
+const blocks = new WeakMap<Element, unknown>();
+function dataOf(id: string): unknown {
+  const block = document.getElementById(id);
+  if (block === null) return undefined;
+  let data = blocks.get(block);
   if (data === undefined) {
-    const source = document.getElementById(id)?.textContent;
-    data = source == null ? null : (JSON.parse(source) as ChartData);
-    blocks.set(id, data);
+    data = JSON.parse(block.textContent);
+    blocks.set(block, data);
   }
   return data;
 }
@@ -647,19 +651,6 @@ class ColumnTip {
 
 // "Compare" on the history page: one view at a time, and one line picked from the
 // chart or from its row while the others fade.
-
-/** The data block of the "Compare" charts, read again once a page is drawn in place. */
-const compareBlocks = new WeakMap<Element, CompareData>();
-function compareData(): CompareData | undefined {
-  const block = document.getElementById("compare-data");
-  if (block === null) return;
-  let data = compareBlocks.get(block);
-  if (data === undefined) {
-    data = JSON.parse(block.textContent) as CompareData;
-    compareBlocks.set(block, data);
-  }
-  return data;
-}
 
 /** Picks one line of a view, or none: the chart, the key and the rows mark it. */
 function pickLine(group: Element | null, line: number | undefined) {
@@ -1035,21 +1026,22 @@ function bindCharts() {
     "svg.chart[data-needed]",
   )) {
     if (bound.has(svg)) continue;
-    const source = document.getElementById(
-      svg.dataset["needed"] ?? "",
-    )?.textContent;
-    if (source != null) {
+    const data = dataOf(svg.dataset["needed"] ?? "") as
+      NeededTipData | undefined;
+    if (data !== undefined) {
       bound.add(svg);
-      new ColumnTip(svg, JSON.parse(source) as NeededTipData, tipBox());
+      new ColumnTip(svg, data, tipBox());
     }
   }
   for (const svg of document.querySelectorAll<SVGSVGElement>(
     "svg.chart[data-curve]",
   )) {
     if (bound.has(svg)) continue;
-    const data = dataOf(svg.dataset["chart"] ?? "chart-data");
+    // The page's only block when the chart names none.
+    const data = dataOf(svg.dataset["chart"] ?? "chart-data") as
+      ChartData | undefined;
     const curve = data?.curves[Number(svg.dataset["curve"])];
-    if (data != null && curve !== undefined) {
+    if (data !== undefined && curve !== undefined) {
       bound.add(svg);
       new SessionTip(svg, curve, data, tipBox());
     }
@@ -1058,9 +1050,9 @@ function bindCharts() {
     "svg.chart[data-compare]",
   )) {
     if (bound.has(svg)) continue;
-    const data = compareData();
+    const data = dataOf("compare-data") as CompareData | undefined;
     const lines = data?.groups[Number(svg.dataset["compare"])];
-    if (data != null && lines !== undefined) {
+    if (data !== undefined && lines !== undefined) {
       bound.add(svg);
       new CompareTip(svg, data, lines, tipBox());
     }
