@@ -982,16 +982,17 @@ a.entry-date::after { content: ""; position: absolute; inset: 0; border-radius: 
 .set-list a.set-link { display: block; margin: -2px -10px; padding: 2px 10px; color: inherit; text-decoration: none; border-radius: 6px; }
 .set-list li:has(> a.set-link:hover) { border-color: var(--accent); }
 
-/* Below 1100 px the settings and logout pills show their icon alone, so the bar keeps
-   one row; the name stays for screen readers. */
-@media (max-width: 1099.98px) {
+/* Below 1240 px the settings and logout pills show their icon alone, so the bar keeps
+   one row; the name stays for screen readers. French, the longer language, sets the width,
+   with room for a third icon and a scrollbar. */
+@media (max-width: 1239.98px) {
   .bar-tools { gap: 8px; }
   .bar-tools .logout, .bar-tools .settings-link { width: 40px; padding: 0; justify-content: center; }
   .logout-label, .settings-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* Where even that row is too wide, the links take a second row under the logo and the
    pills, their first word lined up with the logo. */
-@media (min-width: 600px) and (max-width: 849.98px) {
+@media (min-width: 600px) and (max-width: 979.98px) {
   .bar nav { order: 1; flex-basis: 100%; margin-left: -12px; }
 }
 
