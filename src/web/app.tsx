@@ -8,7 +8,18 @@ import { contextStorage } from "hono/context-storage";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { eq } from "drizzle-orm";
+import { connect } from "../assistant/connect.ts";
+import { AssistantError } from "../assistant/errors.ts";
+import { tryModel } from "../assistant/try-model.ts";
+import {
+  deleteAssistantAccess,
+  loadAssistantAccess,
+  saveAssistantAccess,
+  saveAssistantModel,
+  type AssistantAccess,
+} from "../db/assistant-settings.ts";
 import type { Db } from "../db/client.ts";
+import { SecretBox } from "../db/secret-box.ts";
 import {
   loadRankingData,
   loadRankingViews,
@@ -305,6 +316,11 @@ import {
   type SettingsErrorField,
   type SettingsSaved,
 } from "./pages/settings.tsx";
+import { readAccessForm } from "./assistant-form.ts";
+import type {
+  AssistantOutcome,
+  AssistantSection,
+} from "./pages/assistant-settings.tsx";
 import type { DevicesOutcome } from "./pages/devices.tsx";
 import { CalculatorPage } from "./pages/calculator.tsx";
 import {
@@ -414,6 +430,11 @@ export const SESSION_COOKIE = "liftrank_session";
 export const CALCULATOR_EXERCISE_COOKIE = "liftrank_calc_exercise";
 /** Largest import accepted: years of Hevy history weigh a few megabytes. */
 export const IMPORT_MAX_BYTES = 32 * 1024 * 1024;
+/** The settings page waits for the list, so a silent provider cannot hold it for long. */
+const MODEL_LIST_TIMEOUT_MS = 10_000;
+/** A model installed at home may first have to load. */
+const MODEL_TEST_TIMEOUT_MS = 60_000;
+const MODEL_NAME_MAX = 200;
 const REFERENCE_NAMES: ReadonlySet<string> = new Set(Object.values(FILES));
 
 export interface AppDeps {
@@ -426,6 +447,8 @@ export interface AppDeps {
   /** Receives one line per security event, for the logs and Fail2Ban. */
   readonly log?: (line: string) => void;
   readonly now?: () => Date;
+  /** Seals the API key of the assistant. By default its secret ends with the server. */
+  readonly secretBox?: SecretBox;
   /** Tests use cheap settings; the default is the real cost. */
   readonly passwordParams?: ScryptParams;
   /** Largest import, `IMPORT_MAX_BYTES` by default. */
@@ -590,6 +613,7 @@ function usesHttps(c: Context): boolean {
 
 export function createApp(deps: AppDeps): Hono {
   const { db, setupCode, resetCode, throttle, passwordTries } = deps;
+  const secretBox = deps.secretBox ?? new SecretBox();
   const now = deps.now ?? (() => new Date());
   const write =
     deps.log ??
@@ -3365,10 +3389,11 @@ export function createApp(deps: AppDeps): Hono {
       weightOutcome?: BodyweightOutcome | undefined;
       fill?: string | undefined;
       devicesOutcome?: DevicesOutcome | undefined;
+      assistant?: Omit<AssistantSection, "access">;
     } = {},
     status?: ContentfulStatusCode,
   ) => {
-    const { weightOutcome, fill, devicesOutcome, ...rest } = props;
+    const { weightOutcome, fill, devicesOutcome, assistant, ...rest } = props;
     const weights = loadBodyweights(db);
     const loaded = rankingData();
     const muscles =
@@ -3399,6 +3424,7 @@ export function createApp(deps: AppDeps): Hono {
           now: now(),
           outcome: devicesOutcome,
         }}
+        assistant={{ access: loadAssistantAccess(db, secretBox), ...assistant }}
         muscles={muscles}
         {...rest}
       />,
@@ -3462,9 +3488,39 @@ export function createApp(deps: AppDeps): Hono {
     "erased-data",
   ]);
 
-  app.get("/settings", signedIn, (c) => {
+  /** The list shown to pick a model, asked from the provider each time. */
+  const modelsToPick = async (
+    access: AssistantAccess,
+  ): Promise<NonNullable<AssistantSection["picking"]>["models"]> => {
+    try {
+      return await connect(access).listModels(
+        AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS),
+      );
+    } catch (error) {
+      if (error instanceof AssistantError) return error;
+      throw error;
+    }
+  };
+
+  app.get("/settings", signedIn, async (c) => {
     const saved = c.req.query("saved");
+    const assistant = c.req.query("assistant");
+    const access = loadAssistantAccess(db, secretBox);
+    const outcome = (["saved", "deleted", "model"] as const).find(
+      (kind) => kind === assistant,
+    );
     return settingsPage(c, {
+      assistant: {
+        outcome: outcome === undefined ? undefined : { kind: outcome },
+        // A new access without a default model goes on with the choice of one.
+        picking:
+          access !== undefined &&
+          !access.keyLost &&
+          (assistant === "models" ||
+            (assistant === "saved" && access.model === undefined))
+            ? { models: await modelsToPick(access) }
+            : undefined,
+      },
       saved:
         saved !== undefined && SAVED.has(saved)
           ? (saved as SettingsSaved)
@@ -3672,6 +3728,62 @@ export function createApp(deps: AppDeps): Hono {
     db.update(user).set({ username }).where(eq(user.id, 1)).run();
     log(c, "account_username_changed");
     return c.redirect("/settings?saved=username", 303);
+  });
+
+  // The access to the AI asks for no password: whoever is logged in could use the
+  // assistant anyway, and the saved key is never shown nor sent to another address.
+  app.post("/settings/assistant", signedIn, async (c) => {
+    const form = readAccessForm(
+      formFields(await c.req.parseBody()),
+      loadAssistantAccess(db, secretBox),
+    );
+    if (form.status === "refused") {
+      return settingsPage(c, { assistant: { refused: form } }, 400);
+    }
+    saveAssistantAccess(db, secretBox, form.access);
+    log(c, "assistant_access_saved");
+    return c.redirect("/settings?assistant=saved", 303);
+  });
+
+  app.post("/settings/assistant/model", signedIn, async (c) => {
+    const access = loadAssistantAccess(db, secretBox);
+    if (access === undefined) return c.redirect("/settings", 303);
+    const body = await c.req.parseBody();
+    const model = (field(body, "listed") || field(body, "typed")).trim();
+    if (model === "" || model.length > MODEL_NAME_MAX) {
+      const models = await modelsToPick(access);
+      return settingsPage(
+        c,
+        { assistant: { picking: { models, missing: true } } },
+        400,
+      );
+    }
+    saveAssistantModel(db, model);
+    return c.redirect("/settings?assistant=model", 303);
+  });
+
+  app.post("/settings/assistant/test", signedIn, async (c) => {
+    const access = loadAssistantAccess(db, secretBox);
+    if (access?.model === undefined) return c.redirect("/settings", 303);
+    let outcome: AssistantOutcome;
+    try {
+      const kind = await tryModel(
+        connect(access),
+        access.model,
+        AbortSignal.timeout(MODEL_TEST_TIMEOUT_MS),
+      );
+      outcome = { kind };
+    } catch (error) {
+      if (!(error instanceof AssistantError)) throw error;
+      outcome = { kind: "failed", problem: error };
+    }
+    return settingsPage(c, { assistant: { outcome } });
+  });
+
+  app.post("/settings/assistant/delete", signedIn, (c) => {
+    deleteAssistantAccess(db);
+    log(c, "assistant_access_deleted");
+    return c.redirect("/settings?assistant=deleted", 303);
   });
 
   // Logging a device out asks for no password: the owner can always log in again.

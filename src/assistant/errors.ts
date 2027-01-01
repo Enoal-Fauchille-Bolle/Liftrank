@@ -119,7 +119,7 @@ export function toAssistantError(
         error.type,
         ...(error.status === 404 ? ["model_not_found"] : []),
       ],
-      message: error.message,
+      message: ownWords(error.error) ?? error.message,
     });
   }
   // `fetch` reports a connection lost in the middle of an answer this way.
@@ -127,6 +127,12 @@ export function toAssistantError(
     return new AssistantError("unreachable");
   }
   return new AssistantError("unreadable");
+}
+
+/** The message of an error body, which the library repeats after the status. */
+function ownWords(body: unknown): string | undefined {
+  const { message } = (body ?? {}) as { message?: unknown };
+  return typeof message === "string" ? message : undefined;
 }
 
 /** For a stream that ended because of the signal, which a library may not report. */

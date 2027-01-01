@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
 import { user } from "../db/schema.ts";
+import { SecretBox, secretPathOf } from "../db/secret-box.ts";
 import { createApp } from "./app.tsx";
 import { PasswordTries } from "./auth/password-tries.ts";
 import { ResetCode } from "./auth/reset-code.ts";
@@ -47,6 +48,7 @@ const setupCode = new SetupCode();
 
 const app = createApp({
   db,
+  secretBox: new SecretBox(secretPathOf(config.dbPath)),
   setupCode,
   resetCode: new ResetCode(),
   throttle: new LoginThrottle(),

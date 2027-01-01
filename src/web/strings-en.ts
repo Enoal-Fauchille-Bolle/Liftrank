@@ -125,6 +125,28 @@ export const en: Strings = {
     cancelled: "Too many tries: this code is cancelled. Ask for a new one.",
     none: "No code in progress. Ask for one.",
   },
+  assistant: {
+    errors: {
+      key_refused:
+        "The provider refuses the key: it is wrong, expired, or lacks the rights it needs.",
+      no_credit:
+        "There is no credit left with the provider, or the spending limit is reached.",
+      unknown_model:
+        "The provider does not know this model, or the key gives no access to it.",
+      too_many_requests:
+        "Too many requests in a short time. Try again in a minute.",
+      unreachable: "The Liftrank server cannot reach the provider.",
+      unreadable: "The provider's answer is incomplete or unreadable.",
+      unreadableAddress:
+        "The answer received is not the one of an AI provider. The address may lack /v1 at its end.",
+      provider_down: "The provider has a problem of its own. Try again later.",
+      too_slow:
+        "No answer in time. A model installed at home can take a while to start: try again.",
+      stopped: "Answer stopped.",
+      rejected: (detail: string) =>
+        `The provider refuses the request: ${detail}`,
+    },
+  },
   settings: {
     title: "Settings",
     current: "Current password",
@@ -135,6 +157,7 @@ export const en: Strings = {
     groups: {
       training: "Training",
       display: "Display",
+      assistant: "Assistant",
       account: "Account",
       data: "Backup and export",
     },
@@ -157,6 +180,64 @@ export const en: Strings = {
       savedOthers: "Password saved. The other devices are logged out.",
     },
     /** The logins of the account, one line per browser. */
+    assistant: {
+      title: "Access to the AI",
+      hint: "The assistant answers your questions about your training with the AI of your choice. It needs an API key: a code created on the provider's site, which bills each use.",
+      access: "Provider",
+      provider: "Which provider?",
+      providers: {
+        anthropic: { label: "Anthropic", hint: "The Claude models." },
+        openai: { label: "OpenAI", hint: "The GPT models." },
+        compatible: {
+          label: "Another provider",
+          hint: "Mistral, OpenRouter, a model at home with Ollama… It has to be compatible with OpenAI's API.",
+        },
+      },
+      address: "Address",
+      addressHint:
+        "The one of the provider's API. It often ends with /v1, such as http://192.168.1.20:11434/v1.",
+      key: "API key",
+      keyHint: "It is saved encrypted and never shown again.",
+      keepHint: (end: string | undefined) =>
+        `Leave empty to keep the saved key${end === undefined ? "" : ` (…\u2060${end})`}. Changing the provider or the address asks for it again.`,
+      noKeyNeeded: "This provider needs no key",
+      sent: "Your questions, and the data needed to answer them (sessions, ranks, body weights), are sent to this provider. Never your username, your password or your devices.",
+      save: "Save",
+      keySaved: (end: string | undefined) =>
+        end === undefined ? "key saved" : `key …\u2060${end}`,
+      noKey: "no key",
+      keyLost: "key to type again",
+      keyLostWhy:
+        "The saved key can no longer be read: the server's secret file changed or is gone. Type the key again.",
+      model: "Model",
+      models: "Models of the provider",
+      noModel: "No model chosen",
+      otherModel: "Another model…",
+      modelName: "Name of the model",
+      modelNameHint: "Written as the provider writes it.",
+      noList: "The list of models could not be read.",
+      emptyList: "The provider offers no model for now.",
+      saveModel: "Save",
+      test: "Test",
+      testing: "Testing…",
+      delete: "Delete the key",
+      problems: {
+        provider: "Choose a provider.",
+        address:
+          "Invalid address: it starts with http:// or https://, without a password or a “?”.",
+        keyMissing: "Type the API key.",
+        keyInvalid: "Invalid key: it holds no space and no accented letter.",
+        model: "Give the name of a model.",
+      },
+      outcomes: {
+        saved: "Access saved.",
+        deleted: "Key deleted. The conversations can still be read.",
+        model: (model: string) => `Model chosen: ${model}.`,
+        works: (model: string) => `${model} answers, and can read your data.`,
+        noTools: (model: string) =>
+          `${model} answers, but cannot read your data. Choose another model.`,
+      },
+    },
     devices: {
       title: "Logged-in devices",
       current: "This device",
@@ -223,7 +304,7 @@ export const en: Strings = {
     /** The card that erases data, each choice holding the one before it. */
     backup: {
       title: "Backup",
-      hint: "A copy of all your data, except the account, in a file to keep somewhere safe.",
+      hint: "A copy of all your data, except the account and the API key, in a file to keep somewhere safe.",
       download: "Download a backup",
       restoreTitle: "Restore a backup",
       restoreWarning:
@@ -258,7 +339,7 @@ export const en: Strings = {
         },
         data: {
           label: "Erase all the data",
-          hint: "Everything but the account: the reference files will need importing again.",
+          hint: "Everything but the account and the API key: the reference files will need importing again.",
         },
         everything: {
           label: "Erase everything, account included",

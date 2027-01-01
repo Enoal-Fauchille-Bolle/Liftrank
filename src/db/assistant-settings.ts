@@ -53,6 +53,11 @@ export function saveAssistantAccess(
     .run();
 }
 
+/** Leaves the key as it is, even when it cannot be opened. */
+export function saveAssistantModel(db: Db, model: string): void {
+  db.update(t.assistantSettings).set({ model }).run();
+}
+
 export function deleteAssistantAccess(db: Db): void {
   db.delete(t.assistantSettings).run();
 }

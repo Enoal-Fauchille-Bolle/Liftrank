@@ -1,8 +1,13 @@
-import type { Child, PropsWithChildren } from "hono/jsx";
+import type { PropsWithChildren } from "hono/jsx";
 import { ERASE_CHOICES, type EraseChoice } from "../../db/erase.ts";
 import { BodyweightCard, type BodyweightSection } from "./bodyweights.tsx";
 import { DevicesCard, type DevicesSection } from "./devices.tsx";
+import {
+  AssistantSettingsCard,
+  type AssistantSection,
+} from "./assistant-settings.tsx";
 import { ERROR_ID, fieldAria } from "./fields.ts";
+import { FoldRow, RowActions } from "./fold-row.tsx";
 import { FormCard, LanguageSwitch, Layout, ThemeSwitch } from "./layout.tsx";
 import { text } from "../language.ts";
 
@@ -184,10 +189,10 @@ function EraseCard({
       <p class="hint">{e.hint}</p>
       <Outcome form="erase" error={error} saved={saved} />
       <form method="post" action={`/settings/erase#${ERASE_CARD}`} data-swap="">
-        <fieldset class="erase-choices" role="radiogroup" {...marked("choice")}>
+        <fieldset class="options" role="radiogroup" {...marked("choice")}>
           <legend>{e.legend}</legend>
           {ERASE_CHOICES.map((option) => (
-            <label class="erase-choice">
+            <label class="option">
               <input
                 type="radio"
                 name="choice"
@@ -278,57 +283,8 @@ function Group({ title, children }: PropsWithChildren<{ title: string }>) {
 }
 
 /**
- * One folded line of the account card, its form under it. It opens on its own when its
- * form was refused, so the error shows; the saved message sits under the line, outside
- * the fold, so it shows with the line folded. The id stays on the line, so the form's
- * answer opens scrolled to it and `swap.js` focuses its message.
- */
-function AccountRow({
-  id,
-  title,
-  value,
-  open,
-  saved,
-  children,
-}: PropsWithChildren<{
-  id: string;
-  title: string;
-  value?: string;
-  open: boolean;
-  saved: Child;
-}>) {
-  return (
-    <div class="account-row" id={id}>
-      <details open={open}>
-        <summary>
-          <span class="account-what">
-            <b>{title}</b>
-            {value !== undefined && <span>{value}</span>}
-          </span>
-          <span class="button quiet account-edit">{text().settings.edit}</span>
-        </summary>
-        {children}
-      </details>
-      {saved}
-    </div>
-  );
-}
-
-/** "Cancel", hidden until `settings.js` shows it, then the form's own button. */
-function RowActions({ submit }: { submit: string }) {
-  return (
-    <div class="row-actions">
-      <button type="button" class="quiet fold-cancel" data-fold="">
-        {text().settings.cancel}
-      </button>
-      <button type="submit">{submit}</button>
-    </div>
-  );
-}
-
-/**
- * Four groups, the most used first and the danger zone last: training, display,
- * account, data. The username and the password fold into one line each, and their
+ * Five groups, the most used first and the danger zone last: training, display,
+ * assistant, account, data. The username and the password fold into one line each, and their
  * forms, like the danger zone, ask for the current password.
  * The theme and language switches sit here too, to keep the top bar on one row.
  */
@@ -342,6 +298,7 @@ export function SettingsPage({
   eraseChoice,
   bodyweights,
   devices,
+  assistant,
   muscles,
 }: {
   username: string;
@@ -354,6 +311,7 @@ export function SettingsPage({
   eraseChoice?: EraseChoice | undefined;
   bodyweights: BodyweightSection;
   devices: DevicesSection;
+  assistant: AssistantSection;
   /** Muscles that can be ranked, absent before the reference data and the sets. */
   muscles?:
     readonly { readonly muscle: string; readonly out: boolean }[] | undefined;
@@ -382,9 +340,12 @@ export function SettingsPage({
           <LanguageSwitch anchor={LANGUAGE_CARD} />
         </FormCard>
       </Group>
+      <Group title={s.groups.assistant}>
+        <AssistantSettingsCard section={assistant} />
+      </Group>
       <Group title={s.groups.account}>
         <FormCard className="account-card">
-          <AccountRow
+          <FoldRow
             id={USERNAME_CARD}
             title={s.username.title}
             value={username}
@@ -418,8 +379,8 @@ export function SettingsPage({
               />
               <RowActions submit={s.username.submit} />
             </form>
-          </AccountRow>
-          <AccountRow
+          </FoldRow>
+          <FoldRow
             id={PASSWORD_CARD}
             title={s.password.title}
             open={error?.form === "password"}
@@ -484,7 +445,7 @@ export function SettingsPage({
               </label>
               <RowActions submit={s.password.submit} />
             </form>
-          </AccountRow>
+          </FoldRow>
         </FormCard>
         <DevicesCard section={devices} />
       </Group>

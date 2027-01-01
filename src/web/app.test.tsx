@@ -1,4 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
 import { NO_MARKS, saveMarks } from "../db/marks.ts";
 import { loadRankingData, loadRankingViews } from "../db/ranking-data.ts";
@@ -37,6 +45,11 @@ import { parseWorkoutFile } from "../import/workouts.ts";
 import { FILES, readReferenceFiles } from "../reference/files.ts";
 import { latestSetDate, rankAt, rankHistory } from "../ranking/index.ts";
 import type { ReferenceData } from "../reference/types.ts";
+import {
+  chatEvents,
+  startFakeProvider,
+  type FakeProvider,
+} from "../test-support/fake-provider.ts";
 import { fillEveryTable } from "../test-support/full-db.ts";
 import { EXAMPLES_DIR } from "../test-support/paths.ts";
 import { createApp, SESSION_COOKIE } from "./app.tsx";
@@ -7261,5 +7274,144 @@ describe("editing the rank scale by hand", () => {
       levels: [0, 1, 2, 3, 4].map((i) => ({ divisions: [`Z${String(i)}`] })),
       top: "Top",
     });
+  });
+});
+
+describe("the access to the AI on the settings page", () => {
+  let fake: FakeProvider;
+  beforeAll(async () => {
+    fake = await startFakeProvider();
+  });
+  afterAll(() => fake.close());
+
+  const t = strings.settings.assistant;
+  const KEY = "a-key-typed-for-the-tests"; // betterleaks:allow
+  const access = () => ({
+    provider: "compatible",
+    address: fake.address,
+    key: KEY,
+  });
+  async function start() {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    const send = (path: string, fields: Record<string, string> = {}) =>
+      h.form(path, fields, { cookie });
+    const settings = async (query = "") =>
+      (await h.get(`/settings${query}`, cookie)).text();
+    return { h, send, settings };
+  }
+
+  it("needs a login", async () => {
+    const { h } = await start();
+    for (const path of ["", "/model", "/test", "/delete"]) {
+      const response = await h.form(`/settings/assistant${path}`, access());
+      expect(response.headers.get("location")).toBe("/login");
+    }
+    expect(h.lines.join()).not.toContain("assistant_access");
+  });
+
+  it("saves the key without ever showing or logging it", async () => {
+    const { h, send, settings } = await start();
+    expect(await settings()).toContain(html(t.sent));
+    const response = await send("/settings/assistant", {
+      provider: "anthropic",
+      key: KEY,
+    });
+    expect(response.headers.get("location")).toBe("/settings?assistant=saved");
+    const page = await settings("?assistant=saved");
+    expect(page).toContain(html(t.outcomes.saved));
+    expect(page).toContain("Anthropic · clé …\u2060ests");
+    expect(page).toContain("claude-sonnet-5-6");
+    expect(page).not.toContain(KEY);
+    expect(h.lines.at(-1)).toContain("assistant_access_saved");
+    expect(h.lines.join()).not.toContain(KEY);
+  });
+
+  it("shows a refused form again, without the key", async () => {
+    const { send } = await start();
+    const response = await send("/settings/assistant", {
+      ...access(),
+      address: "not an address",
+    });
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain(html(t.problems.address));
+    expect(page).toContain('value="not an address"');
+    expect(page).not.toContain(KEY);
+  });
+
+  it("offers the models of a provider that has no default one", async () => {
+    const { send, settings } = await start();
+    await send("/settings/assistant", access());
+    fake.reply({ body: { data: [{ id: "small" }, { id: "large" }] } });
+    const page = await settings("?assistant=saved");
+    expect(page).toContain(t.noModel);
+    expect(page).toContain('<option value="small">small</option>');
+    expect(page).not.toContain(t.test);
+
+    await send("/settings/assistant/model", { listed: "large", typed: "x" });
+    expect(await settings("?assistant=model")).toContain(
+      html(t.outcomes.model("large")),
+    );
+    await send("/settings/assistant/model", { listed: "", typed: " other " });
+    expect(await settings()).toContain("<span>other</span>");
+  });
+
+  it("takes a typed name when the list cannot be read", async () => {
+    const { send, settings } = await start();
+    await send("/settings/assistant", access());
+    fake.reply({ status: 401, body: { error: {} } });
+    const page = await settings("?assistant=models");
+    expect(page).toContain(html(strings.assistant.errors.key_refused));
+    expect(page).toContain('name="typed"');
+    expect(page).not.toContain('<select id="assistant-listed"');
+
+    const response = await send("/settings/assistant/model", { typed: " " });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(html(t.problems.model));
+  });
+
+  it("asks the provider nothing when the page is only opened", async () => {
+    const { send, settings } = await start();
+    await send("/settings/assistant", access());
+    await send("/settings/assistant/model", { typed: "small" });
+    fake.reply({ body: { data: [] } });
+    await settings();
+    expect(fake.requests).toEqual([]);
+  });
+
+  it("tests the model", async () => {
+    const { send } = await start();
+    await send("/settings/assistant", access());
+    await send("/settings/assistant/model", { typed: "small" });
+    const test = async () => (await send("/settings/assistant/test")).text();
+
+    const call = { index: 0, id: "c1", function: { name: "check" } };
+    fake.reply({ events: chatEvents([{ tool_calls: [call] }], "tool_calls") });
+    expect(await test()).toContain(html(t.outcomes.works("small")));
+    expect(fake.requests[0]?.body["model"]).toBe("small");
+
+    fake.reply({ events: chatEvents([{ content: "OK" }], "stop") });
+    expect(await test()).toContain(html(t.outcomes.noTools("small")));
+
+    fake.reply({ status: 402, body: { error: { message: "pay" } } });
+    expect(await test()).toContain(html(strings.assistant.errors.no_credit));
+
+    // The provider's own words are text, never markup.
+    fake.reply({ status: 400, body: { error: { message: "<b>no</b>" } } });
+    expect(await test()).toContain("&lt;b&gt;no&lt;/b&gt;");
+  });
+
+  it("deletes the key", async () => {
+    const { h, send, settings } = await start();
+    await send("/settings/assistant", access());
+    const response = await send("/settings/assistant/delete");
+    expect(response.headers.get("location")).toBe(
+      "/settings?assistant=deleted",
+    );
+    const page = await settings("?assistant=deleted");
+    expect(page).toContain(html(t.outcomes.deleted));
+    expect(page).not.toContain(fake.address);
+    expect(h.lines.at(-1)).toContain("assistant_access_deleted");
   });
 });

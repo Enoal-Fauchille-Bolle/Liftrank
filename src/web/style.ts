@@ -339,7 +339,7 @@ button.quiet, .button.quiet { color: var(--text); background: var(--surface-2); 
   .muscle-switches li { break-inside: avoid; }
   .muscle-switches form { margin-top: 0; }
 }
-/* The account card: one folded line per login detail, its form opening under it. */
+/* The account and assistant cards: one line per detail, its form opening under it. */
 .account-row { border-bottom: 1px solid var(--line); }
 .account-row:last-child { border-bottom: 0; }
 .account-row summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; list-style: none; cursor: pointer; }
@@ -352,8 +352,28 @@ button.quiet, .button.quiet { color: var(--text); background: var(--surface-2); 
 .account-row form { margin-top: 8px; padding-bottom: 12px; }
 .account-row .error { margin-top: 4px; }
 .account-row .notice { margin: 0 0 12px; }
+/* The assistant card: the address and the "no key" box are for a compatible provider only,
+   and the typed name of a model for one that the list does not hold. */
+.fold-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; }
+.fold-line .account-what { flex-basis: 140px; }
+.fold-line form { margin: 0; padding: 0; }
+.fold-line ~ .error { margin-bottom: 12px; }
+.fold-buttons { display: flex; flex: none; gap: 8px; }
+.assistant-form .options { margin-top: 0; }
+.assistant-sent { margin: 0 0 16px; }
+.assistant-form .for-compatible { display: none; }
+.assistant-form:has(input[name="provider"][value="compatible"]:checked) .for-compatible { display: block; }
+.assistant-form:has(input[name="provider"][value="compatible"]:checked) .check.for-compatible { display: flex; }
+.assistant-form .typed-model.or-listed { display: none; }
+.assistant-form:has(option[value=""]:checked) .typed-model { display: block; }
+.assistant-form .alert { margin: 0 0 16px; }
+.account-row .assistant-delete { padding-bottom: 0; }
+@media (min-width: 800px) {
+  .assistant-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
+  .assistant-form.one-column { display: block; max-width: 560px; }
+}
 .row-actions { display: flex; gap: 12px; }
-.row-actions button { flex: 1; }
+.row-actions > * { flex: 1; }
 /* "Cancel" works only with settings.js, which marks the page when it runs. */
 .fold-cancel { display: none; }
 :root[data-fold] .fold-cancel { display: block; }
@@ -483,12 +503,13 @@ button, .button { display: block; width: 100%; padding: 12px 16px; font: 800 1.2
 /* Settings: the card that erases data, last and red so it never reads as routine. */
 .danger-card { border: 2px solid var(--error); }
 .danger-card h3 { color: var(--error); }
-.erase-choices { min-width: 0; margin: 16px 0; padding: 0; border: 0; }
-.erase-choices legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
-.erase-choice { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 2px 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
-.erase-choice input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--error); }
-.erase-choice span { font-weight: 600; }
-.erase-choice small { grid-column: 2; color: var(--muted); font-size: 0.95rem; }
+.options { min-width: 0; margin: 16px 0; padding: 0; border: 0; }
+.options legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.option { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 2px 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.option input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+.danger-card .option input { accent-color: var(--error); }
+.option span { font-weight: 600; }
+.option small { grid-column: 2; color: var(--muted); font-size: 0.95rem; }
 .restore-zone { margin-top: 20px; padding: 16px; border: 2px solid var(--error); border-radius: 12px; }
 .restore-zone h4 { margin: 0 0 6px; color: var(--error); font-size: 1.125rem; font-weight: 700; }
 .restore-warning { margin: 0 0 4px; color: var(--error); font-weight: 700; }

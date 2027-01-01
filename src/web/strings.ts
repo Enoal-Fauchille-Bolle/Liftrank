@@ -118,6 +118,32 @@ export const fr = {
     cancelled: "Trop d'essais : ce code est annulé. Demandez-en un nouveau.",
     none: "Aucun code en cours. Demandez-en un.",
   },
+  /** What the assistant says itself, in its page and in the settings. */
+  assistant: {
+    /** Why the provider did not answer. */
+    errors: {
+      key_refused:
+        "Le fournisseur refuse la clé : elle est fausse, expirée, ou n'a pas les droits nécessaires.",
+      no_credit:
+        "Il n'y a plus de crédit chez le fournisseur, ou la limite de dépense est atteinte.",
+      unknown_model:
+        "Le fournisseur ne connaît pas ce modèle, ou la clé n'y donne pas accès.",
+      too_many_requests:
+        "Trop de demandes en peu de temps. Réessayez dans une minute.",
+      unreachable:
+        "Le serveur de Liftrank n'arrive pas à joindre le fournisseur.",
+      unreadable: "La réponse du fournisseur est incomplète ou illisible.",
+      unreadableAddress:
+        "La réponse reçue n'est pas celle d'un fournisseur d'IA. Il manque peut-être /v1 à la fin de l'adresse.",
+      provider_down:
+        "Le fournisseur a un problème de son côté. Réessayez plus tard.",
+      too_slow:
+        "Pas de réponse à temps. Un modèle installé chez vous peut mettre du temps à démarrer : réessayez.",
+      stopped: "Réponse arrêtée.",
+      rejected: (detail: string) =>
+        `Le fournisseur refuse la demande : ${detail}`,
+    },
+  },
   settings: {
     title: "Paramètres",
     current: "Mot de passe actuel",
@@ -129,6 +155,7 @@ export const fr = {
     groups: {
       training: "Entraînement",
       display: "Affichage",
+      assistant: "Assistant",
       account: "Compte",
       data: "Sauvegarde et export",
     },
@@ -151,6 +178,68 @@ export const fr = {
       saved: "Mot de passe enregistré.",
       savedOthers:
         "Mot de passe enregistré. Les autres appareils sont déconnectés.",
+    },
+    /** The card that says how to reach the AI. */
+    assistant: {
+      title: "Accès à l'IA",
+      hint: "L'assistant répond à vos questions sur votre entraînement avec l'IA de votre choix. Il lui faut une clé API : un code créé sur le site du fournisseur, qui facture chaque utilisation.",
+      access: "Fournisseur",
+      provider: "Quel fournisseur ?",
+      providers: {
+        anthropic: { label: "Anthropic", hint: "Les modèles Claude." },
+        openai: { label: "OpenAI", hint: "Les modèles GPT." },
+        compatible: {
+          label: "Autre fournisseur",
+          hint: "Mistral, OpenRouter, un modèle chez vous avec Ollama… Il doit être compatible avec l'API d'OpenAI.",
+        },
+      },
+      address: "Adresse",
+      addressHint:
+        "Celle de l'API du fournisseur. Elle finit souvent par /v1, comme http://192.168.1.20:11434/v1.",
+      key: "Clé API",
+      keyHint: "Elle est enregistrée chiffrée et n'est plus jamais affichée.",
+      keepHint: (end: string | undefined) =>
+        `Laissez vide pour garder la clé enregistrée${end === undefined ? "" : ` (…\u2060${end})`}. Changer de fournisseur ou d'adresse demande de la retaper.`,
+      noKeyNeeded: "Ce fournisseur n'a pas besoin de clé",
+      /** What leaves the server, beside the key that lets it out. */
+      sent: "Vos questions, et les données qu'il faut pour y répondre (séances, rangs, poids de corps), sont envoyées à ce fournisseur. Jamais votre nom d'utilisateur, votre mot de passe ni vos appareils.",
+      save: "Enregistrer",
+      keySaved: (end: string | undefined) =>
+        end === undefined ? "clé enregistrée" : `clé …\u2060${end}`,
+      noKey: "sans clé",
+      keyLost: "clé à retaper",
+      keyLostWhy:
+        "La clé enregistrée ne peut plus être lue : le fichier secret du serveur a changé ou a disparu. Retapez-la.",
+      model: "Modèle",
+      models: "Modèles du fournisseur",
+      noModel: "Aucun modèle choisi",
+      otherModel: "Un autre modèle…",
+      modelName: "Nom du modèle",
+      modelNameHint: "Écrit comme chez le fournisseur.",
+      noList: "La liste des modèles n'a pas pu être lue.",
+      emptyList: "Le fournisseur ne propose aucun modèle pour l'instant.",
+      saveModel: "Enregistrer",
+      test: "Tester",
+      testing: "Test en cours…",
+      delete: "Supprimer la clé",
+      problems: {
+        provider: "Choisissez un fournisseur.",
+        address:
+          "Adresse invalide : elle commence par http:// ou https://, sans mot de passe ni « ? ».",
+        keyMissing: "Tapez la clé API.",
+        keyInvalid:
+          "Clé invalide : elle ne contient ni espace ni lettre accentuée.",
+        model: "Donnez le nom d'un modèle.",
+      },
+      outcomes: {
+        saved: "Accès enregistré.",
+        deleted: "Clé supprimée. Les conversations restent lisibles.",
+        model: (model: string) => `Modèle choisi : ${model}.`,
+        works: (model: string) =>
+          `${model} répond, et peut consulter vos données.`,
+        noTools: (model: string) =>
+          `${model} répond, mais ne sait pas consulter vos données. Choisissez un autre modèle.`,
+      },
     },
     /** The logins of the account, one line per browser. */
     devices: {
@@ -219,7 +308,7 @@ export const fr = {
     /** The card that downloads a copy of the database and puts one back. */
     backup: {
       title: "Sauvegarde",
-      hint: "Une copie de toutes vos données, sauf le compte, dans un fichier à garder en lieu sûr.",
+      hint: "Une copie de toutes vos données, sauf le compte et la clé API, dans un fichier à garder en lieu sûr.",
       download: "Télécharger une sauvegarde",
       restoreTitle: "Restaurer une sauvegarde",
       restoreWarning:
@@ -257,7 +346,7 @@ export const fr = {
         },
         data: {
           label: "Effacer toutes les données",
-          hint: "Tout sauf le compte : il faudra réimporter les fichiers de référence.",
+          hint: "Tout sauf le compte et la clé API : il faudra réimporter les fichiers de référence.",
         },
         everything: {
           label: "Tout effacer, compte compris",
