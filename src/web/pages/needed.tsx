@@ -44,11 +44,13 @@ function Copy({
   chart,
   emblems,
   copy,
+  data,
   press,
 }: {
   name: string;
   chart: NeededData;
   emblems: ReadonlyMap<string, RankEmblem>;
+  data: string;
   copy: (typeof OVERALL_COPIES)[number];
   press: string | undefined;
 }) {
@@ -102,7 +104,7 @@ function Copy({
     <svg
       class={`chart needed-chart ${copy.className}`}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
-      data-needed={NEEDED_DATA}
+      data-needed={data}
       data-press={press}
       data-plot={`${String(LEFT)} ${String(column)} ${String(TOP)} ${String(bottom)}`}
       role="img"
@@ -267,35 +269,67 @@ export function NeededSection({
   /** Start of the ids of the buttons a column presses, followed by its index. */
   press?: string;
 }) {
+  return (
+    <section>
+      <div class="section-head">
+        <h2>{text().exercise.needed}</h2>
+      </div>
+      <div class="panel needed">
+        <NeededCharts
+          name={name}
+          chart={chart}
+          emblems={emblems}
+          press={press}
+        />
+      </div>
+      {/* The charts above leave the script to this section. */}
+      {script && <script type="module" src="/static/chart.js"></script>}
+    </section>
+  );
+}
+
+/** The chart in each of its widths, the next rank to reach, and the data of the boxes. */
+export function NeededCharts({
+  name,
+  chart,
+  emblems,
+  copies = OVERALL_COPIES,
+  data = NEEDED_DATA,
+  press,
+}: {
+  name: string;
+  chart: NeededData;
+  emblems: ReadonlyMap<string, RankEmblem>;
+  copies?: typeof OVERALL_COPIES;
+  /** Id of the data, when the page holds more than one such chart. */
+  data?: string;
+  press?: string | undefined;
+}) {
   const s = text().exercise;
   const { next, current } = chart;
   const atTop =
     current !== undefined && current.index === chart.ranks.length - 1;
   return (
-    <section>
-      <div class="section-head">
-        <h2>{s.needed}</h2>
-      </div>
-      <div class="panel needed">
-        {OVERALL_COPIES.map((copy) => (
-          <Copy
-            name={name}
-            chart={chart}
-            emblems={emblems}
-            copy={copy}
-            press={press}
-          />
-        ))}
-        {next !== undefined && (
-          <p class="next-rank">
-            {s.nextRank(next.rank, shortMeasureText(chart.measure, next.value))}
-          </p>
-        )}
-        {atTop && <p class="next-rank">{text().home.topRank}</p>}
-      </div>
+    <>
+      {copies.map((copy) => (
+        <Copy
+          name={name}
+          chart={chart}
+          emblems={emblems}
+          copy={copy}
+          data={data}
+          press={press}
+        />
+      ))}
+      {next !== undefined && (
+        <p class="next-rank">
+          {s.nextRank(next.rank, shortMeasureText(chart.measure, next.value))}
+        </p>
+      )}
+      {atTop && <p class="next-rank">{text().home.topRank}</p>}
       <script
         type="application/json"
-        id={NEEDED_DATA}
+        id={data}
         // "<" escaped so that no "</script>" inside a name can end the block.
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(
@@ -303,8 +337,6 @@ export function NeededSection({
           ).replaceAll("<", "\\u003c"),
         }}
       />
-      {/* The charts above leave the script to this section. */}
-      {script && <script type="module" src="/static/chart.js"></script>}
-    </section>
+    </>
   );
 }

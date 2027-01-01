@@ -1,9 +1,10 @@
 // What the assistant may read: the figures of the pages, written as short English text
-// for the AI. Nothing here changes anything, and nothing gives the raw standards.
+// for the AI, and the charts it may show. Nothing here changes anything, and nothing
+// gives the raw standards.
 import { z } from "zod";
 import type { Reads } from "../assistant/answers.ts";
 import type { Tool, ToolCall } from "../assistant/provider.ts";
-import type { ReadItem } from "../db/conversations.ts";
+import type { ChartAsk, ReadItem } from "../db/conversations.ts";
 import type { UnlinkedName } from "../db/exercise-names.ts";
 import type { MarkedSet } from "../db/ranking-data.ts";
 import {
@@ -26,6 +27,7 @@ import {
   type Share,
 } from "./history.ts";
 import { text } from "./language.ts";
+import type { ChartMissing } from "./pages/assistant-chart.tsx";
 import type { ExerciseView } from "./pages/exercise.tsx";
 import type { HomeRanking } from "./pages/home.tsx";
 import type { RecordsView } from "./pages/records.tsx";
@@ -61,12 +63,15 @@ export interface ReadSources {
   /** Oldest first. */
   readonly bodyweights: () => readonly DatedBodyweight[];
   readonly unlinked: () => readonly UnlinkedName[];
+  /** What keeps a chart from being drawn, if anything. */
+  readonly chartMissing: (ask: ChartAsk) => ChartMissing | undefined;
   readonly today: () => IsoDate;
 }
 
 interface Outcome {
   readonly text: string;
-  readonly item: ReadItem;
+  readonly item?: ReadItem;
+  readonly chart?: ChartAsk;
 }
 
 interface Read {
@@ -365,7 +370,84 @@ const READS: readonly Read[] = [
       };
     },
   }),
+  read({
+    name: "show_chart",
+    description: `Puts one of the app's charts in your answer, after what you wrote so far. It gives you no figure. Kinds:
+- rank: the rank over time of one exercise, one muscle, or overall when neither is given.
+- compare: the ranks over time of a muscle and its exercises on one chart, or of every muscle and the overall rank without a muscle.
+- performance: the best performance of one exercise at each session (estimated one-rep max, repetitions or seconds).
+- needs: the performance each rank takes on one exercise, and where the user stands now. It takes no period.`,
+    input: z.object({
+      kind: z.enum(["rank", "compare", "performance", "needs"]),
+      exercise: EXERCISE.optional(),
+      muscle: z.string().optional(),
+      from: FROM.optional(),
+      to: TO.optional(),
+    }),
+    run: (asked, sources) => {
+      const ask = chartAsked(asked, sources);
+      const missing = sources.chartMissing(ask);
+      if (missing !== undefined) {
+        throw new Unreadable(`Not shown: ${CHART_MISSING[missing]}`);
+      }
+      return {
+        text: `Shown in your answer, after what you wrote so far: ${JSON.stringify(ask)}. Go on with your answer, without repeating what comes before.`,
+        chart: ask,
+      };
+    },
+  }),
 ];
+
+const CHART_MISSING: Record<ChartMissing, string> = {
+  data: "no session is imported yet, or the reference files of the ranking are not loaded.",
+  sessions:
+    "a curve takes at least two sessions with a value, and there are fewer. Ask for a longer period or for none. An exercise or a muscle without a rank has no rank curve, but an exercise can have a performance one.",
+  standard:
+    "what each rank takes on this exercise is not known, because it has no complete strength standard or no body weight is recorded.",
+};
+
+/** A chart with the names of the catalog, and an end so that it stays as it was shown. */
+function chartAsked(
+  {
+    kind,
+    exercise,
+    muscle,
+    ...asked
+  }: {
+    readonly kind: ChartAsk["kind"];
+    readonly exercise?: string | undefined;
+    readonly muscle?: string | undefined;
+    readonly from?: string | undefined;
+    readonly to?: string | undefined;
+  },
+  sources: ReadSources,
+): ChartAsk {
+  const ofExercise = kind === "performance" || kind === "needs";
+  if (ofExercise && exercise === undefined) {
+    throw new Unreadable(`Wrong input. exercise: needed for ${kind}.`);
+  }
+  if (kind === "compare" && exercise !== undefined) {
+    throw new Unreadable("Wrong input. compare takes a muscle or nothing.");
+  }
+  if (kind === "rank" && exercise !== undefined && muscle !== undefined) {
+    throw new Unreadable(
+      "Wrong input. Give an exercise or a muscle, not both.",
+    );
+  }
+  const period = checkPeriod(asked);
+  return {
+    kind,
+    ...(exercise === undefined
+      ? {}
+      : { exercise: catalogName(exercise, sources) }),
+    ...(muscle === undefined || ofExercise
+      ? {}
+      : { muscle: muscleNamed(muscle, ready(sources.sets()).exercises) }),
+    ...(kind === "needs"
+      ? {}
+      : { ...period, to: period.to ?? sources.today() }),
+  };
+}
 
 export function assistantReads(sources: ReadSources): Reads {
   return {

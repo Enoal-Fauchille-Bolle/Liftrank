@@ -10,6 +10,7 @@ import {
 import { MAX_READS } from "../assistant/answers.ts";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
 import {
+  addMessage,
   listConversations,
   loadMessages,
   startConversation,
@@ -64,7 +65,13 @@ import { PasswordTries } from "./auth/password-tries.ts";
 import { ResetCode } from "./auth/reset-code.ts";
 import { SetupCode } from "./auth/setup-code.ts";
 import { LoginThrottle } from "./auth/throttle.ts";
-import { buildHistory, frenchDate, rankLadder } from "./history.ts";
+import {
+  buildHistory,
+  dateOf,
+  dayOf,
+  frenchDate,
+  rankLadder,
+} from "./history.ts";
 import { kgText } from "./bodyweight-form.ts";
 import { currentRanks } from "./current-ranks.ts";
 import { ruleKeys } from "./load-rule-form.ts";
@@ -7885,6 +7892,153 @@ describe("the assistant", () => {
         type: "read",
         items: [{ what: "unknown" }],
       });
+    });
+
+    /** The same sessions again one and two weeks later, a little heavier each time. */
+    async function withWeeks() {
+      const started = await withData();
+      const sets = readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`);
+      for (const weeks of [1, 2]) {
+        importSets(
+          started.h.db,
+          sets.map((s) => ({
+            ...s,
+            startedAt: s.startedAt.replace(/^\d{4}-\d{2}-\d{2}/, (date) =>
+              dateOf(dayOf(date) + 7 * weeks),
+            ),
+            load: s.load === null ? null : s.load + 2.5 * weeks,
+          })),
+        );
+      }
+      return started;
+    }
+
+    it("shows the app's charts where the AI asks for them", async () => {
+      const { ask, until, read } = await withWeeks();
+      const c = a.chart;
+      fake.reply(
+        calls(
+          [
+            ["show_chart", { kind: "rank", exercise: "bench press" }],
+            ["show_chart", { kind: "needs", exercise: "Bench press" }],
+          ],
+          "Look.",
+        ),
+        calls([
+          ["show_chart", { kind: "compare", to: "2026-03-12" }],
+          ["show_chart", { kind: "performance", exercise: "Bench press" }],
+        ]),
+        says("Going up."),
+        says("Title"),
+      );
+      await ask("My bench?");
+      const page = await until("/assistant/1", "<h1>Title</h1>");
+      const order = [
+        "<p>Look.</p>",
+        html(c.rank("Bench press")),
+        html(c.needs("Bench press")),
+        html(strings.history.compare.chartAll),
+        html(c.performance("Bench press")),
+        "<p>Going up.</p>",
+      ].map((wanted) => page.indexOf(wanted));
+      expect(order.every((at) => at > 0)).toBe(true);
+      expect(order).toEqual([...order].sort((x, y) => x - y));
+      // Nothing was read, so nothing is said to be sent.
+      expect(page).not.toContain("chat-read");
+      // The script finds the data of each chart by an id of its own.
+      const wanted = [...page.matchAll(/data-(?:chart|needed)="([^"]+)"/g)].map(
+        ([, id]) => id,
+      );
+      expect(new Set(wanted).size).toBe(4);
+      for (const id of wanted) {
+        expect(page.split(`id="${id ?? ""}"`)).toHaveLength(2);
+      }
+      // The same curve as on the page of the exercise.
+      const line = /class="line" d="([^"]+)"/.exec(
+        await read("/exercise/Bench%20press"),
+      )?.[1];
+      expect(line).toBeDefined();
+      expect(page).toContain(`d="${line ?? ""}"`);
+
+      // The next question says what was shown, apart from what the AI wrote.
+      fake.reply(says("Yes."));
+      await ask("Sure?", "1");
+      await until("/assistant/1", "<p>Yes.</p>");
+      const sent = fake.requests[0]?.body["messages"] as {
+        role: string;
+        content: string;
+      }[];
+      const said = (role: string) =>
+        sent.filter((m) => m.role === role).map((m) => m.content);
+      expect(said("assistant")).toEqual(["Look.\n\nGoing up."]);
+      expect(said("user")[1]).toContain('"kind":"rank"');
+      expect(said("user")[1]).toMatch(/\n\nSure\?$/);
+    });
+
+    it("sends each chart once while the answer is written", async () => {
+      const { ask, get } = await withData();
+      fake.reply(
+        calls([["show_chart", { kind: "rank" }]]),
+        starts("It goes up"),
+      );
+      await ask("My rank?");
+      const response = await get("/assistant/1/live?phase=answer");
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let seen = "";
+      while (!seen.includes("It goes up")) {
+        const chunk = await reader?.read();
+        if (chunk?.done !== false) break;
+        seen += decoder.decode(chunk.value as Uint8Array);
+      }
+      await reader?.cancel();
+      expect(seen.match(/event: chart/g)).toHaveLength(1);
+      expect(seen).toContain('<div data-slot="chart-live-0">');
+      expect(seen.indexOf("event: chart")).toBeLessThan(
+        seen.indexOf("data-slot"),
+      );
+    });
+
+    it("cuts a chart to its period, without calling its start the first session", async () => {
+      const started = await withWeeks();
+      await reads(started, [
+        "show_chart",
+        { kind: "rank", exercise: "Bench press", from: "2026-03-09" },
+      ]);
+      const page = await started.read("/assistant/1");
+      const data = JSON.parse(
+        /id="chart-\d+-0-data">(.+?)<\/script>/.exec(page)?.[1] ?? "",
+      ) as { dates: string[]; changes: { text: string; trend: string }[] };
+      expect(data.dates).toEqual(["09/03/2026", "16/03/2026"]);
+      expect(data.changes).toHaveLength(1);
+      expect(data.changes[0]?.trend).toBe("up");
+      expect(data.changes[0]?.text).not.toBe(strings.history.tip.first);
+
+      // An exercise taken out of the catalog since: a line instead of the chart.
+      const ask = { kind: "performance", exercise: "Gone" } as const;
+      addMessage(started.h.db, 1, {
+        role: "assistant",
+        parts: [{ type: "chart", ask }],
+      });
+      expect(await started.read("/assistant/1")).toContain(html(a.chart.gone));
+    });
+
+    it("tells the AI why a chart is not shown", async () => {
+      const started = await withData();
+      const answers = await reads(
+        started,
+        ["show_chart", { kind: "performance" }],
+        ["show_chart", { kind: "compare", exercise: "Bench press" }],
+        ["show_chart", { kind: "rank", muscle: "Chest", from: "2026-03-04" }],
+        ["show_chart", { kind: "rank", exercise: "Bench" }],
+        ["show_chart", { kind: "pie" }],
+      );
+      expect(answers[0]).toContain("exercise: needed");
+      expect(answers[1]).toContain("compare takes a muscle");
+      expect(answers[2]).toContain("at least two sessions");
+      expect(answers[3]).toContain("find_exercises");
+      expect(answers[4]).toContain("Wrong input. kind");
+      expect(await started.read("/assistant/1")).not.toContain("chat-chart");
     });
 
     it("says what was read when the answer stops or fails", async () => {

@@ -1,9 +1,10 @@
 import type { PropsWithChildren } from "hono/jsx";
-import type { Failure, Phase } from "../../assistant/answers.ts";
+import type { Failure, Phase, Written } from "../../assistant/answers.ts";
 import type { AssistantProvider } from "../../db/assistant-settings.ts";
 import type { Message, ReadItem } from "../../db/conversations.ts";
 import { frenchDate } from "../history.ts";
 import { text } from "../language.ts";
+import { AnswerChart, type ChartSources } from "./assistant-chart.tsx";
 import { ASSISTANT_CARD, problemText } from "./assistant-settings.tsx";
 import { BRAND_PLATE, Emblem } from "./emblem.tsx";
 import { Layout } from "./layout.tsx";
@@ -30,7 +31,7 @@ export interface OpenedConversation {
   readonly live:
     | {
         readonly phase: Phase;
-        readonly text: string;
+        readonly written: readonly Written[];
         readonly reads: readonly ReadItem[];
       }
     | undefined;
@@ -45,6 +46,8 @@ export interface AssistantView {
   readonly missing: "access" | "key" | "model" | undefined;
   readonly provider: AssistantProvider | undefined;
   readonly list: ListState;
+  /** What the charts of the answers are drawn from. */
+  readonly charts: ChartSources;
   /** The conversation whose deletion waits for a yes. */
   readonly deleting: number | undefined;
   /** A question that was not taken, and why. */
@@ -221,17 +224,31 @@ function ReadLine({ items }: { items: readonly ReadItem[] }) {
   return <p class="chat-note chat-read">{text().assistant.read.label(list)}</p>;
 }
 
+/** The id of a chart of the answer being written, or that failed: one at a time. */
+export const liveChart = (index: number) => `chart-live-${String(index)}`;
+
 /** What is written and read so far, sent again at each change as the answer comes. */
 export function LiveText({
   written,
   reads,
+  charts,
 }: {
-  written: string;
+  written: readonly Written[];
   reads: readonly ReadItem[];
+  /** Without it, a place the script fills with the chart sent once beside the text. */
+  charts?: ChartSources;
 }) {
   return (
     <>
-      <Markdown text={written} writing />
+      {written.map((part, i) =>
+        part.type === "text" ? (
+          <Markdown text={part.text} writing={i === written.length - 1} />
+        ) : charts === undefined ? (
+          <div data-slot={liveChart(i)} />
+        ) : (
+          <AnswerChart ask={part.ask} id={liveChart(i)} sources={charts} />
+        ),
+      )}
       <ReadLine items={reads} />
       <p class="chat-writing" aria-hidden="true">
         <span />
@@ -242,7 +259,13 @@ export function LiveText({
   );
 }
 
-function MessageView({ message }: { message: Message }) {
+function MessageView({
+  message,
+  charts,
+}: {
+  message: Message;
+  charts: ChartSources;
+}) {
   const a = text().assistant;
   if (message.role === "user") {
     return (
@@ -253,10 +276,18 @@ function MessageView({ message }: { message: Message }) {
   }
   return (
     <Answer>
-      {message.parts.map((part) => {
+      {message.parts.map((part, i) => {
         switch (part.type) {
           case "text":
             return <Markdown text={part.text} />;
+          case "chart":
+            return (
+              <AnswerChart
+                ask={part.ask}
+                id={`chart-${String(message.id)}-${String(i)}`}
+                sources={charts}
+              />
+            );
           case "cut":
             return <p class="chat-note">{a.cut[part.why]}</p>;
           case "read":
@@ -278,10 +309,16 @@ function Unanswered({
 }) {
   const a = text().assistant;
   const problem = conversation.failure?.problem;
-  const written = conversation.failure?.text ?? "";
+  const written = conversation.failure?.written ?? [];
   return (
     <Answer>
-      {written.trim() !== "" && <Markdown text={written} />}
+      {written.map((part, i) =>
+        part.type === "text" ? (
+          <Markdown text={part.text} />
+        ) : (
+          <AnswerChart ask={part.ask} id={liveChart(i)} sources={view.charts} />
+        ),
+      )}
       {view.missing !== undefined ? (
         <p class="chat-note">{a.unanswered}</p>
       ) : problem?.kind === "stopped" ? (
@@ -323,12 +360,16 @@ function Messages({
   return (
     <>
       {messages.map((message) => (
-        <MessageView message={message} />
+        <MessageView message={message} charts={view.charts} />
       ))}
       {live?.phase === "answer" ? (
         <Answer>
           <live-answer data-source={source("answer")}>
-            <LiveText written={live.text} reads={live.reads} />
+            <LiveText
+              written={live.written}
+              reads={live.reads}
+              charts={view.charts}
+            />
           </live-answer>
           <noscript>
             <p>
@@ -521,6 +562,7 @@ export function AssistantPage({ view }: { view: AssistantView }) {
         </div>
       </div>
       <script type="module" src="/static/swap.js"></script>
+      <script type="module" src="/static/chart.js"></script>
       <script type="module" src="/static/assistant.js"></script>
     </Layout>
   );

@@ -219,6 +219,14 @@ export const fr = {
       catalog: "liste des exercices",
       unknown: "noms d'exercices inconnus",
     },
+    /** Above the charts of an answer. */
+    chart: {
+      rank: (name: string | undefined) =>
+        name === undefined ? "Rang global" : `Rang · ${name}`,
+      performance: (name: string) => `Performance · ${name}`,
+      needs: (name: string) => `Ce qu'il faut pour chaque rang · ${name}`,
+      gone: "Ce graphique ne peut plus être affiché : ses données ont changé.",
+    },
     retry: "Réessayer",
   },
   settings: {

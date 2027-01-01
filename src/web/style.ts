@@ -1134,6 +1134,16 @@ main:has(> .chat-page) { display: grid; flex: 1; grid-template-columns: minmax(0
 .chat-content .chat-read { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
 .chat-content .chat-read:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .chat-content .error { margin: 0 0 12px; }
+/* The copy of the chart that fits the answer, which the list narrows, not the window. */
+.chat-chart { container-type: inline-size; margin: 0 0 16px; }
+.chat-chart figcaption { padding: 14px 24px 8px; }
+.chat-chart svg.chart { display: none; }
+@container (max-width: 479.98px) { .chat-chart svg.only-narrow { display: block; } }
+@container (min-width: 480px) and (max-width: 639.98px) { .chat-chart svg.only-medium { display: block; } }
+@container (min-width: 640px) { .chat-chart svg.only-large { display: block; } }
+.chat-chart .compare-key { margin: 0; padding: 0 24px 18px; }
+.chat-chart .compare-key li { margin: 0; }
+.chat-chart :is(.next-rank, .gap-note) { margin: 0; padding: 4px 24px 18px; }
 .chat-retry button { width: auto; padding: 8px 14px; font-size: 1rem; }
 live-answer { display: block; }
 .chat-content .chat-writing { display: flex; gap: 5px; margin: 8px 0 0; }

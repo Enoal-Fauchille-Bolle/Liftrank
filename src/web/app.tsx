@@ -334,7 +334,13 @@ import {
 import { readAccessForm } from "./assistant-form.ts";
 import { assistantReads } from "./assistant-reads.ts";
 import {
+  AnswerChart,
+  chartMissing,
+  type ChartSources,
+} from "./pages/assistant-chart.tsx";
+import {
   AssistantPage,
+  liveChart,
   LiveText,
   QUESTION_MAX,
   type AssistantView,
@@ -682,6 +688,7 @@ export function createApp(deps: AppDeps): Hono {
       },
       bodyweights: () => loadBodyweights(db),
       unlinked: () => unlinkedNames(db),
+      chartMissing: (ask) => chartMissing(ask, chartSources()),
       today: () => localIsoDate(now()),
     }),
     today: () => localIsoDate(now()),
@@ -780,6 +787,19 @@ export function createApp(deps: AppDeps): Hono {
           emblems: loadRankEmblems(db),
           future: future(loaded.data) ?? undefined,
         };
+  };
+
+  /** For the charts of one page, which often share their data: each is read once. */
+  const chartSources = (): ChartSources => {
+    let whole: HistoryView | undefined;
+    const exercises = new Map<string, ExerciseView | undefined>();
+    return {
+      history: () => (whole ??= history()),
+      exercise: (name) => {
+        if (!exercises.has(name)) exercises.set(name, exerciseView(name));
+        return exercises.get(name);
+      },
+    };
   };
 
   /** Every session day, newest first. */
@@ -1331,6 +1351,7 @@ export function createApp(deps: AppDeps): Hono {
                   : undefined,
           provider: access?.provider,
           list,
+          charts: chartSources(),
           deleting: Number(c.req.query("delete")),
           refused,
         }}
@@ -1421,7 +1442,8 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // The text being written, sent whole at each change as the HTML the page would show,
-  // then `change` once the page has something else to show.
+  // each chart once before the text that holds its place, then `change` once the page
+  // has something else to show.
   app.get("/assistant/:id{[0-9]+}/live", signedIn, (c) => {
     const id = Number(c.req.param("id"));
     const phase = c.req.query("phase");
@@ -1436,6 +1458,7 @@ export function createApp(deps: AppDeps): Hono {
         wake();
       });
       let sent = "";
+      const drawn = new Set<string>();
       try {
         while (!stream.aborted) {
           const live = answers.live(id);
@@ -1447,8 +1470,23 @@ export function createApp(deps: AppDeps): Hono {
             live === undefined
               ? sent
               : renderToString(
-                  <LiveText written={live.text} reads={live.reads} />,
+                  <LiveText written={live.written} reads={live.reads} />,
                 );
+          for (const [i, part] of (live?.written ?? []).entries()) {
+            const chart = liveChart(i);
+            if (part.type !== "chart" || drawn.has(chart)) continue;
+            drawn.add(chart);
+            await stream.writeSSE({
+              event: "chart",
+              data: renderToString(
+                <AnswerChart
+                  ask={part.ask}
+                  id={chart}
+                  sources={chartSources()}
+                />,
+              ),
+            });
+          }
           if (html !== sent) {
             sent = html;
             await stream.writeSSE({ event: "text", data: html });

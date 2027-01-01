@@ -6,6 +6,8 @@
 /** The parts redrawn, by id. The question field is not one of them. */
 const PARTS = ["chat-list", "chat", "chat-action", "chat-refused"];
 const CHAT = "data-chat";
+/** Tells the chart script new charts may be in, as `CHARTS_SWAPPED` in `chart.ts`. */
+const CHARTS_SWAPPED = "charts-swapped";
 /** How close to its end the page must be to follow the text, in pixels. */
 const FOLLOW = 120;
 
@@ -95,6 +97,7 @@ class Chat {
         window.location.assign(response.redirected ? response.url : url);
         return;
       }
+      document.dispatchEvent(new Event(CHARTS_SWAPPED));
       return response;
     } catch (error) {
       if (request.signal.aborted) return;
@@ -222,15 +225,32 @@ const chat = new Chat();
  */
 class LiveAnswer extends HTMLElement {
   #events: EventSource | undefined;
+  /** By id. The text only holds their places, so a chart is neither sent nor drawn again. */
+  readonly #charts = new Map<string, Element>();
 
   connectedCallback() {
     const source = this.dataset["source"];
     if (source === undefined) return;
     const events = new EventSource(source);
     this.#events = events;
+    let fresh = false;
+    events.addEventListener("chart", (event: MessageEvent<string>) => {
+      const sent = document.createElement("template");
+      sent.innerHTML = event.data;
+      const chart = sent.content.firstElementChild;
+      if (chart === null) return;
+      this.#charts.set(chart.id, chart);
+      fresh = true;
+    });
     events.addEventListener("text", (event: MessageEvent<string>) => {
       const follow = atEnd();
       this.innerHTML = event.data;
+      for (const slot of this.querySelectorAll<HTMLElement>("[data-slot]")) {
+        const chart = this.#charts.get(slot.dataset["slot"] ?? "");
+        if (chart !== undefined) slot.replaceWith(chart);
+      }
+      if (fresh) document.dispatchEvent(new Event(CHARTS_SWAPPED));
+      fresh = false;
       if (follow) toEnd();
     });
     events.addEventListener("change", () => {

@@ -214,6 +214,13 @@ export const en: Strings = {
       catalog: "list of exercises",
       unknown: "unknown exercise names",
     },
+    chart: {
+      rank: (name: string | undefined) =>
+        name === undefined ? "Overall rank" : `Rank · ${name}`,
+      performance: (name: string) => `Performance · ${name}`,
+      needs: (name: string) => `What each rank takes · ${name}`,
+      gone: "This chart can no longer be shown: its data has changed.",
+    },
     retry: "Try again",
   },
   settings: {

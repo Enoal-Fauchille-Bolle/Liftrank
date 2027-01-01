@@ -569,6 +569,8 @@ export function performanceChartData(
   measure: Measure,
   sessions: readonly ExerciseSession[],
   emblems: ReadonlyMap<string, RankEmblem>,
+  /** The point before the first one, when the chart does not start at the beginning. */
+  before?: PerformancePoint,
 ): ChartData {
   const byDate = new Map(sessions.map((s) => [s.date, s.sets]));
   return {
@@ -588,7 +590,7 @@ export function performanceChartData(
     links: points.map((p) => sessionPath(p.date)),
     scores: points.map((p) => shortMeasureText(measure, p.value)),
     changes: points.map((p, i) =>
-      performanceChange(measure, p.value, points[i - 1]?.value),
+      performanceChange(measure, p.value, (points[i - 1] ?? before)?.value),
     ),
     curves: [{ muscle: -1, points: points.map((_, i) => [i, 0, 0] as const) }],
   };

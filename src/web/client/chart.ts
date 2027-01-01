@@ -1050,7 +1050,8 @@ function bindCharts() {
     "svg.chart[data-compare]",
   )) {
     if (bound.has(svg)) continue;
-    const data = dataOf("compare-data") as CompareData | undefined;
+    const data = dataOf(svg.dataset["chart"] ?? "compare-data") as
+      CompareData | undefined;
     const lines = data?.groups[Number(svg.dataset["compare"])];
     if (data !== undefined && lines !== undefined) {
       bound.add(svg);

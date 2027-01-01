@@ -5,6 +5,7 @@ import {
   loadConversation,
   loadMessages,
   setConversationTitle,
+  type ChartAsk,
   type MessagePart,
   type ReadItem,
 } from "../db/conversations.ts";
@@ -34,16 +35,19 @@ export const MAX_READS = 12;
 /** The answer first, then the title of a conversation that has none. */
 export type Phase = "answer" | "title";
 
+/** What the answer is made of while it is written, in the order it is shown. */
+export type Written = Extract<MessagePart, { type: "text" | "chart" }>;
+
 /** Why the last question has no answer, kept until it is asked again. */
 export interface Failure {
   /** Undefined for a fault of the app itself. */
   readonly problem: AssistantError | undefined;
   /** What was written before. */
-  readonly text: string;
+  readonly written: readonly Written[];
   readonly reads: readonly ReadItem[];
 }
 
-/** What the AI may read of the user's data. It changes nothing. */
+/** What the AI may read of the user's data, and show of it. It changes nothing. */
 export interface Reads {
   readonly tools: readonly Tool[];
   /** Never throws for what the AI wrote: `failed` tells it what to correct. */
@@ -52,12 +56,14 @@ export interface Reads {
     readonly failed?: boolean;
     /** Absent when nothing was read. */
     readonly item?: ReadItem;
+    /** Shown in the answer, after what is written so far. */
+    readonly chart?: ChartAsk;
   };
 }
 
 interface Live {
   phase: Phase;
-  text: string;
+  written: readonly Written[];
   /** What was read so far, each thing once. */
   reads: readonly ReadItem[];
   /** True once the conversation is gone: nothing more is saved in it. */
@@ -94,7 +100,7 @@ export class Answers {
   /** What is being written in a conversation, if anything. */
   live(
     conversation: number,
-  ): Pick<Live, "phase" | "text" | "reads"> | undefined {
+  ): Pick<Live, "phase" | "written" | "reads"> | undefined {
     return this.#live.get(conversation);
   }
 
@@ -111,7 +117,7 @@ export class Answers {
     this.#failures.delete(conversation);
     const live: Live = {
       phase: "answer",
-      text: "",
+      written: [],
       reads: [],
       dropped: false,
       controller: new AbortController(),
@@ -201,12 +207,12 @@ export class Answers {
     } catch (error) {
       const problem = error instanceof AssistantError ? error : undefined;
       if (problem === undefined) onFault(error);
-      if (problem?.kind === "stopped" && live.text.trim() !== "") {
+      if (problem?.kind === "stopped" && live.written.length > 0) {
         return save(partsOf(live), true);
       }
       if (!live.dropped) {
-        const { text, reads } = live;
-        this.#failures.set(conversation, { problem, text, reads });
+        const { written, reads } = live;
+        this.#failures.set(conversation, { problem, written, reads });
       }
       return false;
     }
@@ -226,18 +232,14 @@ export class Answers {
     let results: ToolResult[] = [];
     let left = MAX_READS;
     for (;;) {
-      const before = live.text.trimEnd();
-      let started = false;
+      const before = live.written;
+      let added = "";
       const last = left <= 0;
       const { calls, cut } = await answer.step(
         results,
         (text) => {
-          // What is written after a read is a paragraph of its own.
-          live.text =
-            started || before === ""
-              ? live.text + text
-              : `${before}\n\n${text.trimStart()}`;
-          started ||= text.trim() !== "";
+          added += text;
+          live.written = withText(before, added);
           notify(live);
         },
         signal,
@@ -253,8 +255,12 @@ export class Answers {
           };
         }
         left -= 1;
-        const { text, failed = false, item } = this.#deps.reads.run(call);
+        const done = this.#deps.reads.run(call);
+        const { text, failed = false, item, chart } = done;
         if (item !== undefined) live.reads = withItem(live.reads, item);
+        if (chart !== undefined) {
+          live.written = [...live.written, { type: "chart", ask: chart }];
+        }
         return { id: call.id, text, failed };
       });
       notify(live);
@@ -290,9 +296,19 @@ function notify(live: Live): void {
   for (const watcher of [...live.watchers]) watcher();
 }
 
-function partsOf({ text, reads }: Live, cut?: Step["cut"]): MessagePart[] {
-  const parts: MessagePart[] = [];
-  if (text.trim() !== "") parts.push({ type: "text", text });
+/** What is written in a new step is a paragraph of its own. */
+function withText(before: readonly Written[], added: string) {
+  if (added.trim() === "") return before;
+  const last = before.at(-1);
+  if (last?.type !== "text") {
+    return [...before, { type: "text", text: added } as const];
+  }
+  const text = `${last.text.trimEnd()}\n\n${added.trimStart()}`;
+  return [...before.slice(0, -1), { type: "text", text } as const];
+}
+
+function partsOf({ written, reads }: Live, cut?: Step["cut"]): MessagePart[] {
+  const parts: MessagePart[] = [...written];
   if (cut !== undefined) parts.push({ type: "cut", why: cut });
   if (parts.length === 0) throw new AssistantError("unreadable");
   if (reads.length > 0) parts.push({ type: "read", items: [...reads] });

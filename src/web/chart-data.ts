@@ -28,10 +28,14 @@ export interface ChartData {
    */
   readonly best?: readonly (readonly [number, string] | null)[];
   /**
-   * Performance chart only, which has no rank: for each point of the curve, the value
-   * and its change since the previous session, already written by the server.
+   * Performance chart only, which has no rank: for each point of the curve, its value,
+   * already written by the server.
    */
   readonly scores?: readonly string[];
+  /**
+   * The change since the previous session, for each point of a performance chart, or for
+   * the first point alone of a rank chart that does not start at the first session.
+   */
   readonly changes?: readonly ChartChange[];
   /**
    * History page only: for each date of `dates`, the address of its session page, or

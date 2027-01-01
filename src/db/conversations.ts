@@ -31,9 +31,22 @@ const readItem = z.strictObject({
 
 export type ReadItem = z.infer<typeof readItem>;
 
+/** A chart of the app the AI chose. It is drawn from the data each time it is shown. */
+const chartAsk = z.strictObject({
+  kind: z.enum(["rank", "compare", "performance", "needs"]),
+  /** Neither for the overall rank, or for every muscle compared. */
+  exercise: z.string().optional(),
+  muscle: z.string().optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+
+export type ChartAsk = z.infer<typeof chartAsk>;
+
 const messageParts = z.array(
   z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("text"), text: z.string() }),
+    z.strictObject({ type: z.literal("chart"), ask: chartAsk }),
     /** Why the provider ended the answer early. */
     z.strictObject({
       type: z.literal("cut"),
