@@ -349,6 +349,7 @@ export function AssistantSettingsCard({
                     class="button quiet account-edit"
                     href={`/settings?assistant=models#${ASSISTANT_CARD}`}
                     data-swap=""
+                    data-wait={a.loading}
                   >
                     {text().settings.edit}
                   </a>

@@ -356,6 +356,7 @@ export const en: Strings = {
       modelScope:
         "For new conversations. Those already started keep their model, which you can change beside the question field.",
       saveModel: "Save",
+      loading: "Loading…",
       test: "Test",
       testing: "Testing…",
       delete: "Delete the key",

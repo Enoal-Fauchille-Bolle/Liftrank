@@ -373,6 +373,8 @@ export const fr = {
       modelScope:
         "Pour les nouvelles conversations. Celles déjà commencées gardent leur modèle, qui se change près du champ de question.",
       saveModel: "Enregistrer",
+      /** The list of models is asked from the provider, which may take a while. */
+      loading: "Chargement…",
       test: "Tester",
       testing: "Test en cours…",
       delete: "Supprimer la clé",

@@ -7404,8 +7404,10 @@ describe("the access to the AI on the settings page", () => {
     await send("/settings/assistant", access());
     await send("/settings/assistant/model", { typed: "small" });
     fake.reply({ body: { data: [] } });
-    await settings();
+    const page = await settings();
     expect(fake.requests).toEqual([]);
+    // Asking takes a while, which the button says.
+    expect(page).toContain(`data-wait="${t.loading}"`);
   });
 
   it("tests the model", async () => {

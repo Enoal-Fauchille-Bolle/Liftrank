@@ -1200,12 +1200,13 @@ live-answer { display: block; }
 .chat-model { display: flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; min-height: 36px; padding: 4px 8px 4px 12px; font: 600 0.9375rem Barlow, system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
 .chat-model span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-model svg { flex: none; }
-/* A turning ring in place of the arrow, until the list of models comes. */
-.chat-model[aria-busy="true"] { cursor: progress; }
+/* A turning ring, in place of the arrow beside the question, until the list of models comes. */
+a[data-wait][aria-busy="true"] { cursor: progress; }
+.account-row .account-edit[aria-busy="true"] { display: flex; align-items: center; }
 .chat-model[aria-busy="true"] svg { display: none; }
-.chat-model[aria-busy="true"]::after { content: ""; flex: none; width: 16px; height: 16px; margin: 0 2px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turning 0.8s linear infinite; }
+a[data-wait][aria-busy="true"]::after { content: ""; flex: none; width: 16px; height: 16px; margin: 0 2px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turning 0.8s linear infinite; }
 @keyframes turning { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) { .chat-model[aria-busy="true"]::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { a[data-wait][aria-busy="true"]::after { animation: none; } }
 #chat-model .row-actions { margin-top: 12px; }
 #chat-model :is(button, .row-actions .button) { padding: 8px 14px; font-size: 1.0625rem; }
 .composer-missing { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
