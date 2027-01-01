@@ -25,9 +25,10 @@ Liftrank turns strength training into a ranked game. It reads workout files and 
 - **Progress**: the ranks over time, every muscle on one chart, and the overall rank by the date of the next session if it breaks no record.
 - **Sessions and records**: a calendar of sessions with the points each one brought, and every record with the rank before and after it.
 - **Calculator**: the rank a set would give today, and what each rank of an exercise takes.
+- **AI assistant**, optional: answers questions about the training with charts and tables, and proposes changes that are saved only once approved. It needs an API key from Anthropic, OpenAI or a compatible provider, or a model at home.
 - **Import**: Hevy CSV exports or a plain Liftrank CSV, one row per set. A file can overlap the previous one: only new or changed sets count. A name the reference files do not link to an exercise is listed and left out of the ranking until it is linked.
 - **Out of the ranking**: a muscle, an exercise or a single set can be left out of the ranking without deleting it.
-- **Export and backup**: a document of sessions, records and performances to save as PDF, and a backup file that restores everything but the account.
+- **Export and backup**: a document of sessions, records and performances to save as PDF, and a backup file that restores everything but the account and the API key.
 - **One account per instance**: created with a code printed in the server log, with a login throttle and a Fail2Ban filter for an instance open to the internet.
 - **French or English, light or dark**: chosen in the settings, or taken from the browser and the device.
 
