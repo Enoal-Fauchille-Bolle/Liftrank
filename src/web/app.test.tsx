@@ -1,3 +1,4 @@
+import { renderToString } from "hono/jsx/dom/server";
 import {
   afterAll,
   afterEach,
@@ -86,6 +87,8 @@ import { HistoryPage } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { pickName } from "./reference-merge.ts";
 import { MessagePage } from "./pages/message.tsx";
+import { ResetPasswordPage } from "./pages/reset.tsx";
+import { SetupAccountPage } from "./pages/setup.tsx";
 import type { ChartData, CompareData, NeededTipData } from "./chart-data.ts";
 import { en } from "./strings-en.ts";
 import { fr as strings } from "./strings.ts";
@@ -3690,7 +3693,7 @@ describe("forms sent in the background", () => {
       );
     }
     expect(settings).toContain(
-      '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/devices.js"></script><script type="module" src="/static/settings.js"></script></main>',
+      '<script type="module" src="/static/swap.js"></script><script type="module" src="/static/marks.js"></script><script type="module" src="/static/devices.js"></script><script type="module" src="/static/settings.js"></script><script type="module" src="/static/reveal.js"></script></main>',
     );
     const page = await (await h.get("/data", cookie)).text();
     expect(
@@ -7438,6 +7441,40 @@ describe("the access to the AI on the settings page", () => {
     expect(page).toContain(html(t.outcomes.deleted));
     expect(page).not.toContain(fake.address);
     expect(h.lines.at(-1)).toContain("assistant_access_deleted");
+  });
+});
+
+describe("the eye of the secret fields", () => {
+  const eyes = (page: string) => page.match(/class="reveal"/g)?.length ?? 0;
+  const secrets = (page: string) => page.match(/type="password"/g)?.length ?? 0;
+  const SCRIPT = '<script type="module" src="/static/reveal.js"></script>';
+
+  it("is on every password and key field, hidden until its script runs", async () => {
+    const h = setup();
+    const cookie = await loggedIn(h);
+    for (const [path, session, fields] of [
+      ["/login", undefined, 1],
+      ["/settings", cookie, 7],
+    ] as const) {
+      const page = await (await h.get(path, session)).text();
+      expect(secrets(page)).toBe(fields);
+      expect(eyes(page)).toBe(fields);
+      expect(page).toContain(SCRIPT);
+    }
+    const style = await (await h.get("/static/style.css")).text();
+    expect(style).toContain(".reveal { display: none; }");
+  });
+
+  it("is on the fields that choose a password", () => {
+    const pages = [
+      <SetupAccountPage code="c" minLength={12} />,
+      <ResetPasswordPage code="c" username="me" minLength={12} />,
+    ].map((page) => renderToString(page));
+    for (const page of pages) {
+      expect(secrets(page)).toBe(2);
+      expect(eyes(page)).toBe(2);
+      expect(page).toContain(SCRIPT);
+    }
   });
 });
 

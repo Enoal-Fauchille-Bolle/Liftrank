@@ -21,7 +21,8 @@
     "devices.ts",
     "settings.ts",
     "edit.ts",
-    "assistant.ts"
+    "assistant.ts",
+    "reveal.ts"
   ],
   "exclude": []
 }

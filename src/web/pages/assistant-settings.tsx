@@ -15,6 +15,7 @@ import { text } from "../language.ts";
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FoldRow, RowActions } from "./fold-row.tsx";
 import { FormCard } from "./layout.tsx";
+import { SecretInput } from "./secret-input.tsx";
 
 export const ASSISTANT_CARD = "assistant-card";
 const ACCESS_ROW = "assistant-access";
@@ -141,10 +142,9 @@ function AccessForm({
         <p class="hint" id={KEY_HINT_ID}>
           {access?.apiKey === undefined ? a.keyHint : a.keepHint(end)}
         </p>
-        <input
+        <SecretInput
           id="assistant-key"
           name="key"
-          type="password"
           autocomplete="off"
           {...fieldAria(wrong("key"), KEY_HINT_ID)}
         />

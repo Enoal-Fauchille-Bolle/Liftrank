@@ -10,6 +10,7 @@ import { ERROR_ID, fieldAria } from "./fields.ts";
 import { FoldRow, RowActions } from "./fold-row.tsx";
 import { FormCard, LanguageSwitch, Layout, ThemeSwitch } from "./layout.tsx";
 import { text } from "../language.ts";
+import { SecretInput } from "./secret-input.tsx";
 
 /** The forms of the page that ask for the current password. */
 export type SettingsForm = "username" | "password" | "restore" | "erase";
@@ -149,10 +150,9 @@ function BackupCard({
             {...marked("file")}
           />
           <label for="restore-current">{text().settings.current}</label>
-          <input
+          <SecretInput
             id="restore-current"
             name="current"
-            type="password"
             autocomplete="current-password"
             required
             {...marked("current")}
@@ -206,10 +206,9 @@ function EraseCard({
           ))}
         </fieldset>
         <label for="erase-current">{text().settings.current}</label>
-        <input
+        <SecretInput
           id="erase-current"
           name="current"
-          type="password"
           autocomplete="current-password"
           required
           {...marked("current")}
@@ -369,10 +368,9 @@ export function SettingsPage({
                 {...marked("username", "username")}
               />
               <label for="username-current">{s.current}</label>
-              <input
+              <SecretInput
                 id="username-current"
                 name="current"
-                type="password"
                 autocomplete="current-password"
                 required
                 {...marked("username", "current")}
@@ -400,10 +398,9 @@ export function SettingsPage({
                 value={username}
               />
               <label for="password-current">{s.current}</label>
-              <input
+              <SecretInput
                 id="password-current"
                 name="current"
-                type="password"
                 autocomplete="current-password"
                 required
                 {...marked("password", "current")}
@@ -412,10 +409,9 @@ export function SettingsPage({
               <p class="hint" id={PASSWORD_HINT_ID}>
                 {s.password.hint(minLength)}
               </p>
-              <input
+              <SecretInput
                 id="new-password"
                 name="password"
-                type="password"
                 autocomplete="new-password"
                 minlength={minLength}
                 required
@@ -425,10 +421,9 @@ export function SettingsPage({
                 )}
               />
               <label for="new-confirm">{s.password.confirm}</label>
-              <input
+              <SecretInput
                 id="new-confirm"
                 name="confirm"
-                type="password"
                 autocomplete="new-password"
                 minlength={minLength}
                 required
@@ -459,6 +454,7 @@ export function SettingsPage({
       <script type="module" src="/static/marks.js"></script>
       <script type="module" src="/static/devices.js"></script>
       <script type="module" src="/static/settings.js"></script>
+      <script type="module" src="/static/reveal.js"></script>
     </Layout>
   );
 }

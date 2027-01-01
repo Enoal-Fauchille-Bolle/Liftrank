@@ -58,6 +58,7 @@ export const en: Strings = {
     settings: "Settings",
     logout: "Log out",
   },
+  showTyped: "Show what is typed",
   theme: {
     label: "Theme",
     system: "Device",

@@ -292,6 +292,18 @@ input.code { font: 600 1.25rem ui-monospace, monospace; letter-spacing: 0.2em; t
 .form-link a { display: inline-block; padding: 10px 8px; font-weight: 600; }
 /* A thicker border, so the field in error does not rely on its colour alone. */
 input[aria-invalid="true"] { padding: 10px 11px; border: 2px solid var(--error); }
+/* A password or key field, with its eye at the end. */
+.secret { position: relative; display: block; margin-bottom: 16px; }
+.secret input { margin: 0; }
+.reveal { display: none; }
+:root[data-reveal] .secret input { padding-right: 50px; }
+/* Edge draws an eye of its own. */
+:root[data-reveal] .secret input::-ms-reveal { display: none; }
+:root[data-reveal] .reveal { position: absolute; top: 50%; right: 2px; transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--muted); background: none; box-shadow: none; }
+:root[data-reveal] .reveal:hover { color: var(--text); }
+.reveal svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.reveal .slash { display: none; }
+.reveal[aria-pressed="true"] .slash { display: inline; }
 .error { margin: 16px 0 0; padding: 10px 12px; color: var(--error); font-weight: 600; background: color-mix(in srgb, var(--error) 10%, transparent); border-left: 4px solid var(--error); border-radius: 4px; }
 .notice { margin: 16px 0 0; padding: 10px 12px; font-weight: 600; background: var(--surface-2); border-left: 4px solid var(--accent); border-radius: 4px; }
 .notice p, .error p { margin: 0; }

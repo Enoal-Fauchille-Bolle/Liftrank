@@ -51,6 +51,8 @@ export const fr = {
     settings: "Paramètres",
     logout: "Se déconnecter",
   },
+  /** The eye of a password or key field. */
+  showTyped: "Afficher ce qui est tapé",
   theme: {
     label: "Thème",
     system: "Appareil",

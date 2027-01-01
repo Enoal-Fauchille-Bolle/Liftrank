@@ -1,6 +1,7 @@
 import { ERROR_ID, fieldAria } from "./fields.ts";
 import { BackLink, FormCard, Layout } from "./layout.tsx";
 import { text } from "../language.ts";
+import { SecretInput } from "./secret-input.tsx";
 
 const STEPS = 3;
 
@@ -124,20 +125,18 @@ export function ResetPasswordPage({
           <p class="hint" id={PASSWORD_HINT_ID}>
             {s.passwordHint(minLength)}
           </p>
-          <input
+          <SecretInput
             id="password"
             name="password"
-            type="password"
             autocomplete="new-password"
             minlength={minLength}
             required
             {...fieldAria(errorField === "password", PASSWORD_HINT_ID)}
           />
           <label for="confirm">{s.confirm}</label>
-          <input
+          <SecretInput
             id="confirm"
             name="confirm"
-            type="password"
             autocomplete="new-password"
             minlength={minLength}
             required
@@ -146,6 +145,7 @@ export function ResetPasswordPage({
           <button type="submit">{s.submit}</button>
         </form>
       </FormCard>
+      <script type="module" src="/static/reveal.js"></script>
     </Layout>
   );
 }
