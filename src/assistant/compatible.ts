@@ -99,6 +99,7 @@ class CompatibleAnswer implements Answer {
     results: readonly ToolResult[],
     onText: (text: string) => void,
     signal: AbortSignal,
+    last = false,
   ): Promise<Step> {
     const messages: MessageParam[] = [
       ...this.#messages,
@@ -133,6 +134,7 @@ class CompatibleAnswer implements Answer {
                     parameters: tool.input,
                   },
                 })),
+                ...(last ? { tool_choice: "none" } : {}),
               }),
         },
         { signal },

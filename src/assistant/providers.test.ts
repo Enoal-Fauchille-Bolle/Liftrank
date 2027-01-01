@@ -179,6 +179,17 @@ describe.each(providers)("$name", ({ make, ...events }) => {
       usage: { input: 15, output: 7 },
     });
     expect(fake.requests).toHaveLength(2);
+    expect(fake.requests[1]?.body).not.toHaveProperty("tool_choice");
+  });
+
+  it("asks for a last answer without a call, its tools still listed", async () => {
+    fake.reply({ events: events.asks }, { events: events.answers });
+    const answer = make().startAnswer(question);
+    await answer.step([], () => undefined, signal());
+    await answer.step([result], () => undefined, signal(), true);
+    const { tool_choice: choice, tools } = fake.requests[1]?.body ?? {};
+    expect([choice, (choice as { type?: string }).type]).toContain("none");
+    expect(tools).toHaveLength(1);
   });
 
   it("says when the text ends early, and drops the unfinished call", async () => {

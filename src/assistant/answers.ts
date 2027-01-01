@@ -6,6 +6,7 @@ import {
   loadMessages,
   setConversationTitle,
   type MessagePart,
+  type ReadItem,
 } from "../db/conversations.ts";
 import type { Db } from "../db/client.ts";
 import { AssistantError } from "./errors.ts";
@@ -15,11 +16,20 @@ import {
   titleQuestion,
   toTurns,
 } from "./instructions.ts";
-import type { Provider, Step } from "./provider.ts";
+import type {
+  Provider,
+  Question,
+  Step,
+  Tool,
+  ToolCall,
+  ToolResult,
+} from "./provider.ts";
 
 /** A model installed at home may be slow, but an answer does not last forever. */
 const ANSWER_TIMEOUT_MS = 10 * 60_000;
 const TITLE_TIMEOUT_MS = 60_000;
+/** Reads one question may take: each costs the user money and time. */
+export const MAX_READS = 12;
 
 /** The answer first, then the title of a conversation that has none. */
 export type Phase = "answer" | "title";
@@ -30,11 +40,26 @@ export interface Failure {
   readonly problem: AssistantError | undefined;
   /** What was written before. */
   readonly text: string;
+  readonly reads: readonly ReadItem[];
+}
+
+/** What the AI may read of the user's data. It changes nothing. */
+export interface Reads {
+  readonly tools: readonly Tool[];
+  /** Never throws for what the AI wrote: `failed` tells it what to correct. */
+  run(call: ToolCall): {
+    readonly text: string;
+    readonly failed?: boolean;
+    /** Absent when nothing was read. */
+    readonly item?: ReadItem;
+  };
 }
 
 interface Live {
   phase: Phase;
   text: string;
+  /** What was read so far, each thing once. */
+  reads: readonly ReadItem[];
   /** True once the conversation is gone: nothing more is saved in it. */
   dropped: boolean;
   readonly controller: AbortController;
@@ -49,6 +74,7 @@ export interface AnswersDeps {
     readonly provider: Provider;
     readonly model: string;
   };
+  readonly reads: Reads;
   /** `YYYY-MM-DD`. */
   readonly today: () => string;
   /** Told of the faults that are not the provider's. */
@@ -66,7 +92,9 @@ export class Answers {
   }
 
   /** What is being written in a conversation, if anything. */
-  live(conversation: number): Pick<Live, "phase" | "text"> | undefined {
+  live(
+    conversation: number,
+  ): Pick<Live, "phase" | "text" | "reads"> | undefined {
     return this.#live.get(conversation);
   }
 
@@ -84,6 +112,7 @@ export class Answers {
     const live: Live = {
       phase: "answer",
       text: "",
+      reads: [],
       dropped: false,
       controller: new AbortController(),
       // Whoever watched the title goes on with the answer.
@@ -156,41 +185,81 @@ export class Answers {
 
   /** True once the answer is in the conversation. */
   async #answer(conversation: number, live: Live): Promise<boolean> {
-    const { db, connect, today, onFault } = this.#deps;
+    const { db, connect, reads, today, onFault } = this.#deps;
     const save = (parts: readonly MessagePart[], stopped: boolean) =>
       !live.dropped &&
       addMessage(db, conversation, { role: "assistant", parts, stopped });
     try {
       const { provider, model } = connect();
-      const step = await provider
-        .startAnswer({
-          model,
-          instructions: answerInstructions(today()),
-          turns: toTurns(loadMessages(db, conversation)),
-          tools: [],
-        })
-        .step(
-          [],
-          (text) => {
-            live.text += text;
-            notify(live);
-          },
-          AbortSignal.any([
-            live.controller.signal,
-            AbortSignal.timeout(ANSWER_TIMEOUT_MS),
-          ]),
-        );
-      return save(partsOf(step), false);
+      const cut = await this.#write(live, provider, {
+        model,
+        instructions: answerInstructions(today()),
+        turns: toTurns(loadMessages(db, conversation)),
+        tools: reads.tools,
+      });
+      return save(partsOf(live, cut), false);
     } catch (error) {
       const problem = error instanceof AssistantError ? error : undefined;
       if (problem === undefined) onFault(error);
       if (problem?.kind === "stopped" && live.text.trim() !== "") {
-        return save([{ type: "text", text: live.text }], true);
+        return save(partsOf(live), true);
       }
       if (!live.dropped) {
-        this.#failures.set(conversation, { problem, text: live.text });
+        const { text, reads } = live;
+        this.#failures.set(conversation, { problem, text, reads });
       }
       return false;
+    }
+  }
+
+  /** Writes the answer in `live`, reading what the AI asks for between two steps. */
+  async #write(
+    live: Live,
+    provider: Provider,
+    question: Question,
+  ): Promise<Step["cut"]> {
+    const answer = provider.startAnswer(question);
+    const signal = AbortSignal.any([
+      live.controller.signal,
+      AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+    ]);
+    let results: ToolResult[] = [];
+    let left = MAX_READS;
+    for (;;) {
+      const before = live.text.trimEnd();
+      let started = false;
+      const last = left <= 0;
+      const { calls, cut } = await answer.step(
+        results,
+        (text) => {
+          // What is written after a read is a paragraph of its own.
+          live.text =
+            started || before === ""
+              ? live.text + text
+              : `${before}\n\n${text.trimStart()}`;
+          started ||= text.trim() !== "";
+          notify(live);
+        },
+        signal,
+        last,
+      );
+      if (calls.length === 0 || last) return cut;
+      results = calls.map((call) => {
+        if (left <= 0) {
+          return {
+            id: call.id,
+            text: "Not read: this question has used all its reads. Answer with what you have, and say what is missing.",
+            failed: true,
+          };
+        }
+        left -= 1;
+        const { text, failed = false, item } = this.#deps.reads.run(call);
+        if (item !== undefined) live.reads = withItem(live.reads, item);
+        return { id: call.id, text, failed };
+      });
+      notify(live);
+      // Reading holds the server, so a stop asked meanwhile is heard here.
+      await new Promise((resolve) => setImmediate(resolve));
     }
   }
 
@@ -221,10 +290,22 @@ function notify(live: Live): void {
   for (const watcher of [...live.watchers]) watcher();
 }
 
-function partsOf({ text, cut }: Step): MessagePart[] {
+function partsOf({ text, reads }: Live, cut?: Step["cut"]): MessagePart[] {
   const parts: MessagePart[] = [];
   if (text.trim() !== "") parts.push({ type: "text", text });
   if (cut !== undefined) parts.push({ type: "cut", why: cut });
   if (parts.length === 0) throw new AssistantError("unreadable");
+  if (reads.length > 0) parts.push({ type: "read", items: [...reads] });
   return parts;
+}
+
+function withItem(
+  items: readonly ReadItem[],
+  item: ReadItem,
+): readonly ReadItem[] {
+  const same = (other: ReadItem) =>
+    (["what", "name", "from", "to"] as const).every(
+      (key) => other[key] === item[key],
+    );
+  return items.some(same) ? items : [...items, item];
 }

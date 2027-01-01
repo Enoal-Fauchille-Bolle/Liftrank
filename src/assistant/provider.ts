@@ -66,12 +66,14 @@ export interface Step {
 export interface Answer {
   /**
    * The first step takes no result, each next one the results of all the calls of the
-   * step before. `onText` receives the text as it is written. Throws an `AssistantError`.
+   * step before. `onText` receives the text as it is written. With `last`, the AI is
+   * told to call nothing more, which a provider may ignore. Throws an `AssistantError`.
    */
   step(
     results: readonly ToolResult[],
     onText: (text: string) => void,
     signal: AbortSignal,
+    last?: boolean,
   ): Promise<Step>;
 }
 

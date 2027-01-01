@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from "hono/jsx";
 import type { Failure, Phase } from "../../assistant/answers.ts";
 import type { AssistantProvider } from "../../db/assistant-settings.ts";
-import type { Message } from "../../db/conversations.ts";
+import type { Message, ReadItem } from "../../db/conversations.ts";
 import { frenchDate } from "../history.ts";
 import { text } from "../language.ts";
 import { ASSISTANT_CARD, problemText } from "./assistant-settings.tsx";
@@ -27,7 +27,13 @@ export interface OpenedConversation {
   readonly title: string;
   readonly messages: readonly Message[];
   /** What is being written, if anything. */
-  readonly live: { readonly phase: Phase; readonly text: string } | undefined;
+  readonly live:
+    | {
+        readonly phase: Phase;
+        readonly text: string;
+        readonly reads: readonly ReadItem[];
+      }
+    | undefined;
   readonly failure: Failure | undefined;
 }
 
@@ -190,11 +196,43 @@ function Answer({ children }: PropsWithChildren) {
   );
 }
 
-/** What is written so far, sent again at each change while the answer comes. */
-export function LiveText({ written }: { written: string }) {
+function readText({ what, name, from, to }: ReadItem): string {
+  const r = text().assistant.read;
+  const period = r.period(from, to);
+  switch (what) {
+    case "exercise":
+      return r.exercise(name ?? "") + period;
+    case "needs":
+      return r.needs(name ?? "");
+    case "session":
+      return r.session(from ?? "");
+    case "records":
+    case "counts":
+      return r[what](name) + period;
+    default:
+      return r[what] + period;
+  }
+}
+
+/** What was read of the user's data, so sent to the provider. */
+function ReadLine({ items }: { items: readonly ReadItem[] }) {
+  if (items.length === 0) return null;
+  const list = [...new Set(items.map(readText))].join(", ");
+  return <p class="chat-note chat-read">{text().assistant.read.label(list)}</p>;
+}
+
+/** What is written and read so far, sent again at each change as the answer comes. */
+export function LiveText({
+  written,
+  reads,
+}: {
+  written: string;
+  reads: readonly ReadItem[];
+}) {
   return (
     <>
       <Markdown text={written} writing />
+      <ReadLine items={reads} />
       <p class="chat-writing" aria-hidden="true">
         <span />
         <span />
@@ -215,13 +253,16 @@ function MessageView({ message }: { message: Message }) {
   }
   return (
     <Answer>
-      {message.parts.map((part) =>
-        part.type === "text" ? (
-          <Markdown text={part.text} />
-        ) : (
-          <p class="chat-note">{a.cut[part.why]}</p>
-        ),
-      )}
+      {message.parts.map((part) => {
+        switch (part.type) {
+          case "text":
+            return <Markdown text={part.text} />;
+          case "cut":
+            return <p class="chat-note">{a.cut[part.why]}</p>;
+          case "read":
+            return <ReadLine items={part.items} />;
+        }
+      })}
       {message.stopped && <p class="chat-note">{a.errors.stopped}</p>}
     </Answer>
   );
@@ -252,6 +293,7 @@ function Unanswered({
             : problemText(problem, view.provider ?? "compatible")}
         </p>
       )}
+      <ReadLine items={conversation.failure?.reads ?? []} />
       {view.missing === undefined && (
         <form
           method="post"
@@ -286,7 +328,7 @@ function Messages({
       {live?.phase === "answer" ? (
         <Answer>
           <live-answer data-source={source("answer")}>
-            <LiveText written={live.text} />
+            <LiveText written={live.text} reads={live.reads} />
           </live-answer>
           <noscript>
             <p>

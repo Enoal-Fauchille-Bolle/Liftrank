@@ -193,6 +193,32 @@ export const fr = {
         "Le fournisseur a interrompu cette réponse, selon ses propres règles.",
     },
     interrupted: "La réponse a été interrompue.",
+    /** Under an answer: what was sent to the provider to write it. */
+    read: {
+      label: (list: string) => `Données consultées : ${list}.`,
+      period: (from: string | undefined, to: string | undefined) =>
+        from === undefined
+          ? to === undefined
+            ? ""
+            : ` jusqu'au ${day(to)}`
+          : to === undefined
+            ? ` depuis le ${day(from)}`
+            : from === to
+              ? ` du ${day(from)}`
+              : ` du ${day(from)} au ${day(to)}`,
+      ranks: "rangs actuels",
+      exercise: (name: string) => name,
+      needs: (name: string) => `objectifs de rang de ${name}`,
+      sessions: "séances",
+      session: (date: string) => `séance du ${day(date)}`,
+      bodyweights: "poids de corps",
+      records: (name: string | undefined) =>
+        name === undefined ? "records" : `records de ${name}`,
+      counts: (name: string | undefined) =>
+        name === undefined ? "totaux" : `totaux de ${name}`,
+      catalog: "liste des exercices",
+      unknown: "noms d'exercices inconnus",
+    },
     retry: "Réessayer",
   },
   settings: {

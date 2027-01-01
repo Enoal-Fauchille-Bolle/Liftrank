@@ -62,6 +62,7 @@ class AnthropicAnswer implements Answer {
     results: readonly ToolResult[],
     onText: (text: string) => void,
     signal: AbortSignal,
+    last = false,
   ): Promise<Step> {
     const messages = [...this.#messages];
     if (results.length > 0) {
@@ -89,6 +90,8 @@ class AnthropicAnswer implements Answer {
             description: tool.description,
             input_schema: tool.input,
           })),
+          // The tools stay listed, as the messages before hold their calls.
+          ...(last ? { tool_choice: { type: "none" } } : {}),
         },
         { signal },
       );

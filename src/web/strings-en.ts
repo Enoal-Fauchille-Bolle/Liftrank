@@ -189,6 +189,31 @@ export const en: Strings = {
       refusal: "The provider interrupted this answer, under its own rules.",
     },
     interrupted: "The answer was interrupted.",
+    read: {
+      label: (list: string) => `Data read: ${list}.`,
+      period: (from: string | undefined, to: string | undefined) =>
+        from === undefined
+          ? to === undefined
+            ? ""
+            : ` up to ${day(to)}`
+          : to === undefined
+            ? ` since ${day(from)}`
+            : from === to
+              ? ` of ${day(from)}`
+              : ` from ${day(from)} to ${day(to)}`,
+      ranks: "current ranks",
+      exercise: (name: string) => name,
+      needs: (name: string) => `rank goals of ${name}`,
+      sessions: "sessions",
+      session: (date: string) => `session of ${day(date)}`,
+      bodyweights: "body weights",
+      records: (name: string | undefined) =>
+        name === undefined ? "records" : `records of ${name}`,
+      counts: (name: string | undefined) =>
+        name === undefined ? "totals" : `totals of ${name}`,
+      catalog: "list of exercises",
+      unknown: "unknown exercise names",
+    },
     retry: "Try again",
   },
   settings: {

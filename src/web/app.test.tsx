@@ -7,8 +7,14 @@ import {
   it,
   vi,
 } from "vitest";
+import { MAX_READS } from "../assistant/answers.ts";
 import { openDatabase, type OpenDatabase } from "../db/client.ts";
-import { listConversations, startConversation } from "../db/conversations.ts";
+import {
+  listConversations,
+  loadMessages,
+  startConversation,
+} from "../db/conversations.ts";
+import { unlinkedNames } from "../db/exercise-names.ts";
 import { NO_MARKS, saveMarks } from "../db/marks.ts";
 import { loadRankingData, loadRankingViews } from "../db/ranking-data.ts";
 import {
@@ -40,7 +46,7 @@ import {
   sets,
   user,
 } from "../db/schema.ts";
-import { importSets } from "../db/sets.ts";
+import { importSets, loadStoredSets } from "../db/sets.ts";
 import { parseHevyExport, readHevyExportFile } from "../hevy/export.ts";
 import { parseWorkoutFile } from "../import/workouts.ts";
 import { FILES, readReferenceFiles } from "../reference/files.ts";
@@ -7639,5 +7645,265 @@ describe("the assistant", () => {
     expect(await read("/assistant/new")).toContain("list-default");
     const again = await h.get("/assistant/new", `${cookie}; ${kept}`);
     expect(await again.text()).toContain("list-hidden");
+  });
+
+  describe("reading the data", () => {
+    const r = a.read;
+    /** A step that calls tools, after a few words when there are some. */
+    const calls = (
+      wanted: readonly (readonly [name: string, input: object | string])[],
+      content = "",
+    ) => ({
+      events: chatEvents(
+        [
+          ...(content === "" ? [] : [{ content }]),
+          {
+            tool_calls: wanted.map(([name, input], index) => ({
+              index,
+              id: `c${String(index)}`,
+              type: "function",
+              function: {
+                name,
+                arguments:
+                  typeof input === "string" ? input : JSON.stringify(input),
+              },
+            })),
+          },
+        ],
+        "tool_calls",
+      ),
+    });
+    /** What the provider received last: the results of the calls before. */
+    const results = (request = 1) =>
+      (
+        fake.requests[request]?.body["messages"] as {
+          role: string;
+          content: string;
+        }[]
+      )
+        .filter(({ role }) => role === "tool")
+        .map(({ content }) => content);
+
+    async function withData() {
+      const started = await start();
+      const { db } = started.h;
+      saveReferenceData(db, readReferenceFiles(EXAMPLES_DIR));
+      importSets(db, readHevyExportFile(`${EXAMPLES_DIR}/hevy-workouts.csv`));
+      return started;
+    }
+
+    /** The results of one step of calls, in a conversation of its own. */
+    async function reads(
+      { ask, until }: Awaited<ReturnType<typeof start>>,
+      ...wanted: (readonly [name: string, input: object | string])[]
+    ) {
+      fake.reply(calls(wanted), says("Done."));
+      const response = await ask("Read");
+      await until(response.headers.get("location") ?? "", "<p>Done.</p>");
+      return results();
+    }
+
+    it("answers from what it read, and says what that was", async () => {
+      const { ask, until, read, h } = await withData();
+      fake.reply(
+        calls([["current_ranks", {}]], "Let me look."),
+        calls([
+          ["read_exercise", { exercise: "bench PRESS", from: null }],
+          ["current_ranks", {}],
+        ]),
+        says("**Iron**."),
+        says("Title"),
+      );
+      await ask("My rank?");
+      const page = await until("/assistant/1", "<h1>Title</h1>");
+      expect(page).toContain(
+        "<p>Let me look.</p><p><strong>Iron</strong>.</p>",
+      );
+      // Each thing once, by its name in the catalog.
+      expect(page).toContain(html(r.label(`${r.ranks}, Bench press`)));
+
+      const [ranks] = results(1);
+      expect(ranks).toContain("Body weight used: 70 kg");
+      const rank = /- Bench press \(Chest\): (.+?) \d+ points?,/.exec(
+        ranks ?? "",
+      )?.[1];
+      expect(rank).toBeDefined();
+      expect(await read("/")).toContain(html(rank ?? ""));
+      expect(results(2)[1]).toContain("60 kg x 8 RIR 2; 60 kg x 7 RIR 0.5");
+
+      // What was read stays out of the next question, and its content out of the database.
+      expect(JSON.stringify(loadMessages(h.db, 1))).not.toContain("70 kg");
+      fake.reply(says("Again."));
+      await ask("And now?", "1");
+      await until("/assistant/1", "<p>Again.</p>");
+      expect(JSON.stringify(fake.requests[0]?.body["messages"])).not.toContain(
+        "Body weight used",
+      );
+    });
+
+    it("counts sets itself, warm-ups left out", async () => {
+      const started = await withData();
+      const period = { from: "2026-01-01", to: "2026-03-31" };
+      const [weeks, chest, catalog, unknown] = await reads(
+        started,
+        ["count_training", { ...period, by: "week" }],
+        ["count_training", { ...period, by: "exercise", muscle: "chest" }],
+        ["find_exercises", { search: "PRESS" }],
+        ["unknown_names", {}],
+      );
+      const logged = loadStoredSets(started.h.db).filter((s) => !s.set.warmup);
+      expect(weeks).toContain(`${String(logged.length)} sets`);
+      // The Monday of both sessions, 2 and 4 March.
+      expect(weeks).toContain(
+        `- 2026-03-02: 2 session days, ${String(logged.length)} sets`,
+      );
+      expect(chest).toContain("only Chest");
+      expect(chest).toContain("- Bench press: ");
+      expect(chest).not.toContain("- Plank: ");
+      expect(catalog).toContain("- Bench press | Chest |");
+      expect(catalog).not.toContain("- Plank |");
+      expect(unknown).toContain(
+        `${String(unlinkedNames(started.h.db).length)} unknown name`,
+      );
+    });
+
+    it("reads a day, a period, the records and what a rank takes", async () => {
+      const started = await withData();
+      const [day, days, records, needs, weights] = await reads(
+        started,
+        ["read_session", { date: "2026-03-02" }],
+        ["list_sessions", { from: "2026-03-03", to: "2026-12-31" }],
+        ["read_records", {}],
+        ["rank_needs", { exercise: "Bench press" }],
+        ["read_body_weights", { to: "2026-02-01" }],
+      );
+      expect(day).toContain("- Bench press: 60 kg x 8 RIR 2");
+      expect(days).toMatch(/^1 session day .*\n- 2026-03-04/);
+      expect(records).toMatch(/^\d+ records? in all/);
+      expect(needs).toContain("at 70 kg of body weight");
+      expect(needs).toContain("to go");
+      expect(weights).toContain("- 2026-01-01: 70 kg");
+      expect(await started.read("/assistant/1")).toContain(
+        html(
+          r.label(
+            [
+              r.session("2026-03-02"),
+              r.sessions + r.period("2026-03-03", "2026-12-31"),
+              r.records(undefined),
+              r.needs("Bench press"),
+              r.bodyweights + r.period(undefined, "2026-02-01"),
+            ].join(", "),
+          ),
+        ),
+      );
+    });
+
+    it("tells the AI what is wrong with a call, without guessing", async () => {
+      const started = await withData();
+      const told = await reads(
+        started,
+        ["read_exercise", { exercise: "Bench" }],
+        ["read_session", { date: "2026-02-30" }],
+        ["read_session", { date: "2026-03-03" }],
+        ["list_sessions", { from: "2026-03-02", to: "2026-03-01" }],
+        ["count_training", { from: "2026-03-01", to: "2026-03-31" }],
+        ["erase_everything", {}],
+        ["read_exercise", '{"exercise"'],
+      );
+      expect(told[0]).toContain('No exercise of the catalog is named "Bench"');
+      expect(told[1]).toContain("date: must be a real date");
+      expect(told[2]).toContain("No session on 2026-03-03");
+      expect(told[3]).toContain("from: must not be after to");
+      expect(told[4]).toContain("by: ");
+      expect(told[5]).toBe("No tool is named erase_everything.");
+      expect(told[6]).toContain("Wrong input");
+      // Nothing was read, so nothing is said.
+      expect(await started.read("/assistant/1")).not.toContain("chat-read");
+    });
+
+    it("says that nothing is imported yet", async () => {
+      const [ranks, weights] = await reads(
+        await start(),
+        ["current_ranks", {}],
+        ["read_body_weights", {}],
+      );
+      expect(ranks).toContain("the reference files of the ranking");
+      expect(weights).toBe("0 body weights recorded in all.");
+    });
+
+    it("says what is taken out of the ranking", async () => {
+      const started = await withData();
+      saveMarks(started.h.db, [
+        { kind: "muscle", name: "Chest", counted: false },
+      ]);
+      const [ranks, exercise, day] = await reads(
+        started,
+        ["current_ranks", {}],
+        ["read_exercise", { exercise: "Bench press" }],
+        ["read_session", { date: "2026-03-02" }],
+      );
+      expect(ranks).toMatch(/Taken out[^]*- Chest, a muscle: would be /);
+      expect(exercise).toContain("Out of the ranking (");
+      expect(exercise).toContain("[out of the ranking]");
+      expect(day).toContain("- Chest: out of the ranking, would be ");
+    });
+
+    it("never gives the account, whatever is read", async () => {
+      const started = await withData();
+      const period = { from: "2026-01-01", to: "2026-12-31" };
+      await reads(
+        started,
+        ["current_ranks", {}],
+        ["read_exercise", { exercise: "Bench press" }],
+        ["list_sessions", period],
+        ["read_session", { date: "2026-03-02" }],
+        ["read_records", {}],
+        ["count_training", { ...period, by: "month" }],
+        ["find_exercises", {}],
+        ["unknown_names", {}],
+      );
+      const sent = JSON.stringify(fake.requests.map(({ body }) => body));
+      expect(sent).not.toContain("Enoal");
+      expect(sent).not.toContain("scrypt");
+    });
+
+    it("stops reading at the limit, then asks for the answer", async () => {
+      const { h, ask, until } = await withData();
+      const many = Array.from(
+        { length: MAX_READS + 1 },
+        () => ["unknown_names", {}] as const,
+      );
+      // The last step calls again, as a model that ignores the request would.
+      fake.reply(calls(many), calls([["current_ranks", {}]], "Enough."));
+      await ask("Everything?");
+      await until("/assistant/1", "<p>Enough.</p>");
+      expect(results().at(-2)).toContain("unknown name");
+      expect(results().at(-1)).toContain("used all its reads");
+      expect(fake.requests[1]?.body["tool_choice"]).toBe("none");
+      const last = loadMessages(h.db, 1).at(-1);
+      expect(last?.parts.at(-1)).toEqual({
+        type: "read",
+        items: [{ what: "unknown" }],
+      });
+    });
+
+    it("says what was read when the answer stops or fails", async () => {
+      const { ask, until, get, send } = await withData();
+      fake.reply(calls([["current_ranks", {}]]), starts("You are"));
+      await ask("My rank?");
+      await until("/assistant/1", "<p>You are</p>");
+      const live = (await get("/assistant/1/live?phase=answer")).text();
+      await send("/assistant/1/stop");
+      const line = html(r.label(r.ranks));
+      expect(await live).toContain(line);
+      expect(await until("/assistant/1", html(a.errors.stopped))).toContain(
+        line,
+      );
+
+      fake.reply(calls([["current_ranks", {}]]), { status: 402, body: {} });
+      await ask("And now?", "1");
+      const failed = await until("/assistant/1", html(a.errors.no_credit));
+      expect(failed.split(line)).toHaveLength(3);
+    });
   });
 });

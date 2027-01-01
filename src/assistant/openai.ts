@@ -76,6 +76,7 @@ class OpenAIAnswer implements Answer {
     results: readonly ToolResult[],
     onText: (text: string) => void,
     signal: AbortSignal,
+    last = false,
   ): Promise<Step> {
     const input = [
       ...this.#input,
@@ -101,6 +102,7 @@ class OpenAIAnswer implements Answer {
             parameters: tool.input,
             strict: false,
           })),
+          ...(last ? { tool_choice: "none" } : {}),
           store: false,
           stream: true,
         },

@@ -332,6 +332,7 @@ import {
   type SettingsSaved,
 } from "./pages/settings.tsx";
 import { readAccessForm } from "./assistant-form.ts";
+import { assistantReads } from "./assistant-reads.ts";
 import {
   AssistantPage,
   LiveText,
@@ -667,6 +668,22 @@ export function createApp(deps: AppDeps): Hono {
       if (access.model === undefined) throw new AssistantError("unknown_model");
       return { provider: connect(access), model: access.model };
     },
+    reads: assistantReads({
+      ranking: () => ranking(),
+      exercise: (name) => exerciseView(name),
+      sessionDays: () => allSessionDays(),
+      sessionDay: (date) => sessionDayView(date),
+      records: () => records("session"),
+      sets: () => {
+        const loaded = rankingData();
+        if (loaded.state !== "ready") return loaded;
+        const { data, views } = loaded;
+        return { state: "ready", sets: views.sets, exercises: data.exercises };
+      },
+      bodyweights: () => loadBodyweights(db),
+      unlinked: () => unlinkedNames(db),
+      today: () => localIsoDate(now()),
+    }),
     today: () => localIsoDate(now()),
     onFault: logFault,
   });
@@ -765,7 +782,8 @@ export function createApp(deps: AppDeps): Hono {
         };
   };
 
-  const sessionsView = (asked: string | undefined): SessionsView => {
+  /** Every session day, newest first. */
+  const allSessionDays = () => {
     const loaded = rankingData();
     if (loaded.state !== "ready") return loaded;
     const { data, views } = loaded;
@@ -779,6 +797,13 @@ export function createApp(deps: AppDeps): Hono {
       findRecords(data),
       { sets: data.sets, today: localIsoDate(now()) },
     );
+    return { state: "ready" as const, days, ladder };
+  };
+
+  const sessionsView = (asked: string | undefined): SessionsView => {
+    const loaded = allSessionDays();
+    if (loaded.state !== "ready") return loaded;
+    const { days, ladder } = loaded;
     const first = monthOf(days.at(-1)?.date ?? "");
     const last = monthOf(days[0]?.date ?? "");
     const month = chooseMonth(asked, first, last);
@@ -1418,9 +1443,14 @@ export function createApp(deps: AppDeps): Hono {
             await stream.writeSSE({ event: "change", data: "" });
             return;
           }
-          if (live !== undefined && live.text !== sent) {
-            sent = live.text;
-            const html = renderToString(<LiveText written={sent} />);
+          const html =
+            live === undefined
+              ? sent
+              : renderToString(
+                  <LiveText written={live.text} reads={live.reads} />,
+                );
+          if (html !== sent) {
+            sent = html;
             await stream.writeSSE({ event: "text", data: html });
             await stream.sleep(LIVE_PAUSE_MS);
             continue;

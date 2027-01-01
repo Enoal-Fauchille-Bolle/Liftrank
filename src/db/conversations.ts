@@ -8,6 +8,29 @@ import type { Tx } from "./standard-drafts.ts";
 /** UTC `YYYY-MM-DDTHH:MM:SSZ`, which sorts like the time it stands for. */
 const utc = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
 
+/** Something of the user's data that was sent to the provider, without its content. */
+const readItem = z.strictObject({
+  what: z.enum([
+    "ranks",
+    "exercise",
+    "needs",
+    "sessions",
+    "session",
+    "bodyweights",
+    "records",
+    "counts",
+    "catalog",
+    "unknown",
+  ]),
+  /** The exercise. */
+  name: z.string().optional(),
+  /** The period, or a day alone in `from`. */
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+
+export type ReadItem = z.infer<typeof readItem>;
+
 const messageParts = z.array(
   z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("text"), text: z.string() }),
@@ -16,6 +39,8 @@ const messageParts = z.array(
       type: z.literal("cut"),
       why: z.enum(["length", "refusal"]),
     }),
+    /** What was read for the answer. The AI reads again when it needs it again. */
+    z.strictObject({ type: z.literal("read"), items: z.array(readItem) }),
   ]),
 );
 

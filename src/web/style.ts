@@ -1131,6 +1131,8 @@ main:has(> .chat-page) { display: grid; flex: 1; grid-template-columns: minmax(0
 .chat-table th { color: var(--muted); font: 700 0.9375rem var(--condensed); letter-spacing: 0.06em; text-transform: uppercase; background: var(--surface-2); }
 .chat-table tr:last-child td { border-bottom: 0; }
 .chat-content .chat-note { color: var(--muted); font-size: 0.9375rem; }
+.chat-content .chat-read { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
+.chat-content .chat-read:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .chat-content .error { margin: 0 0 12px; }
 .chat-retry button { width: auto; padding: 8px 14px; font-size: 1rem; }
 live-answer { display: block; }
